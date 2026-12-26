@@ -79,7 +79,7 @@ const closestLeaving = (houses) => {
   return [...houses.leaving].sort((a, b) => Number(a.left > 0) - Number(b.left > 0) || unitRank(a) - unitRank(b) || a.left - b.left)[0];
 };
 /** Where the cause of a departure is looked into. */
-const LEAVING_SECTIONS = Object.freeze({ rentUnpaid: 'services', mortgageUnpaid: 'work', disappointed: 'services', jobless: 'work', hungry: 'market' });
+const LEAVING_SECTIONS = Object.freeze({ rentUnpaid: 'services', mortgageUnpaid: 'work', disappointed: 'services', jobless: 'work', noIncome: 'work', hungry: 'market', thirsty: 'services' });
 const nextLeaving = ({ houses }) => {
   const crisis = closestLeaving(houses);
   const cause = DEPARTURE_CAUSES[crisis.causeId];

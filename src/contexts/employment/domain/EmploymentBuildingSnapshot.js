@@ -18,6 +18,7 @@ export function createEmploymentBuildingSnapshot({
   crewFloor = null,
   freeTime = null,
   expedition = null,
+  outbreak = null,
   wealthy = false,
 } = {}) {
   if (!id || typeof id !== 'string') {
@@ -54,6 +55,8 @@ export function createEmploymentBuildingSnapshot({
     freeTime,
     // The explorer of the house who is on a journey (ExpeditionPolicy.js); null when everyone is home.
     expedition,
+    // The illness that keeps some of the house in bed (OutbreakCatalog.js); null without one.
+    outbreak,
     // Its household came rich and takes only the noble trades (`wouldWorkAs`).
     wealthy,
   });

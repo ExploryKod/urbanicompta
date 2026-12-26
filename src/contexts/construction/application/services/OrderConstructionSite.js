@@ -1,5 +1,5 @@
 import { DEFAULT_SITE_PRIORITY } from '../../../../shared/construction-catalog/ConstructionSiteCatalog.js';
-import { foundersCanBuild, kindOfSite, siteQuoteOf } from '../../../../shared/construction-catalog/constructionSiteQueries.js';
+import { amateursCanBuild, kindOfSite, siteQuoteOf } from '../../../../shared/construction-catalog/constructionSiteQueries.js';
 import { cityCostLeft, stampSite } from '../../domain/policies/SiteWorkPolicy.js';
 
 /**
@@ -10,6 +10,7 @@ export class OrderConstructionSite {
   /**
    * @param {object} deps
    * @param {import('../ports/ConstructionSiteRepository.js').ConstructionSiteRepository} deps.sites
+   * @param {() => Promise<ReadonlyArray<string>>} deps.standingTypes the type of each building that stands
    * @param {() => Promise<number>} deps.cityCash centimes
    * @param {() => number} deps.daysPerMonth
    * @param {() => string} deps.activeHamletId
@@ -20,19 +21,21 @@ export class OrderConstructionSite {
 
   /** @returns {Promise<{ ordered: boolean, quote: number }>} not ordered when the city does not have the money; `quote`: what the building costs, in euros */
   async execute({ city, instanceId, buildingType, x, y, width, height, rotationStep, price, turn }) {
-    const { sites, cityCash, daysPerMonth, activeHamletId } = this.deps;
+    const { sites, standingTypes, cityCash, daysPerMonth, activeHamletId } = this.deps;
     const kind = kindOfSite({ type: buildingType, replaces: null });
+    const open = await sites.list();
+    const amateurs = amateursCanBuild(buildingType, [...(await standingTypes()), ...open.filter((one) => one.replaces === null).map((one) => one.type)]);
     /** @type {import('../../domain/policies/SiteWorkPolicy.js').ConstructionSite} */
     const site = {
       id: instanceId, hamletId: activeHamletId(), type: buildingType, x, y, rotationStep, width, height, price,
       // What the founders can build stays free until the player calls a company in
-      withCompany: !foundersCanBuild(kind),
+      amateurs, withCompany: !amateurs,
       replaces: null, payer: null, subsidyPercent: 0,
       quote: siteQuoteOf(kind, { tiles: width * height, price, daysPerMonth: daysPerMonth() }),
       orderedTurn: turn, workedTurn: turn, priority: DEFAULT_SITE_PRIORITY, goods: {}, workDone: 0, effort: 0, companyWork: 0, builders: 0, crews: {}, trips: [], waiting: null,
     };
     if (site.withCompany) {
-      const toBill = [...(await sites.list()).filter((one) => one.withCompany), site].reduce((sum, one) => sum + cityCostLeft(one), 0);
+      const toBill = [...open.filter((one) => one.withCompany), site].reduce((sum, one) => sum + cityCostLeft(one), 0);
       if ((await cityCash()) < toBill) return { ordered: false, quote: site.quote };
     }
     await sites.save(site);

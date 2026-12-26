@@ -140,6 +140,15 @@ async function enrichBuildingInfoViewModel(groupId, vm, housing, construction) {
     extra.houseMeals = await vm.supply.describeHouseMeals(vm.uniqueId);
     if (houseIsOutsideHealth(vm.buildingType)) {
       extra.foundersByPost = await vm.employment.getFoundersByPost();
+      extra.explorers = {
+        homeId: vm.uniqueId,
+        desk: housing,
+        load: async () => {
+          const turn = getSessionGameTime();
+          const [{ explorersByHouse }, { gathering }] = await Promise.all([housing.describePrestige({ turn }), vm.supply.describeHouseMeals(vm.uniqueId)]);
+          return { turn, explorers: explorersByHouse, gathering };
+        },
+      };
     }
     // Same structural check as the farm group — a house's OWN business is a recipe like any workshop's.
     extra.activitySupplyGaps = await vm.supply.describeActivitySupplyAccess({

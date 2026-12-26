@@ -9,6 +9,7 @@ import {
   sumNatureStocksFromRows,
   countDepositTiles,
 } from '../../src/composition/hudResourceAggregates.js';
+import { WILD_FOODS } from '../../src/shared/resource-catalog/WildFoodCatalog.js';
 import { H, setupHamlets } from '../helpers/hamletIds.js';
 
 describe('hudResourceAggregates', () => {
@@ -83,15 +84,13 @@ describe('hudResourceAggregates', () => {
       { category: 'house', type: 'House-Blue', stocks: { wood: 999 } },
     ];
     expect(sumNatureStocksFromRows(rows)).toEqual({
+      ...Object.fromEntries(Object.keys(WILD_FOODS).map((kind) => [kind, 0])),
       wood: 140,
       rock: 28,
       clay: 0,
       iron: 5,
       gold: 3,
       game: 4,
-      berries: 0,
-      fruit: 0,
-      fish: 0,
     });
 
     const city = {
@@ -143,7 +142,8 @@ describe('hudResourceAggregates', () => {
     const country = await getHudNatureResourceScopeSnapshot('country', { city });
     const active = await getHudNatureResourceScopeSnapshot('active', { city });
 
-    expect(country.nature).toEqual({ wood: 80, rock: 10, clay: 1, iron: 2, gold: 0, game: 0, berries: 0, fruit: 0, fish: 0 });
-    expect(active.nature).toEqual({ wood: 50, rock: 10, clay: 1, iron: 2, gold: 0, game: 0, berries: 0, fruit: 0, fish: 0 });
+    const noFood = Object.fromEntries(Object.keys(WILD_FOODS).map((kind) => [kind, 0]));
+    expect(country.nature).toEqual({ ...noFood, wood: 80, rock: 10, clay: 1, iron: 2, gold: 0 });
+    expect(active.nature).toEqual({ ...noFood, wood: 50, rock: 10, clay: 1, iron: 2, gold: 0 });
   });
 });

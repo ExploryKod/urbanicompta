@@ -18,6 +18,7 @@ import { expandYearClosings } from './YearClosingPolicy.js';
 import { postingsOf } from './AccountLedgerPolicy.js';
 import { isCashAccount, isEcriture } from './EntryLegsPolicy.js';
 import { DEPOSIT_INTEREST_TYPES } from './DepositBalancePolicy.js';
+import { HOUSEHOLD_INCOME_TYPES } from '../../../../shared/accounting-catalog/HouseholdIncomeCatalog.js';
 import { INCOME_STATEMENT, goodOfJournalType, isVariableChargeAccount, pcgOfJournalType, statementLineOfAccount } from '../../../../shared/accounting-catalog/PcgJournalCatalog.js';
 
 const toCentimes = (amount) => Math.round(amount * 100);
@@ -286,7 +287,7 @@ export function buildingFinanceFigures(entries, buildingId, { year, month = null
   const of = (type) => byType.get(type) ?? 0;
 
   // The income tax the city gave back at the year's close (an advance that was too high) reaches the household like any receipt.
-  const householdIncome = of('household_wage') + of('public_wage') + of('household_benefit') + of('household_sickness_benefit') + of('household_insurance_benefit') + of('household_participation') + of('household_dividend') + of('private_dividend_received') + of('income_tax_refund') + of('household_exploration_pay');
+  const householdIncome = HOUSEHOLD_INCOME_TYPES.reduce((sum, type) => sum + of(type), 0) + of('income_tax_refund');
   const householdCharges = of('service_purchase') + of('consumer_purchase') + of('rent_paid') + of('income_tax') + of('housing_tax_paid') + of('mortgage_repaid') + of('mortgage_interest_paid') + withheld.tax + withheld.contribution;
   const householdResult = householdIncome - householdCharges;
 
@@ -353,7 +354,7 @@ export function householdBudgetOf(entries, houseId, { year, month, balance }) {
   for (const entry of entries) {
     if (accountKeyOf(entry) !== accountKey || entry.year !== year || entry.month !== month) continue;
     const amount = toCentimes(entry.amount);
-    if (['household_wage', 'public_wage', 'household_benefit', 'household_sickness_benefit', 'household_insurance_benefit', 'household_participation', 'household_dividend', 'private_dividend_received', 'income_tax_refund', 'household_exploration_pay'].includes(entry.type)) {
+    if (HOUSEHOLD_INCOME_TYPES.includes(entry.type) || entry.type === 'income_tax_refund') {
       wages += amount;
       // The payer kept the contribution and the tax back: they are charges of the month beside the service bills, though they never reached the account.
       const kept = withheldOf(entry);

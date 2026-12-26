@@ -26,6 +26,8 @@ import {
   unresolvedTerm,
 } from './CatalogVocabulary.js';
 import { confirmModal } from './ConfirmModal.js';
+import { EXPLORER_WORDS } from '../../../shared/population/ImmigrationCatalog.js';
+import { getFoundingCamp } from '../../../shared/gameplay/foundingCamp.js';
 import { showFlashToast } from './flashToast.js';
 import { originOf } from '../info/presenters/formats/houseMovesFormat.js';
 import { formatEuro } from '../../../contexts/accounting/presentation/formatMoney.js';
@@ -419,6 +421,12 @@ export function showPopulationArrivalNotification({ count }) {
 export function showPlaceBookedNotification({ count, houseType, cityId }) {
   const { emoji, words } = originOf({ by: 'explorer', cityId });
   showInfoToast(`${emoji} ${count} habitants, ${words}, réservent une maison « ${buildingName(houseType)} »`, { timeout: 5000 });
+}
+
+/** The bag of an explorer is full: he waits for the player's order. @param {{ count: number }} ready how many of them */
+export function showExplorerReadyNotification({ count }) {
+  const where = buildingName(getFoundingCamp().buildingType);
+  showInfoToast(`${EXPLORER_WORDS.emoji} ${count > 1 ? `${count} explorateurs sont prêts à partir` : 'Un explorateur est prêt à partir'} : décidez-en dans « ${where} »`, { timeout: 6000 });
 }
 
 /** @param {{ count: number, reason?: string, unmet?:Array<{ kind: string, category?: string }> }} departure */

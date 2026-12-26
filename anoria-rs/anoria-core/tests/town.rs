@@ -10,8 +10,9 @@ use anoria_core::chance::{Chance, Seeded};
 use anoria_core::depots::SiteDemand;
 use anoria_core::employment::{SkillMarket, distribute_workers, free_time_plan, staffing_plan};
 use anoria_core::health::{Month, evolve_health};
-use anoria_core::housing::{Evolution, Leaver, LevelChange, Unmet, evolve_houses, run_daily_departures, run_monthly_departures, watch_wealthy};
+use anoria_core::housing::{Evolution, Leaver, LevelChange, Pace, Unmet, evolve_houses, run_daily_departures, run_monthly_departures, watch_wealthy};
 use anoria_core::immigration::{ExplorersDay, Journey, send_explorers, welcome_groups};
+use anoria_core::outbreaks::run_outbreaks;
 use anoria_core::people::{Citizen, Citizens};
 use anoria_core::price::{PriceCatalog, PriceError};
 use anoria_core::world::{Building, World};
@@ -142,6 +143,14 @@ fn the_town_does_what_the_js_does() {
             }
             building.wealthy |= patch["wealthy"] == true;
             building.level = patch["level"].as_i64().unwrap_or(building.level);
+            if patch["explorerBag"].is_object() {
+                let mut row = patch.clone();
+                for (field, value) in [("type", Value::from("patch")), ("x", 0.into()), ("y", 0.into()), ("roadCount", 0.into())] {
+                    row[field] = value;
+                }
+                row["stocks"] = Value::Object(Default::default());
+                building.explorer_bag = building_of(&row).1.explorer_bag;
+            }
             if patch["servedFlags"].is_object() {
                 // The records of its needs, read as any row's.
                 let mut row = patch.clone();
@@ -163,7 +172,11 @@ fn the_town_does_what_the_js_does() {
         let mut arrive = |house: &str| arrivals.give(house);
         let run = |result: Result<(), PriceError>| result.unwrap_or_else(|error| panic!("{at}: {error}"));
 
-        let impatient = run_daily_departures(&catalog, &mut world, &mut citizens, month_key, &mut arrive);
+        let mut draws: VecDeque<f64> = list(&step["draws"]).iter().map(exact).collect();
+        let plague = run_outbreaks(&catalog, &mut world, &mut citizens, month_key, 5, true, &mut || draws.pop_front().expect("drawn too"));
+        assert_eq!(plague, Ok(whole(&expected["plague"])), "{at}: the dead of the raw water");
+        let pace = Pace { days_per_month: 5, patience: whole(&step["pace"]["patience"]), benefit_percent: whole(&step["pace"]["benefitPercent"]) };
+        let impatient = run_daily_departures(&catalog, &mut world, &mut citizens, month_key, &pace, &mut arrive);
         assert_eq!(impatient, Ok(leavers_of(&expected["impatient"])), "{at}: those who lost patience");
         run(welcome_groups(&catalog, &mut world, &mut citizens, month_key, month_number, whole(&step["partners"]), None, &mut arrive).map(|_| ()));
         let explorers = ExplorersDay { plan: &founder_plan, turn: month_key, days_per_month: 5, cash: whole(&step["treasury"]) };
@@ -176,7 +189,6 @@ fn the_town_does_what_the_js_does() {
         let changes = evolve_houses(&catalog, &mut world, &mut citizens, &evolution, &mut arrive);
         assert_eq!(changes, Ok(list(&expected["changes"]).iter().map(change_of).collect()), "{at}: tiers");
 
-        let mut draws: VecDeque<f64> = list(&step["draws"]).iter().map(exact).collect();
         let month = Month { turn: month_key, month_key, period: month_number, deaths_enabled: true };
         let judged = evolve_health(&catalog, &mut world, &mut citizens, &month, &mut || Ok(draws.pop_front().expect("drawn too")))
             .unwrap_or_else(|error| panic!("{at}: {error}"));
@@ -216,7 +228,8 @@ fn the_town_does_what_the_js_does() {
         let fortunes = map_of(&step["fortunes"], whole);
         let disappointed = watch_wealthy(&catalog, &mut world, &citizens, month_key, |id| fortunes[id]).unwrap_or_else(|error| panic!("{at}: {error}"));
         let signals = BTreeMap::from([("disappointed".to_owned(), disappointed), ("rentUnpaid".to_owned(), map_of(&step["signals"], whole)), ("mortgageUnpaid".to_owned(), map_of(&step["mortgages"], whole))]);
-        let departed = run_monthly_departures(&catalog, &mut world, &mut citizens, month_key, month_key, &signals, &mut arrive);
+        let paid = list(&step["paid"]).iter().map(|id| id.as_str().expect("a house").to_owned()).collect();
+        let departed = run_monthly_departures(&catalog, &mut world, &mut citizens, month_key, month_key, &signals, &paid, &mut arrive);
         assert_eq!(departed, Ok(leavers_of(&expected["departed"])), "{at}: departures");
         if !list(&expected["departed"]).is_empty() {
             distribute_workers(&catalog, &mut world, &mut citizens, &plan, &free, &demands, text(step, "month"), step["monthOpens"] == true).unwrap_or_else(|error| panic!("{at}: {error}"));

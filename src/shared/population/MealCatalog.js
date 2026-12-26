@@ -1,3 +1,5 @@
+import { RESOURCE_CATEGORY_PRESENTATION } from '../resource-catalog/ResourceCategoryCatalog.js';
+import { WILD_FOODS } from '../resource-catalog/WildFoodCatalog.js';
 import { SKILL_CATALOG } from './skillCatalog.js';
 import { FORAGING_SKILL } from './socialCategoryCatalog.js';
 
@@ -31,6 +33,21 @@ export const HUNGER_STAGES = Object.freeze([
 /** A founder left this many days without a meal dies, in a game that can be lost: the others lose faith, and the game is over. */
 export const STARVATION_DAYS = 30;
 
+/**
+ * What people drink. The water a tank filters and hands out is enough for the whole house. Without it, those who gather bring raw water back on the same trip, each for `peoplePerForager`
+ * people, from the water in reach (`range`, in tiles, Manhattan): it can make them ill (OutbreakCatalog.js). For the rest they live on the juice of what they eat. Days without enough to
+ * drink weigh on the work as those without a meal (HUNGER_STAGES), and never kill.
+ */
+export const DRINKING = Object.freeze({ peoplePerForager: 6, range: 22 });
+
+/** The type of a piece of raw water on the map. */
+export const RAW_WATER_TYPE = 'Water-Piece';
+
+/** What a meal of a food gives to drink, in percent of a day's need: what the catalogs of the goods and of the wild foods say (`juicePercent`), for those that give any. */
+export const JUICE_PERCENT = Object.freeze(Object.fromEntries(
+  Object.entries({ ...RESOURCE_CATEGORY_PRESENTATION, ...WILD_FOODS }).filter(([, { juicePercent }]) => juicePercent > 0).map(([kind, { juicePercent }]) => [kind, juicePercent])
+));
+
 /** Under this many days of meals held, the city's food is shown as tight (FoodAtHandPolicy.js). */
 export const FOOD_SAFE_DAYS = 3;
 
@@ -49,6 +66,13 @@ export const CITY_MEAL_WORDS = Object.freeze({
   kept: Object.freeze({ emoji: '🧺', label: 'Repas de cueillette gardés dans les maisons' }),
 });
 
+/** What a house drank on the last day, as the player reads it. */
+export const DRINK_WORDS = Object.freeze({
+  clean: Object.freeze({ emoji: '🚰', label: 'Eau filtrée' }),
+  raw: Object.freeze({ emoji: '💧', label: 'Eau brute, peut rendre malade' }),
+  juice: Object.freeze({ emoji: '🍎', label: 'Jus des fruits et légumes' }),
+});
+
 /** What the player reads about it. */
 export const MEAL_LABELS = Object.freeze({
   fed: 'Bien nourri',
@@ -60,4 +84,7 @@ export const MEAL_LABELS = Object.freeze({
   nothingInReach: 'Rien en cette saison',
   work: 'Forme au travail',
   days: 'Sans manger',
+  drink: 'Boisson',
+  thirst: 'Sans boire',
+  nothingToDrink: 'Rien à boire',
 });

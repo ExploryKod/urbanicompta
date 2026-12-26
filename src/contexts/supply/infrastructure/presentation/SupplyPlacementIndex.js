@@ -32,6 +32,10 @@ let houses = [];
 /** The types of the construction companies that stand. @type {string[]} */
 let siteCompanies = [];
 
+/** The type of each building that stands, and of each open site. @type {string[]} */
+let standingTypes = [];
+let siteTypes = [];
+
 /**
  * @param {object[]} rows - Dexie building rows
  */
@@ -53,6 +57,7 @@ export function refreshSupplyPlacementIndex(rows = []) {
 
   houses = rows.filter((row) => getBuildingDefinition(row.type)?.residentialGroup).map((row) => ({ type: row.type, level: row.level, pop: row.pop }));
 
+  standingTypes = rows.map((row) => row.type);
   siteCompanies = rows.map((row) => row.type).filter((type) => crewFactsOf(type) !== null);
 
   distributors = rows
@@ -65,6 +70,14 @@ export function refreshSupplyPlacementIndex(rows = []) {
       supplyHubId: row.supplyHubId ?? null,
     }));
 }
+
+/** @param {ReadonlyArray<{ type: string }>} sites the open sites of new buildings */
+export function refreshPlacementSites(sites) {
+  siteTypes = sites.map(({ type }) => type);
+}
+
+/** The type of every building of the hamlet, its sites included (a type once for each). */
+export const getPlacedTypes = () => [...standingTypes, ...siteTypes];
 
 export function getSupplyPlacementHubs() {
   return hubs;
@@ -87,7 +100,7 @@ export function hamletHoldsSkill(skill) {
   });
 }
 
-/** The types of the construction companies that stand in the hamlet (they take the places the founders leave on a site). */
+/** The types of the construction companies that stand in the hamlet (they take the places the amateurs leave on a site). */
 export function getPlacedSiteCompanies() {
   return siteCompanies;
 }
@@ -102,4 +115,6 @@ export function resetSupplyPlacementIndexForTests() {
   distributors = [];
   houses = [];
   siteCompanies = [];
+  standingTypes = [];
+  siteTypes = [];
 }

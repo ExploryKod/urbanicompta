@@ -145,7 +145,8 @@
   opacity: 0.5;
 }
 
-.food-gauge__sentence {
+.food-gauge__sentence,
+.food-gauge__gatherers {
   margin: 0;
 }
 

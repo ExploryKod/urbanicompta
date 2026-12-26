@@ -16,7 +16,7 @@ Un bâtiment posé n'est pas debout : c'est un **chantier** qui avance chaque jo
 
 | Qui | Bâtiment | Ce qu'il bâtit | Payé par |
 |---|---|---|---|
-| Bâtisseurs-amateurs (fondateurs) | aucun | les **tentes** des trois catégories, les dépôts de chantier | personne |
+| Bâtisseurs-amateurs (fondateurs) | aucun | les **tentes** des trois catégories, les dépôts de chantier, et les premiers bâtiments vitaux : une citerne, un grenier, un marché, deux champs (`AMATEUR_LIMITS`) | personne |
 | Bâtisseurs artisans | dépôt, niveau 1 (un enclos) | les mêmes, et tout ce qui est simple | le dépôt |
 | Bâtisseurs du BTP | dépôt, niveau 2 (un atelier) | les gros chantiers | le dépôt, plus cher |
 

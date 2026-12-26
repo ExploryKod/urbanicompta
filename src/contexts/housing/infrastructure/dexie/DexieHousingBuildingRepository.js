@@ -216,17 +216,25 @@ export class DexieHousingBuildingRepository {
     });
   }
 
-  /** Citizens killed by an accident (a building that collapsed): they leave, and so does their share of their house's population (its `pop` is their count). Their house mourns them. */
-  async removeDeadCitizens(citizens, turn) {
+  /** Persist the illness that keeps people of a house in bed, null when it is over (RunOutbreaks.js). */
+  async saveOutbreak(instanceId, outbreak) {
+    await this.#putFields(instanceId, { outbreak });
+  }
+
+  /**
+   * Citizens who died of a cause of DeathCauseCatalog.js (a building that collapsed, an illness): they leave, and so does their share of their house's population (its `pop` is their
+   * count). Their house mourns them.
+   */
+  async removeDeadCitizens(citizens, turn, cause) {
     if (citizens.length === 0) return;
     const byHouse = new Map();
     for (const { houseId } of citizens) byHouse.set(houseId, (byHouse.get(houseId) ?? 0) + 1);
     await db.transaction('rw', db.houses, db.citizens, async () => {
       await this.citizens.remove(citizens);
-      for (const [houseId, accident] of byHouse) {
+      for (const [houseId, count] of byHouse) {
         const row = await db.houses.get(houseId);
         // No row: it is the house itself that fell, nobody is left to mourn there.
-        if (row) await db.houses.put(canonicalizeHouseRecord({ ...row, lastDeaths: withDeaths(row.lastDeaths, turn, { accident }) }));
+        if (row) await db.houses.put(canonicalizeHouseRecord({ ...row, lastDeaths: withDeaths(row.lastDeaths, turn, { [cause]: count }) }));
       }
     });
   }

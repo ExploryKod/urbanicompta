@@ -74,6 +74,8 @@ import { renderHubStorageFoyerView, renderHubStorageOrdersView } from '../views/
 import { renderKvPanelView } from '../views/kvPanelView.js';
 import { renderShelfLifeTab } from '../views/shelfLifeTabView.js';
 import { renderBuildingFinanceTab } from '../views/buildingFinanceInfoView.js';
+import { formatLeaving } from './formats/houseMovesFormat.js';
+import { getDaysPerMonth } from '../../../../config/events.js';
 import { renderHouseResidentsTab } from '../views/houseResidentsInfoView.js';
 import { renderProblemsView } from '../views/problemsInfoView.js';
 import { formatProblemsModel } from './formats/problemsInfoFormat.js';
@@ -186,7 +188,7 @@ export const BUILDING_INFO_GROUP_DEFS = Object.freeze({
       },
       {
         id: BUILDING_INFO_TAB_IDS.residents,
-        format: (vm) => (vm.uniqueId ? { accounting: vm.accounting, buildingId: vm.uniqueId, buildingType: vm.buildingType, health: vm.houseHealth, meals: vm.houseMeals } : null),
+        format: (vm) => (vm.uniqueId ? { accounting: vm.accounting, buildingId: vm.uniqueId, buildingType: vm.buildingType, health: vm.houseHealth, meals: vm.houseMeals, leaving: formatLeaving({ ...vm, daysPerMonth: getDaysPerMonth() }) } : null),
         render: (container, model) => renderHouseResidentsTab(container, model),
       },
       SOLIDITY_ONLY_STATE_TAB_SPEC,

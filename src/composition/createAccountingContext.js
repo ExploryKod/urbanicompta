@@ -49,7 +49,8 @@ import { SessionJournalWriteAdapter } from '../contexts/accounting/infrastructur
 import { DexieObjectiveHistoryRepository } from '../contexts/accounting/infrastructure/dexie/DexieObjectiveHistoryRepository.js';
 import { LegacyGameTimePort } from '../contexts/accounting/infrastructure/adapters/legacy/LegacyGameTimePort.js';
 import sessionJournalStore from '../contexts/accounting/infrastructure/session/SessionJournalStore.js';
-import { readDifficultyPreset } from '../contexts/accounting/infrastructure/persistence/readDifficultyPreset.js';
+import { housesPaidOn } from '../shared/accounting-catalog/HouseholdIncomeCatalog.js';
+import { readDifficultyLevel, readDifficultyPreset } from '../contexts/accounting/infrastructure/persistence/readDifficultyPreset.js';
 import { CollectHousingTax } from '../contexts/accounting/application/services/game/CollectHousingTax.js';
 import { GameTreasuryRecording } from '../contexts/accounting/application/services/game/GameTreasuryRecording.js';
 import { JOURNAL_KEPT_FULL_YEARS, ProcessTurnBudget } from '../contexts/accounting/application/services/ProcessTurnBudget.js';
@@ -396,7 +397,9 @@ export function createAccountingContext(deps = {}) {
     // Nothing on the row: the player has changed nothing in the plan.
     return founderPlanOf(hamlet.employmentStaffing ?? {});
   };
-  const staffOf = (rows) => rows.map((row) => ({ type: row.type, pop: row.pop ?? 0, appointedFrom: row.employees?.appointedFrom ?? {}, expedition: row.expedition ?? null }));
+  const staffOf = (rows) => rows.map((row) => ({ type: row.type, pop: row.pop ?? 0, appointedFrom: row.employees?.appointedFrom ?? {}, expedition: row.expedition ?? null, outbreak: row.outbreak ?? null }));
+  /** Whether anybody has a paid job in the hamlet: the contributions on the wages are what pays the benefits. */
+  const somebodyEarnsAWage = async () => (await dexieDb.houses.toArray()).some((row) => isActiveHamletRow(row) && Object.values(row.employees?.workerSources ?? {}).some((count) => count > 0));
   // How many founders the hamlet pays: those who hold a public office.
   const paidFounders = async () => foundersInOffice(staffOf((await dexieDb.houses.toArray()).filter(isActiveHamletRow)), await founderPlan());
   const taxPercentCollected = async (taxSkill) => {
@@ -422,16 +425,18 @@ export function createAccountingContext(deps = {}) {
 
   /**
    * What the social security takes and gives now: the contributions are withheld on the payslip with the income tax, by the same founder. With nobody at the collector's
-   * post it takes nothing and pays nothing (no unemployment benefit, no allowance to the sick or the invalid); a hungry collector takes less, and the benefits stay whole.
+   * post, or with nobody who earns a wage, it takes nothing and pays nothing (no unemployment benefit, no allowance to the sick or the invalid); a hungry collector takes less, and the
+   * benefits stay whole.
    */
   const socialRatesInForce = async () => {
     const settings = await hamletFiscalRates.getSalarySettings();
     const percent = await taxPercentCollected(TAX_COLLECTION_SKILLS.income);
+    const pays = percent > 0 && await somebodyEarnsAWage();
     return {
       employerContributionRate: levied(settings.employerContributionRate, percent),
       employeeContributionRate: levied(settings.employeeContributionRate, percent),
-      unemploymentBenefitRate: percent > 0 ? settings.unemploymentBenefitRate : 0,
-      sicknessCover: percent > 0 ? await hamletFiscalRates.getSicknessCover() : 'none',
+      unemploymentBenefitRate: pays ? settings.unemploymentBenefitRate : 0,
+      sicknessCover: pays ? await hamletFiscalRates.getSicknessCover() : 'none',
     };
   };
 
@@ -1786,6 +1791,14 @@ export function createAccountingContext(deps = {}) {
     async getMortgageMissedMonths() {
       return mortgageMissedMonths(await journalRepository.getJournalEntries());
     },
+
+    /** The houses money came into on a day (HouseholdIncomeCatalog.js). @param {number} turn @returns {Promise<Set<string>>} */
+    async getHousesPaidOn(turn) {
+      return housesPaidOn(await journalRepository.getJournalEntries(), turn);
+    },
+
+    /** The level of difficulty of the game, an id of difficulty.js. */
+    getDifficultyLevel: () => readDifficultyLevel(dexieDb),
 
     /** @returns {Promise<Map<string, number>>} each house's months in a row ending with a rent debt (a house without a debt is absent) */
     async getRentArrearsMonths() {

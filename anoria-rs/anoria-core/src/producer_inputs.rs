@@ -12,7 +12,7 @@ use crate::depots::CrewFacts;
 use crate::housing::TENT_LEVEL;
 use crate::money::to_centimes;
 use crate::pay::Bands;
-use crate::people::{seeking_work, skill_level};
+use crate::people::{seeking_work, skill_level, somebody_earns_a_wage};
 use crate::price::PriceCatalog;
 use crate::producer::{Enterprise, GoodsPair, Household, Nature, Owner, PaidCrew, PublicPay, ServiceFlow, Words};
 use crate::world::{Building, World};
@@ -314,16 +314,18 @@ pub fn pay_inputs(catalog: &PriceCatalog, rows: &[Value], world: &World, setting
 
     // What the unemployment benefit is a share of: the lowest wage in force.
     let benefit_base = settings.wage_rates.values().copied().chain([start_base]).map(floored).fold(f64::INFINITY, f64::min);
-    // The contributions are withheld with the income tax, by the same founder: with nobody to collect them the social security takes nothing and pays nothing.
+    // The contributions are withheld with the income tax, by the same founder: with nobody to collect them, or
+    // nobody who earns a wage to pay them, the social security takes nothing and pays nothing.
     let percent = settings.income_tax_percent;
     let collected = percent > 0.0;
+    let pays = collected && somebody_earns_a_wage(world);
     let public_pay = PublicPay {
         benefit_base,
-        unemployment_rate: if collected { settings.unemployment_rate } else { 0.0 },
+        unemployment_rate: if pays { settings.unemployment_rate } else { 0.0 },
         employer_rate: settings.employer_rate * percent / 100.0,
         employee_rate: settings.employee_rate * percent / 100.0,
         stipend: settings.stipend,
-        social_security_covers: collected && settings.social_security_covers,
+        social_security_covers: pays && settings.social_security_covers,
         insurance_mandatory: settings.insurance_mandatory,
     };
     let bands = if collected {

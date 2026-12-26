@@ -110,3 +110,8 @@ pub(crate) fn seeking_work(category: &Value, house: &Building) -> i64 {
 pub(crate) fn is_invalid(category: &Value, citizen: &Citizen, months: f64) -> bool {
     !category["invalidity"].is_null() && (citizen.invalid || citizen.severe_months as f64 >= months)
 }
+
+/// Whether anybody has a paid job: the contributions on the wages are what pays the benefits.
+pub fn somebody_earns_a_wage(world: &World) -> bool {
+    world.buildings.values().any(|building| building.worker_sources.values().any(|count| *count > 0))
+}

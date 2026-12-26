@@ -10,7 +10,7 @@ use crate::money::{round_half_up, round_quotient};
 use crate::posts::harvest_entry;
 use crate::price::{PriceCatalog, PriceError};
 use crate::serving::{self, Market};
-use crate::world::{Building, Calendar, CycleState, InputsTaken, World, add, amount_of, distance, matches, take};
+use crate::world::{Building, Calendar, CycleState, HarvestWork, InputsTaken, World, add, amount_of, distance, matches, take};
 
 /// What moves a yield or gates an entry, given by the rest of the game.
 #[derive(Debug, Default)]
@@ -318,11 +318,11 @@ impl<M: Market> Harvest<'_, M> {
         let kind = &self.building().kind;
         let posts = whole(&self.catalog.definition(kind)?["employment"]["workerNeed"], "the posts of a field")?;
         let (_, have) = staffing(self.building())?;
-        let before = self.building().harvest_work.filter(|(year, _)| *year == self.calendar.year).map_or(0, |(_, days)| days);
+        let before = self.building().harvest_work.filter(|work| work.year == self.calendar.year).map_or(0, |work| work.days);
         let days = before + have.min(posts);
         let (year, month_days) = (self.calendar.year, self.calendar.days_per_month);
-        self.building_mut().harvest_work = Some((year, days));
         let over = (self.calendar.turn + 1) % month_days == 0;
+        self.building_mut().harvest_work = Some(HarvestWork { year, days, gave: (over && days == 0).then_some(0) });
         Ok((over && days > 0).then_some((days, posts * month_days)))
     }
 
@@ -409,6 +409,12 @@ impl<M: Market> Harvest<'_, M> {
                 share *= room as f64 / amount as f64;
                 amount = room;
             }
+        }
+
+        if hands.is_some()
+            && let Some(work) = self.building_mut().harvest_work.as_mut()
+        {
+            work.gave = Some(amount);
         }
 
         // Some are only asked in the months they name (the fodder of the winter).

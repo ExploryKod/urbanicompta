@@ -63,9 +63,11 @@ pub struct Site {
     pub subsidy_percent: i64,
     /// What a construction company asks for all of it, in centimes.
     pub quote: i64,
-    /// Its box: 1 is served first.
     /// Whether the player lets a construction company work on it (and bill it).
     pub with_company: bool,
+    /// Whether those who build for nothing may work on it.
+    pub amateurs: bool,
+    /// Its box: 1 is served first.
     pub priority: i64,
     pub ordered_turn: i64,
     /// The last day played on it: a day is never worked twice.
@@ -113,6 +115,7 @@ impl Site {
             y: whole("y")?,
             tiles: whole("width")? * whole("height")?,
             with_company: row["withCompany"].as_bool().ok_or_else(|| missing("withCompany"))?,
+            amateurs: row["amateurs"].as_bool().ok_or_else(|| missing("amateurs"))?,
             priority: whole("priority")?,
             ordered_turn: whole("orderedTurn")?,
             worked_turn: whole("workedTurn")?,
@@ -195,13 +198,10 @@ impl<'a> Figures<'a> {
             }
         }
         let mut skills = skills_of(facts).ok_or_else(|| wrong(format!("the kind of site \"{kind}\" names no skills")))?;
-        if !site.with_company {
-            // Kept from the companies: only those who build for nothing.
-            let first = self.first_houses_skill()?;
-            skills.retain(|skill| *skill == first);
-            if skills.is_empty() {
-                return Err(wrong(format!("the site {} (\"{}\") is kept from the companies, and nobody else can build it", site.id, site.kind)));
-            }
+        let first = self.first_houses_skill()?;
+        skills.retain(|skill| if *skill == first { site.amateurs } else { site.with_company });
+        if skills.is_empty() {
+            return Err(wrong(format!("nobody may work on the site {} (\"{}\")", site.id, site.kind)));
         }
         Ok(Needs {
             skills,

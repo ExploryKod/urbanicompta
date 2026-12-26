@@ -118,14 +118,15 @@ and part of the people inside die under the cause `accident`. Plan and figures: 
 
 ## Settlers live on what they find, then on their work
 
-Every resident eats a meal a day (`HouseMealPolicy`): what the house gathered first, then the market's baskets. Hunger slows the work and never kills outside the founders' house: people leave, by groups of 6 as they
-come (`HouseMovesCatalog`, `DepartureCauseCatalog`). Whoever has no paid job gathers or builds, in the order the player sets per social category (`FreeTimePolicy`). Contributions and unemployment benefits exist only
-while a founder collects the taxes. The city pays a share of every rent, the **housing aid** (`housingAidRate`, 100 % at first, `SettleHouseRents`): the house owes the rest only, and an empty Treasury makes the city
+Every resident eats a meal a day (`HouseMealPolicy`): what the house gathered first, then the market's baskets. A plain tree gives a wild food in every season (`WildFoodCatalog`, guarded by its test): a map may have neither water nor bushes. Hunger slows the work and never kills outside the founders' house: people leave, by groups of 6 as they
+come (`HouseMovesCatalog`, `DepartureCauseCatalog`). Whoever has no paid job gathers or builds, in the order the player sets per social category (`FreeTimePolicy`). The causes of departure counted in days (no job, no income in the household, hunger, thirst, illness) add up and
+hurry each other (`DeparturePacePolicy`; the difficulty sets the patience). Gatherers bring raw water back too, which can make people ill (`OutbreakCatalog`); a tank filters it. Contributions and unemployment benefits exist only
+while a founder collects the taxes **and** somebody earns a wage. The founders build the first tank, granary, market and two fields ahead of the people. Doc: `docs/gameplay/FIRST_STAGES.md`. The city pays a share of every rent, the **housing aid** (`housingAidRate`, 100 % at first, `SettleHouseRents`): the house owes the rest only, and an empty Treasury makes the city
 the debtor, never the house. Design and reasons: `docs/gameplay/PLAN_SETTLERS.plan.md`.
 
 ## Nobody comes to a city nobody knows, and who leaves takes the money along
 
-A group settles only once it has heard of the city: an **explorer** (a founders' post, or a free activity of the citizens without a job) goes and tells it, with provisions and a pay from the city (`SendExplorers`), or
+A group settles only once it has heard of the city: an **explorer** (a founders' post, or a free activity of the citizens without a job) goes and tells it, with provisions and a pay from the city (`SendExplorers`), **when the player says so** (`OrderExplorer`: his bag, `explorerBag`, fills with what the house has left once it has eaten), or
 the city's **prestige** does (`PrestigePolicy`: levels 0 to 6, always derived and never stored, all of it can fall; each level is a threshold per factor, all to be met, the inhabitants being one factor among others; from level 4 groups wait for a house to be built). A group first *books* a house
 (`booking`), then arrives. A house that lost somebody mourns (`MourningPolicy`, read from `lastDeaths`, never stored): nobody books it nor moves in for `MOURNING_DAYS`. Those who leave take their share of their household's account and savings out of the city (`SettleEmigration`): an empty house keeps only its walls and its business's capital, and a household's
 first rent is for the first whole month it lives there (`livedInSince`, on every inhabited house). Figures: `ImmigrationCatalog`; server: `immigration.rs`. Doc: `docs/gameplay/IMMIGRATION_AND_PRESTIGE.md`.

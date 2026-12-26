@@ -18,6 +18,7 @@ import {
 import { NO_FREE_TIME } from '../../domain/policies/FreeTimePolicy.js';
 import { residentialGroupForType } from '../../domain/catalogs/HouseGroupSectorEligibilityPolicy.js';
 import { postsNowOf } from '../../../../shared/building-catalog/openPosts.js';
+import { bedriddenOf } from '../../../../shared/population/OutbreakCatalog.js';
 import { awayFrom, travellerOf } from '../../../../shared/population/ExpeditionPolicy.js';
 import { wouldWorkAs } from '../../../../shared/population/workforceQueries.js';
 import { compareIds } from '../../../../shared/ordering/compareIds.js';
@@ -107,7 +108,11 @@ export class DistributeCityWorkers {
     // The citizens, by house: the invalid among them hold no post, so they are no part of the pool (the social security pays them a pension).
     const citizensByHouse = await this.citizens.byHouse();
     // An explorer on his journey is paid by the city and holds no post either.
-    const statusIn = (citizen, building) => (travellerOf(building) === citizen.id ? 'invalid' : this.citizens.statusOf(citizen, building.type));
+    const statusIn = (citizen, building) => {
+      if (travellerOf(building) === citizen.id) return 'invalid';
+      const status = this.citizens.statusOf(citizen, building.type);
+      return status === 'fit' && bedriddenOf(building).includes(citizen.id) ? 'sick' : status;
+    };
     const invalidCountOf = (building) => (citizensByHouse.get(building.id) ?? []).filter((citizen) => statusIn(citizen, building) === 'invalid').length;
 
     // The workers each house can still give, drained by every hire. A house no road reaches can still gather and build of its free time.
@@ -187,7 +192,7 @@ export class DistributeCityWorkers {
         const crewId = assignment.get(citizen.id);
         const workplaceId = workplaceOfCrew.get(crewId) ?? null;
         if (citizen.workplaceId !== workplaceId) workplaceChanges.push({ citizen, workplaceId });
-        if (crewId !== null && this.citizens.statusOf(citizen, building.type) === 'sick') {
+        if (crewId !== null && statusIn(citizen, building) === 'sick') {
           const absent = absentByCrew.get(crewId) ?? {};
           absent[houseId] = (absent[houseId] ?? 0) + 1;
           absentByCrew.set(crewId, absent);

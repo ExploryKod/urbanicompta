@@ -12,7 +12,7 @@ import { DeliverFinishedSites } from '../contexts/construction/application/servi
 import { CancelConstructionSite } from '../contexts/construction/application/services/CancelConstructionSite.js';
 import { DexieConstructionSiteRepository } from '../contexts/construction/infrastructure/dexie/DexieConstructionSiteRepository.js';
 import { SITE_PRIORITY_BOXES } from '../shared/construction-catalog/ConstructionSiteCatalog.js';
-import { companyCanBuild, foundersCanBuild, kindOfSite } from '../shared/construction-catalog/constructionSiteQueries.js';
+import { companyCanBuild, kindOfSite } from '../shared/construction-catalog/constructionSiteQueries.js';
 import { isSiteFinished, needsOfSite, siteOrder, stampSite } from '../contexts/construction/domain/policies/SiteWorkPolicy.js';
 import { getDaysPerMonth } from '../config/events.js';
 import { crewFactsOf } from '../shared/building-catalog/siteCrewQueries.js';
@@ -90,7 +90,7 @@ export function createConstructionContext({
   const sites = siteRepository ?? new DexieConstructionSiteRepository();
   // The other contexts are asked when a site needs them, never at creation: they are wired after this one.
   const siteCosts = () => getOrCreateAccountingContext().siteCosts;
-  const orderConstructionSite = new OrderConstructionSite({ sites, cityCash: () => getOrCreateAccountingContext().stateCash(), daysPerMonth: getDaysPerMonth, activeHamletId: requireActiveHamletId });
+  const orderConstructionSite = new OrderConstructionSite({ sites, standingTypes: async () => (await repository.listAllRows()).map(({ type }) => type), cityCash: () => getOrCreateAccountingContext().stateCash(), daysPerMonth: getDaysPerMonth, activeHamletId: requireActiveHamletId });
   const priceOf = (buildingType) => {
     const price = catalog[buildingType]?.price;
     if (!Number.isFinite(price)) throw new Error(`[sites] the catalog gives no price for "${buildingType}"`);
@@ -222,12 +222,11 @@ export function createConstructionContext({
       return sites.update(id, { priority });
     },
 
-    /** Lets a construction company work on a site the founders can build, or keeps it from them. @param {{ id: string, withCompany: boolean }} params false when it was finished or given up meanwhile @returns {Promise<boolean>} */
+    /** Lets a construction company work on a site the amateurs may build, or keeps it from them. @param {{ id: string, withCompany: boolean }} params false when it was finished or given up meanwhile @returns {Promise<boolean>} */
     async setSiteCompany({ id, withCompany }) {
       const site = await sites.findById(id);
       if (!site) return false;
-      const kind = kindOfSite(site);
-      if (!foundersCanBuild(kind) || !companyCanBuild(kind)) throw new Error(`[sites] only one trade can build "${site.type}": there is nothing to choose`);
+      if (!site.amateurs || !companyCanBuild(kindOfSite(site))) throw new Error(`[sites] only one trade can build "${site.type}": there is nothing to choose`);
       return sites.update(id, { withCompany });
     },
 

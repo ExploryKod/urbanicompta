@@ -1,3 +1,4 @@
+import { drivesPeopleAway } from '../../../../shared/population/DepartureCauseCatalog.js';
 import { ARRIVAL_MIN_ROOM } from '../../../../shared/population/HouseMovesCatalog.js';
 import { mourningDaysLeft } from '../../../../shared/population/MourningPolicy.js';
 import { houseIsOutsideHealth } from '../../../../shared/population/workforceQueries.js';
@@ -14,7 +15,7 @@ export const roomOf = (house) => maxPopulationForLevel(house.level, residentialG
  * @param {object} house @param {number} turn
  */
 export const canTakeGroup = (house, turn) => !houseIsOutsideHealth(house.type) && !(house.wealthy && house.pop > 0) && roomOf(house) >= ARRIVAL_MIN_ROOM
-  && Object.keys(house.departures ?? {}).length === 0 && Object.keys(house.repopulationBans ?? {}).length === 0 && mourningDaysLeft(house, turn) === 0;
+  && !drivesPeopleAway(house.departures) && Object.keys(house.repopulationBans ?? {}).length === 0 && mourningDaysLeft(house, turn) === 0;
 
 /** Whether a place is still to offer there today: no group has booked it, nor just moved in. @param {object} house @param {number} turn */
 export const isOnOffer = (house, turn) => canTakeGroup(house, turn) && (house.booking ?? null) === null && house.movedIn?.turn !== turn;

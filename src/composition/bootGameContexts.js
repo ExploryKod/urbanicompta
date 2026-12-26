@@ -20,6 +20,7 @@ import { createLandContext } from './createLandContext.js';
 import { toSupplySeason, toSupplyMonth } from './supplyTimeLabels.js';
 import { createGameRuntime } from './createGameRuntime.js';
 import { assembleSessionApi } from './sessionApi.js';
+import { patienceOf } from '../shared/population/DeparturePacePolicy.js';
 import { isCheatCodesAllowed } from '../config/cheatCodes.js';
 import { GAME_CHEAT_FLAGS, readGameCheatFlag } from '../core/persistence/cheat/gameCheatFlags.js';
 
@@ -87,6 +88,11 @@ export function bootGameContexts() {
     welcomeWealthy: (params) => accounting.housing.welcomeWealthy(params),
     householdMoney: (houseId) => accounting.housing.householdMoney(houseId),
     settleEmigration: (params) => accounting.settleEmigration(params),
+    // What makes people wait longer, or not, before they leave (DeparturePacePolicy.js).
+    readPace: async () => ({
+      patience: patienceOf(await accounting.getDifficultyLevel()),
+      benefitPercent: Math.round((await accounting.getSocialRates()).unemploymentBenefitRate * 100),
+    }),
   });
   const land = createLandContext({ supply, accounting, construction });
   const sessionApi = assembleSessionApi({

@@ -1,6 +1,7 @@
 import { describe, test, expect } from '@jest/globals';
 import { WelcomeHouseGroups } from '../../../src/contexts/housing/application/commands/growth/WelcomeHouseGroups.js';
 import { RunDepartures } from '../../../src/contexts/housing/application/commands/departure/RunDepartures.js';
+import { OrderExplorer } from '../../../src/contexts/housing/application/commands/growth/OrderExplorer.js';
 import { SendExplorers } from '../../../src/contexts/housing/application/commands/growth/SendExplorers.js';
 import { EXPEDITION_MEALS_PER_GROUP, EXPEDITION_REACH_DAYS, PRESTIGE_LEVELS } from '../../../src/shared/population/ImmigrationCatalog.js';
 import { WatchWealthyHouses } from '../../../src/contexts/housing/application/commands/departure/WatchWealthyHouses.js';
@@ -36,7 +37,8 @@ const neighboursFor = (level) => Array.from({ length: Math.ceil(PRESTIGE_LEVELS[
 const livingWell = (houses) => async () => new Map(houses.map(({ id }) => [id, Array.from({ length: 6 }, () => ({ health: 100, mentalHealth: 100, workplaceId: 'farm' }))]));
 const nobody = async () => new Map();
 const welcome = (repository, turn, partners = 0, citizens = nobody) => new WelcomeHouseGroups(repository, citizens).execute({ turn, partners, periodKey: 1 });
-const judge = (repository, turn, workplaceId = null) => new RunDepartures(repository, async () => new Map([['h1', [{ id: 'c1', workplaceId }]]])).executeDay({ turn });
+const judge = (repository, turn, workplaceId = null, pace = {}) => new RunDepartures(repository, async () => new Map([['h1', [{ id: 'c1', workplaceId }]]]))
+  .executeDay({ turn, daysPerMonth: 5, patience: 100, benefitPercent: 0, ...pace });
 
 describe('the groups that move in', () => {
   const { everyDays } = PRESTIGE_LEVELS[0];
@@ -114,7 +116,7 @@ describe('a rich household', () => {
     const month = async (repository, monthKey, workplaceId = null, money = 100000) => {
       const citizens = async () => new Map([['h1', [{ id: 'c1', workplaceId }]]]);
       const disappointed = await new WatchWealthyHouses(repository, citizens).execute({ monthKey, moneyOf: async () => money });
-      return new RunDepartures(repository, citizens).executeMonth({ monthKey, turn: monthKey, signals: { rentUnpaid: new Map(), mortgageUnpaid: new Map(), disappointed } });
+      return new RunDepartures(repository, citizens).executeMonth({ paid: new Set(), monthKey, turn: monthKey, signals: { rentUnpaid: new Map(), mortgageUnpaid: new Map(), disappointed } });
     };
     const { threshold } = DEPARTURE_CAUSES.disappointed;
     const waiting = new Repository({ ...rich, level: 1 });
@@ -137,19 +139,30 @@ describe('a rich household', () => {
 
 describe('the explorer', () => {
   const start = { a: { id: 'a', type: 'House-Mayor', pop: 6 }, b: { id: 'b', type: 'House-Red', pop: 0 } };
-  const send = (town, turn, { food = true, money = true } = {}) => new SendExplorers({
+  const send = (town, turn, { food = 9, money = true } = {}) => new SendExplorers({
     repository: town,
     citizensByHouse: async () => new Map([['a', [{ id: 'sick', workplaceId: null }, { id: 'fit', workplaceId: null }]]]),
     isFit: ({ id }) => id === 'fit',
     explorersByHouse: async () => new Map([['a', town.houses.get('a').expedition ? 0 : 1]]),
-    packProvisions: async ({ groups }) => (food ? { groups, fields: { mealTable: 'packed' } } : null),
+    packProvisions: async ({ meals }) => (food > 0 ? { meals: Math.min(food, meals), fields: { mealTable: 'packed' } } : null),
     pay: async () => money,
   }).execute({ turn });
 
-  test('he leaves with his provisions, books the place when he arrives, and comes home', async () => {
+  test('his bag fills day after day, he leaves on the player\'s order only, books the place when he arrives, and comes home', async () => {
     const town = new Town([start.a, start.b]);
+    const orders = new OrderExplorer(town);
+    await send(town, 8, { food: 1 });
+    expect(town.houses.get('a')).toMatchObject({ mealTable: 'packed', explorerBag: { meals: 1, readyOn: null }, expeditionWait: 'food' });
+    expect(await orders.order({ houseId: 'a', leaves: true })).toBe(false);
+    await send(town, 9, { food: 1 });
+    expect(town.houses.get('a')).toMatchObject({ explorerBag: { meals: 2, readyOn: 9 }, expeditionWait: 'order' });
+    // Told for one more city, he waits for its meals.
+    await orders.prepare({ houseId: 'a', groups: 2 });
+    expect(await orders.order({ houseId: 'a', leaves: true })).toBe(false);
+    await orders.prepare({ houseId: 'a', groups: 1 });
+    expect(await orders.order({ houseId: 'a', leaves: true })).toBe(true);
     await send(town, 10);
-    expect(town.houses.get('a')).toMatchObject({ mealTable: 'packed', expedition: { citizenId: 'fit', left: 10, groups: 1, visited: 0 } });
+    expect(town.houses.get('a')).toMatchObject({ explorerBag: { meals: 0, ordered: false, readyOn: null }, expedition: { citizenId: 'fit', left: 10, groups: 1, visited: 0 } });
     await send(town, 10 + EXPEDITION_REACH_DAYS);
     expect(town.houses.get('b').booking).toMatchObject({ by: 'explorer', count: HOUSE_GROUP, due: 10 + EXPEDITION_REACH_DAYS + ARRIVAL_DELAY_DAYS });
     expect(town.houses.get('a').expedition.found).toBe(1);
@@ -159,7 +172,7 @@ describe('the explorer', () => {
   });
 
   test('with provisions for more, he goes from city to city and books a place in each', async () => {
-    const town = new Town([start.a, start.b, { ...start.b, id: 'c' }]);
+    const town = new Town([{ ...start.a, explorerBag: { meals: 0, groups: 3, ordered: true, readyOn: null } }, start.b, { ...start.b, id: 'c' }]);
     const cities = [];
     for (let turn = 10; turn < 10 + 2 * EXPEDITION_MEALS_PER_GROUP; turn += 1) {
       await send(town, turn);
@@ -171,7 +184,8 @@ describe('the explorer', () => {
   });
 
   test('he waits while there is no provision, no pay or no place, and says which', async () => {
-    for (const [options, houses, wait] of [[{ food: false }, [start.a, start.b], 'food'], [{ money: false }, [start.a, start.b], 'money'], [{}, [start.a], 'home']]) {
+    const full = { ...start.a, explorerBag: { meals: EXPEDITION_MEALS_PER_GROUP, groups: 1, ordered: true, readyOn: null } };
+    for (const [options, houses, wait] of [[{ food: 0 }, [start.a, start.b], 'food'], [{ money: false }, [full, start.b], 'money'], [{}, [full], 'home'], [{}, [start.a, start.b], 'order']]) {
       const town = new Town(houses);
       await send(town, 10, options);
       expect(town.houses.get('a')).toMatchObject({ expeditionWait: wait });
@@ -217,9 +231,10 @@ describe('the groups that move out', () => {
   const { jobless, hungry } = DEPARTURE_CAUSES;
 
   test('nobody has a paid job: a warning, then the group leaves and nobody comes for a while', async () => {
-    const repository = new Repository({ pop: 6 });
+    // Money comes in (a benefit): the lack of a job is their only distress.
+    const repository = new Repository({ pop: 6, livedInSince: 0, incomeOn: 999 });
     for (let turn = 0; turn < jobless.threshold; turn += 1) await judge(repository, turn);
-    expect(repository.house).toMatchObject({ pop: 6, departures: { jobless: { left: 0, count: jobless.threshold - 1 } } });
+    expect(repository.house).toMatchObject({ pop: 6, departures: { jobless: { left: 0, count: jobless.threshold - 1, remaining: 1 } } });
     await judge(repository, jobless.threshold);
     expect(repository.house).toMatchObject({ pop: 0, movedOut: { count: 6, cause: 'jobless' }, joblessSince: null });
     await judge(repository, jobless.threshold + 1);
@@ -227,25 +242,54 @@ describe('the groups that move out', () => {
   });
 
   test('one job in the house is enough to keep everyone', async () => {
-    const repository = new Repository({ pop: 6 });
+    const repository = new Repository({ pop: 6, livedInSince: 0, incomeOn: 999 });
     for (let turn = 0; turn < 10; turn += 1) await judge(repository, turn);
     await judge(repository, 10, 'farm');
     expect(repository.house).toMatchObject({ pop: 6, joblessSince: null, departures: {} });
   });
 
   test('hunger makes a group leave, whoever works', async () => {
-    const repository = new Repository({ pop: 12, level: 2, mealTable: { hunger: { c1: hungry.threshold } } });
+    const repository = new Repository({ pop: 12, level: 2, livedInSince: 0, incomeOn: 999, mealTable: { thirst: 0, hunger: { c1: hungry.threshold } } });
     await judge(repository, 3, 'farm');
     expect(repository.house).toMatchObject({ pop: 12 - HOUSE_GROUP, movedOut: { turn: 3, count: HOUSE_GROUP, cause: 'hungry' } });
   });
 
   test('a house left by people who had neither meals nor a job remembers both', async () => {
-    const repository = new Repository({ pop: 6 });
+    const repository = new Repository({ pop: 6, livedInSince: 0, incomeOn: 999 });
     for (let turn = 0; turn < hungry.threshold; turn += 1) await judge(repository, turn);
-    repository.house.mealTable = { hunger: { c1: hungry.threshold } };
+    repository.house.mealTable = { thirst: 0, hunger: { c1: hungry.threshold } };
     await judge(repository, hungry.threshold);
     expect(repository.house).toMatchObject({ pop: 0, movedOut: { cause: 'hungry', causes: ['hungry', 'jobless'] } });
     expect(whyLeftEmpty(repository.house)).toEqual([hungry, jobless]);
     expect(whyLeftEmpty({ ...repository.house, pop: 6 })).toBeNull();
+  });
+
+  /** The day the group of a house without a job nor an income leaves. */
+  const dayTheyLeave = async (house, pace) => {
+    const repository = new Repository({ pop: 6, livedInSince: 0, ...house });
+    for (let turn = 0; turn < 200; turn += 1) {
+      await judge(repository, turn, null, pace);
+      if (repository.house.movedOut) return turn;
+    }
+    return null;
+  };
+
+  test('distresses that come together make them leave sooner, a benefit and an easier game later', async () => {
+    const paid = { incomeOn: 999 };
+    const alone = await dayTheyLeave(paid);
+    const withoutIncome = await dayTheyLeave({});
+    const sickToo = await dayTheyLeave({ sickCount: 1 });
+    expect(alone).toBe(jobless.threshold);
+    expect(withoutIncome).toBeLessThan(alone);
+    expect(sickToo).toBeLessThan(withoutIncome);
+    expect(await dayTheyLeave(paid, { benefitPercent: 50 })).toBeGreaterThan(1.8 * alone);
+    expect(await dayTheyLeave(paid, { patience: 150 })).toBe(1.5 * alone);
+  });
+
+  test('a house with sick people and nothing else to complain about keeps them, and still takes a group', async () => {
+    const repository = new Repository({ pop: 3, livedInSince: 0, incomeOn: 999, sickCount: 2, level: 2 });
+    for (let turn = 0; turn < 60; turn += 1) await judge(repository, turn, 'farm');
+    expect(repository.house).toMatchObject({ pop: 3, departures: { sick: { left: 0, remaining: null } } });
+    expect(canTakeGroup(repository.house, 60)).toBe(true);
   });
 });

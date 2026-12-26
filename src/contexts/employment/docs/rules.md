@@ -231,7 +231,7 @@ attribués, avant de toucher au catalogue. Aucune compétence n'est partagée au
 
 ## 7. Immigration
 
-Construit : les habitants arrivent et partent par groupe de 6 (`src/contexts/housing/README.md`). Une maison où personne n'a d'emploi payé pendant 15 jours se vide, et reste vide 15 jours. Qui vient, et
+Construit : les habitants arrivent et partent par groupe de 6 (`src/contexts/housing/README.md`). Une maison où personne n'a d'emploi payé pendant 30 jours se vide, et reste vide 15 jours ; les causes de départ s'ajoutent et vont alors plus vite (`docs/gameplay/FIRST_STAGES.md`). À niveau égal, les maisons donnent un travailleur chacune à leur tour. Qui vient, et
 pourquoi : [`IMMIGRATION_AND_PRESTIGE.md`](../../../../docs/gameplay/IMMIGRATION_AND_PRESTIGE.md).
 
 ### 7.1 L'explorateur et le prestige

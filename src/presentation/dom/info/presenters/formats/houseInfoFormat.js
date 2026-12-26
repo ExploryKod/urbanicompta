@@ -19,6 +19,8 @@ import {
   residentialGroupForType,
 } from '../../../shell/ResidentialGroupLabels.js';
 import { computeHouseCitizenComposition, splitUnfedByCause } from '../../../../../composition/housingCatalog.js';
+import { bedriddenOf } from '../../../../../shared/population/OutbreakCatalog.js';
+import { HEALTH_SICK_BELOW } from '../../../../../shared/population/HealthFactorCatalog.js';
 import { HUNGER_CAUSES } from '../../../../../shared/population/HungerCauseCatalog.js';
 import { buildingIconHtml, buildingName, goodIcon, goodLabel, goodUnit } from '../../../shell/CatalogVocabulary.js';
 import {
@@ -96,7 +98,8 @@ function employersOf({ residents, foundersByPost }) {
 
 /**
  * What goes wrong in a household, as blocks of icon, number and word: the residents without a job (with, under them, why: no skill or no post, once
- * the labour market has been read), then the hungry, the angry and the sick. The angry and the sick are not measured yet: a fixed 0 for now.
+ * the labour market has been read), then the hungry, the angry and the sick. The angry are not measured yet: a fixed 0 for now. The sick are those
+ * an illness of the raw water keeps in bed and those whose health is too low.
  * @param {import('../../buildingInfoTypes.js').BuildingInfoViewModel} vm
  * @returns {{
  *   unemployed: { emoji: string, count: number, label: string, ariaLabel: string, causes: Array<{ emoji: string, count: number, label: string, ariaLabel: string }> } | null,
@@ -143,13 +146,15 @@ function problemsOf(vm) {
     label: HUNGER_CAUSES[cause].label,
     ariaLabel: `${hunger[cause]} de cette maison ${HUNGER_CAUSES[cause].detail}`,
   });
+  const inBed = bedriddenOf(vm.buildingRow ?? {});
+  const sick = (vm.residents ?? []).filter(({ id, health }) => inBed.includes(id) || health < HEALTH_SICK_BELOW).length;
   return {
     unemployed,
     others: [
       hungerEntry('disette'),
       hungerEntry('penurie'),
       { emoji: '😠', count: 0, label: 'En colère', ariaLabel: '0 de cette maison sont en colère (pas encore mesuré)' },
-      { emoji: '🤒', count: 0, label: 'Malades', ariaLabel: '0 de cette maison sont malades (pas encore mesuré)' },
+      { emoji: '🤒', count: sick, label: 'Malades', ariaLabel: `${sick} de cette maison ${sick > 1 ? 'sont malades' : 'est malade'}` },
     ],
   };
 }
@@ -193,6 +198,7 @@ export function formatHouseSkillsModel(vm) {
 
   return {
     moves: formatHouseMoves(vm),
+    explorers: vm.explorers ?? null,
     history: formatHouseHistory(vm),
     deed: vm.uniqueId && vm.housingDesk && !houseIsOutsideHealth(vm.buildingType)
       ? { ...(vm.houseLevel === TENT_LEVEL ? { icon: '🏠', label: 'Vraie maison', title: 'la faire bâtir à la place de la tente' } : { icon: '🔑', label: 'Propriété', title: 'à qui est la maison, et son prêt' }), open: () => openHouseDeed(vm.housingDesk, vm.uniqueId) }

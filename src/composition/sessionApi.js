@@ -265,6 +265,8 @@ export function createSupplySessionApi(supply) {
       supply.getAllSupplyTraceabilityTransactions(hamletId),
     recordBuildingEvent: (params) => supply.recordBuildingEvent(params),
     describeSupplyBalance: () => supply.describeSupplyBalance(),
+    /** What the last seasons gave, from nature and from the fields, and when each field is harvested. */
+    describeFoodCycles: () => supply.describeFoodCycles(),
     getHubStorageInfoView: (hubKind, buildingRow, options = {}) =>
       supply.getHubStorageInfoView(hubKind, buildingRow, options),
     cycleHubOrderMode: (buildingId, lineId) => supply.cycleHubOrderMode(buildingId, lineId),

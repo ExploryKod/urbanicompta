@@ -111,6 +111,10 @@ export function createGameRuntime({
     .register('parcels.roadAccess', createParcelsRoadAccessSystem(parcels))
     .register('supply.monthlyResourceCycle', ownDay(supplyMonthlyResourceCycle))
     .register('supply.meals', ownDay((_world, context) => supply.feedHouses(getTimeInfo(context.time), context.time)))
+    .register('housing.outbreaks', ownDay(async (_world, context) => {
+      const { deaths } = await housing.runOutbreaks({ turn: context.time, daysPerMonth: getDaysPerMonth(), deathsEnabled: isLoseMode() });
+      if (deaths > 0) recordDeaths(deaths, 'waterborne');
+    }))
     .register('construction.sites', ownDay((_world, context) => construction.workSites({ turn: context.time })))
     .register('housing.moves', ownDay((_world, context) => housing.moveHouseGroups({ turn: context.time })))
     .register('housing.evolution', ownDay(housingEvolution))

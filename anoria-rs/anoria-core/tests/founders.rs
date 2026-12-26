@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use anoria_core::employment::StaffingRule;
 use anoria_core::city_row::building_of;
 use anoria_core::founders::taxes_levied;
-use anoria_core::meals::{MealsDay, feed_houses, provisions_for_groups, work_percent};
+use anoria_core::meals::{MealsDay, feed_houses, pack_provisions, work_percent};
 use anoria_core::people::Citizen;
 use anoria_core::price::PriceCatalog;
 use anoria_core::world::{Building, World};
@@ -38,7 +38,6 @@ fn the_founders_live_the_same_days_as_in_js() {
     };
     let citizens: BTreeMap<String, Vec<Citizen>> =
         object(&scenario["people"]).iter().map(|(house, ids)| (house.clone(), list(ids).iter().map(citizen).collect())).collect();
-    let max_groups = whole(catalog.figure("immigration", "EXPEDITION_MAX_GROUPS").expect("the groups of a journey"));
     let houses = ["camp", "house-1", "house-2"];
     let mut checked = 0;
     for (number, game) in list(&scenario["games"]).iter().enumerate() {
@@ -66,9 +65,11 @@ fn the_founders_live_the_same_days_as_in_js() {
             let explorers: Vec<i64> = list(&day["explorers"]).iter().map(whole).collect();
             for at in [0, 1, 2] {
                 // The journey, read by the reader of a row.
-                let read = json!({ "id": "x", "type": "x", "x": 0, "y": 0, "roadCount": 0, "stocks": {}, "expedition": day["houses"][at]["expedition"] });
+                let read = json!({ "id": "x", "type": "x", "x": 0, "y": 0, "roadCount": 0, "stocks": {}, "lastWaterConsumption": day["houses"][at]["water"], "outbreak": day["houses"][at]["outbreak"], "expedition": day["houses"][at]["expedition"], "explorerBag": day["houses"][at]["bag"] });
                 let house = world.buildings.get_mut(houses[at]).expect("a house");
-                house.expedition = building_of(&read).1.expedition;
+                let read = building_of(&read).1;
+                (house.expedition, house.explorer_bag, house.outbreak) = (read.expedition, read.explorer_bag, read.outbreak);
+                house.outcomes.extend(read.outcomes);
                 if at > 0 {
                     house.free_time = Some(BTreeMap::from([("forage".to_owned(), foragers[at]), ("explore".to_owned(), explorers[at])]));
                 }
@@ -107,13 +108,13 @@ fn the_founders_live_the_same_days_as_in_js() {
                 assert_eq!(row.stocks["food"], whole(&expected["food"]), "the market's food, {at}");
                 let ate = &row.outcomes["lastConsumption"];
                 let held = |stocks: BTreeMap<String, i64>| stocks.into_iter().filter(|(_, units)| *units > 0).collect::<BTreeMap<_, _>>();
-                let packed = provisions_for_groups(&catalog, row, max_groups, citizens[*house].len() as i64 - 1, fed.days_per_month, fed.turn).expect("provisions");
+                let packed = pack_provisions(&catalog, row, whole(&expected["asked"]), fed.days_per_month, fed.turn).expect("provisions");
                 let by_js = &expected["provisions"];
                 let packed_by_js = by_js.is_object().then(|| {
                     let read = json!({ "id": house, "type": row.kind, "x": 0, "y": 0, "roadCount": 0, "stocks": {}, "mealTable": by_js["fields"]["mealTable"] });
-                    (whole(&by_js["groups"]), building_of(&read).1.meal_table.expect("a table"), held(stocks_of(&by_js["fields"]["stocks"])))
+                    (whole(&by_js["meals"]), building_of(&read).1.meal_table.expect("a table"), held(stocks_of(&by_js["fields"]["stocks"])))
                 });
-                assert_eq!(packed.map(|(groups, table, stocks)| (groups, table, held(stocks))), packed_by_js, "the provisions, {at}");
+                assert_eq!(packed.map(|(meals, table, stocks)| (meals, table, held(stocks))), packed_by_js, "the provisions, {at}");
                 let by_js = &expected["consumption"];
                 assert_eq!(
                     json!([ate.month, ate.demand as i64, ate.taken, ate.total_unfed, ate.categories_taken, ate.taken_by_category]),
@@ -125,8 +126,8 @@ fn the_founders_live_the_same_days_as_in_js() {
             for (piece, held) in list(&day["wild"]).iter().enumerate() {
                 assert_eq!(world.buildings[&format!("piece-{piece}")].stocks, stocks_of(held), "piece {piece}, game {number}, day {at}");
             }
-            // One founder is left at least for the taxes.
-            if foragers[0] <= 3 {
+            // One founder is left at least for the taxes, with one on a journey and two in bed.
+            if foragers[0] <= 2 {
                 assert_eq!(taxes_levied(&catalog, &world, &plan).expect("a share"), whole(&day["houses"][0]["workPercent"]));
             }
             checked += 1;

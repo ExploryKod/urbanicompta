@@ -12,6 +12,7 @@ import {
 } from '../layout/buildingInfoLayout.js';
 import { noticeModal } from '../../shell/ConfirmModal.js';
 import { addInfoAction } from './infoActions.js';
+import { mountExplorersPanel } from './explorersPanel.js';
 import { renderClientPriorityTab } from './clientPriorityInfoView.js';
 
 /**
@@ -25,6 +26,7 @@ import { renderClientPriorityTab } from './clientPriorityInfoView.js';
 /**
  * @typedef {object} HouseSkillsViewModel
  * @property {ReadonlyArray<{ icon: string, text: string }>} moves Who is about to come, and the explorer who left from here
+ * @property {Parameters<typeof mountExplorersPanel>[1] | null} explorers The gathering and the explorers, on the founders' house only
  * @property {Parameters<typeof noticeModal>[0] | null} history Who came and who left, behind its button; null for the founders
  * @property {{ icon: string, label: string, title: string, open: () => Promise<boolean> } | null} deed Who owns its walls, its loan, or what a real house would cost, behind its button
  * @property {ReadonlyArray<HouseSkillsDisplayItem>} skills
@@ -37,8 +39,9 @@ import { renderClientPriorityTab } from './clientPriorityInfoView.js';
  * @param {HTMLElement} container
  * @param {HouseSkillsViewModel} model
  */
-export function renderHouseSkillsView(container, model) {
+export async function renderHouseSkillsView(container, model) {
   container.innerHTML = '';
+  if (model.explorers) await mountExplorersPanel(container, model.explorers);
 
   if (model.moves.length > 0) {
     const moves = document.createElement('ul');

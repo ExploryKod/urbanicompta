@@ -1,9 +1,9 @@
 import { houseFoundingCapitalOf } from '../../../contexts/accounting/presentation/index.js';
-import { getPlacedSiteCompanies } from '../../../contexts/supply/infrastructure/presentation/SupplyPlacementIndex.js';
+import { getPlacedSiteCompanies, getPlacedTypes } from '../../../contexts/supply/infrastructure/presentation/SupplyPlacementIndex.js';
 import { formatEuro } from '../../../contexts/accounting/presentation/formatMoney.js';
 import { crewFactsOf, siteCompanyTypes } from '../../../shared/building-catalog/siteCrewQueries.js';
 import { TENT_SITE_KIND } from '../../../shared/construction-catalog/ConstructionSiteCatalog.js';
-import { foundersCanBuild, skillsToBuild } from '../../../shared/construction-catalog/constructionSiteQueries.js';
+import { amateursCanBuild, companyCanBuild, siteKindOf, skillsToBuild } from '../../../shared/construction-catalog/constructionSiteQueries.js';
 
 /**
  * What a building costs the city, in the player's words. The founders build for nothing; a construction company, once one stands, joins them if the player calls it in, and
@@ -16,15 +16,16 @@ export function companyCanJoin(kind) {
   return getPlacedSiteCompanies().some((type) => companies.includes(type));
 }
 
-/** The price shown before building. @param {string} kind the kind of site @param {number} quote euros, all of it done by a company */
-export function priceLabelOf(kind, quote) {
-  return foundersCanBuild(kind) ? 'Gratuit' : formatEuro(quote);
+/** The price shown before building. @param {string} buildingType @param {number} quote euros, all of it done by a company */
+export function priceLabelOf(buildingType, quote) {
+  return amateursCanBuild(buildingType, getPlacedTypes()) ? 'Gratuit' : formatEuro(quote);
 }
 
-/** Who builds it for nothing, and what the company would ask if the player called it in; null when only a company can. @param {string} kind the kind of site @param {number} quote */
-export function freeWorkNote(kind, quote) {
-  if (!foundersCanBuild(kind)) return null;
-  return companyCanJoin(kind)
+/** Who builds it for nothing, and what the company would ask if the player called it in; null when only a company can. @param {string} buildingType @param {number} quote */
+export function freeWorkNote(buildingType, quote) {
+  const kind = siteKindOf(buildingType);
+  if (!amateursCanBuild(buildingType, getPlacedTypes())) return null;
+  return companyCanBuild(kind) && companyCanJoin(kind)
     ? `Bâti sans salaire par vos fondateurs, ou plus vite avec l’entreprise : ${formatEuro(quote)} au plus.`
     : 'Bâti sans salaire par vos fondateurs.';
 }

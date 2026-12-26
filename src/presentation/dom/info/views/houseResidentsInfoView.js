@@ -1,9 +1,11 @@
 import { buildingName, goodIcon } from '../../shell/CatalogVocabulary.js';
-import { MEAL_LABELS, PORTIONS_PER_MEAL, STARVATION_DAYS } from '../../../../shared/population/MealCatalog.js';
+import { DRINK_WORDS, MEAL_LABELS, PORTIONS_PER_MEAL, STARVATION_DAYS } from '../../../../shared/population/MealCatalog.js';
 import { freshPortions, workPercentOf, hungerStageOf, portionsIn } from '../../../../shared/population/HouseMealPolicy.js';
+import { outbreakOf } from '../../../../shared/population/OutbreakCatalog.js';
 import { formatEuro } from '../../../../contexts/accounting/presentation/formatMoney.js';
 import { HEALTH_LABELS, HEALTH_SICK_BELOW } from '../../../../shared/population/HealthFactorCatalog.js';
 import { HEALTH_MAX } from '../../../../shared/population/CitizenCatalog.js';
+import { helpButton } from '../../shell/HelpButton.js';
 import { renderHealthHistogram } from './healthHistogramView.js';
 
 const STATUS_LABELS = Object.freeze({ unemployed: 'Chômeur', administrator: 'Fondateur', wealthy: 'Vit de sa fortune' });
@@ -40,6 +42,20 @@ function hungerLine(days) {
   return hungerStageOf(days).id === 'fed' ? MEAL_LABELS.fed : `${count(days, 'jour')} sans manger`;
 }
 
+/** What an illness of the house says of someone it keeps in bed, null when he is up. */
+function illnessOf(resident, { outbreak }) {
+  if (!outbreak?.sick.includes(resident.id)) return null;
+  const { icon, label } = outbreakOf(outbreak.illness);
+  return `${icon} ${label}, au lit`;
+}
+
+/** What the house drank on the last day, and since when it has not had enough. */
+function drinkOf(table) {
+  if (!table) return '—';
+  const drunk = Object.entries(DRINK_WORDS).filter(([kind]) => table.drank[kind] > 0).map(([, { emoji, label }]) => `${emoji} ${label}`);
+  return drunk.length > 0 ? drunk.join(' · ') : MEAL_LABELS.nothingToDrink;
+}
+
 /** The food of a house: what it keeps, who gathers, what they last brought back and what nature still holds around. */
 function foodFactsOf({ table, foragers, inReach }, people) {
   const meals = (portions) => Math.floor(portions / PORTIONS_PER_MEAL);
@@ -52,6 +68,8 @@ function foodFactsOf({ table, foragers, inReach }, people) {
     { label: MEAL_LABELS.reserve, value: lasting(reserve) },
     { label: MEAL_LABELS.foragers, value: String(foragers) },
     { label: MEAL_LABELS.lastBrought, value: `${(portionsIn(table?.brought ?? {}) / PORTIONS_PER_MEAL).toLocaleString('fr-FR')} repas` },
+    { label: MEAL_LABELS.drink, value: drinkOf(table) },
+    ...(table?.thirst > 0 ? [{ label: MEAL_LABELS.thirst, value: count(table.thirst, 'jour') }] : []),
     { label: MEAL_LABELS.work, value: `${workPercentOf(table)} %` },
     { label: MEAL_LABELS.inReach, value: wild || MEAL_LABELS.nothingInReach },
   ];
@@ -68,15 +86,19 @@ function factsOf(resident, meals, outside) {
   if (!payLabel) throw new Error(`[HouseResidentsTab] no pay label for the status "${resident.status}"`);
   const pay = { label: payLabel, value: resident.settled ? formatEuro(resident.amount) : 'Pas encore réglé' };
   const days = daysHungryOf(resident, meals);
+  const illness = illnessOf(resident, meals);
+  const inBed = illness ? [{ label: HEALTH_LABELS.state, value: illness }] : [];
   // A founder has no health to show: what he is paid, and what his hunger leaves of his work.
   if (outside) {
     return [
+      ...inBed,
       { label: MEAL_LABELS.days, value: `${count(days, 'jour')} sur ${STARVATION_DAYS}` },
       { label: MEAL_LABELS.work, value: `${hungerStageOf(days).workPercent} %` },
       pay,
     ];
   }
   return [
+    ...inBed,
     { label: HEALTH_LABELS.score, value: `${roundedScore(resident.health)}${stateOf(resident)}` },
     { label: HEALTH_LABELS.mentalScore, value: `${roundedScore(resident.mentalHealth)}${mentalStateOf(resident)}` },
     { label: MEAL_LABELS.days, value: count(days, 'jour') },
@@ -178,12 +200,43 @@ function houseSheet(model, residentsCount) {
   return sheet;
 }
 
+/** When people will leave the house and why, above the cards. @param {NonNullable<ReturnType<typeof import('../presenters/formats/houseMovesFormat.js').formatLeaving>>} leaving */
+function leavingNote({ title, text, reasons }) {
+  const note = element('section', `house-leaving${text ? ' house-leaving--soon' : ''}`);
+  const head = element('h4', 'house-leaving__title', `${text ? '🧳' : '✅'} ${title} `);
+  head.append(helpButton('house.leaving'));
+  note.append(head);
+  if (reasons.length > 0) {
+    const list = element('ul', 'house-leaving__reasons');
+    for (const { icon, label, delay, elapsed } of reasons) {
+      const line = element('li');
+      line.append(element('span', null, icon), element('span', null, label), element('strong', null, delay));
+      // What has gone by since the trouble began, dark; what is left before they go, pale
+      if (elapsed !== null) {
+        const bar = element('span', 'house-leaving__bar');
+        bar.setAttribute('role', 'progressbar');
+        bar.setAttribute('aria-label', `${label} : temps écoulé avant le départ`);
+        for (const [name, value] of [['min', 0], ['max', 100], ['now', elapsed]]) bar.setAttribute(`aria-value${name}`, String(value));
+        const gone = element('span');
+        gone.style.width = `${elapsed}%`;
+        bar.append(gone);
+        line.append(bar);
+      }
+      list.append(line);
+    }
+    note.append(list);
+  }
+  if (text) note.append(element('p', 'house-leaving__text', text));
+  return note;
+}
+
 /**
  * The Habitants tab of a house: small cards in a grid that wraps to the width (the house first, named by the catalog, then one per citizen in his stable order). A card is
  * a button: pressing it opens the sheet of the house or of the citizen, with the way back to the cards; the two are never on screen together. Names and workplaces come from
  * the catalogs; the citizens are read from the buildings (see getHouseResidents). Phone first: two cards to a row on a narrow screen, more as it widens, no sideways scroll.
+ * Above them, when its people will leave and why.
  * @param {HTMLElement} container
- * @param {{ accounting: { getHouseResidents: (houseId: string) => Promise<Array<object>> }, buildingId: string, buildingType: string, health: object | null, meals: object } | null} model `meals`: what the house keeps to eat (the founders' has no health)
+ * @param {{ leaving: object | null, accounting: { getHouseResidents: (houseId: string) => Promise<Array<object>> }, buildingId: string, buildingType: string, health: object | null, meals: object } | null} model `meals`: what the house keeps to eat (the founders' has no health)
  */
 export async function renderHouseResidentsTab(container, model) {
   container.replaceChildren();
@@ -206,7 +259,8 @@ export async function renderHouseResidentsTab(container, model) {
   const outside = health.outsideHealth === true;
   if (!model.meals) throw new Error('[HouseResidentsTab] the house was given without its meals');
   const hungerOf = (resident) => daysHungryOf(resident, model.meals);
-  const isWeak = (resident) => hungerStageOf(hungerOf(resident)).id !== 'fed';
+  const illnessNow = (resident) => illnessOf(resident, model.meals);
+  const isWeak = (resident) => illnessNow(resident) !== null || hungerStageOf(hungerOf(resident)).id !== 'fed';
   // The views, in the order of the cards: the house first, then each citizen. A view has its card and, on demand, its sheet.
   const views = [
     {
@@ -226,9 +280,9 @@ export async function renderHouseResidentsTab(container, model) {
       card: () => cardButton({
         title: resident.firstName,
         line: placeOf(resident),
-        score: outside ? hungerLine(hungerOf(resident)) : `${scoresLine(resident.health, resident.mentalHealth)}${stateOf(resident)}`,
+        score: illnessNow(resident) ?? (outside ? hungerLine(hungerOf(resident)) : `${scoresLine(resident.health, resident.mentalHealth)}${stateOf(resident)}`),
         health: outside ? null : Math.min(resident.health, resident.mentalHealth),
-        sick: outside ? isWeak(resident) : isUnwell(resident),
+        sick: outside ? isWeak(resident) : illnessNow(resident) !== null || isUnwell(resident),
         className: `house-card--${resident.status}${outside ? ' house-card--outside' : ''}`,
       }),
       sheet: () => {
@@ -242,6 +296,7 @@ export async function renderHouseResidentsTab(container, model) {
   ];
 
   const grid = element('ul', 'house-residents-grid');
+  const home = model.leaving ? [leavingNote(model.leaving), grid] : [grid];
   const buttons = new Map();
   for (const view of views) {
     const item = element('li', 'house-residents-grid__item');
@@ -256,7 +311,7 @@ export async function renderHouseResidentsTab(container, model) {
     const back = element('button', 'house-sheet__back', `← ${BACK_LABEL}`);
     back.type = 'button';
     back.addEventListener('click', () => {
-      container.replaceChildren(grid);
+      container.replaceChildren(...home);
       // The card that was opened gets the focus back, so a keyboard or a screen reader picks up where it left.
       buttons.get(view.key).focus();
     });
@@ -264,5 +319,5 @@ export async function renderHouseResidentsTab(container, model) {
     back.focus();
   }
 
-  container.append(grid);
+  container.append(...home);
 }

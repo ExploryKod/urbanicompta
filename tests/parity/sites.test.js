@@ -30,7 +30,7 @@ function seeded(seed) {
       const at = () => ({ x: below(20), y: below(20) });
       const camp = {
         instanceId: 'camp', type: 'House-Mayor', kind: 'house', level: 1, roads: 0, pop: 4, stocks: {}, ...at(),
-        mealTable: { fresh: {}, lastEaten: {}, reserve: {}, onTheWay: {}, brought: {}, eaten: {}, hunger: Object.fromEntries([0, 1, 2, 3].map((one) => [`founder-${one}`, below(3) * below(12)])) },
+        mealTable: { thirst: 0, drank: { clean: 0, raw: 0, juice: 0 }, fresh: {}, lastEaten: {}, reserve: {}, onTheWay: {}, brought: {}, eaten: {}, hunger: Object.fromEntries([0, 1, 2, 3].map((one) => [`founder-${one}`, below(3) * below(12)])) },
       };
       const crew = (role, skill, count) => {
         const absent = below(4) === 0 ? 1 : 0;
@@ -53,14 +53,17 @@ function seeded(seed) {
       const daysPerMonth = [5, 10, 30][below(3)];
       const sites = new Map(Array.from({ length: below(4) }, (_, one) => {
         const side = 1 + below(3);
-        const type = ['House-Red', 'House-Blue', 'Hospital'][below(3)];
-        const replaces = type !== 'Hospital' && below(3) > 0 ? `tent-${one}` : null;
+        const type = ['House-Red', 'WaterTank', 'Hospital'][below(3)];
+        const replaces = type === 'House-Red' && below(3) > 0 ? `tent-${one}` : null;
         const payer = replaces === null ? null : [null, { buildingId: 'camp', accountKind: 'entreprise:rental' }, { buildingId: replaces, accountKind: 'particulier' }][below(3)];
+        // A tent is the amateurs' only, the first tank anybody's, and the next ones the companies'.
+        const rights = type === 'WaterTank' ? [{ amateurs: true, withCompany: true }, { amateurs: true, withCompany: false }, { amateurs: false, withCompany: true }][below(3)]
+          : { amateurs: type === 'House-Red' && replaces === null, withCompany: type === 'Hospital' || replaces !== null };
         return [`site-${one}`, {
           id: `site-${one}`, hamletId: 'anoria', type, ...at(), rotationStep: 0, width: side, height: side, price: 10,
           replaces, payer, subsidyPercent: payer === null ? 0 : [0, 33, 100][below(3)],
           quote: siteQuoteOf(kindOfSite({ type, replaces }), { tiles: side * side, price: 10, daysPerMonth }), companyWork: 0, crews: {},
-          withCompany: type === 'Hospital' || replaces !== null,
+          ...rights,
           orderedTurn: below(2), workedTurn: 1, priority: 1 + below(5), goods: {}, workDone: 0, effort: 0, builders: 0, trips: [], waiting: null,
         }];
       }));
@@ -132,7 +135,7 @@ function seeded(seed) {
     const states = games.flatMap((game) => game.days.flatMap((day) => Object.values(day.sites)));
     for (const reason of ['goods', 'builders', 'money']) expect(states.some((site) => site.waiting === reason)).toBe(true);
     const types = new Set(games.flatMap((game) => game.days.flatMap((day) => day.lines.map((line) => line.type))));
-    expect([...types].sort()).toEqual(['construction', 'construction_subsidy', 'house_works', 'mortgage_drawn', 'mortgage_received', 'producer_purchase', 'producer_revenue', 'works_revenue']);
+    expect([...types].sort()).toEqual(['construction', 'construction_subsidy', 'house_works', 'mortgage_drawn', 'mortgage_received', 'od_site_materials', 'producer_purchase', 'producer_revenue', 'works_revenue']);
 
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, JSON.stringify({ games }));

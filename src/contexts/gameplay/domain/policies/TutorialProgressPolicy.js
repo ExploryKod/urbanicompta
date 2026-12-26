@@ -564,7 +564,7 @@ export function validateTutorialDispatches(dispatches, steps) {
   }
 }
 
-const HIGHLIGHT_TARGETS = Object.freeze(['constructionMode', 'construction', 'road', 'history', 'pause', 'artisans', 'merchants']);
+const HIGHLIGHT_TARGETS = Object.freeze(['constructionMode', 'construction', 'road', 'history', 'pause', 'artisans', 'merchants', 'scholars']);
 /** An objective may also point at a building's button in the build bar: `tool:House-Red`. */
 const TOOL_TARGET_PREFIX = 'tool:';
 

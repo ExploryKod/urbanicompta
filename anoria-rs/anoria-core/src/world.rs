@@ -32,6 +32,14 @@ pub struct InputsTaken {
     pub by_category: BTreeMap<String, i64>,
 }
 
+/// The harvest of a field in a year: the hands' days it has had, and the baskets it gave (none until it is in).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct HarvestWork {
+    pub year: i64,
+    pub days: i64,
+    pub gave: Option<i64>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Building {
     pub kind: String,
@@ -47,7 +55,7 @@ pub struct Building {
     pub served_flags: BTreeMap<String, i64>,
     /// A field: the year of its first harvest (none until the day it is first seen), and the hands' days the year's harvest has had.
     pub first_harvest_year: Option<i64>,
-    pub harvest_work: Option<(i64, i64)>,
+    pub harvest_work: Option<HarvestWork>,
     pub cycle_state: BTreeMap<String, CycleState>,
     pub shortfall: BTreeMap<String, bool>,
     pub inputs_taken: BTreeMap<String, InputsTaken>,
@@ -100,6 +108,8 @@ pub struct Building {
     pub booking: Option<Booking>,
     pub expedition: Option<Expedition>,
     pub expedition_wait: Option<String>,
+    /// What the next explorer of a house takes along; none in a house that never prepared one.
+    pub explorer_bag: Option<ExplorerBag>,
     /// The groups that wait for a house to be built, by social category: kept on the founders' house.
     pub applicants: BTreeMap<String, i64>,
     /// The day the household that lives there began.
@@ -110,6 +120,9 @@ pub struct Building {
     pub awaiting: Option<Awaiting>,
     /// The day nobody there had a paid job any more, and who moved last.
     pub jobless_since: Option<i64>,
+    /// The day money last came into the household.
+    pub income_on: Option<i64>,
+    pub outbreak: Option<Outbreak>,
     pub moved_in: Option<Move>,
     pub moved_out: Option<Move>,
     /// Who died last there: the house mourns them (`MourningPolicy.js`).
@@ -149,6 +162,26 @@ pub struct MealTable {
     pub last_eaten: BTreeMap<String, i64>,
     /// The days without a meal of each person.
     pub hunger: BTreeMap<String, i64>,
+    /// What was drunk that day, a person's day being 100, and the days without enough to drink.
+    pub drank: Drank,
+    pub thirst: i64,
+}
+
+/// What a house drank: the water a tank filtered, raw water, the juice of its food.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Drank {
+    pub clean: i64,
+    pub raw: i64,
+    pub juice: i64,
+}
+
+/// An illness that keeps people of a house in bed (`OutbreakCatalog.js`), the frailest first.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Outbreak {
+    pub illness: String,
+    pub since: i64,
+    pub until: i64,
+    pub sick: Vec<String>,
 }
 
 /// What a house remembers of a cause of departure that lasts.
@@ -160,6 +193,10 @@ pub struct Crisis {
     /// How long it has lasted, in days or in months as its cause is counted, and the day or month judged last.
     pub count: i64,
     pub settled_at: i64,
+    /// What it counts for beyond its days, in percent of a day, because other distresses came with it.
+    pub extra: i64,
+    /// What is left before the next departure; none for a distress nobody leaves for alone.
+    pub remaining: Option<i64>,
 }
 
 /// The group that has decided to come: when, how many, who told it of the city (`BOOKING_ORIGINS`), and where it comes from when an explorer did.
@@ -170,6 +207,34 @@ pub struct Booking {
     pub by: String,
     pub city_id: Option<String>,
     pub since: i64,
+}
+
+/// An explorer's bag (`ExpeditionPolicy.js`): the meals in it, the groups the player prepares him for, whether he was told to leave, and since which day he only waits for that order.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ExplorerBag {
+    pub meals: i64,
+    pub groups: i64,
+    pub ordered: bool,
+    pub ready_on: Option<i64>,
+}
+
+impl ExplorerBag {
+    /// The meals it still waits for.
+    pub fn lacking(&self, meals_per_group: i64) -> i64 {
+        (self.groups * meals_per_group - self.meals).max(0)
+    }
+}
+
+impl Building {
+    /// Its explorer's bag, new when it was never opened.
+    pub fn bag(&self) -> ExplorerBag {
+        self.explorer_bag.clone().unwrap_or(ExplorerBag { meals: 0, groups: 1, ordered: false, ready_on: None })
+    }
+
+    /// The people an illness keeps in bed.
+    pub fn bedridden(&self) -> &[String] {
+        self.outbreak.as_ref().map_or(&[], |outbreak| &outbreak.sick)
+    }
 }
 
 /// An explorer's journey (`ExpeditionPolicy.js`): the groups he took provisions for, a city for each, the cities he has been to and the groups that will come.

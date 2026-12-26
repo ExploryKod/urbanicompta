@@ -4,6 +4,9 @@ import { dirname } from 'node:path';
 import { FeedHouses } from '../../src/contexts/supply/application/commands/FeedHouses.js';
 import { getResourceRoles } from '../../src/shared/building-catalog/resourceRoleQueries.js';
 import { EXPEDITION_MAX_GROUPS } from '../../src/shared/population/ImmigrationCatalog.js';
+import { mealsForGroups } from '../../src/shared/population/ExpeditionPolicy.js';
+import { WILD_FOODS } from '../../src/shared/resource-catalog/WildFoodCatalog.js';
+import { depositKindsOf } from '../../src/shared/building-catalog/depositQueries.js';
 import { EXPLORER_POST, FORAGER_POST, FOUNDER_POSTS } from '../../src/shared/population/FounderPostCatalog.js';
 import { workPercentOf, portionsIn } from '../../src/shared/population/HouseMealPolicy.js';
 import { SEASON_IDS } from '../../src/shared/time/TimeCalendar.js';
@@ -34,8 +37,9 @@ function seeded(seed) {
     for (let game = 0; game < 30; game += 1) {
       const homes = HOUSES.map((id, at) => ({ instanceId: id, id, type: at === 0 ? buildingType : 'House-Red', kind: 'house', level: 1, x: 6 + 4 * at, y: 8, roads: 0, pop: founders, stocks: { food: 0 } }));
       const nature = Array.from({ length: 1 + below(12) }, (_, at) => {
-        const [type, kind] = [['Tree-Chene', 'game'], ['Tree-Fruit', 'fruit'], ['Bush-Berries', 'berries'], ['Water-Piece', 'fish']][below(4)];
-        return { instanceId: `piece-${at}`, id: `piece-${at}`, type, category: 'nature', x: below(24), y: below(24), roads: 0, stocks: { [kind]: below(12) } };
+        const type = ['Tree-Chene', 'Tree-Fruit', 'Bush-Berries', 'Water-Piece', 'Wild-Plants', 'Cactus-Pear'][below(6)];
+        const kinds = depositKindsOf(type).filter((kind) => WILD_FOODS[kind]);
+        return { instanceId: `piece-${at}`, id: `piece-${at}`, type, category: 'nature', x: below(24), y: below(24), roads: 0, stocks: Object.fromEntries(kinds.map((kind) => [kind, below(8)])) };
       });
       const rows = new Map([...homes, ...nature].map((row) => [row.instanceId, row]));
       const start = structuredClone([...rows.values()]);
@@ -63,10 +67,13 @@ function seeded(seed) {
           explorers = HOUSES.map(() => below(2));
           HOUSES.forEach((house) => {
             const away = below(3) === 0 ? people[house][below(founders)] : null;
+            rows.get(house).explorerBag = below(4) === 0 ? null : { meals: below(6), groups: 1 + below(EXPEDITION_MAX_GROUPS), ordered: false, readyOn: null };
+            rows.get(house).outbreak = below(3) > 0 ? null : { illness: 'dysentery', since: day, until: day + 5, sick: people[house].filter((id) => id !== away).slice(0, 1 + below(2)) };
             rows.get(house).expedition = away && { citizenId: away, cityId: 'somewhere', left: day, reaches: day + 1, back: day + 6, groups: 3, visited: 0, found: 0 };
           });
           // The founders' plan fills both posts: together they are no more than the founders.
-          if (explorers[0] > 0 || rows.get('camp').expedition) foragers[0] = Math.min(foragers[0], founders - 1);
+          const inBed = rows.get('camp').outbreak?.sick.length ?? 0;
+          foragers[0] = Math.min(foragers[0], founders - inBed - (explorers[0] > 0 || rows.get('camp').expedition ? 1 : 0));
         }
         const [season, monthNumber] = [SEASON_IDS[Math.floor(day / 15)], Math.floor(day / daysPerMonth) + 1];
         // A market delivers now and then.
@@ -77,15 +84,22 @@ function seeded(seed) {
             rows.get(house).stocks = { ...stocks, [good]: (stocks[good] ?? 0) + units, food: stocks.food + units };
           }
         });
+        // The water of a tank reaches a house now and then, for all of it or not.
+        HOUSES.forEach((house) => { rows.get(house).lastWaterConsumption = { month: monthNumber - below(2), demand: founders, taken: 0, totalUnfed: below(2), categoriesTaken: [], takenByCategory: {} }; });
+        const water = HOUSES.map((house) => rows.get(house).lastWaterConsumption);
         await feed.execute({ season, monthNumber, turn: day, daysPerMonth });
         days.push({
           season, monthNumber, turn: day, foragers, explorers, delivered,
           houses: HOUSES.map((house) => {
             const after = rows.get(house);
+            const asked = 1 + below(mealsForGroups(EXPEDITION_MAX_GROUPS));
             return {
+              water: water[HOUSES.indexOf(house)],
+              outbreak: after.outbreak,
+              bag: after.explorerBag,
               expedition: after.expedition,
-              // What an explorer leaving that day would take along.
-              provisions: FeedHouses.provisionsOf({ house: after, turn: day, daysPerMonth, groups: EXPEDITION_MAX_GROUPS, staying: founders - 1 }),
+              // What the bag of an explorer that waits for so many meals would take that day.
+              asked, provisions: FeedHouses.provisionsOf({ house: after, turn: day, daysPerMonth, meals: asked }),
  table: after.mealTable, consumption: after.lastConsumption, workPercent: workPercentOf(after.mealTable), food: after.stocks.food };
           }),
           wild: nature.map(({ instanceId }) => rows.get(instanceId).stocks),
@@ -97,9 +111,12 @@ function seeded(seed) {
     expect(all.some((house) => Object.values(house.table.hunger).includes(30))).toBe(true);
     expect(all.some((house) => portionsIn(house.table.brought) > 0 && house.workPercent < 100)).toBe(true);
     expect(all.some((house) => house.consumption.categoriesTaken.length > 1)).toBe(true);
+    for (const kind of ['clean', 'raw', 'juice']) expect(all.some((house) => house.table.drank[kind] > 0)).toBe(true);
+    expect(all.some((house) => house.table.thirst > 5)).toBe(true);
     expect(all.some((house) => house.provisions === null)).toBe(true);
     expect(all.some((house) => house.provisions !== null && house.provisions.fields.stocks.food < house.food)).toBe(true);
-    for (let groups = 1; groups <= EXPEDITION_MAX_GROUPS; groups += 1) expect(all.some((house) => house.provisions?.groups === groups)).toBe(true);
+    expect(all.some((house) => house.provisions !== null && house.provisions.meals < house.asked)).toBe(true);
+    for (const kind of Object.keys(WILD_FOODS)) expect(all.some((house) => house.table.brought[kind] > 0)).toBe(true);
 
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, JSON.stringify({ people, forager: FORAGER_POST, explorer: EXPLORER_POST, posts: Object.keys(FOUNDER_POSTS), games }));

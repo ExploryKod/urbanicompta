@@ -102,6 +102,7 @@ export async function processGameTurnBudget({ city, buildings, time, totalPop, h
         monthKey: timeInfo.year * MONTHS_PER_YEAR + timeInfo.monthIndex,
         turn: time,
         signals: { rentUnpaid: rentArrearsMonths, mortgageUnpaid: await getOrCreateAccountingContext().getMortgageMissedMonths() },
+        paid: await getOrCreateAccountingContext().getHousesPaidOn(time),
       }));
       departuresMs = performance.now() - afterMonthStartedAt - rentArrearsMs;
       // The houses left empty owe nothing any more: the owner knows it will not be paid (no prosecution in the game).

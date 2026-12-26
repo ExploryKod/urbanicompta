@@ -7,7 +7,7 @@ import { billedOf, needsOfSite, pointsDone } from '../../../src/contexts/constru
 
 const site = (id, fields) => ({
   id, hamletId: 'h', type: 'House-Red', replaces: 'tent', payer: null, subsidyPercent: 0, x: 0, y: 0, rotationStep: 0, width: 2, height: 2, price: 10, orderedTurn: 1, workedTurn: 3, priority: 3,
-  goods: {}, workDone: 0, effort: 0, companyWork: 0, builders: 0, crews: {}, trips: [], waiting: null, quote: 30, withCompany: true, ...fields,
+  goods: {}, workDone: 0, effort: 0, companyWork: 0, builders: 0, crews: {}, trips: [], waiting: null, quote: 30, withCompany: true, amateurs: false, ...fields,
 });
 
 function books() {
@@ -64,7 +64,7 @@ describe('the construction sites', () => {
   });
 
   test('a site kept for the founders takes no company and costs nothing', async () => {
-    const kept = await playDay({ site: site('a', { type: 'House-Red', replaces: null, withCompany: false }), depot: yardOf(), cityCash: 100000 });
+    const kept = await playDay({ site: site('a', { type: 'House-Red', replaces: null, withCompany: false, amateurs: true }), depot: yardOf(), cityCash: 100000 });
     expect([kept.bills, kept.site.builders, kept.site.companyWork]).toEqual([[], 0, 0]);
   });
 

@@ -54,7 +54,7 @@ describe('formatHouseResourcesModel — needs first, goods in detail', () => {
   test('a house reads every food it ate on the last day, wild ones included, and what it keeps of it', () => {
     const model = formatHouseResourcesModel({
       buildingType: 'House-Red', buildingPop: 6, buildingRow: { stocks: { wheat: 2 } }, lastConsumption: { demand: 6, taken: 6, totalUnfed: 0, takenByCategory: {} },
-      houseMeals: { table: { fresh: { fish: [250, 1000] }, reserve: { wheat: 100 }, onTheWay: {}, brought: {}, eaten: { fish: 450, game: 150 }, lastEaten: {}, hunger: {} }, foragers: 2, inReach: {} },
+      houseMeals: { table: { fresh: { fish: [250, 1000] }, reserve: { wheat: 100 }, onTheWay: {}, brought: {}, eaten: { fish: 450, game: 150 }, lastEaten: {}, drank: { clean: 0, raw: 600, juice: 0 }, thirst: 0, hunger: {} }, foragers: 2, inReach: {} },
     });
     expect(needOf(model, 'food').card.valueText).toBe('6/6');
     expect(goodOf(model, 'food', 'fish')).toMatchObject({ met: true, valueText: '4,5', detailText: 'Réserve : 12,5 (se garde 2 jours)' });

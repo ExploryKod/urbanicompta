@@ -193,11 +193,17 @@
       "y": 0,
       "stocks": {
         "wood": 100,
-        "game": 6
+        "game": 6,
+        "wildGreens": 0,
+        "wildEggs": 0,
+        "honey": 2
       },
       "maxStocks": {
         "wood": 100,
-        "game": 6
+        "game": 6,
+        "wildGreens": 2,
+        "wildEggs": 2,
+        "honey": 2
       },
       "roads": 0,
       "price": 0,
@@ -231,11 +237,17 @@
       "y": 0,
       "stocks": {
         "wood": 100,
-        "game": 6
+        "game": 6,
+        "wildGreens": 0,
+        "wildEggs": 0,
+        "honey": 2
       },
       "maxStocks": {
         "wood": 100,
-        "game": 6
+        "game": 6,
+        "wildGreens": 2,
+        "wildEggs": 2,
+        "honey": 2
       },
       "roads": 0,
       "price": 0,
@@ -269,11 +281,17 @@
       "y": 1,
       "stocks": {
         "wood": 100,
-        "game": 6
+        "game": 6,
+        "wildGreens": 0,
+        "wildEggs": 0,
+        "honey": 2
       },
       "maxStocks": {
         "wood": 100,
-        "game": 6
+        "game": 6,
+        "wildGreens": 2,
+        "wildEggs": 2,
+        "honey": 2
       },
       "roads": 0,
       "price": 0,
@@ -375,11 +393,17 @@
       "y": 1,
       "stocks": {
         "wood": 100,
-        "fruit": 9
+        "fruit": 9,
+        "wildGreens": 0,
+        "wildEggs": 0,
+        "honey": 2
       },
       "maxStocks": {
         "wood": 100,
-        "fruit": 9
+        "fruit": 9,
+        "wildGreens": 2,
+        "wildEggs": 2,
+        "honey": 2
       },
       "roads": 0,
       "price": 0,
@@ -451,11 +475,17 @@
       "y": 2,
       "stocks": {
         "wood": 100,
-        "game": 6
+        "game": 6,
+        "wildGreens": 0,
+        "wildEggs": 0,
+        "honey": 2
       },
       "maxStocks": {
         "wood": 100,
-        "game": 6
+        "game": 6,
+        "wildGreens": 2,
+        "wildEggs": 2,
+        "honey": 2
       },
       "roads": 0,
       "price": 0,
@@ -734,11 +764,17 @@
       "y": 3,
       "stocks": {
         "wood": 100,
-        "game": 6
+        "game": 6,
+        "wildGreens": 0,
+        "wildEggs": 0,
+        "honey": 2
       },
       "maxStocks": {
         "wood": 100,
-        "game": 6
+        "game": 6,
+        "wildGreens": 2,
+        "wildEggs": 2,
+        "honey": 2
       },
       "roads": 0,
       "price": 0,
@@ -772,11 +808,17 @@
       "y": 4,
       "stocks": {
         "wood": 100,
-        "fruit": 9
+        "fruit": 9,
+        "wildGreens": 0,
+        "wildEggs": 0,
+        "honey": 2
       },
       "maxStocks": {
         "wood": 100,
-        "fruit": 9
+        "fruit": 9,
+        "wildGreens": 2,
+        "wildEggs": 2,
+        "honey": 2
       },
       "roads": 0,
       "price": 0,
@@ -1394,11 +1436,17 @@
       "y": 5,
       "stocks": {
         "wood": 100,
-        "game": 6
+        "game": 6,
+        "wildGreens": 0,
+        "wildEggs": 0,
+        "honey": 2
       },
       "maxStocks": {
         "wood": 100,
-        "game": 6
+        "game": 6,
+        "wildGreens": 2,
+        "wildEggs": 2,
+        "honey": 2
       },
       "roads": 0,
       "price": 0,
@@ -1912,11 +1960,17 @@
       "y": 7,
       "stocks": {
         "wood": 100,
-        "game": 6
+        "game": 6,
+        "wildGreens": 0,
+        "wildEggs": 0,
+        "honey": 2
       },
       "maxStocks": {
         "wood": 100,
-        "game": 6
+        "game": 6,
+        "wildGreens": 2,
+        "wildEggs": 2,
+        "honey": 2
       },
       "roads": 0,
       "price": 0,
@@ -1950,11 +2004,17 @@
       "y": 8,
       "stocks": {
         "wood": 100,
-        "fruit": 9
+        "fruit": 9,
+        "wildGreens": 0,
+        "wildEggs": 0,
+        "honey": 2
       },
       "maxStocks": {
         "wood": 100,
-        "fruit": 9
+        "fruit": 9,
+        "wildGreens": 2,
+        "wildEggs": 2,
+        "honey": 2
       },
       "roads": 0,
       "price": 0,
@@ -2310,11 +2370,17 @@
       "y": 9,
       "stocks": {
         "wood": 100,
-        "game": 6
+        "game": 6,
+        "wildGreens": 0,
+        "wildEggs": 0,
+        "honey": 2
       },
       "maxStocks": {
         "wood": 100,
-        "game": 6
+        "game": 6,
+        "wildGreens": 2,
+        "wildEggs": 2,
+        "honey": 2
       },
       "roads": 1,
       "price": 0,
@@ -3646,7 +3712,8 @@
           "turn": 69
         }
       },
-      "solidity": 100
+      "solidity": 100,
+      "incomeOn": 105
     },
     {
       "instanceId": "5e582bbe-1669-449e-b862-cae4efd8f9bc",
@@ -3988,7 +4055,8 @@
       "salesToHub": [],
       "level": 2,
       "collectedByHub": false,
-      "solidity": 100
+      "solidity": 100,
+      "incomeOn": 105
     },
     {
       "instanceId": "2e5b02f1-c266-47e4-b404-8a39ab52c18d",
@@ -4433,11 +4501,17 @@
       "y": 12,
       "stocks": {
         "wood": 100,
-        "fruit": 9
+        "fruit": 9,
+        "wildGreens": 0,
+        "wildEggs": 0,
+        "honey": 2
       },
       "maxStocks": {
         "wood": 100,
-        "fruit": 9
+        "fruit": 9,
+        "wildGreens": 2,
+        "wildEggs": 2,
+        "honey": 2
       },
       "roads": 0,
       "price": 0,
@@ -4809,7 +4883,8 @@
           "turn": 105
         }
       },
-      "solidity": 100
+      "solidity": 100,
+      "incomeOn": 100
     },
     {
       "instanceId": "33b91efb-4ff5-4aca-8517-91a09f393323",
@@ -5151,7 +5226,8 @@
       "salesToHub": [],
       "level": 2,
       "collectedByHub": false,
-      "solidity": 100
+      "solidity": 100,
+      "incomeOn": 105
     },
     {
       "instanceId": "2cb16220-1c03-44cc-812e-a06f5c176d48",
@@ -5440,7 +5516,8 @@
         "units": 20,
         "cause": "no_hub"
       },
-      "solidity": 100
+      "solidity": 100,
+      "incomeOn": 105
     },
     {
       "instanceId": "5b6d0f8e-ec32-4826-8a43-8c5a40c8f86b",
@@ -5898,7 +5975,8 @@
       "salesToHub": [],
       "level": 2,
       "collectedByHub": false,
-      "solidity": 100
+      "solidity": 100,
+      "incomeOn": 105
     },
     {
       "instanceId": "07985189-f396-43af-bb61-16169bcc60d7",
@@ -6569,11 +6647,17 @@
       "y": 17,
       "stocks": {
         "wood": 100,
-        "game": 6
+        "game": 6,
+        "wildGreens": 0,
+        "wildEggs": 0,
+        "honey": 2
       },
       "maxStocks": {
         "wood": 100,
-        "game": 6
+        "game": 6,
+        "wildGreens": 2,
+        "wildEggs": 2,
+        "honey": 2
       },
       "roads": 0,
       "price": 0,
@@ -6607,11 +6691,17 @@
       "y": 17,
       "stocks": {
         "wood": 100,
-        "game": 6
+        "game": 6,
+        "wildGreens": 0,
+        "wildEggs": 0,
+        "honey": 2
       },
       "maxStocks": {
         "wood": 100,
-        "game": 6
+        "game": 6,
+        "wildGreens": 2,
+        "wildEggs": 2,
+        "honey": 2
       },
       "roads": 0,
       "price": 0,

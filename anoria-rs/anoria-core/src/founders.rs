@@ -46,13 +46,13 @@ fn founders_away(catalog: &PriceCatalog, world: &World) -> Result<i64, PriceErro
     Ok(away)
 }
 
-/// The founders at the post the catalog names: the residents of the founders' house are shared out, less those named to the central bank.
+/// The founders at the post the catalog names: the residents of the founders' house are shared out, less those named to the central bank and those an illness keeps in bed.
 fn founders_at(catalog: &PriceCatalog, world: &World, plan: &[StaffingRule], name: &str) -> Result<i64, PriceError> {
     let post = post_of(catalog, name)?;
     let mut founders = 0;
     for building in world.buildings.values() {
         if catalog.definition(&building.kind)?["residentialGroup"] == FOUNDERS_GROUP {
-            founders += building.inhabitants;
+            founders += building.inhabitants - building.bedridden().len() as i64;
         }
         founders -= building.appointed_from.values().sum::<i64>();
     }

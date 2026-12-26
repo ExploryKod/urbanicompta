@@ -174,13 +174,13 @@ function showBuildToolHoverPreview(toolId, previewUrl) {
       priceEl.textContent = '';
     } else {
       priceEl.hidden = false;
-      priceEl.textContent = onSite ? priceLabelOf(siteKindOf(toolId), price) : formatEuro(price);
+      priceEl.textContent = onSite ? priceLabelOf(toolId, price) : formatEuro(price);
     }
   }
 
   const notes = [
     firstHarvestLabel(toolId, TimeManager.getTimeInfo(getSessionGameTime()).monthIndex),
-    ...(onSite ? [freeWorkNote(siteKindOf(toolId), price), capitalNote(toolId, siteKindOf(toolId))] : []),
+    ...(onSite ? [freeWorkNote(toolId, price), capitalNote(toolId, siteKindOf(toolId))] : []),
   ].filter((note) => note !== null);
   noteEl.hidden = notes.length === 0;
   noteEl.replaceChildren(...notes.map((note) => {

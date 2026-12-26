@@ -157,7 +157,7 @@ function departureComplaints(vm) {
         detail: `${crisis.left} des ${crisis.of} habitants sont partis : ${cause.reason}`,
       });
     } else {
-      complaints.push({ text: `${cause.icon} ${cause.label}`, detail: cause.warning.replace('{left}', departureDelay(cause, Math.max(0, cause.threshold - crisis.count))) });
+      complaints.push({ text: `${cause.icon} ${cause.label}`, detail: cause.warning.replace('{left}', departureDelay(cause, crisis.remaining)) });
     }
   }
   return complaints;

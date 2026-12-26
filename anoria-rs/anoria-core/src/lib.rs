@@ -46,6 +46,7 @@ pub mod liquidation;
 pub mod money;
 pub mod mortgages;
 pub mod month_closing;
+pub mod outbreaks;
 pub mod pay;
 pub mod posts;
 pub mod price;

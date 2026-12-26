@@ -99,15 +99,18 @@ export function isBlockingNatureProp(propId) {
 
 /**
  * What a piece of nature on the grid is for the game. Nothing on the grid is decor (decor stands outside it): every prop of a map is a record of the hamlet,
- * of the building type that says what it is and what it holds at most, by kind of piece: a tree holds 100 wood and the game living around it, a fruit tree its fruit, a bush
- * berries, a piece of water fish (these four grow back, see WildFoodCatalog.js); a rock holds stone, and the large ones iron, the tall
+ * of the building type that says what it is and what it holds at most, by kind of piece: a tree holds 100 wood and the game living around it, a fruit tree its fruit,
+ * both the greens, the nests and the honey of a wood, a bush berries, a plant greens, a cactus its pears, a piece of water fish (all of these grow back, see WildFoodCatalog.js); a rock holds stone, and the large ones iron, the tall
  * ones gold (the more massive the rock, the more it hides); a stone or a small rock only stone; any other piece nothing yet (ore and clay are to be tied to pieces).
  * The figures the game counts (the nature tab, the editor's total) are the sum of these, nothing else.
  */
+const WOODLAND_FOODS = Object.freeze({ wildGreens: 2, wildEggs: 2, honey: 2 });
 const PROP_RECORDS = Object.freeze({
-  tree: Object.freeze({ type: 'Tree-Chene', stocks: Object.freeze({ wood: 100, game: 6 }) }),
-  fruitTree: Object.freeze({ type: 'Tree-Fruit', stocks: Object.freeze({ wood: 100, fruit: 9 }) }),
-  bush: Object.freeze({ type: 'Bush-Berries', stocks: Object.freeze({ berries: 6 }) }),
+  tree: Object.freeze({ type: 'Tree-Chene', stocks: Object.freeze({ wood: 100, game: 6, ...WOODLAND_FOODS }) }),
+  fruitTree: Object.freeze({ type: 'Tree-Fruit', stocks: Object.freeze({ wood: 100, fruit: 9, ...WOODLAND_FOODS }) }),
+  bush: Object.freeze({ type: 'Bush-Berries', stocks: Object.freeze({ berries: 6, wildGreens: 2 }) }),
+  plants: Object.freeze({ type: 'Wild-Plants', stocks: Object.freeze({ wildGreens: 4 }) }),
+  cactus: Object.freeze({ type: 'Cactus-Pear', stocks: Object.freeze({ pricklyPear: 6 }) }),
   water: Object.freeze({ type: 'Water-Piece', stocks: Object.freeze({ fish: 10 }) }),
   rockSmall: Object.freeze({ type: 'Boulder-001', stocks: Object.freeze({ rock: 50 }) }),
   rockLarge: Object.freeze({ type: 'Boulder-001', stocks: Object.freeze({ rock: 150, iron: 60 }) }),
@@ -120,6 +123,7 @@ const TREE_COMMON_STOCKS = Object.freeze({ wood: PROP_RECORDS.tree.stocks.wood }
 /** The trees that bear fruit and the bushes that bear berries, by the start of their file name in the kit; the pieces of water, by the start of their id. */
 const FRUIT_TREE_GLB_PREFIXES = Object.freeze(['tree_small', 'tree_simple', 'tree_palm']);
 const BERRY_BUSH_GLB_PREFIXES = Object.freeze(['plant_bush']);
+const CACTUS_GLB_PREFIXES = Object.freeze(['cactus']);
 const WATER_ASSET_PREFIX = 'nature:ground_river';
 const startsWithOneOf = (name, prefixes) => prefixes.some((prefix) => name.startsWith(prefix));
 
@@ -146,6 +150,8 @@ export function propRecordSpec(assetId) {
   }
   if (entry.tags.includes('editorTrees')) return startsWithOneOf(entry.glbName, FRUIT_TREE_GLB_PREFIXES) ? PROP_RECORDS.fruitTree : PROP_RECORDS.tree;
   if (startsWithOneOf(entry.glbName, BERRY_BUSH_GLB_PREFIXES)) return PROP_RECORDS.bush;
+  if (startsWithOneOf(entry.glbName, CACTUS_GLB_PREFIXES)) return PROP_RECORDS.cactus;
+  if (entry.tags.includes('editorPlants')) return PROP_RECORDS.plants;
   const rockCategory = entry.tags.find((tag) => ROCK_RECORD_BY_CATEGORY[tag]);
   return rockCategory ? PROP_RECORDS[ROCK_RECORD_BY_CATEGORY[rockCategory]] : PROP_RECORDS.other;
 }

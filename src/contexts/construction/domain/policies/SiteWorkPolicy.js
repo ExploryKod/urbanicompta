@@ -7,19 +7,20 @@ import { compareIds } from '../../../../shared/ordering/compareIds.js';
  * A construction site: a building ordered and not standing yet. It is never a building: the rest of the game sees it only once it is delivered.
  * `goods`: the units brought so far; `workDone`: the points of building; `effort`: the points given to a unit not brought yet; `builders`: how many worked on the
  * last day and `crews` how many of them each construction company sent (the others are founders); `price`: the building's in the catalog; `quote`: what a company asks for all of it
- * (siteQuoteOf), frozen when it is ordered; `withCompany`: whether the player lets a construction company work on it and bill it (always so for what the founders cannot build); `companyWork`: the points companies gave it, which the city was billed for; `replaces`: the tent whose place it takes, null for a new building; `payer`: the account that pays the works, null for the city; `subsidyPercent`: the city's share of them, frozen when it is ordered; `trips`: where the goods brought that day came from, `by` the company that brought them (null: the founders), for the map to show; `priority`: its box, 1 is served first; `waiting`: why it did not move that day (SITE_WAITS), null when it did; `workedTurn`: the last day played on it (a day is never worked twice).
- * @typedef {{ id: string, hamletId: string, type: string, x: number, y: number, rotationStep: number, width: number, height: number, price: number, quote: number, withCompany: boolean, replaces: string | null, payer: { buildingId: string, accountKind: string | null } | null, subsidyPercent: number, orderedTurn: number, workedTurn: number,
+ * (siteQuoteOf), frozen when it is ordered; `withCompany`: whether the player lets a construction company work on it and bill it (always so for what the amateurs may not build); `amateurs`: whether those who build for nothing may work on it (amateursCanBuild, told when it is ordered); `companyWork`: the points companies gave it, which the city was billed for; `replaces`: the tent whose place it takes, null for a new building; `payer`: the account that pays the works, null for the city; `subsidyPercent`: the city's share of them, frozen when it is ordered; `trips`: where the goods brought that day came from, `by` the company that brought them (null: the founders), for the map to show; `priority`: its box, 1 is served first; `waiting`: why it did not move that day (SITE_WAITS), null when it did; `workedTurn`: the last day played on it (a day is never worked twice).
+ * @typedef {{ id: string, hamletId: string, type: string, x: number, y: number, rotationStep: number, width: number, height: number, price: number, quote: number, withCompany: boolean, amateurs: boolean, replaces: string | null, payer: { buildingId: string, accountKind: string | null } | null, subsidyPercent: number, orderedTurn: number, workedTurn: number,
  *   priority: number, goods: Record<string, number>, workDone: number, effort: number, companyWork: number, builders: number, crews: Record<string, number>, trips: ReadonlyArray<SiteTrip>, waiting: string | null }} ConstructionSite
  * @typedef {{ good: string, units: number, x: number, y: number, by: string | null }} SiteTrip
  */
 
-/** What a site asks for. Kept from the companies, it takes only those who build for nothing. @param {ConstructionSite} site */
+/** What a site asks for, and the trades that may work on it: the companies', those who build for nothing, or both. @param {ConstructionSite} site */
 export function needsOfSite(site) {
   if (typeof site.withCompany !== 'boolean') throw new Error(`[sites] the site ${site.id} does not say whether a company may work on it (withCompany)`);
+  if (typeof site.amateurs !== 'boolean') throw new Error(`[sites] the site ${site.id} does not say whether those who build for nothing may work on it (amateurs)`);
   const needs = siteNeedsOf(kindOfSite(site), site.width * site.height);
-  if (site.withCompany) return needs;
-  if (!needs.skills.includes(FIRST_HOUSES_SKILL)) throw new Error(`[sites] the site ${site.id} ("${site.type}") is kept from the companies, and nobody else can build it`);
-  return { ...needs, skills: [FIRST_HOUSES_SKILL] };
+  const skills = needs.skills.filter((skill) => (skill === FIRST_HOUSES_SKILL ? site.amateurs : site.withCompany));
+  if (skills.length === 0) throw new Error(`[sites] nobody may work on the site ${site.id} ("${site.type}")`);
+  return { ...needs, skills };
 }
 
 const totalOf = (goods) => Object.values(goods).reduce((sum, units) => sum + units, 0);

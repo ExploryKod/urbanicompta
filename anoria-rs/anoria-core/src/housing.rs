@@ -1,7 +1,7 @@
 //! The month of the houses: the ladder of tiers (`HouseLevelPolicy.js`, `HouseTierRequirementPolicy.js`, `DescribeActivitySupplyAccess.js`) and the departures
 //! (`RunDepartures.js`). Who comes is in `immigration.rs`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 
@@ -203,6 +203,37 @@ struct Judgement<'a> {
     unit: &'a str,
     now: i64,
     turn: i64,
+    /// What sets the pace of the causes counted in days; none for those counted in months.
+    pace: Option<&'a Pace>,
+}
+
+/// What makes people wait longer, or not, before they leave (`DeparturePacePolicy.js`).
+pub struct Pace {
+    pub days_per_month: i64,
+    /// By the difficulty of the game, in percent.
+    pub patience: i64,
+    /// The rate of the unemployment benefit in force, in percent.
+    pub benefit_percent: i64,
+}
+
+/// The percent of a day a day of distress counts for: the more distresses at once, the more; the benefits spare some of it.
+fn distress_rate(catalog: &PriceCatalog, active: usize, relief: i64) -> Result<i64, PriceError> {
+    let speeds = catalog.figure("departureCauses", "DISTRESS_SPEEDS")?.as_array().ok_or_else(|| error("the speeds of the distresses are no list".to_owned()))?;
+    let speed = active.min(speeds.len()).checked_sub(1).ok_or_else(|| error("a house in distress is in one distress at least".to_owned()))?;
+    let relief = relief.min(whole(catalog.figure("departureCauses", "MAX_RELIEF_PERCENT")?, "MAX_RELIEF_PERCENT")?);
+    Ok(whole(&speeds[speed], "a speed of the distresses")? * (100 - relief) / 100)
+}
+
+/// What a distress counts for beyond its days, after one more day at `rate`: never more than if the house had been at that rate from the start.
+fn strain_after(extra: i64, count: i64, rate: i64) -> i64 {
+    let step = rate - 100;
+    if step >= 0 { (extra + step).min(count * step) } else { (extra + step).max(count * step) }
+}
+
+/// The days left before people leave. `limit`: in percent of a day.
+fn days_before_leaving(count: i64, extra: i64, limit: i64, rate: i64) -> i64 {
+    let left = limit - count * 100 - extra;
+    if left <= 0 { 0 } else { (left + rate - 1) / rate }
 }
 
 /// Those who left a house, out of how many who lived there: they take their share of its money along (`immigration.rs`).
@@ -213,15 +244,17 @@ pub struct Leaver {
     pub before: i64,
 }
 
-/// The causes counted in days, read on how the day before ended: nobody of the house has a paid job nor is on an explorer's journey, somebody has gone without a meal.
+/// The causes counted in days, read on how the day before ended: nobody of the house has a paid job nor is on an explorer's journey, no money has come in for more than a month, somebody has
+/// gone without a meal, the house has had nothing to drink, somebody is ill.
 pub fn run_daily_departures(
     catalog: &PriceCatalog,
     world: &mut World,
     citizens: &mut Citizens,
     turn: i64,
+    pace: &Pace,
     arrival: &mut impl FnMut(&str) -> Result<Citizen, PriceError>,
 ) -> Result<Vec<Leaver>, PriceError> {
-    let mut signals = Signals::from([("jobless".to_owned(), BTreeMap::new()), ("hungry".to_owned(), BTreeMap::new())]);
+    let mut signals: Signals = ["jobless", "noIncome", "hungry", "thirsty", "sick"].into_iter().map(|signal| (signal.to_owned(), BTreeMap::new())).collect();
     let mut houses = Vec::new();
     for id in house_ids(catalog, world)? {
         let house = world.buildings.get_mut(&id).expect("a house");
@@ -232,12 +265,27 @@ pub fn run_daily_departures(
         let works = citizens.get(&id).is_some_and(|residents| residents.iter().any(|citizen| citizen.workplace_id.is_some()));
         let jobless = seeking_work(category, house) > 0 && house.expedition.is_none() && !works;
         house.jobless_since = jobless.then(|| house.jobless_since.unwrap_or(turn));
-        let hungry = if house.inhabitants > 0 { longest_hunger(house.meal_table.as_ref()) } else { 0 };
-        signals.get_mut("jobless").expect("given").insert(id.clone(), house.jobless_since.map_or(0, |since| turn - since));
-        signals.get_mut("hungry").expect("given").insert(id.clone(), hungry);
+        let lived = house.inhabitants > 0;
+        let no_income = if house.expedition.is_some() {
+            // The city pays the explorer on his journey.
+            house.income_on = Some(turn);
+            0
+        } else if lived && !house.wealthy {
+            let since = house.lived_in_since.ok_or_else(|| error(format!("the house {id} is lived in and does not say since when")))?;
+            (turn - house.income_on.unwrap_or(0).max(since) - pace.days_per_month).max(0)
+        } else {
+            0
+        };
+        let hungry = if lived { longest_hunger(house.meal_table.as_ref()) } else { 0 };
+        let thirsty = if lived { house.meal_table.as_ref().map_or(0, |table| table.thirst) } else { 0 };
+        let sick = i64::from(lived && (house.sick_count > 0 || !house.bedridden().is_empty()));
+        let jobless = house.jobless_since.map_or(0, |since| turn - since);
+        for (signal, count) in [("jobless", jobless), ("noIncome", no_income), ("hungry", hungry), ("thirsty", thirsty), ("sick", sick)] {
+            signals.get_mut(signal).expect("given").insert(id.clone(), count);
+        }
         houses.push(id);
     }
-    judge(catalog, world, citizens, &houses, &Judgement { unit: "day", now: turn, turn }, &signals, arrival)
+    judge(catalog, world, citizens, &houses, &Judgement { unit: "day", now: turn, turn, pace: Some(pace) }, &signals, arrival)
 }
 
 /// How long each rich household has been waiting for what it came for (`WatchWealthyHouses.js`): its house's level, then a noble trade. One that waits with its fortune spent waits no longer.
@@ -271,7 +319,7 @@ pub fn watch_wealthy(
     Ok(months)
 }
 
-/// The causes counted in months, once the month's accounts are closed. `signals` gives each signal's months of distress by house.
+/// The causes counted in months, once the month's accounts are closed. `signals` gives each signal's months of distress by house, `paid` the houses money came into that month.
 pub fn run_monthly_departures(
     catalog: &PriceCatalog,
     world: &mut World,
@@ -279,10 +327,21 @@ pub fn run_monthly_departures(
     month_key: i64,
     turn: i64,
     signals: &Signals,
+    paid: &BTreeSet<String>,
     arrival: &mut impl FnMut(&str) -> Result<Citizen, PriceError>,
 ) -> Result<Vec<Leaver>, PriceError> {
     let houses = house_ids(catalog, world)?;
-    judge(catalog, world, citizens, &houses, &Judgement { unit: "month", now: month_key, turn }, signals, arrival)
+    for id in houses.iter().filter(|id| paid.contains(*id)) {
+        world.buildings.get_mut(id).expect("a house").income_on = Some(turn);
+    }
+    judge(catalog, world, citizens, &houses, &Judgement { unit: "month", now: month_key, turn, pace: None }, signals, arrival)
+}
+
+/// How long a house has been in the distress of a cause.
+fn reading(signals: &Signals, cause_id: &str, cause: &Value, house: &str) -> Result<i64, PriceError> {
+    let signal = cause["signal"].as_str().ok_or_else(|| error(format!("the cause \"{cause_id}\" reads no signal")))?;
+    let readings = signals.get(signal).ok_or_else(|| error(format!("the signal \"{signal}\" of \"{cause_id}\" was not provided")))?;
+    Ok(readings.get(house).copied().unwrap_or(0))
 }
 
 /// Judges the houses against each cause of the unit, in the order of their ids. Returns who left.
@@ -303,6 +362,16 @@ fn judge(
         let before = house.inhabitants;
         let mut pop = before;
         let (mut left, mut why) = (0, None);
+        // The distresses the house is in at once: those of the day, and those the last month left.
+        let mut active = 0;
+        for (cause_id, cause) in catalog.departure_causes()?.iter().filter(|(_, cause)| judgement.pace.is_some() && cause["accumulates"] == true) {
+            let there = if cause["unit"] == judgement.unit {
+                reading(signals, cause_id, cause, id)? >= whole(&cause["warnFrom"], "a warning delay")?
+            } else {
+                house.departures.contains_key(cause_id)
+            };
+            active += usize::from(there);
+        }
         for (cause_id, cause) in catalog.departure_causes()? {
             if cause["unit"] != judgement.unit {
                 continue;
@@ -314,10 +383,7 @@ fn judge(
                 }
                 None => {}
             }
-            let signal = cause["signal"].as_str().ok_or_else(|| error(format!("the cause \"{cause_id}\" reads no signal")))?;
-            let readings =
-                signals.get(signal).ok_or_else(|| error(format!("the signal \"{signal}\" of \"{cause_id}\" was not provided")))?;
-            let count = readings.get(id).copied().unwrap_or(0);
+            let count = reading(signals, cause_id, cause, id)?;
             let crisis = house.departures.get(cause_id).cloned();
             if count < whole(&cause["warnFrom"], "a warning delay")? {
                 // Over: a house that lost people to it is not repopulated at once; a mere warning leaves nothing.
@@ -334,13 +400,23 @@ fn judge(
             }
             // A house that is lost empties at once, whatever its size.
             let group = if cause["wholeHouse"] == true { pop } else { group };
-            let leaves = if count >= whole(&cause["threshold"], "a threshold")? { group.min(pop) } else { 0 };
+            let threshold = if cause["threshold"].is_null() { None } else { Some(whole(&cause["threshold"], "a threshold")?) };
+            let (extra, remaining) = match judgement.pace {
+                Some(pace) => {
+                    let relief = if cause_id == "jobless" && !house.wealthy { pace.benefit_percent } else { 0 };
+                    let rate = distress_rate(catalog, active, relief)?;
+                    let extra = strain_after(crisis.as_ref().map_or(0, |crisis| crisis.extra), count, rate);
+                    (extra, threshold.map(|days| days_before_leaving(count, extra, days * pace.patience, rate)))
+                }
+                None => (0, threshold.map(|months| (months - count).max(0))),
+            };
+            let leaves = if remaining == Some(0) { group.min(pop) } else { 0 };
             let left_before = crisis.as_ref().map_or(0, |crisis| crisis.left);
             let of = match &crisis {
                 Some(crisis) if left_before > 0 => crisis.of,
                 _ => crisis.as_ref().map_or(0, |crisis| crisis.of).max(pop),
             };
-            house.departures.insert(cause_id.clone(), Crisis { of, left: left_before + leaves, count, settled_at: now });
+            house.departures.insert(cause_id.clone(), Crisis { of, left: left_before + leaves, count, settled_at: now, extra, remaining });
             pop -= leaves;
             left += leaves;
             if leaves > 0 {
@@ -359,9 +435,12 @@ fn judge(
             causes.sort();
             causes.dedup();
             house.moved_out = Some(Move { turn: judgement.turn, count, cause: why, causes });
-            // Those who stay have their own time to find a job.
-            if judgement.unit == "day" && house.jobless_since.is_some() {
-                house.jobless_since = (pop > 0).then_some(judgement.turn);
+            // Those who stay have their own time to find a job or an income.
+            if judgement.unit == "day" {
+                house.income_on = Some(judgement.turn);
+                if house.jobless_since.is_some() {
+                    house.jobless_since = (pop > 0).then_some(judgement.turn);
+                }
             }
             leavers.push(Leaver { house_id: id.clone(), left, before });
         }

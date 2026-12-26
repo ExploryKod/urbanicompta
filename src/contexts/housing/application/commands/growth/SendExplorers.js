@@ -1,17 +1,18 @@
 import { ARRIVAL_DELAY_DAYS, HOUSE_GROUP } from '../../../../../shared/population/HouseMovesCatalog.js';
-import { afterCity, firstCityOf, groupsToFind, startExpedition } from '../../../../../shared/population/ExpeditionPolicy.js';
-import { EXPEDITION_MAX_GROUPS } from '../../../../../shared/population/ImmigrationCatalog.js';
+import { afterCity, bagOf, firstCityOf, groupsToFind, lackingIn, mealsForGroups, startExpedition } from '../../../../../shared/population/ExpeditionPolicy.js';
+import { bedriddenOf } from '../../../../../shared/population/OutbreakCatalog.js';
 import { compareIds } from '../../../../../shared/ordering/compareIds.js';
 import { isOnOffer, roomOf } from '../../../domain/policies/HouseCallPolicy.js';
 
 /**
- * Command: once a day, after the groups of the day have moved in, the explorers (docs/gameplay/IMMIGRATION_AND_PRESTIGE.md). One leaves only when there is a place to offer that no other is
- * already looking to fill, with his provisions and his pay; he goes to a city of the region for each group he has provisions for, where a group books a place, and comes home. One journey at a
- * time per house.
+ * Command: once a day, after the groups of the day have moved in, the explorers (docs/gameplay/IMMIGRATION_AND_PRESTIGE.md). The bag of
+ * one who is ready fills with what his house has left once it has eaten. He leaves when it is full and the player told him to (OrderExplorer.js), with his pay, if there is a place to offer that
+ * no other is already looking to fill; he goes to a city of the region for each group he has provisions for, where a group books a place, and comes home. One journey at a time per house.
  *
  * An explorer the founders' property company sent looks for tenants for one house (`expedition.placeId`, SearchTenants.js).
  *
- * `house.expedition` is the journey (ExpeditionPolicy.js); `house.expeditionWait` why somebody who is ready does not leave (`EXPEDITION_WAITS`), or null.
+ * `house.expedition` is the journey (ExpeditionPolicy.js); `house.explorerBag` what the next one takes along; `house.expeditionWait` why he does not leave
+ * (`EXPEDITION_WAITS`), or null.
  */
 export class SendExplorers {
   /**
@@ -20,7 +21,7 @@ export class SendExplorers {
    * @param {() => Promise<Map<string, ReadonlyArray<{ id: string, workplaceId: string | null }>>>} deps.citizensByHouse in each house's own order
    * @param {(citizen: object, houseType: string) => boolean} deps.isFit neither sick nor invalid
    * @param {() => Promise<Map<string, number>>} deps.explorersByHouse who is ready to leave, by house
-   * @param {(params: { houseId: string, turn: number, groups: number, staying: number }) => Promise<{ groups: number, fields: object } | null>} deps.packProvisions how many groups he can go for, and the fields of the house once the provisions are taken; null when it holds too little
+   * @param {(params: { houseId: string, turn: number, meals: number }) => Promise<{ meals: number, fields: object } | null>} deps.packProvisions the meals the house can spare, up to `meals`, and its fields once they are taken; null when nothing is left
    * @param {(params: { turn: number, houseId: string, cityId: string }) => Promise<boolean>} deps.pay false when the Treasury cannot
    */
   constructor(deps) {
@@ -54,23 +55,32 @@ export class SendExplorers {
     const ready = await this.deps.explorersByHouse();
     for (const home of houses) {
       let wait = null;
+      const before = bagOf(home);
+      let bag = { ...before, ordered: false };
+      let fields = {};
       const people = residents.get(home.id) ?? [];
       const traveller = !home.expedition && ready.get(home.id) > 0
-        ? people.find((citizen) => citizen.workplaceId === null && this.deps.isFit(citizen, home.type))
+        ? people.find((citizen) => citizen.workplaceId === null && !bedriddenOf(home).includes(citizen.id) && this.deps.isFit(citizen, home.type))
         : undefined;
       if (traveller) {
-        const packed = toFill > 0
-          ? await this.deps.packProvisions({ houseId: home.id, turn, groups: Math.min(toFill, EXPEDITION_MAX_GROUPS), staying: people.length - 1 })
-          : null;
-        if (toFill <= 0) wait = 'home';
-        else if (packed === null) wait = 'food';
+        const packed = lackingIn(before) > 0 ? await this.deps.packProvisions({ houseId: home.id, turn, meals: lackingIn(before) }) : null;
+        bag = packed ? { ...before, meals: before.meals + packed.meals } : before;
+        if (packed) ({ fields } = packed);
+        if (lackingIn(bag) > 0) wait = 'food';
+        else if (toFill <= 0) wait = 'home';
+        else if (!bag.ordered) wait = 'order';
         else if (!(await this.deps.pay({ turn, houseId: home.id, cityId: firstCityOf(turn) }))) wait = 'money';
         else {
-          toFill -= packed.groups;
-          await save(home, { ...packed.fields, expedition: startExpedition({ citizenId: traveller.id, turn, groups: packed.groups }) });
+          const groups = Math.min(bag.groups, toFill);
+          toFill -= groups;
+          bag = { ...bag, meals: bag.meals - mealsForGroups(groups), ordered: false };
+          fields = { ...fields, expedition: startExpedition({ citizenId: traveller.id, turn, groups }) };
         }
       }
-      if (wait !== (home.expeditionWait ?? null)) await save(home, { expeditionWait: wait });
+      bag = { ...bag, readyOn: wait === 'order' ? before.readyOn ?? turn : null };
+      if (Object.keys(bag).some((key) => bag[key] !== before[key])) fields = { ...fields, explorerBag: bag };
+      if (wait !== (home.expeditionWait ?? null)) fields = { ...fields, expeditionWait: wait };
+      if (Object.keys(fields).length > 0) await save(home, fields);
     }
   }
 }

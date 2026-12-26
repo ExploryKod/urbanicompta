@@ -11,7 +11,7 @@ use crate::founders::explorers_among_founders;
 use crate::housing::{Leaver, TENT_LEVEL, activity_access, max_population, moves, requirement};
 use crate::journal::Journal;
 use crate::ledger::{Chart, Date, LedgerError, Outcome, Request, cash_of, must_record, record};
-use crate::meals::{exploring, provisions_for_groups};
+use crate::meals::{exploring, pack_provisions};
 use crate::mortgages::Books;
 use crate::people::{Citizen, Citizens, house_ids, is_invalid, noble_level, set_population};
 use crate::price::{PriceCatalog, PriceError};
@@ -120,12 +120,18 @@ fn mourns(catalog: &PriceCatalog, house: &Building, turn: i64) -> Result<bool, P
     Ok(turn < dead.turn + moves(catalog, "MOURNING_DAYS")?)
 }
 
+/// Whether the house is in a distress that makes people leave.
+fn drives_people_away(catalog: &PriceCatalog, house: &Building) -> Result<bool, PriceError> {
+    let causes = catalog.departure_causes()?;
+    Ok(house.departures.keys().any(|cause| !causes[cause]["threshold"].is_null()))
+}
+
 /// Whether a group would settle in this house.
 fn can_take_group(catalog: &PriceCatalog, house: &Building, turn: i64) -> Result<bool, PriceError> {
     Ok(!is_founders(category(catalog, house)?)
         && !(house.wealthy && house.inhabitants > 0)
         && room_of(catalog, house)? >= moves(catalog, "ARRIVAL_MIN_ROOM")?
-        && house.departures.is_empty()
+        && !drives_people_away(catalog, house)?
         && house.repopulation_bans.is_empty()
         && !mourns(catalog, house, turn)?)
 }
@@ -366,7 +372,6 @@ pub fn send_explorers(catalog: &PriceCatalog, world: &mut World, citizens: &Citi
         to_fill += i64::from(is_on_offer(catalog, house, turn)?) - house.expedition.as_ref().map_or(0, |trip| trip.groups - trip.visited);
     }
     let city_id = city_at(turn as usize)?;
-    let max_groups = figure(catalog, "EXPEDITION_MAX_GROUPS")?;
     let (sick_below, invalid_after) = (catalog.health_figure("HEALTH_SICK_BELOW")?, catalog.health_figure("INVALIDITY_MONTHS")?);
     let pay = figure(catalog, "EXPEDITION_PAY")? * 100;
     let founders_ready = explorers_among_founders(catalog, world, day.plan)?;
@@ -377,41 +382,58 @@ pub fn send_explorers(catalog: &PriceCatalog, world: &mut World, citizens: &Citi
         let category = category(catalog, house)?;
         let ready = if is_founders(category) { founders_ready } else { exploring(house) };
         let fit = |citizen: &&Citizen| {
-            citizen.workplace_id.is_none() && !is_invalid(category, citizen, invalid_after) && citizen.health >= sick_below && citizen.mental_health >= sick_below
+            citizen.workplace_id.is_none() && !house.bedridden().contains(&citizen.id) && !is_invalid(category, citizen, invalid_after) && citizen.health >= sick_below && citizen.mental_health >= sick_below
         };
         let people = citizens.get(id).map_or(&[][..], Vec::as_slice);
         let traveller = if house.expedition.is_none() && ready > 0 { people.iter().find(fit) } else { None };
         let mut wait = None;
+        let before = house.bag();
+        let mut bag = before.clone();
+        let mut trip = house.expedition.clone();
+        let mut packed = None;
         if let Some(traveller) = traveller {
-            let packed = if to_fill > 0 { provisions_for_groups(catalog, house, to_fill.min(max_groups), people.len() as i64 - 1, day.days_per_month, turn)? } else { None };
-            if to_fill <= 0 {
-                wait = Some("home");
-            } else if let Some((groups, table, stocks)) = packed {
-                if cash < pay {
-                    wait = Some("money");
-                } else {
-                    cash -= pay;
-                    to_fill -= groups;
-                    journeys.push(Journey { house_id: id.clone(), city_id: city_id.to_owned() });
-                    let trip = Expedition {
-                        citizen_id: traveller.id.clone(),
-                        city_id: city_id.to_owned(),
-                        left: turn,
-                        reaches: turn + figure(catalog, "EXPEDITION_REACH_DAYS")?,
-                        back: turn + groups * days_per_group,
-                        groups,
-                        visited: 0,
-                        found: 0,
-                        place_id: None,
-                    };
-                    let house = world.buildings.get_mut(id).expect("a house");
-                    (house.meal_table, house.stocks, house.expedition) = (Some(table), stocks, Some(trip));
-                }
-            } else {
-                wait = Some("food");
+            if bag.lacking(days_per_group) > 0 {
+                packed = pack_provisions(catalog, house, bag.lacking(days_per_group), day.days_per_month, turn)?;
+                bag.meals += packed.as_ref().map_or(0, |(meals, ..)| *meals);
             }
+            if bag.lacking(days_per_group) > 0 {
+                wait = Some("food");
+            } else if to_fill <= 0 {
+                wait = Some("home");
+            } else if !bag.ordered {
+                wait = Some("order");
+            } else if cash < pay {
+                wait = Some("money");
+            } else {
+                let groups = bag.groups.min(to_fill);
+                cash -= pay;
+                to_fill -= groups;
+                (bag.meals, bag.ordered) = (bag.meals - groups * days_per_group, false);
+                journeys.push(Journey { house_id: id.clone(), city_id: city_id.to_owned() });
+                trip = Some(Expedition {
+                    citizen_id: traveller.id.clone(),
+                    city_id: city_id.to_owned(),
+                    left: turn,
+                    reaches: turn + figure(catalog, "EXPEDITION_REACH_DAYS")?,
+                    back: turn + groups * days_per_group,
+                    groups,
+                    visited: 0,
+                    found: 0,
+                    place_id: None,
+                });
+            }
+        } else {
+            bag.ordered = false;
         }
-        world.buildings.get_mut(id).expect("a house").expedition_wait = wait.map(str::to_owned);
+        bag.ready_on = if wait == Some("order") { bag.ready_on.or(Some(turn)) } else { None };
+        let house = world.buildings.get_mut(id).expect("a house");
+        if let Some((_, table, stocks)) = packed {
+            (house.meal_table, house.stocks) = (Some(table), stocks);
+        }
+        if bag != before {
+            house.explorer_bag = Some(bag);
+        }
+        (house.expedition, house.expedition_wait) = (trip, wait.map(str::to_owned));
     }
     Ok(journeys)
 }

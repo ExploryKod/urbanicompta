@@ -60,6 +60,7 @@ export async function readConditions(turn) {
     needs: listQuantityConsumerNeeds().map((need) => need.categories),
     staffing: getOrCreateEmploymentContext().getStaffingPlan(),
     loseMode: isLoseMode(),
+    difficulty: await accounting.getDifficultyLevel(),
   };
 }
 

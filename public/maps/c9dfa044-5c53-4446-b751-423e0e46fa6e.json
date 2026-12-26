@@ -1852,6 +1852,26 @@
       "baseLocalY": 0.5,
       "parentId": "stack-115",
       "anchor": "stack"
+    },
+    {
+      "id": "stack-277",
+      "assetId": "nature:ground_riverEndClosed",
+      "x": 5,
+      "y": 9,
+      "rotationY": 0,
+      "baseLocalY": 0.52,
+      "parentId": "stack-123",
+      "anchor": "stack"
+    },
+    {
+      "id": "stack-278",
+      "assetId": "nature:ground_riverEndClosed",
+      "x": 5,
+      "y": 10,
+      "rotationY": 3.141592653589793,
+      "baseLocalY": 0.52,
+      "parentId": "stack-99",
+      "anchor": "stack"
     }
   ],
   "natureObjects": [
@@ -3533,6 +3553,26 @@
       "rotationY": 0,
       "baseLocalY": 0.5,
       "parentId": "stack-115",
+      "anchor": "stack"
+    },
+    {
+      "id": "stack-277",
+      "assetId": "nature:ground_riverEndClosed",
+      "x": 5,
+      "y": 9,
+      "rotationY": 0,
+      "baseLocalY": 0.52,
+      "parentId": "stack-123",
+      "anchor": "stack"
+    },
+    {
+      "id": "stack-278",
+      "assetId": "nature:ground_riverEndClosed",
+      "x": 5,
+      "y": 10,
+      "rotationY": 3.141592653589793,
+      "baseLocalY": 0.52,
+      "parentId": "stack-99",
       "anchor": "stack"
     }
   ],

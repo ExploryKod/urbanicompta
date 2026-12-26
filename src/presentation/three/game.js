@@ -36,7 +36,7 @@ import { isConfirmedBeforeDemolition, previewDemolitionLiquidation } from '../..
 import { resolveGetTimeInfo } from '../../composition/gameTimeBridge.js';
 import { getSharedEventBus } from '../../composition/sharedEventBus.js';
 import { PLOTS_CHANGED_EVENT } from '../../composition/createLandContext.js';
-import { hamletHoldsSkill, refreshSupplyPlacementIndex } from '../../contexts/supply/infrastructure/presentation/SupplyPlacementIndex.js';
+import { hamletHoldsSkill, refreshPlacementSites, refreshSupplyPlacementIndex } from '../../contexts/supply/infrastructure/presentation/SupplyPlacementIndex.js';
 import { ensureGameRuntimeBootstrapped } from '../../composition/ensureGameRuntimeBootstrapped.js';
 import { bootGameContexts } from '../../composition/bootGameContexts.js';
 import { bootTreasuryHud } from '../../composition/bootTreasuryHud.js';
@@ -126,6 +126,7 @@ import {
   showDemolitionRefusedNotification,
   showClientPriorityNotification,
   showPlacementNeedsNotification,
+  showExplorerReadyNotification,
   showPlaceBookedNotification,
   showPopulationArrivalNotification,
   showPopulationDepartureNotification,
@@ -136,7 +137,6 @@ import { confirmSiteCancellation, howToFindBuilders, showConstructionSite } from
 import { tilesOfSite } from '../../contexts/construction/application/queries/ReadConstructionSite.js';
 import { buildingName } from '../dom/shell/CatalogVocabulary.js';
 import { SITE_DELIVERED_EVENT } from '../../composition/createGameRuntime.js';
-import { foundersCanBuild, kindOfSite } from '../../shared/construction-catalog/constructionSiteQueries.js';
 import { presentBuildingInfoSelection } from '../dom/info/presenters/useBuildingInfoSelection.js';
 import { buildingPlacementCatalog } from '../../shared/building-catalog/index.js';
 import {
@@ -191,6 +191,7 @@ ensureGameRuntimeBootstrapped();
 let stopPopulationDepartureToasts = null;
 let stopPopulationArrivalToasts = null;
 let stopPlaceBookedToasts = null;
+let stopExplorerReadyToasts = null;
 let stopCompanyLiquidationToasts = null;
 let stopSiteDeliveries = null;
 let stopBuildingCollapseToasts = null;
@@ -614,6 +615,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
   async function showSites() {
     // A house built in the place of a tent shows nothing on the ground: the tent stands there until it is done.
     shownSites = (await constructionApi.stampSites(city)).filter((site) => site.replaces === null);
+    refreshPlacementSites(shownSites);
     const waits = (site) => site.waiting !== null;
     scene.siteTint.show({
       valid: shownSites.filter((site) => !waits(site)).flatMap(tilesOfSite),
@@ -633,7 +635,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
     await syncSessionHud({ housing, employment, gameUI });
     const [site] = ordered;
     const able = await constructionApi.canWorkOnSite(site);
-    if (able) showInfoToast(foundersCanBuild(kindOfSite(site))
+    if (able) showInfoToast(site.amateurs
       ? 'Chantier ouvert.'
       : `Chantier ouvert, devis de ${formatEuro(site.quote)}.`);
     else showFlashToast('warning', 'Le chantier attend des bâtisseurs.', { title: 'Trouver des bâtisseurs', message: howToFindBuilders(site) });
@@ -724,6 +726,8 @@ export function createGame(gameStore, assetManager, citySize = null) {
   stopPopulationArrivalToasts = getSharedEventBus().subscribe('housing.populationArrived', showPopulationArrivalNotification);
   stopPlaceBookedToasts?.();
   stopPlaceBookedToasts = getSharedEventBus().subscribe('housing.placeBooked', showPlaceBookedNotification);
+  stopExplorerReadyToasts?.();
+  stopExplorerReadyToasts = getSharedEventBus().subscribe('housing.explorerReady', showExplorerReadyNotification);
   // A company liquidated for its debts: the map follows (see onCompanyLiquidated)
   stopCompanyLiquidationToasts?.();
   stopCompanyLiquidationToasts = getSharedEventBus().subscribe('gameplay.companyLiquidated', (event) => {

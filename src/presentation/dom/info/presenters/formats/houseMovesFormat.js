@@ -1,11 +1,13 @@
 import { getWorldCityById } from '../../../../../composition/worldCityCatalog.js';
 import { BOOKING_ORIGINS, EXPEDITION_WAITS, EXPLORER_WORDS } from '../../../../../shared/population/ImmigrationCatalog.js';
-import { groupsToFind } from '../../../../../shared/population/ExpeditionPolicy.js';
-import { DEPARTURE_CAUSES } from '../../../../../shared/population/DepartureCauseCatalog.js';
+import { bagOf, explorerStage, groupsToFind, mealsForGroups } from '../../../../../shared/population/ExpeditionPolicy.js';
+import { DEPARTURE_CAUSES, departureDelay } from '../../../../../shared/population/DepartureCauseCatalog.js';
+import { HOUSE_GROUP } from '../../../../../shared/population/HouseMovesCatalog.js';
 import { deathCause } from '../../../../../shared/population/DeathCauseCatalog.js';
 import { deathCountOf, mourningDaysLeft } from '../../../../../shared/population/MourningPolicy.js';
-import { EXPLORER_POST, FOUNDER_POSTS } from '../../../../../shared/population/FounderPostCatalog.js';
+import { FORAGER_POST, FOUNDER_POSTS } from '../../../../../shared/population/FounderPostCatalog.js';
 import { MONTH_ABBREVS } from '../../../../../shared/time/TimeCalendar.js';
+import { gatheringSentence } from '../../../shell/gatheringWords.js';
 import { houseIsOutsideHealth } from '../../../../../shared/population/workforceQueries.js';
 
 /** Who is about to come to a house, and the explorer who left from it: pure format, read by the house's first tab and by its messages. */
@@ -41,6 +43,18 @@ export function waitWords(wait) {
   if (!words) throw new Error(`[explorer] an explorer waits for "${wait}", which ImmigrationCatalog.js does not word`);
   return words;
 }
+
+const STAGE_WORDS = Object.freeze({
+  away: ({ expedition }, turn) => `Parti : ${journeyWords(expedition, turn)}`,
+  packing: ({ bag }) => `Prépare son sac : ${bag.meals} repas sur ${mealsForGroups(bag.groups)}`,
+  // A house or the money may be missing when the day of the departure comes.
+  ordered: ({ wait }) => (wait === 'home' || wait === 'money' ? `Départ demandé, mais ${waitWords(wait)}` : 'Part demain'),
+  ready: () => `Prêt : ${waitWords('order')}`,
+  home: () => `Prêt, mais ${waitWords('home')}`,
+});
+
+/** Where the explorer of a house stands. @param {{ expedition: object | null, wait: string | null, bag: object }} explorer @param {number} turn */
+export const explorerWords = (explorer, turn) => STAGE_WORDS[explorerStage(explorer)](explorer, turn);
 
 /**
  * Why the last inhabitants of an empty house left it, as causes of the catalog. Null when somebody lives there, or when nobody ever left it.
@@ -79,6 +93,32 @@ function causeOf(causeId) {
   const cause = DEPARTURE_CAUSES[causeId];
   if (!cause) throw new Error(`[departure] "${causeId}" is no cause of DepartureCauseCatalog.js`);
   return cause;
+}
+
+/**
+ * When the people of a house will decide to leave, and for which reasons: the soonest of its crises first (`departures`, RunDepartures.js), then what only hurries them. Null for a house nobody
+ * leaves: the founders', or an empty one.
+ * @param {{ buildingType: string, buildingPop: number, buildingRow: { departures?: Record<string, { count: number, remaining: number | null }> | null }, daysPerMonth: number }} house
+ * @returns {{ title: string, text: string, reasons: Array<{ icon: string, label: string, delay: string, elapsed: number | null }> } | null} `elapsed`: the share of the wait
+ *   already gone since the trouble began, in percent; null for a reason that makes nobody leave by itself
+ */
+export function formatLeaving({ buildingType, buildingPop, buildingRow, daysPerMonth }) {
+  if (houseIsOutsideHealth(buildingType) || !(buildingPop > 0)) return null;
+  const crises = Object.entries(buildingRow.departures ?? {}).map(([causeId, { count, remaining }]) => {
+    const cause = causeOf(causeId);
+    return { cause, count, remaining, days: remaining === null ? Infinity : cause.unit === 'month' ? remaining * daysPerMonth : remaining };
+  }).sort((a, b) => a.days - b.days);
+  const [soonest] = crises;
+  if (!soonest || soonest.days === Infinity) return { title: 'Personne ne songe à partir', text: '', reasons: crises.map(({ cause }) => ({ icon: cause.icon, label: cause.label, delay: 'ne suffit pas à faire partir', elapsed: null })) };
+  const delayOf = ({ cause, remaining }) => (remaining === null ? 'accélère le départ' : remaining === 0 ? 'aujourd’hui' : departureDelay(cause, remaining));
+  const elapsedOf = ({ count, remaining }) => (remaining === null ? null : Math.round((100 * count) / Math.max(1, count + remaining)));
+  const leaving = soonest.cause.wholeHouse || buildingPop <= HOUSE_GROUP ? 'Tout le foyer partira' : `Un groupe de ${HOUSE_GROUP} habitants partira`;
+  const together = crises.filter(({ cause }) => cause.accumulates).length > 1;
+  return {
+    title: soonest.remaining === 0 ? 'Départ décidé' : `Départ dans ${delayOf(soonest)}`,
+    text: `${leaving} si rien ne change.${together ? ' Ces raisons s’ajoutent : chacune accélère les autres.' : ''}`,
+    reasons: crises.map((crisis) => ({ icon: crisis.cause.icon, label: crisis.cause.label, delay: delayOf(crisis), elapsed: elapsedOf(crisis) })),
+  };
 }
 
 const daysAgo = (days) => (days <= 0 ? 'aujourd’hui' : days === 1 ? 'hier' : `il y a ${days} jours`);
@@ -142,7 +182,10 @@ export function formatHouseMoves(vm) {
     lines.push({ icon: '🧳', text: `Les ${count > 1 ? `${count} derniers habitants sont partis` : 'derniers habitants sont partis'} ${daysAgo(vm.currentTurn - turn)} :` });
     lines.push(...reasons.map(asReason));
   }
-  if (expedition) lines.push({ icon: EXPLORER_WORDS.emoji, text: `${FOUNDER_POSTS[EXPLORER_POST].label} : ${journeyWords(expedition, vm.currentTurn)}` });
-  if (expeditionWait) lines.push({ icon: EXPLORER_WORDS.emoji, text: `L’explorateur ne part pas : ${waitWords(expeditionWait)}` });
+  // The founders' house says both in its own panel, with what the player decides (explorersPanel.js).
+  if (house && !houseIsOutsideHealth(house.type)) {
+    if (vm.houseMeals?.foragers > 0) lines.push({ icon: FOUNDER_POSTS[FORAGER_POST].emoji, text: gatheringSentence(vm.houseMeals.gathering) });
+    if (expedition || expeditionWait) lines.push({ icon: EXPLORER_WORDS.emoji, text: `${EXPLORER_WORDS.label}. ${explorerWords({ expedition, wait: expeditionWait, bag: bagOf(house) }, vm.currentTurn)}` });
+  }
   return lines;
 }

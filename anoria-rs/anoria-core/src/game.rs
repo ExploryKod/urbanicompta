@@ -16,9 +16,10 @@ use crate::city_trade::{Duties, TradeLine, TradeState, Traded, Trading};
 use crate::city_prices::{Prices, calendar_of, open_prices, stock_value};
 use crate::health::{Month as HealthMonth, evolve_health};
 use crate::meals::{MealsDay, feed_houses};
-use crate::housing::{Evolution, evolve_houses, run_daily_departures, run_monthly_departures, watch_wealthy};
+use crate::housing::{Evolution, Pace, evolve_houses, run_daily_departures, run_monthly_departures, watch_wealthy};
 use crate::immigration::{Emigration, ExplorersDay, pay_explorers, populations, send_explorers, settle_emigration, welcome_groups};
 use crate::month_play::write_off_vacant_rents;
+use crate::outbreaks::run_outbreaks;
 use crate::price::PriceError;
 use crate::rates::MONTHS_PER_YEAR;
 use crate::rents::rent_arrears_months;
@@ -29,7 +30,7 @@ use crate::people::{Citizens, house_ids};
 use crate::rules::{WageMove, crop_harvest_factor};
 use crate::harvest::Conditions;
 use crate::journal::Journal;
-use crate::ledger::{Chart, Date, Outcome, Request, cash_of, record, state_cash};
+use crate::ledger::{Chart, Date, Outcome, Request, cash_of, holder_of, record, state_cash};
 use crate::month_play::{Closing, MonthPrices, MonthSettings, play_month};
 use crate::price::PriceCatalog;
 use crate::sites::{Site, SiteDay, site_demands, treasury_spent, work_sites};
@@ -51,6 +52,8 @@ pub struct Month {
     pub staffing: Vec<StaffingRule>,
     /// The mode that has defeat: hunger and poor health kill.
     pub lose_mode: bool,
+    /// The level of difficulty of the game (`difficulty.js`): how patient people are.
+    pub difficulty: String,
 }
 
 impl Month {
@@ -73,8 +76,16 @@ impl Month {
             needs: needs.iter().map(|need| names(need, "needs")).collect::<Result<_, _>>()?,
             staffing: staffing_plan(&recorded["staffing"])?,
             lose_mode: recorded["loseMode"].as_bool().ok_or_else(|| missing("loseMode"))?,
+            difficulty: recorded["difficulty"].as_str().ok_or_else(|| missing("difficulty"))?.to_owned(),
         })
     }
+}
+
+/// The houses money came into on a day (`HouseholdIncomeCatalog.js`).
+fn houses_paid_on(catalogs: &Value, journal: &Journal, turn: u32) -> Result<BTreeSet<String>, String> {
+    let incomes = catalogs["householdIncome"]["HOUSEHOLD_INCOME_TYPES"].as_array().ok_or("the catalog does not say what an income is")?;
+    let paid = journal.lines().iter().filter(|line| line.turn == turn && incomes.iter().any(|income| *income == line.kind.as_str()));
+    Ok(paid.filter_map(holder_of).filter(|(_, account)| *account == Some("particulier")).map(|(house, _)| house.to_owned()).collect())
 }
 
 /// What the game recorded of the player's hamlet: with it the server opens its months by itself.
@@ -139,6 +150,7 @@ pub struct Game {
     /// Who died or left the world in the last day played.
     pub health_deaths: i64,
     pub suicides: i64,
+    pub waterborne_deaths: i64,
     /// The partner city of the day's trade lines, by their place in the journal.
     pub partners: BTreeMap<usize, String>,
     /// What the last day's month left for the game: the buildings whose upkeep was not paid, what the State left unpaid (centimes),
@@ -175,7 +187,7 @@ impl Game {
         let citizens = citizens_from_export(&city)?;
         let sites = Vec::new();
         let wage_moves = Vec::new();
-        Ok(Self { catalogs, city, transactions, month, standing: None, trade: None, prices, chart, hamlet_id, days_per_month, world, citizens, sites, chance: RefCell::new(chance), journal, wage_moves, wage_market: Vec::new(), health_deaths: 0, suicides: 0, partners: BTreeMap::new(), neglected: Vec::new(), state_unpaid: BTreeMap::new(), tax_uncollected: None, turn })
+        Ok(Self { catalogs, city, transactions, month, standing: None, trade: None, prices, chart, hamlet_id, days_per_month, world, citizens, sites, chance: RefCell::new(chance), journal, wage_moves, wage_market: Vec::new(), health_deaths: 0, suicides: 0, waterborne_deaths: 0, partners: BTreeMap::new(), neglected: Vec::new(), state_unpaid: BTreeMap::new(), tax_uncollected: None, turn })
     }
 
     /// Takes what the game recorded of the hamlet at a month's opening (`tests/parity/prefabMonth.test.js`), so that the game can leave
@@ -326,6 +338,9 @@ impl Game {
         let (founder_plan, free_time) = plans.ok_or_else(|| format!("turn {turn}: the hamlet's choices were not recorded: who gathers is not known"))?;
         let meal = MealsDay { plan: founder_plan, season: &date.season, month_number, turn, days_per_month: self.days_per_month, can_die: month.lose_mode };
         feed_houses(&prices.catalog, &mut world, &citizens, &meal).map_err(failed)?;
+        // Those the raw water makes ill keep to their bed, and one may die of it.
+        let waterborne_deaths =
+            run_outbreaks(&prices.catalog, &mut world, &mut citizens, turn, self.days_per_month, month.lose_mode, &mut || chance.borrow_mut().draw()).map_err(failed)?;
         // The free builders work on the sites, before the day's people arrive.
         let mut sites = self.sites.clone();
         // The day's sales are booked by then, and the State has their VAT.
@@ -348,7 +363,15 @@ impl Game {
         };
         let mut arrive = |house: &str| chance.borrow_mut().newcomer(&prices.catalog, house, turn);
         // Those who lost patience leave with their money, those who had booked arrive, the explorers go and come.
-        let leavers = run_daily_departures(&prices.catalog, &mut world, &mut citizens, turn, &mut arrive).map_err(failed)?;
+        let (Some(standing), Some(chosen)) = (&self.standing, &choices) else { return Err(format!("turn {turn}: the hamlet's settings were not recorded: what the benefits are is not known")) };
+        let benefits = if chosen.benefits_are_paid(&prices.catalog, &world).map_err(failed)? { standing.settings.pay().unemployment_rate } else { 0.0 };
+        let patience = &self.catalogs["departureCauses"]["PATIENCE_BY_DIFFICULTY"][&month.difficulty];
+        let pace = Pace {
+            days_per_month: self.days_per_month,
+            patience: patience.as_i64().ok_or_else(|| format!("the difficulty \"{}\" does not say how patient people are", month.difficulty))?,
+            benefit_percent: (benefits * 100.0).round() as i64,
+        };
+        let leavers = run_daily_departures(&prices.catalog, &mut world, &mut citizens, turn, &pace, &mut arrive).map_err(failed)?;
         let lived_in = populations(&prices.catalog, &world).map_err(failed)?;
         // What the houses they emptied still owe is read on the city as they left it.
         let left_behind = (!leavers.is_empty()).then(|| world.clone());
@@ -465,8 +488,9 @@ impl Game {
             let month_key = date.year * 12 + date.month_index;
             let disappointed = watch_wealthy(&prices.catalog, &mut world, &citizens, month_key, |id| household_money(journal, &self.hamlet_id, id)).map_err(failed)?;
             signals.insert("disappointed".to_owned(), disappointed);
+            let paid = houses_paid_on(&self.catalogs, journal, stamp.turn)?;
             let mut arrive = |house: &str| chance.borrow_mut().newcomer(&prices.catalog, house, turn);
-            let leavers = run_monthly_departures(&prices.catalog, &mut world, &mut citizens, month_key, turn, &signals, &mut arrive).map_err(failed)?;
+            let leavers = run_monthly_departures(&prices.catalog, &mut world, &mut citizens, month_key, turn, &signals, &paid, &mut arrive).map_err(failed)?;
             let lived_in = populations(&prices.catalog, &world).map_err(failed)?;
             let gone = Emigration { stage: "month", leavers: &leavers, populations: &lived_in };
             settle_emigration(journal, &prices.catalog, &self.chart, &self.hamlet_id, stamp, &world, &gone)?;
@@ -502,7 +526,7 @@ impl Game {
         self.partners = partners;
         self.citizens = citizens;
         self.sites = sites;
-        (self.health_deaths, self.suicides) = (health_deaths, suicides);
+        (self.health_deaths, self.suicides, self.waterborne_deaths) = (health_deaths, suicides, waterborne_deaths);
 
         let kept = self.transactions.as_array_mut().ok_or("the deliveries are not a list")?;
         let mut rows = rows;

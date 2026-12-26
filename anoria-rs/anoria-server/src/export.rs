@@ -92,7 +92,7 @@ fn fields(building: &Building, is_house: bool) -> Map<String, Value> {
     }
     put("servedFlags", json!(building.served_flags));
     put("firstHarvestYear", json!(building.first_harvest_year));
-    put("harvestWork", building.harvest_work.map_or(Value::Null, |(year, days)| json!({ "year": year, "days": days })));
+    put("harvestWork", building.harvest_work.map_or(Value::Null, |work| json!({ "year": work.year, "days": work.days, "gave": work.gave })));
     put("cycleState", map(&building.cycle_state, |state| json!({ "index": state.index, "value": state.value, "opened": state.opened })));
     put("activityShortfall", json!(building.shortfall));
     put("activityInputs", map(&building.inputs_taken, |taken| json!({ "year": taken.year, "monthIndex": taken.month_index, "takenByCategory": taken.by_category })));
@@ -141,7 +141,7 @@ fn fields(building: &Building, is_house: bool) -> Map<String, Value> {
         put("level", json!(building.level));
         put("sickCount", json!(building.sick_count));
         put("invalidCount", json!(building.invalid_count));
-        put("departures", map(&building.departures, |crisis| json!({ "of": crisis.of, "left": crisis.left, "count": crisis.count, "settledAt": crisis.settled_at })));
+        put("departures", map(&building.departures, |crisis| json!({ "of": crisis.of, "left": crisis.left, "count": crisis.count, "settledAt": crisis.settled_at, "extra": crisis.extra, "remaining": crisis.remaining })));
         put("repopulationBans", map(&building.repopulation_bans, |ban| json!({ "until": ban.until, "remaining": ban.remaining })));
         put("booking", building.booking.as_ref().map_or(Value::Null, |group| {
             json!({ "due": group.due, "count": group.count, "by": group.by, "cityId": group.city_id, "since": group.since })
@@ -150,11 +150,18 @@ fn fields(building: &Building, is_house: bool) -> Map<String, Value> {
             json!({ "citizenId": trip.citizen_id, "cityId": trip.city_id, "left": trip.left, "reaches": trip.reaches, "back": trip.back, "groups": trip.groups, "visited": trip.visited, "found": trip.found, "placeId": trip.place_id })
         }));
         put("expeditionWait", json!(building.expedition_wait));
+        put("explorerBag", building.explorer_bag.as_ref().map_or(Value::Null, |bag| {
+            json!({ "meals": bag.meals, "groups": bag.groups, "ordered": bag.ordered, "readyOn": bag.ready_on })
+        }));
         put("applicants", json!(building.applicants));
         put("livedInSince", json!(building.lived_in_since));
         put("wealthy", json!(building.wealthy));
         put("awaiting", building.awaiting.as_ref().map_or(Value::Null, |wait| json!({ "stage": wait.stage, "since": wait.since })));
         put("joblessSince", json!(building.jobless_since));
+        put("incomeOn", json!(building.income_on));
+        put("outbreak", building.outbreak.as_ref().map_or(Value::Null, |outbreak| {
+            json!({ "illness": outbreak.illness, "since": outbreak.since, "until": outbreak.until, "sick": outbreak.sick })
+        }));
         for (field, moved) in [("movedIn", &building.moved_in), ("movedOut", &building.moved_out)] {
             if let Some(moved) = moved {
                 put(field, match &moved.cause {
@@ -173,6 +180,7 @@ fn fields(building: &Building, is_house: bool) -> Map<String, Value> {
     if let Some(table) = &building.meal_table {
         put("mealTable", json!({
             "fresh": table.fresh, "lastEaten": table.last_eaten, "reserve": table.reserve, "onTheWay": table.on_the_way, "brought": table.brought, "eaten": table.eaten, "hunger": table.hunger,
+            "drank": { "clean": table.drank.clean, "raw": table.drank.raw, "juice": table.drank.juice }, "thirst": table.thirst,
         }));
     }
     if let Some(workers) = building.workers {

@@ -32,6 +32,7 @@ const TARGETS = Object.freeze({
   // The pills of the build bar: each lists the tools of its category (the artisans' house and the fields; the merchants' house, the market and the granary).
   artisans: '.mobile-build-bar__pill[data-category="artisans"]',
   merchants: '.mobile-build-bar__pill[data-category="merchants"]',
+  scholars: '.mobile-build-bar__pill[data-category="scholars"]',
 });
 
 /** Whether the button of a target is on screen now. */

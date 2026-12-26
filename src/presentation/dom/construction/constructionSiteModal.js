@@ -2,7 +2,7 @@ import { billedOf, needsOfSite, sitePercent, subsidyOf } from '../../../contexts
 import { formatEuro } from '../../../contexts/accounting/presentation/formatMoney.js';
 import { siteCompanyTypes } from '../../../shared/building-catalog/siteCrewQueries.js';
 import { DEFAULT_SITE_PRIORITY, TENT_SITE_KIND, SITE_GATHERING_RANGE, SITE_WAITS } from '../../../shared/construction-catalog/ConstructionSiteCatalog.js';
-import { companyCanBuild, foundersCanBuild, kindOfSite, skillsToBuild } from '../../../shared/construction-catalog/constructionSiteQueries.js';
+import { companyCanBuild, kindOfSite } from '../../../shared/construction-catalog/constructionSiteQueries.js';
 import { BUILDER_POST, FOUNDER_POSTS } from '../../../shared/population/FounderPostCatalog.js';
 import { getSkillDisplay } from '../../../shared/population/skillCatalog.js';
 import { FIRST_HOUSES_SKILL } from '../../../shared/population/socialCategoryCatalog.js';
@@ -32,7 +32,7 @@ function howToFind(skill) {
 /** How a site finds its builders: a part of a modal's text for each trade that can build it. @param {ConstructionSite} site */
 export function howToFindBuilders(site) {
   if (!site.withCompany && companyCanJoin(kindOfSite(site))) return `${howToFind(FIRST_HOUSES_SKILL)}\n\n## Avec l’entreprise\nElle peut venir si vous l’autorisez sur la **fiche du chantier**. Elle facture son travail.`;
-  return skillsToBuild(kindOfSite(site)).map(howToFind).join('\n\n');
+  return needsOfSite(site).skills.map(howToFind).join('\n\n');
 }
 
 function stateOf(site, { goods }) {
@@ -64,7 +64,7 @@ function costOf(site) {
     const payer = site.payer.accountKind === 'particulier' ? 'Le **foyer** paie, avec le prêt de la ville.' : 'La **SCI des fondateurs** paie sur ses fonds.';
     const aid = site.subsidyPercent > 0 ? `\n- 🏛️ Part de la ville (**${site.subsidyPercent} %**) : **${formatEuro(subsidyOf(site) / 100)}** versés` : '';
     works.push(`- 📜 Devis : **${formatEuro(site.quote)}**\n${billed}${aid}`, `${payer} L’entreprise facture **jour après jour**.`);
-  } else if (!foundersCanBuild(kind)) {
+  } else if (!site.amateurs) {
     works.push(`- 📜 Devis : **${formatEuro(site.quote)}**\n${billed}`, 'L’entreprise facture la ville **jour après jour**, selon le travail fait.');
   } else if (!site.withCompany) {
     if (site.companyWork > 0) works.push(billed, 'L’entreprise ne vient plus : le reste est **gratuit**.');
@@ -115,7 +115,7 @@ export async function showConstructionSite(site) {
   actions.className = 'construction-site-actions';
   const buttons = [
     { action: 'first', label: site.priority === 1 ? `Remettre en priorité ${DEFAULT_SITE_PRIORITY}` : 'Mettre en priorité 1' },
-    ...(foundersCanBuild(kindOfSite(site)) && companyCanBuild(kindOfSite(site)) && (site.withCompany || companyCanJoin(kindOfSite(site)))
+    ...(site.amateurs && companyCanBuild(kindOfSite(site)) && (site.withCompany || companyCanJoin(kindOfSite(site)))
       ? [{ action: 'company', label: site.withCompany ? 'Fondateurs seulement (gratuit)' : 'Faire venir l’entreprise (payant)' }]
       : []),
     { action: 'all', label: 'Ordonner les chantiers' },

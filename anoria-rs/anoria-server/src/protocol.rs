@@ -83,7 +83,7 @@ fn advance(game: &mut Game) -> Value {
         "neglected": game.neglected,
         "stateUnpaid": game.state_unpaid.iter().map(|(kind, amount)| (kind.clone(), json!(*amount as f64 / 100.0))).collect::<serde_json::Map<_, _>>(),
         "taxUncollectedYear": game.tax_uncollected,
-        "deaths": { "health": game.health_deaths, "suicide": game.suicides },
+        "deaths": { "health": game.health_deaths, "suicide": game.suicides, "waterborne": game.waterborne_deaths },
     });
     if let Some(trade) = game.trade() {
         if trade.relations != relations {

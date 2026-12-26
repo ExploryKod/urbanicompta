@@ -1,5 +1,5 @@
 import {
-  DAYS_A_MEAL_ERASES, FORAGER_DAILY_PORTIONS, FORAGING_DAYS_AHEAD, FORAGING_MIN_WORK_PERCENT, HUNGER_STAGES, PORTIONS_PER_MEAL, STARVATION_DAYS,
+  DAYS_A_MEAL_ERASES, DRINKING, FORAGER_DAILY_PORTIONS, FORAGING_DAYS_AHEAD, FORAGING_MIN_WORK_PERCENT, HUNGER_STAGES, JUICE_PERCENT, PORTIONS_PER_MEAL, STARVATION_DAYS,
 } from './MealCatalog.js';
 import { WILD_FOODS } from '../resource-catalog/WildFoodCatalog.js';
 
@@ -9,14 +9,16 @@ import { WILD_FOODS } from '../resource-catalog/WildFoodCatalog.js';
  * - `fresh`: the wild food brought back, by the age of what is left of it: today's first. It is thrown away once it is older than it keeps (`keepsDays`);
  * - `reserve`: what is left of the market baskets that were opened; `onTheWay`: of the baskets taken from nature, what was not brought back yet;
  * - `brought`: what the foragers brought back on the last day; `eaten`: what was eaten that day; `lastEaten`: the last day each food was eaten;
- * - `hunger`: the days without a meal of each person, by citizen id.
+ * - `hunger`: the days without a meal of each person, by citizen id;
+ * - `drank`: what the house drank on the last day, a person's day being 100: filtered water (`clean`), `raw` water or the `juice` of its food; `thirst`: the days without enough to drink.
  * @typedef {Record<string, number>} Portions
- * @typedef {{ fresh: Record<string, number[]>, reserve: Portions, onTheWay: Portions, brought: Portions, eaten: Portions, lastEaten: Record<string, number>, hunger: Record<string, number> }} MealTable
+ * @typedef {{ fresh: Record<string, number[]>, reserve: Portions, onTheWay: Portions, brought: Portions, eaten: Portions, lastEaten: Record<string, number>, hunger: Record<string, number>, drank: { clean: number, raw: number, juice: number }, thirst: number }} MealTable
  */
 
 /** The table of people who have just arrived. */
 const FIRST_DAY = Object.freeze({
   fresh: Object.freeze({}), reserve: Object.freeze({}), onTheWay: Object.freeze({}), brought: Object.freeze({}), eaten: Object.freeze({}), lastEaten: Object.freeze({}), hunger: Object.freeze({}),
+  drank: Object.freeze({ clean: 0, raw: 0, juice: 0 }), thirst: 0,
 });
 
 /** @param {Portions} food @returns {number} all the portions, whatever the food */
@@ -97,13 +99,30 @@ export function hungerStageOf(days) {
 }
 
 /**
- * What the hunger of a house leaves of its people's work, on average and in percent: the measure of all the founders do (what they gather, the taxes they levy).
+ * What the hunger and the thirst of a house leave of its people's work, the worse of the two, on average and in percent: the measure of all the founders do (what they gather, the taxes they levy).
  * @param {MealTable | null | undefined} table none before their first day: nobody is hungry yet
  */
 export function workPercentOf(table) {
   const days = Object.values(table?.hunger ?? {});
   if (days.length === 0) return 100;
-  return Math.floor(days.reduce((sum, count) => sum + hungerStageOf(count).workPercent, 0) / days.length);
+  return Math.min(hungerStageOf(table.thirst).workPercent, Math.floor(days.reduce((sum, count) => sum + hungerStageOf(count).workPercent, 0) / days.length));
+}
+
+/**
+ * What a house drinks in a day: the tank's water, else the raw water its foragers bring back, and what the juice of its food makes up for.
+ * @param {{ people: number, foragers: number, eaten: Portions, thirst: number, cleanWater: boolean, rawWaterInReach: boolean }} day `thirst`: the days without enough to drink before it
+ * @returns {{ drank: { clean: number, raw: number, juice: number }, thirst: number }}
+ */
+function drinkOfDay({ people, foragers, eaten, thirst, cleanWater, rawWaterInReach }) {
+  const need = people * 100;
+  const clean = cleanWater ? need : 0;
+  const raw = rawWaterInReach ? Math.min(need - clean, foragers * DRINKING.peoplePerForager * 100) : 0;
+  const juicy = Object.entries(eaten).reduce((sum, [kind, portions]) => sum + portions * (JUICE_PERCENT[kind] ?? 0), 0);
+  const juice = Math.min(need - clean - raw, Math.floor(juicy / PORTIONS_PER_MEAL));
+  const drunk = clean + raw + juice;
+  // Half a drink keeps them going, and quenches nothing.
+  const after = drunk >= need ? Math.max(0, thirst - DAYS_A_MEAL_ERASES) : 2 * drunk >= need ? thirst : Math.min(STARVATION_DAYS, thirst + 1);
+  return { drank: { clean, raw, juice }, thirst: after };
 }
 
 /** @param {MealTable | null | undefined} table @returns {number} the days without a meal of the hungriest of the house */
@@ -118,15 +137,18 @@ export function longestHunger(table) {
  * @param {MealTable | null} day.table none on their first day
  * @param {ReadonlyArray<string>} day.people their citizen ids, in their house's order (who eats first among equals)
  * @param {number} day.foragers how many of them gather
- * @param {number} day.provisions the portions they gather on top of their own meals, for an explorer about to leave
+ * @param {number} day.provisions the portions they gather on top of their own meals, for an explorer's bag
  * @param {ReadonlyArray<{ kind: string, held: number }>} day.wild the baskets of wild food in reach, in season, in the order they are gathered
  * @param {ReadonlyArray<{ kind: string, held: number }>} day.market the baskets of food the market delivered to the house, in the catalog's order
  * @param {number} day.mealsPerBasket a basket feeds one person for a month: the days of a month
  * @param {number} day.turn
+ * @param {boolean} day.cleanWater whether the water of a tank reached the house for all its people
+ * @param {boolean} day.rawWaterInReach whether there is water to fetch around it
  * @param {boolean} day.canDie whether hunger kills them: the founders, in a game that can be lost (the others leave before)
  * @returns {{ table: MealTable, gathered: number, opened: Record<string, number> }} the baskets taken from nature, and those taken from the market's, by good
  */
-export function mealDay({ table, people, foragers, provisions, wild, market, mealsPerBasket, turn, canDie }) {
+export function mealDay({ table, people, foragers, provisions, wild, market, mealsPerBasket, turn, canDie, cleanWater, rawWaterInReach }) {
+  if (typeof cleanWater !== 'boolean' || typeof rawWaterInReach !== 'boolean') throw new Error('[meals] the day does not say what water the house can drink (cleanWater, rawWaterInReach)');
   if (!Number.isInteger(provisions)) throw new Error(`[meals] what is gathered for an explorer is a count of portions, got ${provisions}`);
   const before = table ?? FIRST_DAY;
   const basket = mealsPerBasket * PORTIONS_PER_MEAL;
@@ -179,6 +201,7 @@ export function mealDay({ table, people, foragers, provisions, wild, market, mea
       reserve: kept(reserve), onTheWay: kept(onTheWay), brought: kept(brought), eaten: kept(eaten),
       lastEaten: Object.fromEntries(Object.entries(lastEaten).sort(byName)),
       hunger: Object.fromEntries(people.map((id, index) => [id, next[index]])),
+      ...drinkOfDay({ people: people.length, foragers, eaten, thirst: before.thirst, cleanWater, rawWaterInReach }),
     },
     gathered,
     opened,
@@ -186,9 +209,9 @@ export function mealDay({ table, people, foragers, provisions, wild, market, mea
 }
 
 /**
- * The meals an explorer takes along, from his house's table: what goes bad first, then the market baskets it opens.
+ * The meals an explorer's bag takes from his house's table once it has eaten, as many as there are up to `meals`: what goes bad first, then the market baskets it opens.
  * @param {{ table: MealTable | null, meals: number, market: ReadonlyArray<{ kind: string, held: number }>, mealsPerBasket: number, turn: number }} params `market`, `mealsPerBasket`, `turn`: as a day's
- * @returns {{ table: MealTable, opened: Record<string, number> } | null} null when the house does not hold that many
+ * @returns {{ meals: number, table: MealTable, opened: Record<string, number> } | null} null when the house has no meal left
  */
 export function packProvisions({ table, meals, market, mealsPerBasket, turn }) {
   const before = table ?? FIRST_DAY;
@@ -196,12 +219,15 @@ export function packProvisions({ table, meals, market, mealsPerBasket, turn }) {
   const [reserve, lastEaten] = [{ ...before.reserve }, { ...before.lastEaten }];
   const [opened, packed] = [{}, {}];
   const isMeal = () => portionsIn(freshPortions(fresh)) + portionsIn(reserve) >= PORTIONS_PER_MEAL;
-  for (let meal = 0; meal < meals; meal += 1) {
+  let count = 0;
+  while (count < meals) {
     if (!isMeal()) openBasket({ market, opened, reserve, lastEaten, basket: mealsPerBasket * PORTIONS_PER_MEAL, turn });
-    if (!isMeal()) return null;
+    if (!isMeal()) break;
     eatMeal(fresh, reserve, packed);
+    count += 1;
   }
-  return { table: { ...before, fresh: keptFresh(fresh), reserve: kept(reserve), lastEaten: Object.fromEntries(Object.entries(lastEaten).sort(byName)) }, opened };
+  if (count === 0) return null;
+  return { meals: count, table: { ...before, fresh: keptFresh(fresh), reserve: kept(reserve), lastEaten: Object.fromEntries(Object.entries(lastEaten).sort(byName)) }, opened };
 }
 
 /**

@@ -1,5 +1,6 @@
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
 import { EXPLORER_POST, FOUNDER_POSTS, TAX_COLLECTOR_POST } from '../../../../shared/population/FounderPostCatalog.js';
+import { bedriddenOf } from '../../../../shared/population/OutbreakCatalog.js';
 import { awayFrom } from '../../../../shared/population/ExpeditionPolicy.js';
 
 /**
@@ -19,13 +20,13 @@ export function founderPlanOf(choices) {
 }
 
 /**
- * The founders of a hamlet the plan shares out: its founders' residents, less those named to the posts of the central bank.
- * @param {ReadonlyArray<{ type: string, pop: number, appointedFrom: Record<string, number> }>} buildings the buildings of ONE hamlet
+ * The founders of a hamlet the plan shares out: its founders' residents, less those named to the posts of the central bank and those an illness keeps in bed.
+ * @param {ReadonlyArray<{ type: string, pop: number, appointedFrom: Record<string, number>, outbreak?: { sick: ReadonlyArray<string> } | null }>} buildings the buildings of ONE hamlet
  */
 export function foundersToShare(buildings) {
   let founders = 0;
-  for (const { type, pop, appointedFrom } of buildings) {
-    if (getBuildingDefinition(type)?.residentialGroup === FOUNDERS_GROUP) founders += pop;
+  for (const { type, pop, appointedFrom, outbreak } of buildings) {
+    if (getBuildingDefinition(type)?.residentialGroup === FOUNDERS_GROUP) founders += pop - bedriddenOf({ outbreak }).length;
     for (const named of Object.values(appointedFrom)) founders -= named;
   }
   return Math.max(0, founders);

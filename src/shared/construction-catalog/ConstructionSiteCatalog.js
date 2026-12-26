@@ -23,6 +23,16 @@ export const SITE_GATHERING_RANGE = 12;
 /** What a unit taken from the map is worth in the city's books, in euros (it costs no money): the value it brings to the building. */
 export const SITE_GOOD_VALUES = Object.freeze({ wood: 1, rock: 1 });
 
+/** The works anybody of the trade can do. */
+const SIMPLE_WORKS = Object.freeze({
+  maxBuilders: 4,
+  work: 400,
+  workPerTile: 100,
+  goods: Object.freeze({}),
+  goodsPerTile: Object.freeze({ wood: 1, rock: 1 }),
+  monthlyRate: 14,
+});
+
 /**
  * The kinds of site. `skills`: a builder must hold one of them (each belongs to one social category), and those who hold different ones work together. `maxBuilders`: the most that can work there on a day. `work`: the points of
  * building, `workPerTile` more for each tile of the footprint. `goods` and `goodsPerTile`: the same for the goods.
@@ -61,15 +71,9 @@ export const SITE_KINDS = Object.freeze({
     goodsPerTile: Object.freeze({}),
     monthlyRate: 14,
   }),
-  simple: Object.freeze({
-    skills: Object.freeze(['construction-simple']),
-    maxBuilders: 4,
-    work: 400,
-    workPerTile: 100,
-    goods: Object.freeze({}),
-    goodsPerTile: Object.freeze({ wood: 1, rock: 1 }),
-    monthlyRate: 14,
-  }),
+  simple: Object.freeze({ skills: Object.freeze(['construction-simple']), ...SIMPLE_WORKS }),
+  // What the first inhabitants live and work on: the same works, that the founders can do too for the first ones (AMATEUR_LIMITS).
+  vital: Object.freeze({ skills: Object.freeze([FIRST_HOUSES_SKILL, 'construction-simple']), ...SIMPLE_WORKS }),
   large: Object.freeze({
     skills: Object.freeze(['btp']),
     maxBuilders: 8,
@@ -106,6 +110,15 @@ export const SITE_KIND_BY_TYPE = Object.freeze({
   'House-Blue': 'tent',
   'House-Purple': 'tent',
   BuildersYard: 'yard',
+  WaterTank: 'vital',
+  'Windmill-001': 'vital',
+  'Market-Stall-Red': 'vital',
+  'Farm-Wheat': 'vital',
+  'Farm-Carrot': 'vital',
+  'Farm-Cabbage': 'vital',
+  'Farm-Turnip': 'vital',
+  'Farm-Melon': 'vital',
+  'Farm-Pumpkin': 'vital',
   CoalPlant: 'large',
   PetrolPlant: 'large',
   NuclearPlant: 'large',
@@ -115,6 +128,23 @@ export const SITE_KIND_BY_TYPE = Object.freeze({
   CentralBank: 'large',
   TradeWarehouse: 'large',
 });
+
+/**
+ * How many of these buildings a hamlet can hold, sites included, for those who build for nothing (the founders, the citizens of their free time) to put up one more. They build the first
+ * ones ahead, so that whoever settles finds water and work; the next ones are the construction company's, or it would have no client. A type absent from here has no such limit.
+ */
+export const AMATEUR_LIMITS = Object.freeze([
+  Object.freeze({ types: Object.freeze(['WaterTank']), most: 1 }),
+  Object.freeze({ types: Object.freeze(['Windmill-001']), most: 1 }),
+  Object.freeze({ types: Object.freeze(['Market-Stall-Red']), most: 1 }),
+  Object.freeze({ types: Object.freeze(['Farm-Wheat', 'Farm-Carrot', 'Farm-Cabbage', 'Farm-Turnip', 'Farm-Melon', 'Farm-Pumpkin']), most: 2 }),
+]);
+
+/** What filters the water. */
+export const FIRST_TANK = 'WaterTank';
+
+/** The first food a city produces, keeps and sells, in the order it is built: the field, the granary, the market. */
+export const FIRST_CHAIN = Object.freeze({ field: 'Farm-Wheat', granary: 'Windmill-001', market: 'Market-Stall-Red' });
 
 /** Why a site did not move on the last day played. */
 export const SITE_WAITS = Object.freeze({

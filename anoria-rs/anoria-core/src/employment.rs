@@ -252,6 +252,8 @@ pub fn distribute_workers(
     // Box after box; in a box each type hires one worker in turn, from the lowest house that can fill the post: the residents of a higher
     // one stay free for the posts only they can fill.
     let boxes: BTreeSet<i64> = plan.iter().chain(free.iter().map(|free| &free.rule)).map(|rule| rule.priority).collect();
+    // Among houses of the same level, the one that gave the fewest workers gives the next: a paid job keeps a household, and the others gather its food.
+    let mut given = vec![0i64; sources.len()];
     for priority in boxes {
         let mut hiring = Vec::new();
         for rule in plan.iter().filter(|rule| rule.priority == priority) {
@@ -309,9 +311,12 @@ pub fn distribute_workers(
                     while houses.front().is_some_and(|&index| pool[index] <= 0) {
                         houses.pop_front();
                     }
-                    if let (true, Some(&index)) = (*left > 0, houses.front()) {
+                    let lowest = houses.front().map(|&index| sources[index].1.level);
+                    let next = houses.iter().copied().take_while(|&index| Some(sources[index].1.level) == lowest).filter(|&index| pool[index] > 0).min_by_key(|&index| given[index]);
+                    if let (true, Some(index)) = (*left > 0, next) {
                         *left -= 1;
                         pool[index] -= 1;
+                        given[index] += 1;
                         *workers.entry(workplace.id.clone()).or_default() += 1;
                         *drawn[*crew].entry(sources[index].0.clone()).or_default() += 1;
                         return true;
@@ -384,7 +389,7 @@ pub fn distribute_workers(
             continue;
         };
         let category = catalog.category_of(&house.kind)?.expect("a house");
-        let sick = |citizen: &Citizen| citizen.health < sick_below || citizen.mental_health < sick_below;
+        let sick = |citizen: &Citizen| citizen.health < sick_below || citizen.mental_health < sick_below || house.bedridden().contains(&citizen.id);
         let mut order: Vec<usize> =
             (0..residents.len()).filter(|&index| !is_away(house, &residents[index]) && !is_invalid(category, &residents[index], invalid_after)).collect();
         order.sort_by(|&a, &b| {

@@ -111,9 +111,7 @@ export async function applyServerDay(day) {
   // Only after the commit: the memory never holds a line the disk refused.
   for (const { row, id } of written) sessionLedgerBuffer.appendPersisted(row, id);
 
-  const { health, suicide } = day.deaths;
-  if (health > 0) recordDeaths(health, 'health');
-  if (suicide > 0) recordDeaths(suicide, 'suicide');
+  for (const [cause, count] of Object.entries(day.deaths)) if (count > 0) recordDeaths(count, cause);
 }
 
 /** Before the server settles a month: the companies created since the last one receive their founding capital. */

@@ -20,7 +20,7 @@ l'impôt, le troisième de retirer les aides avant que le trésor soit vide.
 
 | Cause | Délai [proposé] |
 |---|---|
-| Personne dans la maison n'a d'emploi payé | 15 jours |
+| Personne dans la maison n'a d'emploi payé | 30 jours (15 à l'origine ; les causes s'ajoutent : `FIRST_STAGES.md`) |
 | Aucun repas | 10 jours |
 | Part du loyer à la charge du ménage impayée | 2 mois, comme aujourd'hui, mais tout le groupe part |
 

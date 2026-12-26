@@ -2565,6 +2565,32 @@
       "mountMode": "surface",
       "faceDirection": null,
       "hostAssetId": null
+    },
+    {
+      "mountMode": "surface",
+      "faceDirection": null,
+      "hostAssetId": null,
+      "id": "stack-299",
+      "assetId": "nature:ground_riverEndClosed",
+      "x": 5,
+      "y": 9,
+      "rotationY": 0,
+      "baseLocalY": 0.52,
+      "parentId": "stack-123",
+      "anchor": "stack"
+    },
+    {
+      "mountMode": "surface",
+      "faceDirection": null,
+      "hostAssetId": null,
+      "id": "stack-300",
+      "assetId": "nature:ground_riverEndClosed",
+      "x": 5,
+      "y": 10,
+      "rotationY": 3.141592653589793,
+      "baseLocalY": 0.52,
+      "parentId": "stack-99",
+      "anchor": "stack"
     }
   ],
   "natureObjects": [
@@ -4959,6 +4985,32 @@
       "mountMode": "surface",
       "faceDirection": null,
       "hostAssetId": null
+    },
+    {
+      "mountMode": "surface",
+      "faceDirection": null,
+      "hostAssetId": null,
+      "id": "stack-299",
+      "assetId": "nature:ground_riverEndClosed",
+      "x": 5,
+      "y": 9,
+      "rotationY": 0,
+      "baseLocalY": 0.52,
+      "parentId": "stack-123",
+      "anchor": "stack"
+    },
+    {
+      "mountMode": "surface",
+      "faceDirection": null,
+      "hostAssetId": null,
+      "id": "stack-300",
+      "assetId": "nature:ground_riverEndClosed",
+      "x": 5,
+      "y": 10,
+      "rotationY": 3.141592653589793,
+      "baseLocalY": 0.52,
+      "parentId": "stack-99",
+      "anchor": "stack"
     }
   ]
 }

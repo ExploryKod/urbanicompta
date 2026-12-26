@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 use crate::depots::{Crew, DepotStaff};
 use crate::serving::{ClientSetting, Demand};
 use crate::world::{
-    Awaiting, Ban, Booking, Building, CarryOver, CollectionRefusals, Crisis, CutOff, CycleState, Deaths, Expedition, FailedSale, MealTable, HubLink, InputsTaken, Marks, Missed, Move, Outcome, SaleToHub,
+    Awaiting, Ban, Booking, Building, CarryOver, CollectionRefusals, Crisis, CutOff, CycleState, Deaths, Drank, Expedition, ExplorerBag, FailedSale, HarvestWork, MealTable, HubLink, InputsTaken, Marks, Missed, Move, Outbreak, Outcome, SaleToHub,
     HubTransfer, ShortfallMonth, Shortfalls, StorageOrder,
 };
 
@@ -130,7 +130,7 @@ pub fn building_of(row: &Value) -> (String, Building) {
             .collect(),
         served_flags: map_of(&row["servedFlags"], whole),
         first_harvest_year: row["firstHarvestYear"].as_i64(),
-        harvest_work: given(row, "harvestWork").map(|work| (whole(&work["year"]), whole(&work["days"]))),
+        harvest_work: given(row, "harvestWork").map(|work| HarvestWork { year: whole(&work["year"]), days: whole(&work["days"]), gave: given(work, "gave").map(whole) }),
         cycle_state: map_of(&row["cycleState"], |state| CycleState {
             index: whole(&state["index"]) as usize,
             value: state["value"].as_f64().expect("a value"),
@@ -242,6 +242,8 @@ pub fn building_of(row: &Value) -> (String, Building) {
             left: whole(&crisis["left"]),
             count: whole(&crisis["count"]),
             settled_at: whole(&crisis["settledAt"]),
+            extra: whole(&crisis["extra"]),
+            remaining: crisis["remaining"].as_i64(),
         }),
         repopulation_bans: map_of(&row["repopulationBans"], |ban| Ban { until: whole(&ban["until"]), remaining: whole(&ban["remaining"]) }),
         booking: row.get("booking").filter(|booking| !booking.is_null()).map(|booking| Booking {
@@ -263,11 +265,24 @@ pub fn building_of(row: &Value) -> (String, Building) {
             place_id: trip["placeId"].as_str().map(str::to_owned),
         }),
         expedition_wait: row["expeditionWait"].as_str().map(str::to_owned),
+        explorer_bag: row.get("explorerBag").filter(|bag| !bag.is_null()).map(|bag| ExplorerBag {
+            meals: whole(&bag["meals"]),
+            groups: whole(&bag["groups"]),
+            ordered: bag["ordered"].as_bool().unwrap_or_else(|| panic!("an explorer's bag does not say whether he was told to leave: {bag}")),
+            ready_on: bag["readyOn"].as_i64(),
+        }),
         applicants: map_of(&row["applicants"], whole),
         lived_in_since: row["livedInSince"].as_i64(),
         wealthy: row["wealthy"] == true,
         awaiting: row.get("awaiting").filter(|wait| !wait.is_null()).map(|wait| Awaiting { stage: wait["stage"].as_str().unwrap_or_else(|| panic!("a rich household waits for nothing named: {wait}")).to_owned(), since: whole(&wait["since"]) }),
         jobless_since: row["joblessSince"].as_i64(),
+        income_on: row["incomeOn"].as_i64(),
+        outbreak: row.get("outbreak").filter(|outbreak| !outbreak.is_null()).map(|outbreak| Outbreak {
+            illness: named(&outbreak["illness"]),
+            since: whole(&outbreak["since"]),
+            until: whole(&outbreak["until"]),
+            sick: outbreak["sick"].as_array().expect("the sick of an outbreak").iter().map(named).collect(),
+        }),
         moved_in: move_of(&row["movedIn"]),
         moved_out: move_of(&row["movedOut"]),
         last_deaths: row.get("lastDeaths").filter(|dead| !dead.is_null()).map(|dead| Deaths { turn: whole(&dead["turn"]), causes: map_of(&dead["causes"], whole) }),
@@ -280,6 +295,8 @@ pub fn building_of(row: &Value) -> (String, Building) {
             eaten: map_of(&table["eaten"], whole),
             last_eaten: map_of(&table["lastEaten"], whole),
             hunger: map_of(&table["hunger"], whole),
+            drank: Drank { clean: whole(&table["drank"]["clean"]), raw: whole(&table["drank"]["raw"]), juice: whole(&table["drank"]["juice"]) },
+            thirst: whole(&table["thirst"]),
         }),
         depot: row["crews"].as_array().map(|crews| DepotStaff {
             crews: crews

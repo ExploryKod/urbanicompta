@@ -9,7 +9,7 @@ use serde_json::Value;
 use crate::employment::{FreeRule, StaffingRule, free_time_plan, staffing_plan};
 use crate::founders::{founders_in_office, taxes_levied};
 use crate::journal::{Journal, Line};
-use crate::people::skill_level;
+use crate::people::{skill_level, somebody_earns_a_wage};
 use crate::price::{PriceCatalog, PriceError};
 use crate::rules::{Random, advance_world_market, draw_climate_year};
 use crate::world::World;
@@ -147,8 +147,8 @@ impl Choices {
         Ok(self.world_indices.clone())
     }
 
-    /// The values in force on the city as it stands, its books as written so far.
-    pub fn in_force(&self, catalog: &PriceCatalog, world: &World, journal: &Journal) -> Result<InForce, PriceError> {
+    /// The share of each tax that is levied, in percent.
+    fn tax_collection(&self, catalog: &PriceCatalog, world: &World) -> Result<BTreeMap<String, f64>, PriceError> {
         let skills = catalog.figure("socialCategories", "TAX_COLLECTION_SKILLS")?;
         let skills = skills.as_object().ok_or_else(|| PriceError::new("the tax collection skills are no table".to_owned()))?;
         let levied_percent = taxes_levied(catalog, world, &self.founder_plan)? as f64;
@@ -161,6 +161,19 @@ impl Choices {
             }
             tax_collection.insert(tax.clone(), if held { levied_percent } else { 0.0 });
         }
+        Ok(tax_collection)
+    }
+
+    /// Whether the social security pays benefits: somebody collects the contributions, and somebody earns the wage they are taken from.
+    pub fn benefits_are_paid(&self, catalog: &PriceCatalog, world: &World) -> Result<bool, PriceError> {
+        let collection = self.tax_collection(catalog, world)?;
+        let income = collection.get("income").ok_or_else(|| PriceError::new("no skill collects the income tax".to_owned()))?;
+        Ok(*income > 0.0 && somebody_earns_a_wage(world))
+    }
+
+    /// The values in force on the city as it stands, its books as written so far.
+    pub fn in_force(&self, catalog: &PriceCatalog, world: &World, journal: &Journal) -> Result<InForce, PriceError> {
+        let tax_collection = self.tax_collection(catalog, world)?;
         let collected = |tax: &str| {
             tax_collection.get(tax).copied().ok_or_else(|| PriceError::new(format!("no skill collects the {tax} tax")))
         };
