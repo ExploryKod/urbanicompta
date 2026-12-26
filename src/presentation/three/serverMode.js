@@ -5,6 +5,8 @@ import { readGame } from '../../composition/rustGameInputs.js';
 import { applyServerDay, fundCompaniesBeforeMonth } from '../../composition/applyServerDay.js';
 import { watchGame } from '../../composition/serverGameWatch.js';
 import { ServerUnreachable, inMegabytes, reportReachability, serverSession } from '../../composition/savesApi.js';
+import { openLocalConnection } from '../../composition/localConnection.js';
+import { isDesktopApp } from '../../config/desktopApp.js';
 import { serverIndicator } from '../dom/shell/serverIndicator.js';
 import db from '../../core/persistence/dexie/db.js';
 import { requireActiveHamletId } from '../../core/persistence/hamlet/hamletSession.js';
@@ -17,6 +19,9 @@ const SIZE_WARNING = 0.8;
 
 /** Past this many attempts in a row, the player is told the game is waiting for the server, not merely reconnecting. */
 const ABSENT_AFTER = 3;
+
+/** Where the game is while it is not saved, in the player's words. */
+const heldHere = () => (isDesktopApp() ? 'Votre partie reste sur cet ordinateur' : 'Votre partie reste dans ce navigateur');
 
 /**
  * The server's place in the HUD: its light (with its word on a wide screen), and what it last did when the player asks, or by itself when something is
@@ -49,6 +54,12 @@ function createServerChip() {
     /** @param {'online' | 'connecting' | 'offline'} state @param {string} text what the server last did, or why it did not */
     show(state, text) {
       const reachable = state !== 'offline';
+      // At home there is no server to speak of: the light only comes when the days stop being computed.
+      if (reachable && isDesktopApp()) {
+        wrong = false;
+        chip.remove();
+        return;
+      }
       const indicator = serverIndicator(state);
       button.replaceChildren(indicator);
       button.setAttribute('aria-label', indicator.textContent);
@@ -62,10 +73,11 @@ function createServerChip() {
   };
 }
 
+const openSocket = () => new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/anoria-ws`);
+
 export function createServerMode() {
-  const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const remote = createRemoteSimulation({
-    url: `${protocol}//${location.host}/anoria-ws`,
+    openConnection: isDesktopApp() ? openLocalConnection : openSocket,
     readGame,
     askLogin: openLogin,
     session: serverSession,
@@ -74,11 +86,11 @@ export function createServerMode() {
     onLost: () => {
       failures += 1;
       tell(false, failures < ABSENT_AFTER
-        ? 'connexion perdue, nouvelle tentative…'
-        : 'le jeu attend le serveur et réessaie de lui-même. Votre partie reste dans ce navigateur tant que vous ne la quittez pas');
+        ? 'le calcul des jours s’est interrompu, nouvelle tentative…'
+        : `le jeu réessaie de lui-même. ${heldHere()} tant que vous ne la quittez pas`);
     },
     onSize: (size, most) => {
-      sizeNote = size > most * SIZE_WARNING ? ` · partie de ${inMegabytes(size)} sur ${inMegabytes(most)} permis` : '';
+      sizeNote = most !== null && size > most * SIZE_WARNING ? ` · partie de ${inMegabytes(size)} sur ${inMegabytes(most)} permis` : '';
     },
   });
   /** Said beside the light while the game nears the largest the account may send. */
@@ -103,8 +115,8 @@ export function createServerMode() {
       not_logged_in: 'Appuyez sur **lecture** pour vous connecter.',
     }[refusal.reason];
     const next = limit ?? 'Appuyez sur **lecture** pour réessayer.';
-    const why = limit ? refusal.message.charAt(0).toUpperCase() + refusal.message.slice(1) : `Le serveur n’a pas pu calculer le jour : ${refusal.message}`;
-    void noticeModal({ title: 'Jeu en pause', message: `${why}\n\n${next}\n\nVotre partie reste dans ce navigateur tant que vous ne la quittez pas et n’en commencez pas une autre.` });
+    const why = limit ? refusal.message.charAt(0).toUpperCase() + refusal.message.slice(1) : `Le jour n’a pas pu être calculé : ${refusal.message}`;
+    void noticeModal({ title: 'Jeu en pause', message: `${why}\n\n${next}\n\n${heldHere()} tant que vous ne la quittez pas et n’en commencez pas une autre.` });
   };
   /** Runs a call to the server: one that fails turns the light orange, and the failure is the turn's. */
   const asked = async (work) => {

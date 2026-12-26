@@ -1,6 +1,6 @@
 # Anoria
 
-Un jeu de gestion de ville dans le navigateur, sur ordinateur et sur téléphone, avec un serveur de simulation en Rust.
+Un jeu de gestion de ville dans le navigateur, sur ordinateur et sur téléphone, avec un serveur de simulation en Rust. Il s'installe aussi comme une [application de bureau](#lapplication-de-bureau), jouable sans connexion.
 
 En ligne : [urbanicompta.fr](https://www.urbanicompta.fr/)
 
@@ -32,6 +32,54 @@ pnpm dev
 Ouvrir `http://localhost:5173` et se connecter avec le compte de démonstration : `demo` / `demonstration@1234`.
 
 Sans Rust, mettre `VITE_SIMULATION_MODE=js` dans `.env` et lancer seulement `pnpm dev`.
+
+### L'application de bureau
+
+Le jeu entier dans sa fenêtre, sans navigateur ni connexion. C'est une copie **figée** : elle ne change pas quand le code change, et ses parties sont séparées de celles de `localhost`.
+
+**Fabriquer et installer (Linux)**, Anoria fermé, depuis la racine du projet :
+
+```bash
+pnpm desktop:build
+sudo apt install ./desktop/out/anoria_*_amd64.deb
+```
+
+Réinstaller met à jour et garde les parties. On lance le jeu par le menu des applications (**Anoria**) ou en tapant `anoria`.
+
+**Toutes les commandes**
+
+| Commande | Ce qu'elle fait |
+|---|---|
+| `pnpm desktop:build` | fabrique le `.deb` et augmente la version : 0.0.36 → 0.0.37 |
+| `pnpm desktop:build --minor` | pareil, pour une grande étape : 0.0.37 → 0.1.0 |
+| `pnpm desktop:build:windows` | fabrique le `.zip` Windows, avec le numéro du dernier `.deb` : à lancer juste après lui |
+| `pnpm desktop:start` | ouvre la fenêtre sans installer, avec des parties à part |
+| `dpkg -s anoria \| grep Version` | dit quelle version est installée |
+| `sudo apt remove anoria` | désinstalle, sans effacer les parties |
+
+Les fichiers fabriqués sont dans `desktop/out/`, où un nouveau paquet remplace l'ancien. La version et sa date se lisent en bas de l'accueil du jeu. Le numéro est celui de `package.json`, que chaque fabrication modifie.
+
+**La première fois, ou sur un nouvel ordinateur** (après l'installation locale ci-dessus, Rust compris) :
+
+```bash
+pnpm exec install-electron              # le moteur de la fenêtre
+```
+
+Et seulement pour fabriquer la version Windows :
+
+```bash
+rustup target add x86_64-pc-windows-gnu
+sudo apt install mingw-w64
+pnpm desktop:windows-engine             # le moteur Windows
+```
+
+Après une mise à jour d'Electron, relancer `pnpm exec install-electron` et `pnpm desktop:windows-engine`. Si l'un des deux manque, la fabrication s'arrête et donne la commande à taper.
+
+**Sur Windows** : extraire tout le `.zip` dans un dossier au chemin court (`C:\Jeux`), puis lancer `Anoria.exe`.
+
+**En cas de problème**, les erreurs du dernier lancement sont dans `~/.local/state/anoria/anoria.log` (Windows : `%LOCALAPPDATA%\anoria\journal`). Les parties sont dans `~/.local/share/anoria/`.
+
+Comment ça marche et pourquoi : [la documentation de l'application](docs/DESKTOP_APP.md).
 
 ### Tests
 

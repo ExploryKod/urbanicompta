@@ -27,6 +27,9 @@ export default {
         '/dist/'
     ],
     
+    // The desktop application as built holds a package.json of the same name, which Jest would take for a second one.
+    modulePathIgnorePatterns: ['<rootDir>/desktop/out/'],
+
     // Coverage configuration
     collectCoverageFrom: [
         'src/composition/**/*.js',

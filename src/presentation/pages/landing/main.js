@@ -1,5 +1,6 @@
 import { setBootMode } from '../site/bootSession.js';
 import { bootAccount } from './account.js';
+import { describeDesktopBuild, isDesktopApp } from '../../../config/desktopApp.js';
 import { bootSiteChrome } from '../site/bootSiteChrome.js';
 import { ABOUT_PARAM } from '../site/siteLegalLinks.js';
 
@@ -54,11 +55,14 @@ const welcome = showWelcomeNoticeOnce();
 // The login comes over the home page once the welcome message has been read.
 void welcome.then(bootAccount);
 
-bootSiteChrome({
+/** @param {string} version what this page is, as the player reads it */
+const bootChrome = (version) => bootSiteChrome({
   cookieAutoOpen: true,
   beforeCookies: welcome,
-  infoLines: ['City Builder de démonstration', `Version ${appVersion}`],
+  infoLines: ['City Builder de démonstration', version],
 });
+if (isDesktopApp()) void describeDesktopBuild().then(bootChrome);
+else bootChrome(`Version ${appVersion}`);
 
 // Only while developing: the bar that tries the fonts of the game's name. The build drops it.
 if (import.meta.env.DEV) {

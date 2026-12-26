@@ -4,12 +4,11 @@
 //! - `cargo run -p anoria-server -- account <pseudo> --db <saves.db>` makes an account (or changes its password), the password read from the input.
 
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
-use anoria_core::chance::Seeded;
 use anoria_server::api::{Saves, routes, session_token};
-use anoria_server::files::read;
-use anoria_server::protocol::{VERSION, answer, open, refused, snapshot};
+use anoria_server::files::{make_folder_of, read_catalogs};
+use anoria_server::protocol::{Conversation, VERSION, ready, refused};
 use anoria_server::store::{DEMO, Limits, Store, limits_of};
 use axum::Router;
 use axum::extract::State;
@@ -18,7 +17,7 @@ use axum::http::header::ORIGIN;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use serde_json::{Value, json};
+use serde_json::Value;
 use tokio::sync::Semaphore;
 
 const ADDRESS: &str = "127.0.0.1:3000";
@@ -47,6 +46,11 @@ fn allowed(origins: &[String], headers: &HeaderMap) -> bool {
     origin.to_str().is_ok_and(|origin| origins.iter().any(|known| known == origin))
 }
 
+/// The largest message this account may send.
+fn largest_message(pseudo: &str) -> usize {
+    limits_of(pseudo).message_bytes.expect("every account of the server has its limits: only the desktop application's player has none")
+}
+
 /// The game's messages over a WebSocket: one answer for each command received, once the player is known.
 async fn socket(upgrade: WebSocketUpgrade, headers: HeaderMap, State(server): State<Shared>) -> Response {
     if !allowed(&server.origins, &headers) {
@@ -64,12 +68,12 @@ async fn socket(upgrade: WebSocketUpgrade, headers: HeaderMap, State(server): St
         None => None,
     };
     // The connection takes somewhat more than the account's limit, so that a game just over it is told why instead of being cut.
-    let largest = known.as_deref().map_or(MAX_STRANGER_MESSAGE, |pseudo| limits_of(pseudo).message_bytes / 2 * 3);
+    let largest = known.as_deref().map_or(MAX_STRANGER_MESSAGE, |pseudo| largest_message(pseudo) / 2 * 3);
     upgrade.max_message_size(largest).max_frame_size(largest).on_upgrade(move |socket| converse(socket, server, known))
 }
 
-/// The first message, `{"type":"resume"}`: the answer is `ready` when the socket was opened with an open session.
-fn welcome(known: bool, message: &str) -> Result<Value, Value> {
+/// The first message, `{"type":"resume"}`: refused when the socket was not opened with an open session.
+fn welcome(known: bool, message: &str) -> Result<(), Value> {
     let command: Value = serde_json::from_str(message).map_err(|error| refused("malformed", error.to_string()))?;
     if command["version"].as_u64() != Some(VERSION) {
         return Err(refused("unknown_version", format!("this server speaks version {VERSION}")));
@@ -77,7 +81,7 @@ fn welcome(known: bool, message: &str) -> Result<Value, Value> {
     if command["type"] != "resume" || !known {
         return Err(refused("bad_login", "log in first"));
     }
-    Ok(json!({ "version": VERSION, "type": "ready" }))
+    Ok(())
 }
 
 async fn send(socket: &mut WebSocket, message: Value) -> bool {
@@ -95,13 +99,13 @@ async fn receive(socket: &mut WebSocket) -> Option<String> {
 
 /// The next game or command of an open session; none when the client is gone, stayed silent too long, or sent more than its account may
 /// (which it is told).
-async fn heard(socket: &mut WebSocket, limits: &Limits) -> Option<String> {
+async fn heard(socket: &mut WebSocket, limits: &Limits, largest: usize) -> Option<String> {
     let message = match limits.idle {
         Some(idle) => tokio::time::timeout(idle, receive(socket)).await.ok()??,
         None => receive(socket).await?,
     };
-    if message.len() > limits.message_bytes {
-        let most = limits.message_bytes / (1024 * 1024);
+    if message.len() > largest {
+        let most = largest / (1024 * 1024);
         send(socket, refused("too_large", format!("cette partie dépasse la taille permise à ce compte ({most} Mo)"))).await;
         return None;
     }
@@ -110,24 +114,17 @@ async fn heard(socket: &mut WebSocket, limits: &Limits) -> Option<String> {
 
 async fn converse(mut socket: WebSocket, server: Shared, known: Option<String>) {
     let Ok(Some(first)) = tokio::time::timeout(LOGIN_TIMEOUT, receive(&mut socket)).await else { return };
-    match welcome(known.is_some(), &first) {
-        Ok(mut ready) => {
-            // The game checks its own size against this before sending itself.
-            if let Some(pseudo) = &known {
-                ready["limits"] = json!({ "messageBytes": limits_of(pseudo).message_bytes });
-            }
-            if !send(&mut socket, ready).await {
-                return;
-            }
-        }
-        Err(refusal) => {
-            send(&mut socket, refusal).await;
-            return;
-        }
+    if let Err(refusal) = welcome(known.is_some(), &first) {
+        send(&mut socket, refusal).await;
+        return;
     }
     // A stranger was refused just above.
     let Some(pseudo) = known else { return };
-    let limits = limits_of(&pseudo);
+    let (limits, largest) = (limits_of(&pseudo), largest_message(&pseudo));
+    // The game checks its own size against this before sending itself.
+    if !send(&mut socket, ready(limits.message_bytes)).await {
+        return;
+    }
     // The demonstration games held at once, each in memory: the place is given back when the connection ends.
     let _place = if pseudo == DEMO {
         match server.demo_games.clone().try_acquire_owned() {
@@ -140,42 +137,17 @@ async fn converse(mut socket: WebSocket, server: Shared, known: Option<String>) 
     } else {
         None
     };
-    // A game's arrivals and deaths are its own: drawn from the clock.
-    let mut chance = match SystemTime::now().duration_since(UNIX_EPOCH) {
-        Ok(since) => Seeded::new(since.as_nanos() as u64),
+    let mut conversation = match Conversation::new() {
+        Ok(conversation) => conversation,
         Err(error) => {
-            eprintln!("the clock is before 1970, the connection is closed: {error}");
+            eprintln!("{error}, the connection is closed");
             return;
         }
     };
-    let Some(opening) = heard(&mut socket, &limits).await else { return };
-    let mut game = match open(&server.catalogs, &opening, &mut chance) {
-        Ok(game) => game,
-        Err(refusal) => {
-            eprintln!("a game was not opened: {}", refusal["detail"]);
-            send(&mut socket, refusal).await;
-            return;
-        }
-    };
-    if !send(&mut socket, snapshot(&game)).await {
-        return;
-    }
-    while let Some(command) = heard(&mut socket, &limits).await {
-        // The game again, after the player changed it: it replaces the one held. Commands are short, a game is not.
-        let reopens = command.len() > 1024 || command.contains("\"open\"");
-        let reply = if reopens {
-            match open(&server.catalogs, &command, &mut chance) {
-                Ok(opened) => {
-                    game = opened;
-                    snapshot(&game)
-                }
-                Err(refusal) => refusal,
-            }
-        } else {
-            answer(&mut game, &command)
-        };
-        // A client that is gone ends the conversation.
-        if !send(&mut socket, reply).await {
+    while let Some(message) = heard(&mut socket, &limits, largest).await {
+        let reply = conversation.hear(&server.catalogs, &message);
+        // A client that is gone ends the conversation, and so does one whose first game was refused.
+        if !send(&mut socket, reply).await || !conversation.is_open() {
             return;
         }
     }
@@ -204,16 +176,10 @@ async fn main() -> Result<(), String> {
         return Err(USAGE.to_owned());
     }
     let origins = rest.chunks(2).map(|pair| pair[1].clone()).collect();
-    // The export is a versioned document; an unknown shape is refused.
-    let mut export = read(catalogs).map_err(|error| format!("{error}. Export the catalogs first: pnpm catalog:export"))?;
-    if export["version"] != 1 {
-        return Err(format!("{catalogs} is not a catalog export of version 1: run `pnpm catalog:export`"));
-    }
-    if let Some(folder) = std::path::Path::new(database).parent().filter(|folder| !folder.as_os_str().is_empty()) {
-        std::fs::create_dir_all(folder).map_err(|error| format!("cannot create {}: {error}", folder.display()))?;
-    }
+    let catalogs = read_catalogs(catalogs)?;
+    make_folder_of(database)?;
     let saves: Saves = Arc::new(Mutex::new(Store::open(database)?));
-    let server = Arc::new(Server { catalogs: export["catalogs"].take(), saves: saves.clone(), origins, demo_games: Arc::new(Semaphore::new(DEMO_GAMES)) });
+    let server = Arc::new(Server { catalogs, saves: saves.clone(), origins, demo_games: Arc::new(Semaphore::new(DEMO_GAMES)) });
     let app = Router::new().route("/ws", get(socket)).with_state(server).merge(routes(saves));
     let listener = tokio::net::TcpListener::bind(ADDRESS).await.map_err(|error| format!("cannot listen on {ADDRESS}: {error}"))?;
     println!("listening on {ADDRESS}; saves are in {database}");

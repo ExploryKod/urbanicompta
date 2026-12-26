@@ -35,6 +35,17 @@ export const FRAGMENTS = Object.freeze({
   perYear: { label: 'Sur une année', text: 'Chiffre annuel : il agrège les mois écoulés, ramenés à une année quand la partie est jeune.' },
 });
 
+/** What a profile is, wherever it is kept. */
+const PROFILE_HELP = Object.freeze({
+  about: 'les profils',
+  title: 'Qu’est-ce qu’un profil ?',
+  message: 'Un **profil** est le **joueur** qui mène une mission.\n\nUne partie se termine, le profil **continue** : il passe d’une mission à l’autre.',
+});
+const PROFILE_PAGE_HELP = Object.freeze({
+  label: 'La page du profil',
+  text: 'Elle est prévue pour son **score**, ses **bonus**, les **biens** à réutiliser, ses **rapports de mission**, ses **quêtes** et ses **révisions**, pour revoir ce que le jeu apprend. Le jeu n’en donne pas encore : la page est vide pour le moment.',
+});
+
 /** @type {Readonly<Record<string, HelpEntry>>} */
 export const HELP = Object.freeze({
   // The balance sheet of the city: the Finances tab and the Patrimoine section read it the same way.
@@ -564,14 +575,20 @@ export const HELP = Object.freeze({
   },
   // The "?" beside the profile's name, on the missions page and on the profile's page.
   'profile.role': {
-    about: 'les profils',
-    title: 'Qu’est-ce qu’un profil ?',
-    message: 'Un **profil** est le **joueur** qui mène une mission.\n\nUne partie se termine, le profil **continue** : il passe d’une mission à l’autre.',
+    ...PROFILE_HELP,
     items: [
       { label: 'Plusieurs profils', text: 'Un même compte peut en avoir plusieurs, un pour **chaque personne** qui joue, par exemple.' },
-      { label: 'La page du profil', text: 'Elle est prévue pour son **score**, ses **bonus**, les **biens** à réutiliser, ses **rapports de mission**, ses **quêtes** et ses **révisions**, pour revoir ce que le jeu apprend. Le jeu n’en donne pas encore : la page est vide pour le moment.' },
+      PROFILE_PAGE_HELP,
       { label: 'Avec le serveur', text: 'Le profil est gardé sur **votre compte** : vous le retrouvez sur un autre appareil. Lui seul a une page.' },
       { label: 'Sans le serveur', text: 'Le profil reste dans **ce navigateur** : il sert à jouer, n’a pas de page, et disparaît si vous effacez les données du navigateur.' },
+    ],
+  },
+  // The same, in the desktop application: neither account nor server.
+  'profile.role.desktop': {
+    ...PROFILE_HELP,
+    items: [
+      { label: 'Plusieurs profils', text: 'Un pour **chaque personne** qui joue sur cet ordinateur, par exemple.' },
+      PROFILE_PAGE_HELP,
     ],
   },
   'city.ownership.shareholders': {

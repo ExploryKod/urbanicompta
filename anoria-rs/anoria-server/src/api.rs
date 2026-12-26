@@ -17,7 +17,8 @@ use tower_governor::governor::GovernorConfigBuilder;
 use tower_governor::key_extractor::KeyExtractor;
 use tower_governor::{GovernorError, GovernorLayer};
 
-use crate::store::{Store, TOTAL_SAVE_BYTES, limits_of, name_of, password_matches};
+use crate::account::{Ask, answer};
+use crate::store::{Store, limits_of, password_matches};
 
 const SESSION_COOKIE: &str = "anoria_session";
 /// How long the browser keeps the cookie, in seconds: the store alone says when a session is over.
@@ -66,21 +67,12 @@ fn text<'a>(body: &'a Value, name: &str) -> Result<&'a str, (StatusCode, String)
     body[name].as_str().ok_or_else(|| (StatusCode::BAD_REQUEST, format!("no {name}")))
 }
 
-/// A saved game's turn and content, as a request gives them.
-fn content(body: &Value) -> Result<(i64, String), (StatusCode, String)> {
-    let turn = body["turn"].as_i64().ok_or_else(|| refused(StatusCode::BAD_REQUEST, "no turn"))?;
-    if !body["data"].is_object() {
-        return Err(refused(StatusCode::BAD_REQUEST, "no data"));
-    }
-    Ok((turn, body["data"].to_string()))
-}
-
-fn name<'a>(body: &'a Value) -> Result<&'a str, (StatusCode, String)> {
-    name_of(text(body, "name")?).ok_or_else(|| refused(StatusCode::BAD_REQUEST, "a name of 1 to 60 characters is needed"))
-}
-
-fn found(found: bool) -> Answer {
-    if found { Ok(Json(json!({}))) } else { Err(refused(StatusCode::NOT_FOUND, "no such saved game")) }
+/// What the account of the request's session asks (`account.rs`), answered in HTTP.
+fn asked(saves: &Saves, headers: &HeaderMap, ask: Ask, body: Value) -> Answer {
+    signed(saves, headers, |store, pseudo| match answer(store, pseudo, &ask, &body) {
+        Ok(reply) => Ok(Json(reply)),
+        Err((status, reason)) => Err((StatusCode::from_u16(status).map_err(broken)?, reason)),
+    })
 }
 
 async fn login(State(saves): State<Saves>, headers: HeaderMap, Json(body): Json<Value>) -> Result<impl IntoResponse, (StatusCode, String)> {
@@ -111,85 +103,43 @@ async fn logout(State(saves): State<Saves>, headers: HeaderMap) -> Result<impl I
 }
 
 async fn whoami(State(saves): State<Saves>, headers: HeaderMap) -> Answer {
-    // With what the account may keep, which the pages show the player.
-    signed(&saves, &headers, |_, pseudo| {
-        let limits = limits_of(pseudo);
-        Ok(Json(json!({ "pseudo": pseudo, "limits": { "saves": limits.saves, "profiles": limits.profiles, "saveBytes": limits.save_bytes } })))
-    })
+    asked(&saves, &headers, Ask::Account, Value::Null)
 }
 
 async fn list(State(saves): State<Saves>, headers: HeaderMap) -> Answer {
-    signed(&saves, &headers, |store, pseudo| {
-        let storage = json!({ "used": store.used().map_err(broken)?, "total": TOTAL_SAVE_BYTES });
-        Ok(Json(json!({ "saves": store.list(pseudo).map_err(broken)?, "storage": storage })))
-    })
-}
-
-/// Refuses a saved game the server has no place left for.
-fn room(store: &Store, pseudo: &str, replaced: Option<&str>, data: &str) -> Result<(), (StatusCode, String)> {
-    if store.fits(pseudo, replaced, data.len(), TOTAL_SAVE_BYTES).map_err(broken)? {
-        return Ok(());
-    }
-    Err(refused(StatusCode::INSUFFICIENT_STORAGE, "il n'y a plus de place sur le serveur pour cette sauvegarde : supprimez-en une ancienne"))
+    asked(&saves, &headers, Ask::Saves, Value::Null)
 }
 
 async fn profiles(State(saves): State<Saves>, headers: HeaderMap) -> Answer {
-    signed(&saves, &headers, |store, pseudo| Ok(Json(json!({ "profiles": store.profiles(pseudo).map_err(broken)? }))))
+    asked(&saves, &headers, Ask::Profiles, Value::Null)
 }
 
 async fn add_profile(State(saves): State<Saves>, headers: HeaderMap, Json(body): Json<Value>) -> Answer {
-    signed(&saves, &headers, |store, pseudo| {
-        let most = limits_of(pseudo).profiles;
-        if store.profiles(pseudo).map_err(broken)?.len() >= most {
-            return Err((StatusCode::CONFLICT, format!("ce compte a déjà {most} joueurs : supprimez-en un")));
-        }
-        match store.add_profile(pseudo, name(&body)?).map_err(broken)? {
-            true => Ok(Json(json!({}))),
-            false => Err(refused(StatusCode::CONFLICT, "a profile of that name exists")),
-        }
-    })
+    asked(&saves, &headers, Ask::AddProfile, body)
 }
 
 async fn delete_profile(State(saves): State<Saves>, headers: HeaderMap, Path(profile): Path<String>) -> Answer {
-    signed(&saves, &headers, |store, pseudo| match store.delete_profile(pseudo, &profile).map_err(broken)? {
-        true => Ok(Json(json!({}))),
-        false => Err(refused(StatusCode::NOT_FOUND, "no such profile")),
-    })
+    asked(&saves, &headers, Ask::DeleteProfile(profile), Value::Null)
 }
 
 async fn create(State(saves): State<Saves>, headers: HeaderMap, Json(body): Json<Value>) -> Answer {
-    signed(&saves, &headers, |store, pseudo| {
-        let (turn, data) = content(&body)?;
-        let most = limits_of(pseudo).saves;
-        if store.list(pseudo).map_err(broken)?.len() >= most {
-            return Err((StatusCode::CONFLICT, format!("ce compte a déjà {most} parties : supprimez-en une ou écrivez par-dessus")));
-        }
-        room(store, pseudo, None, &data)?;
-        Ok(Json(json!({ "id": store.create(pseudo, name(&body)?, turn, &data).map_err(broken)? })))
-    })
+    asked(&saves, &headers, Ask::Create, body)
 }
 
 async fn read(State(saves): State<Saves>, headers: HeaderMap, Path(id): Path<String>) -> Answer {
-    signed(&saves, &headers, |store, pseudo| {
-        let data = store.read(pseudo, &id).map_err(broken)?.ok_or_else(|| refused(StatusCode::NOT_FOUND, "no such saved game"))?;
-        Ok(Json(json!({ "data": serde_json::from_str::<Value>(&data).map_err(broken)? })))
-    })
+    asked(&saves, &headers, Ask::Read(id), Value::Null)
 }
 
 async fn overwrite(State(saves): State<Saves>, headers: HeaderMap, Path(id): Path<String>, Json(body): Json<Value>) -> Answer {
-    signed(&saves, &headers, |store, pseudo| {
-        let (turn, data) = content(&body)?;
-        room(store, pseudo, Some(&id), &data)?;
-        found(store.overwrite(pseudo, &id, turn, &data).map_err(broken)?)
-    })
+    asked(&saves, &headers, Ask::Overwrite(id), body)
 }
 
 async fn rename(State(saves): State<Saves>, headers: HeaderMap, Path(id): Path<String>, Json(body): Json<Value>) -> Answer {
-    signed(&saves, &headers, |store, pseudo| found(store.rename(pseudo, &id, name(&body)?).map_err(broken)?))
+    asked(&saves, &headers, Ask::Rename(id), body)
 }
 
 async fn delete(State(saves): State<Saves>, headers: HeaderMap, Path(id): Path<String>) -> Answer {
-    signed(&saves, &headers, |store, pseudo| found(store.delete(pseudo, &id).map_err(broken)?))
+    asked(&saves, &headers, Ask::Delete(id), Value::Null)
 }
 
 /// Logins an address may try at once, then one more every `LOGIN_REFILL`.
@@ -252,6 +202,7 @@ pub fn routes(saves: Saves) -> Router {
 /// Who asks is known before anything of what they send is read: a stranger is refused unread, and an account reads no more than its limit.
 async fn gate(State(saves): State<Saves>, mut request: axum::extract::Request, next: Next) -> Result<axum::response::Response, (StatusCode, String)> {
     let limit = signed(&saves, request.headers(), |_, pseudo| Ok(limits_of(pseudo).save_bytes))?;
+    let limit = limit.ok_or_else(|| refused(StatusCode::INTERNAL_SERVER_ERROR, "an account with no limit is the desktop application's own, never one of the server"))?;
     let announced = request.headers().get(CONTENT_LENGTH).and_then(|length| length.to_str().ok()?.parse::<usize>().ok());
     if announced.is_some_and(|length| length > limit) {
         return Err((StatusCode::PAYLOAD_TOO_LARGE, format!("cette partie dépasse la taille permise à ce compte ({} Mo)", limit / (1024 * 1024))));

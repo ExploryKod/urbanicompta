@@ -314,6 +314,12 @@ specialised crafts `artisanat-specialise`), granted by the house tier that opens
 shows on its card (`houseSkillTier`, `lowestHouseTierForWorkers`); a second scale (the skill's own level 1, 2...) said "niv. 1" on the house for a fire-fighting that the fire station
 shows "niv. 2". A more advanced trade that pays more says so in `START_WAGE_BY_SKILL` (LabourMarketCatalog.js). Guarded by `tests/shared/population/socialCategoryCatalog.test.js`.
 
+## The desktop application is the same build, at `app://anoria/`
+
+`pnpm desktop:build` packs the site's build, an Electron window (`desktop/`) and `anoria-local` (the Rust program, no port) into a `.deb`. The page knows where it runs by its address (`isDesktopApp`), never by a build setting.
+There, nothing speaks of a server, an account or cookies: mark such markup `data-web-only`, and nothing is loaded from an outside site. A new page is one entry in `desktop/siteRoutes.mjs` **and** one in
+`deploy/nginx/anoria-site.conf`; a new kind of file in `public/` is one entry in `desktop/siteFiles.mjs`. What the server answers about saves and days lives in `account.rs` and `protocol.rs`, shared by both programs. Doc: `docs/DESKTOP_APP.md`.
+
 ## UI: think mobile every time
 
 Any screen, panel, table or card you add or change must work on a phone as well as on a desktop, and the change is not done until it does: design for the narrow

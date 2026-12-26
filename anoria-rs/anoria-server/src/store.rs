@@ -12,6 +12,9 @@ use serde_json::{Value, json};
 /// The demonstration account: its password is public, on purpose.
 pub const DEMO: &str = "demo";
 pub const DEMO_PASSWORD: &str = "demonstration@1234";
+/// The one player of the desktop application, at home on their own computer: no password, no limit but the disk. No account of a server can take
+/// this name (`pseudo_of` refuses it).
+pub const LOCAL: &str = "@local";
 /// The profile an account starts with.
 const DEFAULT_PROFILE: &str = "Alekso";
 /// The longest name a saved game takes, in characters.
@@ -21,30 +24,35 @@ const PSEUDO_LENGTH: usize = 32;
 /// The shortest password an account is given: with the four kinds of characters, what a password manager draws at random and no one types from memory.
 const PASSWORD_LENGTH: usize = 20;
 
-/// What one account may take of the machine.
+/// What one account may take of the machine; none: nothing but the machine itself limits it.
 pub struct Limits {
     /// The saved games it keeps at most.
-    pub saves: usize,
+    pub saves: Option<usize>,
     /// The player names it keeps at most.
-    pub profiles: usize,
+    pub profiles: Option<usize>,
     /// The largest saved game it writes, in bytes.
-    pub save_bytes: usize,
+    pub save_bytes: Option<usize>,
     /// The largest game it opens on the server, in bytes.
-    pub message_bytes: usize,
+    pub message_bytes: Option<usize>,
     /// How long an open game may say nothing before it is closed (the player's game reconnects by itself at its next day); none: for ever.
     pub idle: Option<Duration>,
 }
 
 const MEGABYTE: usize = 1024 * 1024;
 /// What all the saved games together may take of the disk. The database file is somewhat larger (its log, the accounts), and a copy of it as much again.
-pub const TOTAL_SAVE_BYTES: usize = 2048 * MEGABYTE;
+const TOTAL_SAVE_BYTES: usize = 2048 * MEGABYTE;
+
+/// What all the saved games kept with this account's may take together; none on the player's own computer.
+pub fn total_of(pseudo: &str) -> Option<usize> {
+    (pseudo != LOCAL).then_some(TOTAL_SAVE_BYTES)
+}
 
 /// The demonstration account is anyone's: it is held tight. The others were made by whoever runs the server.
 pub fn limits_of(pseudo: &str) -> Limits {
-    if pseudo == DEMO {
-        Limits { saves: 3, profiles: 5, save_bytes: 16 * MEGABYTE, message_bytes: 32 * MEGABYTE, idle: Some(Duration::from_secs(10 * 60)) }
-    } else {
-        Limits { saves: 20, profiles: 20, save_bytes: 64 * MEGABYTE, message_bytes: 256 * MEGABYTE, idle: None }
+    match pseudo {
+        LOCAL => Limits { saves: None, profiles: None, save_bytes: None, message_bytes: None, idle: None },
+        DEMO => Limits { saves: Some(3), profiles: Some(5), save_bytes: Some(16 * MEGABYTE), message_bytes: Some(32 * MEGABYTE), idle: Some(Duration::from_secs(10 * 60)) },
+        _ => Limits { saves: Some(20), profiles: Some(20), save_bytes: Some(64 * MEGABYTE), message_bytes: Some(256 * MEGABYTE), idle: None },
     }
 }
 /// The open sessions one account keeps, the oldest closed first.
@@ -120,7 +128,23 @@ pub fn name_of(name: &str) -> Option<&str> {
 }
 
 impl Store {
+    /// The store of a server, with its demonstration account.
     pub fn open(path: &str) -> Result<Self, String> {
+        let store = Self::tables(path)?;
+        if !password_matches(DEMO_PASSWORD, store.password_hash(DEMO)?.as_deref())? {
+            store.write_account(DEMO, DEMO_PASSWORD)?;
+        }
+        Ok(store)
+    }
+
+    /// The store of the desktop application: one player, no account.
+    pub fn open_local(path: &str) -> Result<Self, String> {
+        let store = Self::tables(path)?;
+        store.first_profile(LOCAL)?;
+        Ok(store)
+    }
+
+    fn tables(path: &str) -> Result<Self, String> {
         let connection = Connection::open(path).map_err(failed)?;
         connection
             .execute_batch(
@@ -132,11 +156,15 @@ impl Store {
                  CREATE TABLE IF NOT EXISTS profile (pseudo TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY (pseudo, name));",
             )
             .map_err(failed)?;
-        let store = Self(connection);
-        if !password_matches(DEMO_PASSWORD, store.password_hash(DEMO)?.as_deref())? {
-            store.write_account(DEMO, DEMO_PASSWORD)?;
-        }
-        Ok(store)
+        Ok(Self(connection))
+    }
+
+    /// Gives a player who has no profile the one everybody starts with.
+    fn first_profile(&self, pseudo: &str) -> Result<(), String> {
+        self.0
+            .execute("INSERT INTO profile (pseudo, name) SELECT ?1, ?2 WHERE NOT EXISTS (SELECT 1 FROM profile WHERE pseudo = ?1)", [pseudo, DEFAULT_PROFILE])
+            .map_err(failed)?;
+        Ok(())
     }
 
     /// Makes an account, or gives an existing one a new password and closes its sessions.
@@ -162,10 +190,7 @@ impl Store {
             )
             .map_err(failed)?;
         self.0.execute("DELETE FROM open_session WHERE pseudo = ?1", [pseudo]).map_err(failed)?;
-        self.0
-            .execute("INSERT INTO profile (pseudo, name) SELECT ?1, ?2 WHERE NOT EXISTS (SELECT 1 FROM profile WHERE pseudo = ?1)", [pseudo, DEFAULT_PROFILE])
-            .map_err(failed)?;
-        Ok(())
+        self.first_profile(pseudo)
     }
 
     /// The hash of the account's password; none for an unknown pseudo.
@@ -261,8 +286,9 @@ impl Store {
         usize::try_from(bytes).map_err(failed)
     }
 
-    /// Whether `bytes` still fit under `total`, the account's saved game they would replace being given back.
-    pub fn fits(&self, pseudo: &str, replaced: Option<&str>, bytes: usize, total: usize) -> Result<bool, String> {
+    /// Whether `bytes` still fit under `total` (none: they always do), the account's saved game they would replace being given back.
+    pub fn fits(&self, pseudo: &str, replaced: Option<&str>, bytes: usize, total: Option<usize>) -> Result<bool, String> {
+        let Some(total) = total else { return Ok(true) };
         let back: i64 = match replaced {
             Some(id) => self
                 .0

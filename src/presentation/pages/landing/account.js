@@ -1,6 +1,7 @@
 /** The home page's account and "Charger une partie": the login, the pseudo shown under the title, and the saved games. */
 import { NotLoggedIn, logout, readSave, serverSession, whoAmI } from '../../../composition/savesApi.js';
 import { SERVER_STATES, isServerUnasked, serverState, switchServer } from '../../../composition/serverStatus.js';
+import { ONLINE_GAME_URL, isDesktopApp, quitDesktopApp } from '../../../config/desktopApp.js';
 import { serverHelpButton } from '../../dom/saves/serverHelp.js';
 import { serverIndicator } from '../../dom/shell/serverIndicator.js';
 import { serverSwitch } from '../../dom/shell/serverSwitch.js';
@@ -41,6 +42,19 @@ export async function bootAccount() {
   const loadButton = document.getElementById('site-load-btn');
   const account = document.getElementById('site-account');
   if (!bar || !loadButton || !account) throw new Error('[landing] #site-home-bar, #site-load-btn or #site-account is missing from index.html');
+
+  loadButton.addEventListener('click', async () => {
+    await openSaves({ onLoad: load });
+  });
+  if (isDesktopApp()) {
+    // At home: no server, no account, the saved games are always there; and an application is left from its own menu.
+    loadButton.disabled = false;
+    loadButton.parentElement.append(button('Quitter le jeu', () => void quitDesktopApp(), 'site-btn'));
+    bar.remove();
+    const online = element('a', { className: 'site-topbar__action site-topbar__action--online', href: ONLINE_GAME_URL, target: '_blank', rel: 'noopener noreferrer', title: 'S’ouvre dans votre navigateur' }, 'Jouer en ligne');
+    account.replaceChildren(online);
+    return;
+  }
 
   const link = (label, onClick) => button(label, onClick, 'site-home-bar__link');
 
@@ -105,9 +119,6 @@ export async function bootAccount() {
     else account.replaceChildren(headerButton('Se connecter', () => void show({ askLogin: true })));
   }
 
-  loadButton.addEventListener('click', async () => {
-    await openSaves({ onLoad: load });
-  });
   // The login opens only when the player asks for it ("Se connecter"), never by itself.
   await show();
 }

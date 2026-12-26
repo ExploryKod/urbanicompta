@@ -12,7 +12,7 @@ import noUnsanitized from 'eslint-plugin-no-unsanitized';
 const escape = { taggedTemplates: ['html'], methods: ['escapeHtml', 'raw'] };
 
 export default [
-  { ignores: ['dist/**', 'dev-dist/**', 'node_modules/**', 'public/**', 'tests/**', 'e2e/**', 'server/**', 'scripts/**', 'android/**', 'playwright-report/**', 'test-results/**'] },
+  { ignores: ['dist/**', 'dev-dist/**', 'node_modules/**', 'public/**', 'tests/**', 'e2e/**', 'server/**', 'scripts/**', 'desktop/**', 'android/**', 'playwright-report/**', 'test-results/**'] },
   {
     files: ['src/**/*.js', '*.js'],
     languageOptions: { ecmaVersion: 'latest', sourceType: 'module' },

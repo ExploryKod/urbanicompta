@@ -1,13 +1,17 @@
 /**
  * The account and its saved games on the server (anoria-rs/anoria-server/src/api.rs). The session is a cookie the page cannot read, which the
  * browser sends with these calls and with the WebSocket of the server-computed days; only the pseudo logged in is kept here.
+ * In the desktop application, the same calls are answered by the program beside the window (desktop/main.mjs), which knows a single player.
  */
+
+import { isDesktopApp } from '../config/desktopApp.js';
 
 const SESSION_KEY = 'anoria.server.session';
 const BASE = '/anoria-api';
 
 export const serverSession = {
-  load: () => JSON.parse(localStorage.getItem(SESSION_KEY)),
+  // At home the player has nobody to prove who they are to: their session is always open, under no name to show.
+  load: () => (isDesktopApp() ? { pseudo: '' } : JSON.parse(localStorage.getItem(SESSION_KEY))),
   save: (session) => localStorage.setItem(SESSION_KEY, JSON.stringify(session)),
   clear: () => localStorage.removeItem(SESSION_KEY),
 };
@@ -23,7 +27,8 @@ export const reportReachability = (reachable) => sessionStorage.setItem(REACHABL
 
 function unreachable(options) {
   reportReachability(false);
-  return new ServerUnreachable('Le serveur ne fonctionne pas pour le moment.', options);
+  const words = isDesktopApp() ? 'Vos parties ne répondent pas : fermez Anoria et rouvrez-le.' : 'Le serveur ne fonctionne pas pour le moment.';
+  return new ServerUnreachable(words, options);
 }
 
 /** How long "who am I?" may stay without an answer before the server is taken as absent, in ms. The other calls carry whole games and are given their time. */
@@ -59,7 +64,7 @@ async function call(method, path, body) {
     const reason = await response.text();
     if (!reason) throw unreachable();
     reportReachability(true);
-    throw new Error(`Le serveur a refusé : ${reason}`);
+    throw new Error(isDesktopApp() ? `Refusé : ${reason}` : `Le serveur a refusé : ${reason}`);
   }
   if (!json) throw unreachable();
   reportReachability(true);
@@ -80,7 +85,7 @@ export async function logout() {
 /** The pseudo logged in; throws `NotLoggedIn` or `ServerUnreachable`. */
 export const whoAmI = async () => (await call('GET', '/session')).pseudo;
 
-/** What the account logged in may keep, as the server declares it: `{ saves, profiles, saveBytes }`. */
+/** What the account logged in may keep, as the server declares it: `{ saves, profiles, saveBytes }`, null where nothing limits it. */
 export async function accountLimits() {
   const { limits } = await call('GET', '/session');
   if (!limits) throw new Error('[server] the server declares no limits for this account: it is an older one, publish it again');
@@ -90,7 +95,7 @@ export async function accountLimits() {
 const figure = (value) => value.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
 export const inMegabytes = (bytes) => (bytes < 1024 ** 3 ? `${figure(bytes / 1024 ** 2)} Mo` : `${figure(bytes / 1024 ** 3)} Go`);
 
-/** The account's saved games, and the place all the saved games of the server take: `{ saves, storage: { used, total } }`, in bytes. */
+/** The account's saved games, and the place all the saved games of the server take: `{ saves, storage: { used, total } }`, in bytes (`total` null: the disk's). */
 export async function listSaves() {
   const held = await call('GET', '/saves');
   if (!held.storage) throw new Error('[server] the server does not say what place is left: it is an older one, publish it again');

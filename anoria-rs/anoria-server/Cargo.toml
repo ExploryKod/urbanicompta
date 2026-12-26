@@ -3,6 +3,7 @@ name = "anoria-server"
 version = "0.1.0"
 edition = "2024"
 publish = false
+default-run = "anoria-server"
 
 # The server around the pure core (docs/perf.language.plan.md §2): network, files and, later, saves.
 [dependencies]

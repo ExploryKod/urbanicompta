@@ -10,6 +10,7 @@
 //! - out: `{"version":1,"type":"refused","reason":"malformed"|"unknown_version"|"unknown_command"|"open_refused"|"day_refused","detail":…}`
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use anoria_core::chance::Seeded;
 use anoria_core::game::{Game, Month};
@@ -96,6 +97,45 @@ fn advance(game: &mut Game) -> Value {
         day["drawn"] = now.unwrap_or_default();
     }
     day
+}
+
+/// One client's conversation about its game: none until it has sent one, and a later `open` replaces it.
+pub struct Conversation {
+    game: Option<Game>,
+    chance: Seeded,
+}
+
+impl Conversation {
+    /// A game's arrivals and deaths are its own: drawn from the clock.
+    pub fn new() -> Result<Self, String> {
+        let since = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|error| format!("the clock is before 1970: {error}"))?;
+        Ok(Self { game: None, chance: Seeded::new(since.as_nanos() as u64) })
+    }
+
+    pub fn is_open(&self) -> bool {
+        self.game.is_some()
+    }
+
+    /// Answers one message: a game, or a command to the one held.
+    pub fn hear(&mut self, catalogs: &Value, message: &str) -> Value {
+        // Commands are short, a game is not.
+        let sends_a_game = message.len() > 1024 || message.contains("\"open\"");
+        match self.game.as_mut() {
+            Some(game) if !sends_a_game => answer(game, message),
+            _ => match open(catalogs, message, &mut self.chance) {
+                Ok(opened) => snapshot(self.game.insert(opened)),
+                Err(refusal) => {
+                    eprintln!("a game was not opened: {}", refusal["detail"]);
+                    refusal
+                }
+            },
+        }
+    }
+}
+
+/// Said to a player who is known, with the largest game they may send (null: nothing limits it).
+pub fn ready(message_bytes: Option<usize>) -> Value {
+    json!({ "version": VERSION, "type": "ready", "limits": { "messageBytes": message_bytes } })
 }
 
 /// Builds the game a client sends, or says why it cannot be played here. `chance`: the connection's, each opening draws from a sequence of its own.

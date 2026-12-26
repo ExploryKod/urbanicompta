@@ -27,24 +27,24 @@ const ANSWER_TIMEOUT = 120000;
 
 /**
  * @param {object} params
- * @param {string} params.url the server's WebSocket
+ * @param {() => { send: (text: string) => void, close: () => void }} params.openConnection a WebSocket to the server, or what stands for it
  * @param {{ load: () => ({ pseudo: string } | null), clear: () => void }} params.session who is logged in; the proof is the browser's cookie
  * @param {() => Promise<void>} params.askLogin asks the player to log in; the session is then in `session`
  * @param {(turn: number) => Promise<{ hamletId: string }>} params.readGame the game in the browser, as the server opens it
  * @param {{ changed: () => boolean, reset: () => void, applying: (work: () => Promise<void>) => Promise<void> }} params.watch
  * @param {(day: object) => Promise<void>} params.applyDay writes a day into the game
  * @param {(error: Error) => void} params.onLost the server cannot be reached; another attempt follows
- * @param {(size: number, most: number) => void} params.onSize the game being sent, and the largest the account may send, in bytes
+ * @param {(size: number, most: number) => void} params.onSize the game being sent, and the largest the account may send, in bytes (null: any size)
  */
-export function createRemoteSimulation({ url, session, askLogin, readGame, watch, applyDay, onLost, onSize }) {
+export function createRemoteSimulation({ openConnection, session, askLogin, readGame, watch, applyDay, onLost, onSize }) {
   let socket = null;
-  /** The largest game the account may send, as the server says once logged in. */
-  let largest = 0;
+  /** The largest game the account may send, as the server says once logged in; null when nothing limits it. */
+  let largest = null;
   let waiting = null;
   /** The turn and hamlet of the server's copy. */
   let held = null;
 
-  const gone = () => new ServerUnreachable(`[server] Le serveur Rust ne répond pas (${url}).`);
+  const gone = () => new ServerUnreachable('Le calcul des jours ne répond pas.');
 
   function drop() {
     const dropped = socket;
@@ -76,7 +76,7 @@ export function createRemoteSimulation({ url, session, askLogin, readGame, watch
 
   function connect() {
     return new Promise((resolve, reject) => {
-      const opened = new WebSocket(url);
+      const opened = openConnection();
       opened.onopen = () => resolve(opened);
       // A connection that was given up may still speak or close late: only the current one is heard.
       opened.onmessage = (event) => {
@@ -103,7 +103,7 @@ export function createRemoteSimulation({ url, session, askLogin, readGame, watch
       if (reply.type === 'ready') {
         if (reply.version !== VERSION) throw new Error(`[server] unknown protocol version ${reply.version}`);
         largest = reply.limits?.messageBytes;
-        if (!largest) throw new Error('[server] the server declares no size limit: it is an older one, publish it again');
+        if (largest === undefined) throw new Error('[server] the server declares no size limit: it is an older one, publish it again');
         return;
       }
       if (reply.reason !== 'bad_login') refuse(reply);
@@ -125,7 +125,7 @@ export function createRemoteSimulation({ url, session, askLogin, readGame, watch
     const game = await readGame(turn);
     const message = written({ type: 'open', ...game });
     const size = new TextEncoder().encode(message).length;
-    if (size > largest) {
+    if (largest !== null && size > largest) {
       drop();
       throw new ServerRefusal('too_large', `Cette partie pèse ${inMegabytes(size)} : le serveur n’en calcule pas de plus de ${inMegabytes(largest)} pour ce compte.`);
     }

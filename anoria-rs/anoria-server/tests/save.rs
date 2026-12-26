@@ -47,9 +47,9 @@ fn a_saved_game_is_kept_changed_and_deleted_by_its_account_only() {
     // The room left is for all the accounts together; writing over a saved game gives its place back.
     let used = store.used().expect("counted");
     assert!(used > 0);
-    assert!(!store.fits("demo", None, 1, used).expect("counted"));
-    assert!(store.fits("demo", Some(&first), 7, used).expect("counted"));
-    assert!(!store.fits("intrus", Some(&first), 7, used).expect("counted"));
+    assert!(!store.fits("demo", None, 1, Some(used)).expect("counted"));
+    assert!(store.fits("demo", Some(&first), 7, Some(used)).expect("counted"));
+    assert!(!store.fits("intrus", Some(&first), 7, Some(used)).expect("counted"));
 
     // Anyone's account is held tighter than one made for someone.
     let (demo, made) = (limits_of("demo"), limits_of("Cléo"));

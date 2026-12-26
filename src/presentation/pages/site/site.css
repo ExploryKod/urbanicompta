@@ -223,6 +223,22 @@ a {
   cursor: pointer;
 }
 
+/* The desktop application's way to the game online. The icon is a mask, so it takes the link's colour. */
+.site-topbar__action--online {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.site-topbar__action--online::before {
+  content: '';
+  width: 18px;
+  height: 18px;
+  background: currentcolor;
+  -webkit-mask: url('/icons/globe.svg') center / contain no-repeat;
+  mask: url('/icons/globe.svg') center / contain no-repeat;
+}
+
 .site-topbar__action:hover {
   color: #fff;
 }

@@ -4,6 +4,8 @@ import { isTouchModeEnabled, setTouchModeEnabled } from '../../../config/touchMo
 import { isCameraDpadEnabled, setCameraDpadEnabled } from '../../../config/cameraDpad.js';
 import { isCheatCodesAllowed, setCheatCodesAllowed } from '../../../config/cheatCodes.js';
 import { isWebGpuEnabled, isWebGpuExposed, setWebGpuEnabled } from '../../../config/renderBackend.js';
+import { isDesktopApp } from '../../../config/desktopApp.js';
+import { mountDesktopSection } from './desktopSection.js';
 import { serverState, switchServer } from '../../../composition/serverStatus.js';
 import { serverSwitch } from '../../dom/shell/serverSwitch.js';
 import { bootSiteChrome } from '../site/bootSiteChrome.js';
@@ -93,7 +95,11 @@ async function loadCalendar() {
 }
 
 function loadValues() {
-  void serverState().then(showServer);
+  if (isDesktopApp()) {
+    void mountDesktopSection(document.getElementById('settings-panel-display'));
+  } else {
+    void serverState().then(showServer);
+  }
   if (eventsToggle) {
     eventsToggle.checked = eventsConfig.isEventsEnabled();
   }

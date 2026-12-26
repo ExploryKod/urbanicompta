@@ -1,3 +1,4 @@
+import { isDesktopApp } from '../../../config/desktopApp.js';
 import { hasRecordedConsent } from './cookieConsent.js';
 // Bundled by Vite: a `/src/...` URL does not exist once the site is built.
 import './cookie-consent-fab.css';
@@ -87,6 +88,8 @@ function bindFabVisibility() {
  *   - autoOpen: true uniquement sur l'accueil — ouvre le bandeau si aucun consentement enregistré.
  */
 export async function mountCookieConsent({ autoOpen = false } = {}) {
+  // On the player's own computer nothing is shared with a site: there is nothing to consent to.
+  if (isDesktopApp()) return;
   try {
     await loadCookieAssets();
     mountCookieFab();

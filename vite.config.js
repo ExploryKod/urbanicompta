@@ -3,23 +3,9 @@ import { resolve } from 'node:path'
 import { defineConfig, loadEnv } from 'vite'
 import { createMapsApiPlugin, createMapsIndexPlugin, resolveMapsDirectory } from './scripts/dev/mapsApiPlugin.mjs'
 import { createDevLogPlugin } from './scripts/dev/devLogPlugin.mjs'
+import { pageOf } from './desktop/siteRoutes.mjs'
 
 const mapsDir = resolveMapsDirectory(__dirname)
-
-const cleanRoutes = [
-  { path: '/game', file: '/game.html' },
-  { path: '/hamlets', file: '/hamlets.html' },
-  { path: '/world', file: '/world.html' },
-  { path: '/missions', file: '/missions.html' },
-  { path: '/profile', file: '/profile.html' },
-  { path: '/editor', file: '/editor.html' },
-  { path: '/settings', file: '/settings.html' },
-  { path: '/privacy', file: '/privacy.html' },
-  { path: '/terms', file: '/terms.html' },
-  { path: '/legal', file: '/legal.html' },
-  { path: '/credits', file: '/credits.html' },
-  { path: '/assets', file: '/assets.html' },
-]
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
@@ -96,13 +82,8 @@ export default defineConfig(({ mode }) => {
             next();
             return;
           }
-          const pathname = req.url.split('?')[0];
-          const match = cleanRoutes.find((r) => pathname === r.path || pathname === `${r.path}/`);
-          if (match) {
-            req.url = match.file;
-          } else if (/^\/game\/[0-9a-f-]{36}\/?$/i.test(pathname)) {
-            req.url = '/game.html';
-          }
+          const page = pageOf(req.url.split('?')[0]);
+          if (page) req.url = page;
           next();
         });
       },
