@@ -30,13 +30,13 @@ describe('toolbarGroupOf — the pill a building is listed under', () => {
     expect(toolbarGroupOf('PoliceStation')).toBe('scholars');
   });
 
-  test('the houses of the three classes share the one houses pill, and the road its own', () => {
-    for (const id of ['House-Red', 'House-Blue', 'House-Purple']) expect(toolbarGroupOf(id)).toBe('houses');
-    expect(toolbarGroupOf('StonePath-001')).toBe('infrastructure');
+  test('a house is listed with the class that lives in it, and the roads with the artisans who pave them', () => {
+    expect(['House-Red', 'House-Blue', 'House-Purple', 'House-Mayor'].map(toolbarGroupOf)).toEqual(['artisans', 'merchants', 'scholars', 'administrators']);
+    expect(['DirtPath-001', 'StonePath-001', 'MacadamRoad-001'].map(toolbarGroupOf)).toEqual(['artisans', 'artisans', 'artisans']);
   });
 
-  test('each of the three class pills has buildings to list', () => {
+  test('each class pill has buildings to list', () => {
     const groups = new Set(tools.map(toolbarGroupOf));
-    for (const group of ['houses', 'artisans', 'merchants', 'scholars']) expect(groups.has(group)).toBe(true);
+    for (const group of ['artisans', 'merchants', 'scholars', 'administrators']) expect(groups.has(group)).toBe(true);
   });
 });

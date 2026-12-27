@@ -15,7 +15,17 @@ import {
 import { getRequiredSkillForBuilding, isAppointedWorkplace } from './policies/WorkplaceSkillRequirementPolicy.js';
 import { employmentShortfallCauses } from './policies/EmploymentShortfallPolicy.js';
 import { openPostsOf } from './policies/StaffingPlanPolicy.js';
+import { hiredIn } from '../../../shared/building-catalog/siteCrewQueries.js';
+import { awayFrom } from '../../../shared/population/ExpeditionPolicy.js';
 import { residentsSeekingWork } from '../../../shared/population/workforceQueries.js';
+
+/**
+ * The residents of a house out of work. Its explorer on a journey is paid by the city: he is not one of them (a journey whose explorer left the city with his family is only closed the next day).
+ */
+function unemployedOf(house, seeking, workersByHouseId) {
+  const workers = workersByHouseId.get(house.id) ?? 0;
+  return computeHouseholdEmploymentStatus({ pop: seeking, workers: seeking > workers ? workers + awayFrom(house) : workers }).unemployed;
+}
 
 /**
  * Pure read model: city-wide employment summary from building snapshots.
@@ -68,7 +78,7 @@ export function computeCityEmploymentSummary(buildings, openPosts) {
 
   for (const building of buildings) {
     if (isLaborSource(building) && hasRoadAccess(building)) {
-      workerPool += workerPopFromHouse(building.type, building.pop, building.level);
+      workerPool += workerPopFromHouse(building);
     }
 
     if (!isEligibleWorkplace(building)) {
@@ -110,14 +120,20 @@ export function computeCityEmploymentSummary(buildings, openPosts) {
     bySector[sector].workers += worker;
     bySector[sector].need += vacant;
 
+    // A construction company's posts are told trade by trade; the player's limit closes the last ones first.
     const skillId = getRequiredSkillForBuilding(building.type);
-    if (skillId) {
-      if (!bySkill[skillId]) {
-        bySkill[skillId] = { workerNeed: 0, workers: 0, need: 0 };
-      }
-      bySkill[skillId].workerNeed += need;
-      bySkill[skillId].workers += worker;
-      bySkill[skillId].need += vacant;
+    let openLeft = open;
+    const posts = building.crews?.length > 0
+      ? building.crews.map((crew) => ({ skill: crew.skill, need: crew.posts, workers: hiredIn(crew) }))
+      : [{ skill: skillId, need, workers: worker }];
+    for (const { skill, need: asked, workers } of posts) {
+      if (!skill) continue;
+      const opened = Math.min(asked, openLeft);
+      openLeft -= opened;
+      bySkill[skill] ??= { workerNeed: 0, workers: 0, need: 0 };
+      bySkill[skill].workerNeed += asked;
+      bySkill[skill].workers += workers;
+      bySkill[skill].need += Math.max(0, opened - workers);
     }
   }
 
@@ -131,11 +147,8 @@ export function computeCityEmploymentSummary(buildings, openPosts) {
   for (const building of buildings) {
     if (!isLaborSource(building)) continue;
     // Only the residents who look for a job can be out of work (the administrators do not, see workforceQueries.js).
-    const seekingHere = residentsSeekingWork(building.type, building.pop);
-    const { unemployed: unemployedHere } = computeHouseholdEmploymentStatus({
-      pop: seekingHere,
-      workers: workersByHouseId.get(building.id) ?? 0,
-    });
+    const seekingHere = residentsSeekingWork(building);
+    const unemployedHere = unemployedOf(building, seekingHere, workersByHouseId);
     totalPopulation += building.pop;
     seekingWork += seekingHere;
     unemployed += unemployedHere;
@@ -204,11 +217,8 @@ function computeEmploymentByGroup(buildings, workersByHouseId) {
 
     for (const building of buildings) {
       if (isLaborSource(building) && residentialGroupForType(building.type) === group) {
-        const seekingHere = residentsSeekingWork(building.type, building.pop);
-        const { unemployed: unemployedHere } = computeHouseholdEmploymentStatus({
-          pop: seekingHere,
-          workers: workersByHouseId.get(building.id) ?? 0,
-        });
+        const seekingHere = residentsSeekingWork(building);
+        const unemployedHere = unemployedOf(building, seekingHere, workersByHouseId);
         seeking += seekingHere;
         unemployed += unemployedHere;
         if (!hasRoadAccess(building)) unemployedNoRoad += unemployedHere;
@@ -219,7 +229,7 @@ function computeEmploymentByGroup(buildings, workersByHouseId) {
         hasRoadAccess(building) &&
         residentialGroupForType(building.type) === group
       ) {
-        const workers = workerPopFromHouse(building.type, building.pop, building.level);
+        const workers = workerPopFromHouse(building);
         groupWorkerPool += workers;
         poolByLevel[building.level] = (poolByLevel[building.level] ?? 0) + workers;
       }

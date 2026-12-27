@@ -1,7 +1,15 @@
 import { DexieHousingBuildingRepository } from '../contexts/housing/infrastructure/dexie/DexieHousingBuildingRepository.js';
-import { GrowHousePopulation } from '../contexts/housing/application/commands/growth/GrowHousePopulation.js';
-import { GrowAllHousePopulation } from '../contexts/housing/application/commands/growth/GrowAllHousePopulation.js';
-import { RunMonthlyDepartures } from '../contexts/housing/application/commands/departure/RunMonthlyDepartures.js';
+import { WelcomeHouseGroups } from '../contexts/housing/application/commands/growth/WelcomeHouseGroups.js';
+import { SendExplorers } from '../contexts/housing/application/commands/growth/SendExplorers.js';
+import { OrderExplorer } from '../contexts/housing/application/commands/growth/OrderExplorer.js';
+import { SearchTenants } from '../contexts/housing/application/commands/growth/SearchTenants.js';
+import { WatchWealthyHouses } from '../contexts/housing/application/commands/departure/WatchWealthyHouses.js';
+import { TimeManager } from '../shared/time/TimeManager.js';
+import { monthNumberOf } from '../shared/time/TimeCalendar.js';
+import { DexieHouseHistoryRepository } from '../contexts/housing/infrastructure/dexie/DexieHouseHistoryRepository.js';
+import { DescribePrestige } from '../contexts/housing/application/queries/DescribePrestige.js';
+import { RunOutbreaks } from '../contexts/housing/application/commands/health/RunOutbreaks.js';
+import { RunDepartures } from '../contexts/housing/application/commands/departure/RunDepartures.js';
 import { EvolveHouseBuilding } from '../contexts/housing/application/commands/evolution/EvolveHouseBuilding.js';
 import { EvolveAllHouseBuildings } from '../contexts/housing/application/commands/evolution/EvolveAllHouseBuildings.js';
 import { GetCityPopulationSummary } from '../contexts/housing/application/queries/GetCityPopulationSummary.js';
@@ -36,12 +44,21 @@ export function createHousingContext({ housingBuildingRepository } = {}) {
   // The deaths of poor health are drawn here, from the browser's random: the composition gives it, the command has none of its own.
   const evolveHealthOfHouses = new EvolveHealthOfHouses(housingBuildingRepositoryImpl, citizens, Math.random);
   const describeHouseHealth = new DescribeHouseHealth(housingBuildingRepositoryImpl, citizens);
-  const growHousePopulation = new GrowHousePopulation(housingBuildingRepositoryImpl);
-  const growAllHousePopulation = new GrowAllHousePopulation(
-    housingBuildingRepositoryImpl,
-    growHousePopulation
-  );
-  const runMonthlyDepartures = new RunMonthlyDepartures(housingBuildingRepositoryImpl);
+  const citizensByHouse = () => citizens.forHamlet(requireActiveHamletId());
+  const welcomeHouseGroups = new WelcomeHouseGroups(housingBuildingRepositoryImpl, citizensByHouse);
+  const watchWealthyHouses = new WatchWealthyHouses(housingBuildingRepositoryImpl, citizensByHouse);
+  const runDepartures = new RunDepartures(housingBuildingRepositoryImpl, citizensByHouse);
+  // Who falls ill of the raw water, and who dies of it, is drawn here too.
+  const runOutbreaks = new RunOutbreaks(housingBuildingRepositoryImpl, citizensByHouse, Math.random);
+  const houseHistory = new DexieHouseHistoryRepository();
+  const describePrestige = new DescribePrestige(housingBuildingRepositoryImpl, citizensByHouse);
+  /** What the moves need of the other contexts, registered by the composition (`setMovePorts`). */
+  let movePorts = null;
+  const requireMovePorts = () => {
+    if (!movePorts) throw new Error('[housing] the moves were not wired (setMovePorts): who trades with the city, who explores and what those who leave take along are not known');
+    return movePorts;
+  };
+  const orderExplorer = new OrderExplorer(housingBuildingRepositoryImpl);
   const evolveHouseBuilding = new EvolveHouseBuilding(housingBuildingRepositoryImpl);
   const evolveAllHouseBuildings = new EvolveAllHouseBuildings(
     housingBuildingRepositoryImpl,
@@ -63,20 +80,38 @@ export function createHousingContext({ housingBuildingRepository } = {}) {
 
   return {
     housingBuildingRepository: housingBuildingRepositoryImpl,
-    growHousePopulation,
-    growAllHousePopulation,
     evolveHouseBuilding,
     /** @param {(house: object) => Promise<boolean>} check whether a warehouse is within reach of the house's activity */
-    setActivityAccessCheck: (check) => evolveHouseBuilding.setActivityAccessCheck(check),
+    setActivityAccessCheck: (check) => {
+      welcomeHouseGroups.setActivityAccessCheck(check);
+      evolveHouseBuilding.setActivityAccessCheck(check);
+    },
     /** @param {() => Promise<boolean>} check whether the cheat lifting every house to its highest level is allowed and on */
     setLevelsUnlockedCheck: (check) => evolveHouseBuilding.setLevelsUnlockedCheck(check),
     /** @param {() => Promise<number | null>} check the inhabitants every house is held at (cheat MaxPop<n>), or null */
     setPopulationOverrideCheck: (check) => {
-      growHousePopulation.setPopulationOverrideCheck(check);
+      welcomeHouseGroups.setPopulationOverrideCheck(check);
       evolveHouseBuilding.setPopulationOverrideCheck(check);
     },
     /** The inhabitants every house is held at (cheat MaxPop<n>, when allowed and on), or null: what the house panel shows as its ceiling. */
-    getPopulationOverride: () => growHousePopulation.populationOverrideCheck(),
+    getPopulationOverride: () => welcomeHouseGroups.populationOverrideCheck(),
+    /**
+     * @param {{
+     *   countPartners: () => Promise<number>,
+     *   isFit: (citizen: object, houseType: string) => boolean,
+     *   explorersByHouse: () => Promise<Map<string, number>>,
+     *   packProvisions: (params: { houseId: string, turn: number, meals: number }) => Promise<{ meals: number, fields: object } | null>,
+     *   payExplorer: (params: { turn: number, houseId: string, cityId: string }) => Promise<boolean>,
+     *   welcomeWealthy: (params: { turn: number, houses: ReadonlyArray<{ id: string, type: string, level: number }> }) => Promise<void>,
+     *   householdMoney: (houseId: string) => Promise<number>,
+     *   payTenantSearch: (params: { turn: number, houseId: string, cityId: string }) => Promise<boolean>,
+     *   settleEmigration: (params: { time: number, stage: 'day' | 'month', leavers: ReadonlyArray<{ houseId: string, left: number, before: number }> }) => Promise<void>,
+     *   readPace: () => Promise<{ patience: number, benefitPercent: number }>,
+     * }} ports
+     */
+    setMovePorts(ports) {
+      movePorts = ports;
+    },
     evolveAllHouseBuildings,
     getCityPopulationSummaryQuery,
     getResidentialHouseAtTileQuery,
@@ -84,9 +119,9 @@ export function createHousingContext({ housingBuildingRepository } = {}) {
     getCityFoodSupplyQuery,
     evaluateHouseFoodAffluenceQuery,
 
-    /** @param {{ monthKey: number, periodKey: number, deathsEnabled: boolean }} params judges each house once per month: see EvolveHealthOfHouses */
-    async evolveHealthOfHouses({ monthKey, periodKey, deathsEnabled }) {
-      return evolveHealthOfHouses.execute({ monthKey, periodKey, deathsEnabled });
+    /** @param {{ turn: number, monthKey: number, periodKey: number, deathsEnabled: boolean }} params judges each house once per month: see EvolveHealthOfHouses */
+    async evolveHealthOfHouses({ turn, monthKey, periodKey, deathsEnabled }) {
+      return evolveHealthOfHouses.execute({ turn, monthKey, periodKey, deathsEnabled });
     },
 
     /** @param {{ houseId: string, periodKey: number }} params the house's environment (its histogram) and its inhabitants' average health */
@@ -114,26 +149,67 @@ export function createHousingContext({ housingBuildingRepository } = {}) {
       return [...byHouse.values()].flat().filter((citizen) => citizen.workplaceId === row.instanceId);
     },
 
-    /** Citizens who died in an accident leave the game, with their place in their house. */
-    async killCitizens(dead) {
-      return housingBuildingRepositoryImpl.removeDeadCitizens(dead);
+    /** Citizens who died in an accident leave the game, with their place in their house, which mourns them. @param {ReadonlyArray<object>} dead @param {number} turn */
+    async killCitizens(dead, turn) {
+      return housingBuildingRepositoryImpl.removeDeadCitizens(dead, turn, 'accident');
     },
 
-    async growHousePopulation(houseId, monthIndex, options = {}) {
-      return growHousePopulation.execute({
-        houseId,
-        monthIndex,
-        applyFamineLimits: options.applyFamineLimits === true,
-      });
+    /** A day of the illnesses the raw water gives. @param {{ turn: number, daysPerMonth: number, deathsEnabled: boolean }} params */
+    runOutbreaks: (params) => runOutbreaks.execute(params),
+
+    /** People move in all at once (the founders of a new game), without waiting for a group. @param {{ houseId: string, count: number, turn: number }} params */
+    async settleResidents({ houseId, count, turn }) {
+      return housingBuildingRepositoryImpl.saveArrivals(houseId, { pop: count, livedInSince: turn });
     },
 
-    async growAllHousePopulation({ monthIndex, applyFamineLimits = false }) {
-      return growAllHousePopulation.execute({ monthIndex, applyFamineLimits });
+    /** The moves of a day: the groups that lost patience leave with their money, those who had booked arrive, the explorers go and come. @param {{ turn: number }} params */
+    async moveHouseGroups({ turn }) {
+      const ports = requireMovePorts();
+      const { leavers } = await runDepartures.executeDay({ turn, daysPerMonth: TimeManager.DAYS_PER_MONTH, ...(await ports.readPace()) });
+      await ports.settleEmigration({ time: turn, stage: 'day', leavers });
+      const { wealthy } = await welcomeHouseGroups.execute({ turn, partners: await ports.countPartners(), periodKey: monthNumberOf(TimeManager.getTimeInfo(turn)) });
+      if (wealthy.length > 0) {
+        const houses = await housingBuildingRepositoryImpl.findResidentialHouses();
+        await ports.welcomeWealthy({ turn, houses: wealthy.map((id) => houses.find((house) => house.id === id)) });
+      }
+      // The cheat that holds every house at a number has no place to offer.
+      if ((await welcomeHouseGroups.populationOverrideCheck()) !== null) return;
+      await new SendExplorers({
+        repository: housingBuildingRepositoryImpl, citizensByHouse,
+        isFit: ports.isFit, explorersByHouse: ports.explorersByHouse, packProvisions: ports.packProvisions, pay: ports.payExplorer,
+      }).execute({ turn });
     },
 
-    /** @param {{ monthKey: number, signals: Record<string, Map<string, number>> }} params */
-    async runMonthlyDepartures({ monthKey, signals }) {
-      return runMonthlyDepartures.execute({ monthKey, signals });
+    /** The founders' property company sends somebody out to find tenants for one of its houses (SearchTenants.js). @param {{ turn: number, houseId: string }} params */
+    async searchTenants({ turn, houseId }) {
+      const ports = requireMovePorts();
+      return new SearchTenants({
+        repository: housingBuildingRepositoryImpl, citizensByHouse, isFit: ports.isFit, packProvisions: ports.packProvisions, pay: ports.payTenantSearch,
+      }).execute({ turn, houseId });
+    },
+
+    /** What the player decides for the explorer of a house: how many groups he prepares for, when he leaves (OrderExplorer.js). */
+    prepareExplorer: (params) => orderExplorer.prepare(params),
+    orderExplorer: (params) => orderExplorer.order(params),
+
+    /** Who came to live in a house and who left it. @param {Parameters<DexieHouseHistoryRepository['record']>[0]} moves */
+    recordHouseMoves: (moves) => houseHistory.record(moves),
+
+    /** The same, for one house, the latest first. @param {string} houseId */
+    listHouseMoves: (houseId) => houseHistory.listOf(houseId),
+
+    /** How known and attractive the hamlet is, who is about to come and who waits for a house (DescribePrestige.js). @param {{ turn: number }} params */
+    async describePrestige({ turn }) {
+      const ports = requireMovePorts();
+      return describePrestige.execute({ turn, partners: await ports.countPartners(), ready: await ports.explorersByHouse() });
+    },
+
+    /** @param {{ monthKey: number, turn: number, signals: Record<string, Map<string, number>>, paid: ReadonlySet<string> }} params `paid`: the houses money came into that month */
+    async runMonthlyDepartures({ monthKey, turn, signals, paid }) {
+      const disappointed = await watchWealthyHouses.execute({ monthKey, moneyOf: requireMovePorts().householdMoney });
+      const left = await runDepartures.executeMonth({ monthKey, turn, signals: { ...signals, disappointed }, paid });
+      await requireMovePorts().settleEmigration({ time: turn, stage: 'month', leavers: left.leavers });
+      return left;
     },
 
     async evolveHouseBuilding(houseId) {

@@ -1,6 +1,6 @@
 import { resolveHouseLevel } from '../../../domain/policies/HouseLevelPolicy.js';
 import { residentialGroupForHouseType } from '../../../domain/policies/GroupSkillPolicy.js';
-import { getResourceRoles } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
+import { outcomesOf } from '../../../domain/policies/WealthyHomePolicy.js';
 
 /**
  * Command: evaluate and persist house progression for one residential building.
@@ -51,18 +51,9 @@ export class EvolveHouseBuilding {
   }
 
   /**
-   * The latest record of every need the house consumes, by the field the catalog names it under (`outcomeField` of its
-   * consumer roles) — what the tiers' `serviceDemandMet` and `goodsVariety` requirements read.
-   */
-  #outcomesOf(house) {
-    const fields = getResourceRoles(house.type).filter((entry) => entry.role === 'consumer' && entry.outcomeField).map((entry) => entry.outcomeField);
-    return Object.fromEntries(fields.map((field) => [field, house[field]]));
-  }
-
-  /**
    * @param {object} params
    * @param {string} params.houseId
-   * @param {number} [params.periodKey] Current month index — only needed by
+   * @param {number} [params.periodKey] Number of the current month (`monthNumberOf`) — only needed by
    *   tiers with a `serviceCoverage` requirement (see HouseLevelPolicy.js).
    * @returns {Promise<{
    *   changed: boolean,
@@ -122,7 +113,7 @@ export class EvolveHouseBuilding {
       residentialGroup: residentialGroupForHouseType(house.type),
       servedFlags: house.servedFlags,
       lastConsumption: house.lastConsumption,
-      outcomes: this.#outcomesOf(house),
+      outcomes: outcomesOf(house),
       activityAccess: await measured('activityAccess', () => this.#activityAccessOf(house)),
       periodKey,
       levelsUnlocked: cheats.levelsUnlocked,

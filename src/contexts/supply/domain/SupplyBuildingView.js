@@ -54,7 +54,7 @@ export function createSupplyBuildingView({
     pop: Number.isFinite(pop) ? Math.max(0, Math.floor(pop)) : 0,
     stocks: presentationStocks,
     maxStock:
-      Number.isFinite(maxStock) && maxStock > 0 ? Math.floor(maxStock) : Infinity,
+      Number.isFinite(maxStock) && maxStock >= 0 ? Math.floor(maxStock) : Infinity,
     isBuying: isBuying === true,
     noSourcesNearby: noSourcesNearby === true,
     distributorTooFar: distributorTooFar === true,

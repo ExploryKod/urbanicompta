@@ -24,14 +24,14 @@ amaury@pop-os:~/devweb/city-builders$ claude
 ❯ /model                                                                                   
   ⎿  Set model to Opus 5 and saved as your default for new sessions
 
-❯ Analyse Anoria-citybuilder : write on the archi.md file how do we could refactor this    
+❯ Analyse Urbanicompta-citybuilder : write on the archi.md file how do we could refactor this    
   game project in Domain driven style without too much complexification as now (YAGNI) and 
   respecting clean architecture and DIP patterns                                           
-  ⎿  ⧉ Selected 1 lines from Anoria-citybuilder/src/archi.md in Cursor
+  ⎿  ⧉ Selected 1 lines from Urbanicompta-citybuilder/src/archi.md in Cursor
 
 ● I'll analyze the project structure first.
 
-● Bash(cd /home/amaury/devweb/city-builders/Anoria-citybuilder && ls -la && echo "---" &&
+● Bash(cd /home/amaury/devweb/city-builders/urbanicompta && ls -la && echo "---" &&
       cat package.json 2>/dev/null)
   ⎿  total 3812
      drwxrwxr-x 15 amaury amaury    4096 Jul 31 11:04 .
@@ -57,14 +57,14 @@ amaury@pop-os:~/devweb/city-builders$ claude
 
   Read 2 files, listed 1 directory (ctrl+o to expand)
 
-● Bash(cd /home/amaury/devweb/city-builders/Anoria-citybuilder
+● Bash(cd /home/amaury/devweb/city-builders/urbanicompta
       echo "=== VIOLATION 1: src/js importing contexts/ directly (bypassing ACL) ==="…)
   ⎿  Waiting…
 
 ───────────────────────────────────────────────────────────────────────────────────────────
  Bash command
 
-   cd /home/amaury/devweb/city-builders/Anoria-citybuilder
+   cd /home/amaury/devweb/city-builders/urbanicompta
    echo "=== VIOLATION 1: src/js importing contexts/ directly (bypassing ACL) ==="
    grep -rn "from '.*contexts/" src/js --include=*.js | grep -v "/acl/" | head -40
    echo "COUNT:"; grep -rn "from '.*contexts/" src/js --include=*.js | grep -v "/acl/" |
@@ -80,7 +80,7 @@ amaury@pop-os:~/devweb/city-builders$ claude
 
   Read 2 files, listed 1 directory (ctrl+o to expand)
 
-● Bash(cd /home/amaury/devweb/city-builders/Anoria-citybuilder
+● Bash(cd /home/amaury/devweb/city-builders/urbanicompta
       echo "=== VIOLATION 1: src/js importing contexts/ directly (bypassing ACL) ==="…)
   ⎿  Error: Exit code 1
      === VIOLATION 1: src/js importing contexts/ directly (bypassing ACL) ===
@@ -106,7 +106,7 @@ amaury@pop-os:~/devweb/city-builders$ claude
 ● Zero cross-context imports — the context boundaries are clean. Now let me see what domain
   logic is still stranded in legacy.
 
-● Bash(cd /home/amaury/devweb/city-builders/Anoria-citybuilder
+● Bash(cd /home/amaury/devweb/city-builders/urbanicompta
       echo "=== js/game tree ==="; find src/js/game -name "*.js" | xargs wc -l | sort -rn |
       head -40…)
   ⎿  === js/game tree ===
@@ -114,7 +114,7 @@ amaury@pop-os:~/devweb/city-builders$ claude
        2290 src/js/game/scene.js
      … +133 lines (ctrl+o to expand)
 
-● Bash(cd /home/amaury/devweb/city-builders/Anoria-citybuilder
+● Bash(cd /home/amaury/devweb/city-builders/urbanicompta
       echo "=== tests tree ==="; find tests -type d | head -40; echo "--- test count ---";
       find tests -name "*…)
   ⎿  === tests tree ===
@@ -122,7 +122,7 @@ amaury@pop-os:~/devweb/city-builders$ claude
      tests/shared
      … +59 lines (ctrl+o to expand)
 
-● Bash(cd /home/amaury/devweb/city-builders/Anoria-citybuilder
+● Bash(cd /home/amaury/devweb/city-builders/urbanicompta
       ls docs/architecture/ && echo "=== game.js imports ===" && grep -n
       "^import\|^const.*require" src/js/gam…)
   ⎿  INTEGRATION_MULTIPLAYER.md
@@ -130,7 +130,7 @@ amaury@pop-os:~/devweb/city-builders$ claude
      === game.js imports ===
      … +44 lines (ctrl+o to expand)
 
-● Bash(cd /home/amaury/devweb/city-builders/Anoria-citybuilder
+● Bash(cd /home/amaury/devweb/city-builders/urbanicompta
       echo "=== CommerceService: business logic sample ==="; grep -n "class \|^\s*\(async
       \)\?[a-zA-Z]*(.*)\s*…)
   ⎿  === CommerceService: business logic sample ===
@@ -138,7 +138,7 @@ amaury@pop-os:~/devweb/city-builders$ claude
      50:    constructor() {
      … +52 lines (ctrl+o to expand)
 
-● Bash(cd /home/amaury/devweb/city-builders/Anoria-citybuilder
+● Bash(cd /home/amaury/devweb/city-builders/urbanicompta
       ls tests/*.test.js tests/acl/ && echo "=== any boundary/arch test? ===" && grep -rln
       "boundary\|architec…)
   ⎿  tests/BudgetManager.test.js
@@ -146,14 +146,14 @@ amaury@pop-os:~/devweb/city-builders$ claude
      tests/config.test.js
      … +63 lines (ctrl+o to expand)
 
-● Bash(cd /home/amaury/devweb/city-builders/Anoria-citybuilder
+● Bash(cd /home/amaury/devweb/city-builders/urbanicompta
       echo "=== accountingGame.js ACL head ==="; head -60 src/js/acl/accountingGame.js…)
   ⎿  === accountingGame.js ACL head ===
      /**
       * Game-facing ACL — orchestration UI + game loop → Accounting BC.
      … +119 lines (ctrl+o to expand)
 
-● Bash(cd /home/amaury/devweb/city-builders/Anoria-citybuilder
+● Bash(cd /home/amaury/devweb/city-builders/urbanicompta
       echo "=== UI files importing db directly (persistence leak) ==="; grep -rln
       "persistence/dexie/db\|store…)
   ⎿  === UI files importing db directly (persistence leak) ===

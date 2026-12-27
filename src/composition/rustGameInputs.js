@@ -16,7 +16,7 @@ import { isLoseMode } from '../config/loseMode.js';
 import { TimeManager } from '../shared/time/TimeManager.js';
 
 /**
- * The running game as the Rust server takes it (anoria-rs/): its city, journal and deliveries, what the month is played under and what the
+ * The running game as the Rust server takes it (urbanicompta-rs/): its city, journal and deliveries, what the month is played under and what the
  * player has chosen. The parity recordings (tests/parity/) read the game through the same functions.
  */
 
@@ -49,7 +49,7 @@ export async function readConditions(turn) {
   const info = TimeManager.getTimeInfo(turn);
   const climate = await supply.getClimateOfYear(info.year);
   const importDuty = {};
-  for (const offer of importOffers()) importDuty[offer.good] = await accounting.getCustomsDutyInForce('anoria', 'import', offer.good, turn);
+  for (const offer of importOffers()) importDuty[offer.good] = await accounting.getCustomsDutyInForce('urbanicompta', 'import', offer.good, turn);
   return {
     yieldFactors: Object.fromEntries(getGoodCategories().filter(isClimateCrop).map((category) => [category, cropHarvestFactor({ category, yearFactor: climate.harvestFactor })])),
     dealVolumes: await readDealVolumes(),
@@ -60,6 +60,7 @@ export async function readConditions(turn) {
     needs: listQuantityConsumerNeeds().map((need) => need.categories),
     staffing: getOrCreateEmploymentContext().getStaffingPlan(),
     loseMode: isLoseMode(),
+    difficulty: await accounting.getDifficultyLevel(),
   };
 }
 
@@ -67,10 +68,15 @@ export async function readConditions(turn) {
 export async function readSettings() {
   const accounting = getOrCreateAccountingContext();
   const policy = await accounting.getPolicyRate();
+  const housing = await accounting.housing.getSettings();
   return {
-    citizenTaxPerCapita: await accounting.getCitizenTaxPerCapita(),
+    housingTaxRate: await accounting.getHousingTaxRate(),
+    // The share of each tax that is levied, in percent.
+    taxCollection: await accounting.getTaxPercents(),
     depositRate: policy.savingsRate,
     salary: await accounting.getSalarySettings(),
+    // The founders the hamlet pays: those who hold a public office.
+    paidFounders: (await accounting.getAdministratorPayStatus()).paid,
     sicknessCover: await accounting.getSicknessCover(),
     insuranceMandatory: (await accounting.getInsuranceLaw()).mandatory,
     // Oldest first: the last one of a skill and level is the rate in force.
@@ -85,8 +91,14 @@ export async function readSettings() {
       frozen: ['frozen', 'insolvent'].includes((await accounting.getBankSolvency())?.capitalStatus),
     },
     payoutRate: (await accounting.getCompanyAid()).policy.dividendPayoutRate,
+    // The monthly aids to the companies, by building id.
+    operatingAids: await accounting.getOperatingAids(),
     rentControl: await accounting.getRentControl(),
     houseSubsidyRate: await accounting.getHouseMaintenanceSubsidyRate(),
+    housingAidRate: await accounting.getHousingAidRate(),
+    // What the city keeps aside to lend for the houses, and what the property company keeps of its profit.
+    mortgageFund: housing.mortgageFund,
+    ownerRetentionRate: housing.ownerRetentionRate,
     corporateTaxRate: await accounting.getCorporateTaxRate(),
   };
 }
@@ -102,9 +114,9 @@ export async function readChoices(turn) {
   const policy = await accounting.getPolicyRate();
   const rates = new HamletFiscalRateRepository(db);
   const duties = {};
-  for (const offer of importOffers()) duties[offer.good] = await accounting.getCustomsDuty('anoria', 'import', offer.good, turn);
+  for (const offer of importOffers()) duties[offer.good] = await accounting.getCustomsDuty('urbanicompta', 'import', offer.good, turn);
   const exportDuty = {};
-  for (const want of exportWants()) exportDuty[want.good] = await accounting.getCustomsDuty('anoria', 'export', want.good, turn);
+  for (const want of exportWants()) exportDuty[want.good] = await accounting.getCustomsDuty('urbanicompta', 'export', want.good, turn);
   return {
     vatRates: await rates.getVatRates(),
     importDuty: duties,
@@ -114,6 +126,8 @@ export async function readChoices(turn) {
     reserveRatio: policy.setReserveRatio,
     defaultPolicyRate: policy.defaultRate,
     defaultReserveRatio: policy.defaultReserveRatio,
+    founderPlan: getOrCreateEmploymentContext().getFounderPlan(),
+    freeTime: getOrCreateEmploymentContext().getFreeTimePlan(),
     worldMarket: await new WorldMarketRepository().get(),
     worldHarvest: (await getOrCreateSupplyContext().getWorldClimateOfYear(TimeManager.getTimeInfo(turn).year)).harvestFactor,
     // The climates a new year is drawn after.
@@ -139,5 +153,6 @@ export async function readGame(turn) {
     settings: await readSettings(),
     choices: await readChoices(turn),
     trade: await readTrade(),
+    sites: await getOrCreateConstructionContext().listSites(),
   };
 }

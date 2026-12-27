@@ -248,17 +248,20 @@ function createJournalEntryHTML(entry, accounting, hamletNames) {
   ) {
     isIncome = false;
   } else if (
-    entry.type === 'citizen_tax' ||
+    entry.type === 'housing_tax' ||
     entry.type === 'payroll_tax' ||
     entry.type === 'vat' ||
     entry.type === 'producer_revenue' ||
+    entry.type === 'works_revenue' ||
     entry.type === 'corporate_tax_revenue' ||
     entry.type === 'corporate_tax_debt_received' ||
     entry.type === 'contribution_debt_received' ||
     entry.type === 'service_sales' ||
     entry.type === 'service_subsidy_received' ||
     entry.type === 'subsidy_companies_received' ||
+    entry.type === 'operating_aid_received' ||
     entry.type === 'subsidy_housing_received' ||
+    entry.type === 'housing_aid_received' ||
     entry.type === 'social_contribution' ||
     entry.type === 'household_participation' ||
     entry.type === 'household_dividend' ||
@@ -286,33 +289,46 @@ function createJournalEntryHTML(entry, accounting, hamletNames) {
   const typeClass = isIncome ? 'positive' : 'negative';
 
   const typeLabels = {
-    citizen_tax: 'Impôt Citoyen',
+    housing_tax: 'Taxe d’habitation',
     payroll_tax: 'Impôt sur le revenu (IR)',
     vat: 'TVA ventes',
     producer_revenue: 'Ventes HT',
     producer_purchase: 'Achats HT',
+    works_revenue: 'Travaux facturés HT',
     producer_wage: 'Salaires des ouvriers',
     household_wage: 'Salaire perçu',
     corporate_tax: 'Impôt sur les sociétés',
     corporate_tax_revenue: 'Impôt sur les sociétés perçu',
-    subsidy_companies: 'Subvention entretien entreprise',
-    subsidy_housing: 'Subvention entretien habitation',
+    subsidy_companies: 'Aide à l’entretien des entreprises',
+    operating_aid: 'Aide mensuelle à une entreprise',
+    subsidy_housing: 'Aide à l’entretien des maisons',
     capital_funds: 'Capital de départ',
     construction: 'Construction',
     construction_refund: 'Remboursement construction',
     exceptional_expenses: 'Réparation',
     maintenance: 'Maintenance mensuelle',
     salary: 'Salaires fonctionnaires',
-    unemployment_benefit: 'Salaires chômeurs',
+    unemployment_benefit: 'Allocations chômage',
     service_subsidy: 'Subventions des services',
     service_sales: 'Ventes de services',
     consumer_purchase: 'Achats des maisons',
     income_tax: 'Impôt sur le revenu retenu',
     income_tax_refund: 'Impôt sur le revenu remboursé',
     payroll_tax_refund: 'Impôt sur le revenu remboursé aux foyers',
-    citizen_tax_paid: 'Impôt Citoyen retenu',
+    housing_tax_paid: 'Taxe d’habitation retenu',
     public_wage: 'Salaire de fonctionnaire perçu',
     household_benefit: 'Allocation chômage perçue',
+    exploration_pay: 'Voyage d’explorateur payé',
+    tenant_search_pay: 'Recherche de locataires payée',
+    immigration_fortune: 'Fortune apportée de l’étranger',
+    house_works: 'Travaux d’une maison payés',
+    house_purchase: 'Maison achetée',    house_sale: 'Maison vendue',
+    construction_subsidy: 'Subvention à la construction versée',
+    mortgage_drawn: 'Prêt immobilier versé',    mortgage_received: 'Prêt immobilier reçu',
+    mortgage_repaid: 'Prêt immobilier remboursé',    mortgage_repayment_received: 'Remboursement de prêt immobilier reçu',
+    mortgage_interest_paid: 'Intérêts du prêt immobilier payés',    mortgage_interest_received: 'Intérêts des prêts immobiliers reçus',
+    household_exploration_pay: 'Voyage d’explorateur perçu',
+    emigration_transfer: 'Argent emporté au départ',
     sickness_benefit: 'Indemnités maladie et invalidité versées',
     household_sickness_benefit: 'Indemnités maladie et invalidité perçues',
     insurance_benefit: 'Indemnités d’assurance versées',
@@ -320,8 +336,10 @@ function createJournalEntryHTML(entry, accounting, hamletNames) {
     service_purchase: 'Achats de services',
     service_subsidy_received: 'Subvention reçue',
     subsidy_companies_received: 'Subvention entretien reçue',
+    operating_aid_received: 'Aide mensuelle reçue de la ville',
     subsidy_housing_received: 'Subvention entretien des maisons reçue',
     employer_contribution: 'Cotisations patronales',
+    housing_aid: 'Aide au logement versée',    housing_aid_received: 'Aide au logement reçue de la ville',
     rent_paid: 'Loyer payé',    rent_received: 'Loyer perçu',
     premises_rent_paid: 'Loyer du local payé',    premises_rent_received: 'Loyer du local perçu',
     land_purchase: 'Terrain acheté',    land_sale: 'Terrain vendu',

@@ -1,8 +1,11 @@
 import * as eventsConfig from '../../../config/events.js';
+import { describeLoseMode, setPregameLoseMode } from '../../../config/loseMode.js';
 import { isTouchModeEnabled, setTouchModeEnabled } from '../../../config/touchMode.js';
 import { isCameraDpadEnabled, setCameraDpadEnabled } from '../../../config/cameraDpad.js';
 import { isCheatCodesAllowed, setCheatCodesAllowed } from '../../../config/cheatCodes.js';
 import { isWebGpuEnabled, isWebGpuExposed, setWebGpuEnabled } from '../../../config/renderBackend.js';
+import { isDesktopApp } from '../../../config/desktopApp.js';
+import { mountDesktopSection } from './desktopSection.js';
 import { serverState, switchServer } from '../../../composition/serverStatus.js';
 import { serverSwitch } from '../../dom/shell/serverSwitch.js';
 import { bootSiteChrome } from '../site/bootSiteChrome.js';
@@ -36,7 +39,7 @@ function initTabs() {
 
 initTabs();
 
-const TILE_GRID_KEY = 'anoria.tileGridVisible';
+const TILE_GRID_KEY = 'urbanicompta.tileGridVisible';
 
 function readStoredTileGridVisibility() {
   try {
@@ -50,6 +53,8 @@ const eventsToggle = document.getElementById('settings-events-enabled');
 const probabilityInput = document.getElementById('settings-event-probability');
 const daysPerMonthInput = document.getElementById('settings-days-per-month');
 const daysPerMonthNote = document.getElementById('settings-days-per-month-note');
+const loseModeToggle = document.getElementById('settings-lose-mode');
+const loseModeNote = document.getElementById('settings-lose-mode-note');
 const tileGridToggle = document.getElementById('settings-tile-grid');
 const touchModeToggle = document.getElementById('settings-touch-mode');
 const cameraDpadToggle = document.getElementById('settings-camera-dpad');
@@ -65,6 +70,17 @@ const showServer = (state) => serverSwitchSlot.replaceChildren(serverSwitch({ st
   void switchServer(on).then(showServer);
 } }));
 
+const FROZEN_NOTE = 'Figé : une partie est en cours. Réinitialisez la partie pour le modifier.';
+const PREGAME_NOTE = 'Choisissez-le avant de lancer la partie : il sera figé à la création de la partie.';
+
+/** Whether the game can be lost: chosen before a game, frozen once it exists. */
+async function loadLoseMode() {
+  const { enabled, frozen } = await describeLoseMode();
+  loseModeToggle.checked = enabled;
+  loseModeToggle.disabled = frozen;
+  loseModeNote.textContent = frozen ? FROZEN_NOTE : PREGAME_NOTE;
+}
+
 /** Days per month: editable only before a game exists; frozen once it does. */
 async function loadCalendar() {
   if (!daysPerMonthInput) return;
@@ -74,14 +90,16 @@ async function loadCalendar() {
   daysPerMonthInput.value = String(calendar.daysPerMonth);
   daysPerMonthInput.disabled = calendar.frozen;
   if (daysPerMonthNote) {
-    daysPerMonthNote.textContent = calendar.frozen
-      ? 'Figé : une partie est en cours. Réinitialisez la partie pour le modifier.'
-      : 'Choisissez-le avant de lancer la partie : il sera figé à la création de la partie.';
+    daysPerMonthNote.textContent = calendar.frozen ? FROZEN_NOTE : PREGAME_NOTE;
   }
 }
 
 function loadValues() {
-  void serverState().then(showServer);
+  if (isDesktopApp()) {
+    void mountDesktopSection(document.getElementById('settings-panel-display'));
+  } else {
+    void serverState().then(showServer);
+  }
   if (eventsToggle) {
     eventsToggle.checked = eventsConfig.isEventsEnabled();
   }
@@ -91,6 +109,11 @@ function loadValues() {
   loadCalendar().catch((error) => {
     console.error('[settings] cannot load the calendar', error);
     if (daysPerMonthNote) daysPerMonthNote.textContent = `Calendrier indisponible : ${error.message}`;
+  });
+  loadLoseMode().catch((error) => {
+    console.error('[settings] cannot load the losing mode', error);
+    loseModeToggle.disabled = true;
+    loseModeNote.textContent = `Réglage indisponible : ${error.message}`;
   });
   if (tileGridToggle) {
     tileGridToggle.checked = readStoredTileGridVisibility();
@@ -131,6 +154,12 @@ function saveValues() {
         console.error('[settings] days per month not saved', error);
         if (daysPerMonthNote) daysPerMonthNote.textContent = `Non enregistré : ${error.message}`;
       });
+  }
+  if (!loseModeToggle.disabled) {
+    setPregameLoseMode(loseModeToggle.checked).catch((error) => {
+      console.error('[settings] losing mode not saved', error);
+      loseModeNote.textContent = `Non enregistré : ${error.message}`;
+    });
   }
   if (tileGridToggle) {
     try {

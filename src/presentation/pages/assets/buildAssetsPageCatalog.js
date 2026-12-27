@@ -21,6 +21,7 @@ import { buildingCatalog } from '../../../shared/building-catalog/buildingCatalo
 import { resolveFootprint } from '../../../shared/asset-footprint/resolveFootprint.js';
 import { BUILDING_ASSETS } from '../../three/assets/buildingAssets.js';
 import { resolveVisualBuildingId } from '../../three/meshs/resolveBuildingMesh.js';
+import { TENT_LEVEL } from '../../../shared/building-identity/houseLevel.js';
 import { SOCIAL_CATEGORY } from '../../../shared/population/socialCategoryCatalog.js';
 import { buildingName } from '../../dom/shell/CatalogVocabulary.js';
 import { NATURE_ASSETS } from '../../three/assets/natureAssets.js';
@@ -29,6 +30,7 @@ import {
   KENNEY_NATURE_PACK_ID,
   KENNEY_NATURE_PACK_LABEL,
 } from './kenneyNatureAssetsCatalog.js';
+import { buildCubePetsSections, buildRoadBlockKitSections, isRoadBlockModel } from './kenneyRoadAndPetsCatalog.js';
 import { PLAYABLE_CATEGORY_FILTER_GROUP } from './assetsPageFilters.js';
 
 /** @type {Readonly<Record<string, string>>} */
@@ -281,7 +283,8 @@ function buildHouseModelUsage() {
     const group = definition.residentialGroup;
     if (!group) continue;
     const houseName = buildingName(houseId);
-    for (const level of Object.keys(SOCIAL_CATEGORY[group].tiers).map(Number)) {
+    // The tents are no model of the houses' kit.
+    for (const level of Object.keys(SOCIAL_CATEGORY[group].tiers).map(Number).filter((tier) => tier > TENT_LEVEL)) {
       const modelId = BUILDING_ASSETS[resolveVisualBuildingId(houseId, level)].geometry.buildingId;
       if (!levelsByModel.has(modelId)) levelsByModel.set(modelId, new Map());
       const byHouse = levelsByModel.get(modelId);
@@ -373,6 +376,8 @@ function buildPlayableAssetSections() {
       : (ASSET_IDS_BY_CATEGORY[category] || []);
     for (const id of categoryIds) {
       if (seen.has(id)) continue;
+      // A road worn on a Road Block Kit piece has no card of its own: the piece's card says so
+      if (isRoadBlockModel(BUILDING_ASSETS[id]?.geometry?.glb)) continue;
       items.push(buildItemFromCatalogEntry(id, category, filterGroup));
       seen.add(id);
     }
@@ -397,7 +402,7 @@ function buildPlayableAssetSections() {
         continue;
       }
       sections.push({
-        filterGroup,
+        filterGroup: packId === KENNEY_ROAD_PACK_ID ? 'roads' : filterGroup,
         packId,
         packLabel: PACK_LABELS[packId],
         sectionId: category,
@@ -429,6 +434,8 @@ export function buildAssetsPageSections() {
   return Object.freeze([
     ...buildKenneyNatureKitSections(),
     ...buildPlayableAssetSections(),
+    ...buildRoadBlockKitSections(),
+    ...buildCubePetsSections(),
   ]);
 }
 

@@ -3,6 +3,7 @@ import { getTradeCatalogEntry } from '../../../src/shared/trade-catalog/TradeCat
 import { RunMonthlyCityTradeCycle } from '../../../src/contexts/geography/application/workflows/RunMonthlyCityTradeCycle.js';
 import { HubServing } from '../../../src/contexts/supply/application/services/HubServing.js';
 import { getCategoriesForRole, getTotalKeyForRole } from '../../../src/contexts/supply/domain/policies/ResourceRolePolicy.js';
+import { isTradingWith } from '../../../src/contexts/geography/domain/policies/PartnerPolicy.js';
 import { priceImportDelivery } from '../../../src/contexts/geography/domain/policies/ImportPricePolicy.js';
 import { takeCategoryAmount } from '../../../src/contexts/supply/domain/value-objects/ResourceStock.js';
 
@@ -288,7 +289,7 @@ describe('RunMonthlyCityTradeCycle — real calendar timeInfo (no turn field)', 
 });
 
 /**
- * Exports: our merchants are the exporters. Each house is credited the sale on its business account and pays Anoria's
+ * Exports: our merchants are the exporters. Each house is credited the sale on its business account and pays Urbanicompta's
  * export duty on it; the city receives the duty (its own line, never the import's); the warehouse is not paid by the
  * city any more (it was paid by the merchants for the goods they made the deals from). When the sale, duty taken off,
  * does not cover what the merchants paid for the goods, they cease to export that good, and only that flow.
@@ -415,6 +416,19 @@ describe('RunMonthlyCityTradeCycle — imports (the merchants import against the
     expect(deliveries[0].quantity * deliveries[0].unitPrice).toBeCloseTo(priced.sale, 2);
   });
 
+  // Regression: every relation opens by itself on the first day, and six founders alone were told their city was known.
+  test('a city counts as a trading partner once goods really went through, for a year', async () => {
+    const at = (turn) => ({ turn, turnsPerYear: 360 });
+    const idle = build({ dealStock: 0 });
+    await order(idle.cycle);
+    expect(isTradingWith(idle.row, at(0))).toBe(false);
+
+    const busy = build();
+    await order(busy.cycle);
+    expect(isTradingWith(busy.row, at(359))).toBe(true);
+    expect(isTradingWith(busy.row, at(360))).toBe(false);
+  });
+
   test('a duty that pushes the landed price above what the market pays makes the merchants cease: nothing is bought', async () => {
     const { cycle, repo, row, merchantLines, cityLines } = build({ duty: 0.5 });
     await order(cycle);
@@ -452,7 +466,7 @@ describe('RunMonthlyCityTradeCycle — imports (the merchants import against the
   });
 
   test('a partner as cold as can be orders less but never ends the relation: the satisfaction cools, it does not cut', async () => {
-    const { cycle, row, merchantLines } = build({ relation: { goodSatisfaction: { export: { wheat: 0, carrot: 0 }, import: { coal: -100 } } } });
+    const { cycle, row, merchantLines } = build({ relation: { goodSatisfaction: { export: { wheat: 0, carrot: 0, pumpkin: 0 }, import: { coal: -100 } } } });
     await order(cycle);
 
     expect(row.status).toBe('active');

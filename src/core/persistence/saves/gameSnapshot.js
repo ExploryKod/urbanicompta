@@ -5,9 +5,9 @@
 
 const FORMAT = 1;
 /** What the tab holds of the running game (its mode, its mission, its map). */
-const TAB_KEYS = ['anoria.gameMode', 'anoria.missionId', 'anoria.missionMapLayoutId', 'anoria.customMapLayout'];
+const TAB_KEYS = ['urbanicompta.gameMode', 'urbanicompta.missionId', 'urbanicompta.missionMapLayoutId', 'urbanicompta.customMapLayout'];
 /** Deaths are counted in memory: a loaded game finds them here as it starts. */
-export const PENDING_DEATHS_KEY = 'anoria.pendingDeaths';
+export const PENDING_DEATHS_KEY = 'urbanicompta.pendingDeaths';
 
 /** Leaving a game: what the tab held of it goes with its database. */
 export function forgetTabGame(tab) {

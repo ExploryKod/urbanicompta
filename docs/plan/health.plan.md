@@ -94,7 +94,7 @@ Fichiers relatifs à `src/`.
 - **Pollution : aucun concept** dans le code.
 - **Chaîne mensuelle** (`composition/createGameRuntime.js:110-132`) : approvisionnement, croissance, évolution, emploi.
   Les systèmes tournent à chaque tour et sont rendus mensuels par un verrou `monthIndex`.
-- **Starter prefab** `shared/prefabs/anoria-tour-107/` : 7 maisons, 72 habitants (6 à 12 par maison), 17 lieux de travail.
+- **Starter prefab** `shared/prefabs/urbanicompta-tour-107/` : 7 maisons, 72 habitants (6 à 12 par maison), 17 lieux de travail.
 - **Lecture des lignes de maison** : les champs inconnus sont conservés (`...rest`, `HousingBuildingSnapshot.js:49-56`),
   donc un nouveau champ par maison est sûr à la lecture.
 
@@ -163,7 +163,7 @@ drapeau sans limite (`consumption: 'flag'`, `range: Infinity`, `DistributeResour
 - Capacité de soin du Cabinet et de l'Hôpital.
 - Histogramme (carte d'habitant, maison, ville) et absentéisme par seuil.
 - **Prefab** : ajouter les tableaux `health` (7 maisons, 72 valeurs) directement dans le JSON de
-  `src/shared/prefabs/anoria-tour-107/city-*.json`, sans migration au chargement.
+  `src/shared/prefabs/urbanicompta-tour-107/city-*.json`, sans migration au chargement.
 - **Mobile d'abord** : l'histogramme passe en pile verticale sur téléphone, segments lisibles, zones de toucher d'au moins 40 px.
 - **Tests** (peu, essentiels) : l'équilibre ne diverge pas ; la décomposition de l'histogramme égale le niveau
   d'environnement ; l'invariant `health.length === pop` lève une erreur quand il est rompu.

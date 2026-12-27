@@ -5,19 +5,20 @@
  * pénurie) from `housing.getHunger()`. Every word the catalog decides is read from it. The satisfaction history tab belongs to SupplyTraceabilityPanel.js.
  */
 
-import { buildingName, goodAmount, goodLabel, namesOfBuildings, scheduleLabel } from '../shell/CatalogVocabulary.js';
+import { buildingName, goodAmount, goodLabel, namesOfBuildings } from '../shell/CatalogVocabulary.js';
 import { getCollectionRefusalReason } from '../../../shared/resource-catalog/CollectionRefusalCatalog.js';
 import { createModalFocusSession } from '../shell/modalFocus.js';
 import { showActiveHamletLabel } from '../admin/supply-traceability/SupplyTraceabilityPanel.js';
 import { getResourceStockShape } from '../../../shared/building-catalog/resourceRoleQueries.js';
 import { HUNGER_CAUSES, HUNGER_RISK } from '../../../shared/population/HungerCauseCatalog.js';
-import { TimeManager } from '../../../shared/time/TimeManager.js';
-import { toSupplyMonth, toSupplySeason } from '../../../composition/supplyTimeLabels.js';
-import { monthsWithoutStock } from '../../../shared/resource-catalog/CropCalendarPolicy.js';
+import { CITY_MEAL_WORDS, FORAGER_DAILY_PORTIONS, HUNGER_STAGES, HUNGER_WINDOW_DAYS, PORTIONS_PER_MEAL } from '../../../shared/population/MealCatalog.js';
+import { FREE_ACTIVITIES } from '../../../shared/population/FreeActivityCatalog.js';
 import { getSessionGameTime } from '../../../composition/sessionRuntime.js';
+import { drawOnceRead } from '../shell/panelState.js';
 import { html } from '../shell/safeHtml.js';
+import { drawFoodCycles } from './FoodCyclesView.js';
 
-/** @type {{ supply: { describeSupplyBalance: () => Promise<Array<object>>, describePurchasingPower: () => Promise<object> }, housing: { getHunger: () => Promise<{ famished: number, disette: number, penurie: number, atRisk: { disette: number, penurie: number } }> }, popupManager?: object | null } | null} */
+/** @type {{ supply: { describeSupplyBalance: () => Promise<Array<object>>, describePurchasingPower: () => Promise<object>, describeFoodCycles: () => Promise<object> }, housing: { getHunger: () => Promise<{ famished: number, disette: number, penurie: number, atRisk: { disette: number, penurie: number } }> }, popupManager?: object | null } | null} */
 let deps = null;
 
 /** @type {ReturnType<typeof createModalFocusSession> | null} */
@@ -34,7 +35,7 @@ function figureHtml(label, value, tone = '') {
   return html`<div><dt>${label}</dt><dd${tone ? html` class="bal-tone-${tone}"` : ''}>${value}</dd></div>`;
 }
 
-/** One section of a card: a small title, its lines, and at most one muted note. `wide` spans the card (the calendar reads as sentences, not figures). */
+/** One section of a card: a small title, its lines, and at most one muted note. */
 function blockHtml(kind, title, figures, note = '') {
   return html`<section class="bal-section bal-section--${kind}">
     <h5>${title}</h5>
@@ -55,7 +56,7 @@ function verdictOf(balance, producerNames) {
       return { chip: 'Personne à approvisionner', sentence: '' };
     case 'missing':
       return {
-        chip: `Il manque ${balance.buildingsMissing} bâtiment${plural(balance.buildingsMissing, '', 's')}`,
+        chip: `Il manque ${balance.buildingsMissing} bâtiment${plural(balance.buildingsMissing, '', 's')}${balance.needed ? '' : ' (pas encore nécessaire)'}`,
         sentence: `Pour approvisionner tout le monde : ${producerNames}.`,
       };
     case 'leaking':
@@ -93,81 +94,41 @@ function goodAlertsHtml(balance) {
   return html`<ul class="bal-alerts">${alerts.map((alert) => html`<li>${alert}</li>`)}</ul>`;
 }
 
-const MONTHS_IN_YEAR = 12;
-
-/** The month of the year (0 = January) a month of the supply calendar falls in, read from the game's own calendar. */
-function monthIndexOfSupplyMonth(supplyMonth) {
-  const index = Array.from({ length: MONTHS_IN_YEAR }, (_, month) => toSupplyMonth(TimeManager.getTimeInfo(month * TimeManager.DAYS_PER_MONTH).month)).indexOf(supplyMonth);
-  if (index < 0) throw new Error(`[supply-balance] "${supplyMonth}" is not a month of the calendar`);
-  return index;
-}
-
-/** The first month of a harvest season (the month before is in another season). */
-function firstMonthOfSeasons(seasons) {
-  const seasonOf = (month) => toSupplySeason(TimeManager.getTimeInfo(((month + MONTHS_IN_YEAR) % MONTHS_IN_YEAR) * TimeManager.DAYS_PER_MONTH).season);
-  for (let month = 0; month < MONTHS_IN_YEAR; month += 1) {
-    if (seasons.includes(seasonOf(month)) && !seasons.includes(seasonOf(month - 1))) return month;
-  }
-  throw new Error(`[supply-balance] no month of the calendar starts the season ${seasons.join('/')}`);
-}
-
-/** How many months after its harvest a crop is sold the next time: a year, plus the gap between its harvest and its sale month. */
-function monthsToNextSaleOf({ harvest, sale }) {
-  const harvestMonth = firstMonthOfSeasons(harvest.values);
-  const saleMonth = monthIndexOfSupplyMonth(sale.values[0]);
-  return MONTHS_IN_YEAR + ((saleMonth - harvestMonth + MONTHS_IN_YEAR) % MONTHS_IN_YEAR);
-}
-
-/**
- * The calendar of each seasonal good of a need, as the catalog declares it (harvest, sale, how long it keeps), and what it means: a crop that goes bad before the next purchase is gone from
- * its store for some months, and the crops that keep the worst are the ones to watch. Not a defect: perishable crops are part of the game, and the player is told.
- * @param {object} balance
- * @returns {import('../shell/safeHtml.js').SafeHtml} the block, or nothing when no good of the need is seasonal
- */
-function calendarHtml(balance) {
-  const seasonal = balance.goods.filter((good) => good.calendar);
-  if (seasonal.length === 0) return html``;
-  const store = namesOfBuildings('hub', balance.categories).join(' / ');
-  const lines = seasonal.map((good) => {
-    const { harvest, sale, keepsMonths, keepsInStoreMonths } = good.calendar;
-    const parts = [`Récolte : ${scheduleLabel(harvest)}`];
-    if (sale) parts.push(`Vente : ${scheduleLabel(sale)}`);
-    if (keepsMonths) parts.push(`Se garde ${keepsMonths} mois (${keepsInStoreMonths} mois : ${store})`);
-    return figureHtml(goodLabel(good.category), parts.join(' · '));
-  });
-  const gaps = seasonal
-    .filter((good) => good.calendar.sale)
-    .map((good) => ({ good, gap: monthsWithoutStock({ keepsInStoreMonths: good.calendar.keepsInStoreMonths, monthsToNextSale: monthsToNextSaleOf(good.calendar) }) }))
-    .filter(({ gap }) => gap > 0);
-  const keepers = seasonal.filter((good) => good.calendar.keepsInStoreMonths !== null).sort((a, b) => a.calendar.keepsInStoreMonths - b.calendar.keepsInStoreMonths);
-  const notes = gaps.map(({ good, gap }) => `${goodLabel(good.category)} : plus de stock au ${store} pendant ${gap} mois par an, avant l'achat suivant.`);
-  if (keepers.length > 1 && keepers[0].calendar.keepsInStoreMonths < keepers[keepers.length - 1].calendar.keepsInStoreMonths) {
-    notes.push(`Se gardent le moins bien : ${goodLabel(keepers[0].category)}. Se garde le mieux : ${goodLabel(keepers[keepers.length - 1].category)}. Beaucoup du premier pour peu du second : risque d'avarie.`);
-  }
-  return blockHtml('calendar', 'Calendrier et conservation', lines, notes.join(' '));
-}
-
-/** The hunger of the inhabitants, told by its two causes (the words are the catalog's: HungerCauseCatalog.js). */
+/** The hunger of the inhabitants: how strong it is (HUNGER_STAGES), then its two causes (HungerCauseCatalog.js). It outlasts a meal: the note says over how many days it is read. */
 function hungerHtml(hunger) {
-  const line = (cause, count) => figureHtml(`${HUNGER_CAUSES[cause].icon} ${HUNGER_CAUSES[cause].label}`, `${count} ${plural(count, 'habitant', 'habitants')}`);
+  const people = (count) => `${count} ${plural(count, 'habitant', 'habitants')}`;
+  const line = (cause, count) => figureHtml(`${HUNGER_CAUSES[cause].icon} ${HUNGER_CAUSES[cause].label}`, people(count));
+  const stages = HUNGER_STAGES.map(({ id, emoji, label, unfed }) => figureHtml(`${emoji} ${label}`, people(hunger.stages[id]), unfed && hunger.stages[id] > 0 ? 'warn' : ''));
   const atRisk = hunger.atRisk.disette + hunger.atRisk.penurie;
   return blockHtml(
     'hunger',
-    'Faim en ce moment',
-    [line('disette', hunger.disette), line('penurie', hunger.penurie), figureHtml(`${HUNGER_RISK.icon} ${HUNGER_RISK.label}`, `${atRisk} ${plural(atRisk, 'habitant', 'habitants')}`)],
-    `${HUNGER_CAUSES.disette.label} : ${HUNGER_CAUSES.disette.detail}. ${HUNGER_CAUSES.penurie.label} : ${HUNGER_CAUSES.penurie.detail}. Les deux mènent à la famine.`,
+    'La faim, du plus léger au plus grave',
+    [...stages, line('disette', hunger.disette), line('penurie', hunger.penurie), figureHtml(`${HUNGER_RISK.icon} ${HUNGER_RISK.label}`, people(atRisk))],
+    `${HUNGER_CAUSES.disette.label} : ${HUNGER_CAUSES.disette.detail}. ${HUNGER_CAUSES.penurie.label} : ${HUNGER_CAUSES.penurie.detail}. La faim se lit sur les repas manqués en ${HUNGER_WINDOW_DAYS} jours : on peut avoir mangé hier et rester affaibli.`,
   );
+}
+
+/** The last day of meals, wild food included, and what would fill what is missing. */
+function mealsHtml(meals, producerNames) {
+  const count = (value) => `${value.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} repas`;
+  const lines = Object.entries(CITY_MEAL_WORDS).map(([key, { emoji, label }]) => figureHtml(`${emoji} ${label}`, count(meals[key]), key === 'missing' && meals.missing > 0 ? 'warn' : ''));
+  const foragers = Math.ceil((meals.missing * PORTIONS_PER_MEAL) / FORAGER_DAILY_PORTIONS);
+  const { label, emoji } = FREE_ACTIVITIES.forage;
+  return blockHtml('meals', 'Repas du dernier jour', lines, meals.missing > 0
+    ? `Pour combler le manque : ${foragers} personne${plural(foragers, '', 's')} de plus à « ${emoji} ${label} », s'il reste de la nourriture sauvage près des maisons, ou un bâtiment à nourriture : ${producerNames}.`
+    : '');
 }
 
 /**
  * One need as a card: its name and status, then the figures in sections side by side: the theory, what happened over the year, what is in stock, the hunger.
  * @param {object} balance a need of `describeSupplyBalance`
- * @param {{ famished: number, disette: number, penurie: number, atRisk: { disette: number, penurie: number } }} hunger
+ * @param {{ famished: number, disette: number, penurie: number, atRisk: { disette: number, penurie: number }, meals: import('../../../shared/population/HouseMealPolicy.js').MealCount }} hunger
  * @returns {import('../shell/safeHtml.js').SafeHtml}
  */
 function balanceCardHtml(balance, hunger) {
   const label = goodLabel(balance.totalKey);
-  const producerNames = namesOfBuildings('producer', balance.categories).join(' / ');
+  // What one places to make more: a house's own business comes with its people, it is not built for that.
+  const producerNames = namesOfBuildings('producer', balance.categories, { houses: false }).join(' / ');
   const { chip, sentence } = verdictOf(balance, producerNames);
   const head = html`<header class="bal-head"><h4>${label}</h4><span class="bal-chip bal-chip--${balance.verdict}">${chip}</span></header>`;
   if (balance.verdict === 'idle') return html`<article class="bal-card">${head}</article>`;
@@ -179,11 +140,17 @@ function balanceCardHtml(balance, hunger) {
       'Plafond théorique, sur l\'année',
       [
         figureHtml('Besoin', units(balance.demand)),
+        ...(balance.gathered > 0 ? [figureHtml('Cueillette et chasse, au rythme actuel', units(balance.gathered))] : []),
         figureHtml('Production à pleine activité', units(balance.capacity)),
         figureHtml('Bâtiments en activité', `${balance.working} sur ${balance.producers}`, idle > 0 ? 'warn' : ''),
         figureHtml('Un bâtiment de plus apporte', `${units(balance.yieldPerBuilding)} par an`),
       ],
-      idle > 0 ? `${idle} bâtiment${plural(idle, '', 's')} à l'arrêt (sans route ou sans personnel).` : '',
+      [
+        idle > 0 ? `${idle} bâtiment${plural(idle, '', 's')} à l'arrêt (sans route, sans personnel ou sans matière première).` : '',
+        balance.missingWithoutGathering > balance.buildingsMissing
+          ? `La cueillette dépend des saisons et s'épuise. Sans elle, il manquerait ${balance.missingWithoutGathering} bâtiment${plural(balance.missingWithoutGathering, '', 's')} : ${producerNames}.`
+          : '',
+      ].filter(Boolean).join(' '),
     ),
     blockHtml(`observed`, `Ce qui s'est passé, ${balance.months} derniers mois`, [
       figureHtml('Vendu par les producteurs aux stocks', units(balance.observed.collected)),
@@ -196,13 +163,12 @@ function balanceCardHtml(balance, hunger) {
       figureHtml(namesOfBuildings('distributor', balance.categories).join(' / '), units(balance.stocks.distributors)),
     ]),
   ];
-  if (balance.totalKey === getResourceStockShape().totalKey) sections.push(hungerHtml(hunger));
+  if (balance.totalKey === getResourceStockShape().totalKey) sections.unshift(mealsHtml(hunger.meals, producerNames), hungerHtml(hunger));
   return html`<article class="bal-card">
     ${head}
     ${sentence ? html`<p class="bal-verdict">${sentence}</p>` : ''}
     ${goodAlertsHtml(balance)}
     <div class="bal-sections">${sections}</div>
-    ${calendarHtml(balance)}
   </article>`;
 }
 
@@ -210,7 +176,11 @@ function balanceCardHtml(balance, hunger) {
 export async function renderSupplyBalance() {
   const container = document.getElementById('supply-balance-container');
   if (!container) throw new Error('[supply-balance] the balance container is not in the page');
-  container.innerHTML = html`<p class="supply-balance-loading">…</p>`;
+  await drawOnceRead(container, () => drawSupplyBalance(container));
+}
+
+/** @param {HTMLElement} container */
+async function drawSupplyBalance(container) {
   const [balances, hunger] = await Promise.all([deps.supply.describeSupplyBalance(), deps.housing.getHunger()]);
   const severity = { missing: 0, leaking: 1, ok: 2, idle: 3 };
   const ordered = [...balances].sort((a, b) => severity[a.verdict] - severity[b.verdict]);
@@ -245,14 +215,25 @@ function purchasingPowerRowHtml(kind) {
   </div>`;
 }
 
+/** Renders what the last seasons gave into its tab. */
+export async function renderFoodCycles() {
+  const container = document.getElementById('supply-cycles-container');
+  if (!container) throw new Error('[supply-balance] the cycles container is not in the page');
+  await drawOnceRead(container, async () => drawFoodCycles(container, await deps.supply.describeFoodCycles()));
+}
+
 /** Renders the purchasing power of the houses into its tab: one table, one row per kind of house. */
 export async function renderPurchasingPower() {
   const container = document.getElementById('supply-power-container');
   if (!container) throw new Error('[supply-balance] the purchasing-power container is not in the page');
-  container.innerHTML = html`<p class="supply-balance-loading">…</p>`;
+  await drawOnceRead(container, () => drawPurchasingPower(container));
+}
+
+/** @param {HTMLElement} container */
+async function drawPurchasingPower(container) {
   const power = await deps.supply.describePurchasingPower();
   if (!power.ready) {
-    container.innerHTML = html`<p class="supply-balance-loading">…</p>`;
+    container.innerHTML = html`<div class="supply-balance-caveat"><p><strong>Pas encore de chiffres.</strong> Le pouvoir d’achat se lit sur un mois de comptes complet : il s’affiche au début du deuxième mois.</p></div>`;
     return;
   }
   const basis = power.months === 12 ? `l'année ${power.year}` : `les ${power.months} premiers mois`;
@@ -276,13 +257,13 @@ export async function renderPurchasingPower() {
 }
 
 /**
- * Downloads what the panel shows, as one JSON file: the balance of every need, the hunger of the inhabitants and the purchasing power of the houses, as the queries return them,
+ * Downloads what the panel shows, as one JSON file: the balance of every need, the hunger of the inhabitants, the purchasing power of the houses and what the last seasons gave, as the queries return them,
  * with the turn they were read at. The real date only stamps the file name (the game's own dates are turns).
  */
 export async function exportSupplyBalanceToJSON() {
   if (!deps) throw new Error('[supply-balance] the panel is not initialised: its figures cannot be exported');
-  const [balances, hunger, purchasingPower] = await Promise.all([deps.supply.describeSupplyBalance(), deps.housing.getHunger(), deps.supply.describePurchasingPower()]);
-  const payload = { exportDate: new Date().toISOString(), turn: getSessionGameTime(), balances, hunger, purchasingPower };
+  const [balances, hunger, purchasingPower, cycles] = await Promise.all([deps.supply.describeSupplyBalance(), deps.housing.getHunger(), deps.supply.describePurchasingPower(), deps.supply.describeFoodCycles()]);
+  const payload = { exportDate: new Date().toISOString(), turn: getSessionGameTime(), balances, hunger, purchasingPower, cycles };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -335,4 +316,5 @@ export function initSupplyBalancePopup(panelDeps) {
   panel.querySelector('.supply-balance-export-btn')?.addEventListener('click', () => exportSupplyBalanceToJSON().catch(report));
   balanceTab.addEventListener('click', () => renderSupplyBalance().catch(report));
   panel.querySelector('.supply-traceability-tab[data-tab="power"]')?.addEventListener('click', () => renderPurchasingPower().catch(report));
+  panel.querySelector('.supply-traceability-tab[data-tab="cycles"]')?.addEventListener('click', () => renderFoodCycles().catch(report));
 }

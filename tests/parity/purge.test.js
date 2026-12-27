@@ -4,7 +4,7 @@ import db from '../../src/core/persistence/dexie/db.js';
 import { SessionJournalStore } from '../../src/contexts/accounting/infrastructure/session/SessionJournalStore.js';
 
 /**
- * What the JS purge makes of a reference's lines, for the Rust purge to find again (`anoria-rs/anoria-core/tests/reference.rs`):
+ * What the JS purge makes of a reference's lines, for the Rust purge to find again (`urbanicompta-rs/urbanicompta-core/tests/reference.rs`):
  * PURGE_REFERENCE=<reference.json> writes <reference>.purged.json, the closings of every year before the latest one. A few seconds: no day is played.
  */
 const file = process.env.PURGE_REFERENCE;

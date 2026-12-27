@@ -1,17 +1,24 @@
 import { canPlaceBuildingAtTile } from '../contexts/construction/domain/policies/FootprintAvailabilityPolicy.js';
 import { canPlaceBuildingAt } from '../contexts/supply/domain/policies/PlacementRequirementPolicy.js';
 import { getBuildingDefinition } from '../shared/building-catalog/buildingCatalog.js';
+import { isRoadType, roadToolOf, skillToBuildRoad } from '../shared/building-catalog/roadQueries.js';
 import {
   getSupplyPlacementHubs,
   getSupplyPlacementNaturalResources,
+  hamletHoldsSkill,
 } from '../contexts/supply/infrastructure/presentation/SupplyPlacementIndex.js';
 
-/** How many buildings of each type the hamlet holds (one per instance, whatever its footprint). */
-function placedCountsOf(city) {
+/**
+ * How many buildings of each type the hamlet holds (one per instance, whatever its footprint).
+ * @param {object} city
+ * @param {{ ordered: boolean }} options whether those still being built count too: they do against a limit, not as a building another one needs
+ */
+function placedCountsOf(city, { ordered }) {
   const instances = new Map();
   for (const column of city.tiles ?? []) {
     for (const tile of column ?? []) {
       if (tile?.buildingId && tile.instanceId) instances.set(tile.instanceId, tile.buildingId);
+      if (ordered && tile?.site) instances.set(tile.site.id, tile.site.type);
     }
   }
   const counts = new Map();
@@ -34,10 +41,23 @@ function placedCountRefusal(city, buildingType) {
   const required = definition?.requiresPlaced ?? [];
   const limit = definition?.maxPerHamlet;
   if (required.length === 0 && limit === undefined) return null;
-  const counts = placedCountsOf(city);
-  if (required.some((type) => (counts.get(type) ?? 0) === 0)) return 'building_missing';
-  if (limit !== undefined && (counts.get(buildingType) ?? 0) >= limit) return 'building_limit';
+  const standing = placedCountsOf(city, { ordered: false });
+  if (required.some((type) => (standing.get(type) ?? 0) === 0)) return 'building_missing';
+  if (limit !== undefined && (placedCountsOf(city, { ordered: true }).get(buildingType) ?? 0) >= limit) return 'building_limit';
   return null;
+}
+
+/**
+ * The skill a road asks of the hamlet (the catalog's `builtWithSkill`). A tile that already is that road only changes shape: it asks nothing.
+ * @returns {'builder_skill_missing' | null}
+ */
+function builderSkillRefusal({ city, x, y, buildingType }) {
+  if (!isRoadType(buildingType)) return null;
+  const skill = skillToBuildRoad(buildingType);
+  if (!skill) return null;
+  const standing = city.tiles[x][y].buildingId;
+  if (standing && isRoadType(standing) && roadToolOf(standing) === roadToolOf(buildingType)) return null;
+  return hamletHoldsSkill(skill) ? null : 'builder_skill_missing';
 }
 
 /**
@@ -65,13 +85,16 @@ export function canPlaceBuildingAtTileWithSupplyRules(params) {
     return { ...base, ok: false, reason: countRefusal };
   }
 
+  const skillRefusal = builderSkillRefusal(params);
+  if (skillRefusal) return { ...base, ok: false, reason: skillRefusal };
+
   const requirementCheck = canPlaceBuildingAt({
     x: params.x,
     y: params.y,
     buildingType: params.buildingType,
     candidates: getSupplyPlacementHubs(),
     naturalCandidates: getSupplyPlacementNaturalResources(),
-    placedCount: limitedPerHub(params.buildingType) ? (placedCountsOf(params.city).get(params.buildingType) ?? 0) : undefined,
+    placedCount: limitedPerHub(params.buildingType) ? (placedCountsOf(params.city, { ordered: true }).get(params.buildingType) ?? 0) : undefined,
   });
 
   if (!requirementCheck.ok) {

@@ -5,6 +5,10 @@
 import { describe, test, expect } from '@jest/globals';
 import { createGameRuntime } from '../../src/composition/createGameRuntime.js';
 import { TimeManager } from '../../src/shared/time/TimeManager.js';
+import { useLoseModeForTests } from '../../src/config/loseMode.js';
+
+// The composition reads whether the game can be lost: the game loads it at boot.
+useLoseModeForTests(true);
 
 function fakeParcels() {
   let calls = 0;
@@ -26,6 +30,7 @@ function fakeSupply() {
     runMonthlyResourceCycle: async () => {
       foodCalls += 1;
     },
+    feedHouses: async () => {},
     // The housing pass runs with the supply read once (the real one keeps its rows for the pass): the double just runs the work.
     readOnce: async (work) => work(),
   };
@@ -37,7 +42,8 @@ function fakeHousing() {
   return {
     growthCalls: () => growthCalls,
     evolutionCalls: () => evolutionCalls,
-    growAllHousePopulation: async () => {
+    runOutbreaks: async () => ({ deaths: 0 }),
+    moveHouseGroups: async () => {
       growthCalls += 1;
       return { housesProcessed: 0, housesChanged: 0, changes: [] };
     },
@@ -87,6 +93,7 @@ function fakeIntelligence() {
 
 function baseRuntimeDeps(overrides = {}) {
   return {
+    construction: { workSites: async () => {}, deliverFinishedSites: async () => [] },
     parcels: fakeParcels(),
     supply: fakeSupply(),
     housing: fakeHousing(),
@@ -94,7 +101,7 @@ function baseRuntimeDeps(overrides = {}) {
     gameplay: fakeGameplay(),
     intelligence: fakeIntelligence(),
     trade: { checkAndOpenNewRelations: async () => {}, runMonthlyCityTradeCycle: async () => [] },
-    land: { runMonthlyLandPurchases: async () => {}, runMonthlyForestGrowth: async () => {} },
+    land: { runMonthlyLandPurchases: async () => {}, runMonthlyForestGrowth: async () => {}, runMonthlyWildFoodGrowth: async () => {} },
     getTimeInfo: (turn) => TimeManager.getTimeInfo(turn),
     toSupplySeason: () => 'summer',
     toSupplyMonth: () => 'july',
@@ -110,7 +117,10 @@ describe('createGameRuntime', () => {
     expect(runtime.pipeline.getSystemNames('simulation')).toEqual([
       'parcels.roadAccess',
       'supply.monthlyResourceCycle',
-      'housing.populationGrowth',
+      'supply.meals',
+      'housing.outbreaks',
+      'construction.sites',
+      'housing.moves',
       'housing.evolution',
       'housing.health',
       'employment.redistribute',
@@ -120,6 +130,7 @@ describe('createGameRuntime', () => {
       'commerce.checkNewRelations',
       'commerce.monthlyCityTrade',
       'land.monthlyPurchases',
+      'construction.deliveries',
     ]);
     expect(runtime.world).toBeDefined();
   });

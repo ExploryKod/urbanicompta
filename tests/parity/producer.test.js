@@ -17,7 +17,7 @@ import { getGoodCategories, getResourceCategoryPresentation, getServiceCategorie
 
 /**
  * Drawn months of a small town settled by the JS service (wages, trades, bills, debts, taxes, sharing, insurance), for the Rust core to settle again
- * (`anoria-rs/anoria-core/tests/producer.rs`). PRODUCER_OUT=<file> writes them.
+ * (`urbanicompta-rs/urbanicompta-core/tests/producer.rs`). PRODUCER_OUT=<file> writes them.
  */
 const file = process.env.PRODUCER_OUT;
 
@@ -31,7 +31,7 @@ function seeded(seed) {
 }
 
 const HOUSES = ['House-Mayor', 'House-Blue', 'House-Red', 'House-Purple', 'House-Blue', 'House-Red', 'House-Purple', 'House-Blue'];
-const OTHERS = ['Farm-Wheat', 'Mine', 'Factory-Pot', 'Warehouse', 'Bank', 'Insurance', 'Insurance', 'WaterTank', 'Doctor', 'FireStation', 'PrimarySchool'];
+const OTHERS = ['Farm-Wheat', 'Mine', 'Factory-Pot', 'Warehouse', 'Bank', 'Insurance', 'Insurance', 'WaterTank', 'Doctor', 'FireStation', 'PrimarySchool', 'BuildersYard'];
 const BUSINESS = (type) => houseEnterprises(type).enterprises.find((enterprise) => enterprise.activity === 'recipes') ?? null;
 
 (file ? describe : describe.skip)('the month of the producers', () => {
@@ -110,7 +110,18 @@ const BUSINESS = (type) => houseEnterprises(type).enterprises.find((enterprise) 
             }
           }
         }
-        return { id: row.id, type: row.type, companyId: row.companyId, workerSources, absentSources, sickAbsentSources };
+        if (row.type !== 'BuildersYard') return { id: row.id, type: row.type, companyId: row.companyId, workerSources, absentSources, sickAbsentSources };
+        // The construction company's workers are told trade by trade: some drawn above are of the one, the others of the other.
+        const crews = ['construction-simple', 'btp'].map((skill) => ({ role: 'builder', skill, posts: 9, sources: {}, absent: {}, weakened: 0 }));
+        for (const [house, workers] of Object.entries(workerSources)) {
+          const first = draw.below(workers + 1);
+          const away = Math.min(first, absentSources[house] ?? 0);
+          for (const [crew, count, absent] of [[crews[0], first, away], [crews[1], workers - first, (absentSources[house] ?? 0) - away]]) {
+            if (count > 0) crew.sources[house] = count;
+            if (absent > 0) crew.absent[house] = absent;
+          }
+        }
+        return { id: row.id, type: row.type, companyId: row.companyId, workerSources, absentSources, sickAbsentSources: absentSources, crews };
       });
       const ids = buildings.map((building) => building.id);
       const homes = households.map((household) => household.id);
@@ -119,7 +130,7 @@ const BUSINESS = (type) => houseEnterprises(type).enterprises.find((enterprise) 
         .filter((pair) => pair.sellerId !== pair.buyerId && (resolveBuildingKind(town.find((row) => row.id === pair.sellerId).type) !== BUILDING_KIND_HOUSE || BUSINESS(town.find((row) => row.id === pair.sellerId).type))
           && (pair.buyerId === null || resolveBuildingKind(town.find((row) => row.id === pair.buyerId).type) !== BUILDING_KIND_HOUSE || BUSINESS(town.find((row) => row.id === pair.buyerId).type)))
         .filter((pair, at, all) => all.findIndex((other) => other.sellerId === pair.sellerId && other.buyerId === pair.buyerId && other.good === pair.good) === at);
-      const serviceFlows = Array.from({ length: draw.below(12) }, () => ({ buildingId: pick(ids), houseId: pick(homes), service: pick(services), units: draw.below(12) }))
+      const serviceFlows = Array.from({ length: draw.below(12) }, () => ({ buildingId: pick(ids), houseId: pick(homes), service: pick(services), units: draw.below(40) }))
         .filter((flow, at, all) => all.findIndex((other) => other.buildingId === flow.buildingId && other.houseId === flow.houseId && other.service === flow.service) === at);
       const unitPrices = Object.fromEntries(serviceFlows.map((flow) => [`${flow.buildingId}|${flow.service}`, draw.below(4000) / 1000]));
       const subsidies = Object.fromEntries(services.map((service) => [service, draw.below(4) === 0 ? 100 : draw.below(90)]));
@@ -142,7 +153,10 @@ const BUSINESS = (type) => houseEnterprises(type).enterprises.find((enterprise) 
         if (natureOf(row.type) === 'company') wages.set(row.id, 3 + cents(15));
       }
       const wageBySkill = new Map([...wages].map(([id, wage]) => [getBuildingDefinition(town.find((row) => row.id === id).type).employment.requiredSkill, wage]));
+      wageBySkill.set('btp', 3 + cents(15));
 
+      const houseOwners = Object.fromEntries(homes.filter((id) => town.find((row) => row.id === id).type !== 'House-Mayor' && draw.below(3) === 0).map((id) => [id, pick(['household', 'city'])]));
+      const ownerRetentionRate = [0, 0.35, 1][draw.below(3)];
       const borrowed = [];
       const householdYears = [];
       const companyYears = [];
@@ -150,6 +164,8 @@ const BUSINESS = (type) => houseEnterprises(type).enterprises.find((enterprise) 
       const settlement = await new SettleProducerCharges({
         getTimeInfo, requireActiveHamletId: () => 'h1', listBuildings: async () => buildings,
         sumGoodsFlowsByPair: async () => pairs, sumServiceFlows: async () => serviceFlows,
+        getHouseOwners: async () => (id) => houseOwners[id] ?? 'company',
+        getOwnerRetentionRate: async () => ownerRetentionRate,
         getServiceSubsidies: async () => subsidies, getServicePrice: ({ service, building }) => unitPrices[`${building.id}|${service}`],
         getVatRates: async () => vatRates, sumHouseSales: async () => houseSales, sumBankInterestByBuilding: async () => bankInterest,
         getSalaryTax: async () => bands, listSpoilage: async () => spoilage, getHouseMaintenanceSubsidyRate: async () => houseSubsidyRate,
@@ -191,17 +207,18 @@ const BUSINESS = (type) => houseEnterprises(type).enterprises.find((enterprise) 
             id: building.id, name: nameOf(building), nature: natureOf(building.type), maintenance: maintenance.get(building.type),
             wage: natureOf(building.type) === 'company' ? wageBySkill.get(skill) : null,
             assigned: Object.entries(building.workerSources), absent: Object.entries(building.absentSources), sickAbsent: Object.entries(building.sickAbsentSources),
+            crews: (building.crews ?? []).map((crew) => ({ wage: wageBySkill.get(crew.skill), assigned: Object.entries(crew.sources), absent: Object.entries(crew.absent) })),
             premiumRate: companiesOf(building.type)?.find((company) => company.id === building.companyId)?.premiumRate ?? null,
             enterprises: natureOf(building.type) !== 'house' ? [] : houseEnterprises(building.type).enterprises.map((enterprise) => {
               const form = legalFormOf(enterprise.id);
               return {
                 id: enterprise.id, label: enterprise.label, sells: enterprise.activity === 'recipes', workersShare: form.regime.shares.workers,
-                associatesShare: form.regime.shares.associates, taxed: form.regime.taxed, participation: form.terms.participation, dividend: form.terms.dividend,
+                associatesShare: enterprise.id === 'rental' ? form.regime.shares.associates * (1 - ownerRetentionRate) : form.regime.shares.associates, taxed: form.regime.taxed, participation: form.terms.participation, dividend: form.terms.dividend,
               };
             }),
           };
         }),
-        households, owner: owner ? { id: owner.id, businessAccount: `entreprise:${rental.id}`, rentMargin: legalFormOf(rental.id).regime.rentMargin } : null,
+        households, houseOwners, owner: owner ? { id: owner.id, businessAccount: `entreprise:${rental.id}`, rentMargin: legalFormOf(rental.id).regime.rentMargin } : null,
         pairs: pairs.map((pair) => ({ ...pair, label: getResourceCategoryPresentation(pair.good).label })),
         services: serviceFlows.map((flow) => ({ ...flow, label: getResourceCategoryPresentation(flow.service).label, unitPrice: unitPrices[`${flow.buildingId}|${flow.service}`] })),
         subsidies, vatRates, houseSales, bankInterest, spoilage, bands, corporateTaxRate, houseSubsidyRate, publicPay,

@@ -61,7 +61,7 @@ export function createMapsApiPlugin(mapsDir) {
   }
 
   return {
-    name: 'anoria-maps-api',
+    name: 'urbanicompta-maps-api',
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         if (!req.url?.startsWith('/api/maps')) {
@@ -167,7 +167,7 @@ export function createMapsApiPlugin(mapsDir) {
  */
 export function createMapsIndexPlugin(mapsDir) {
   return {
-    name: 'anoria-maps-index',
+    name: 'urbanicompta-maps-index',
     apply: 'build',
     generateBundle() {
       const maps = readdirSync(mapsDir)

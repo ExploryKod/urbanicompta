@@ -7,7 +7,7 @@
 
 import Dexie from 'dexie';
 
-const db = new Dexie('anoriaDb');
+const db = new Dexie('urbanicomptaDb');
 
 // Créer le schéma sans essayer de supprimer la base
 db.version(1).stores({

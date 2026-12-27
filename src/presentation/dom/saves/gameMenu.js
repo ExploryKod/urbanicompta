@@ -6,6 +6,7 @@ import { NotLoggedIn, whoAmI } from '../../../composition/savesApi.js';
 import { getSessionGame } from '../../../composition/sessionRuntime.js';
 import { getDeathsByCause } from '../../../composition/gameplayMortalityState.js';
 import { isServerOn, serverState } from '../../../composition/serverStatus.js';
+import { isDesktopApp } from '../../../config/desktopApp.js';
 import { serverIndicator } from '../shell/serverIndicator.js';
 import { isEditorMode } from '../../../shared/gameplay/gameMode.js';
 import db from '../../../core/persistence/dexie/db.js';
@@ -32,7 +33,7 @@ async function capture() {
   return { turn: game.time, data };
 }
 
-/** @param {{ leave: () => Promise<void> }} deps `leave` deletes the game and goes to the home page */
+/** @param {{ leave: () => Promise<void> }} deps `leave` deletes the game and goes to the home page (or closes the application, when that is what the player asked) */
 export async function openGameMenu({ leave }) {
   const game = getSessionGame();
   if (open || !game) return;
@@ -59,7 +60,7 @@ export async function openGameMenu({ leave }) {
     view.dialog.classList.add('saves-dialog--menu');
     const group = (...buttons) => element('div', { className: 'saves-menu__group' }, ...buttons);
     view.body.append(
-      serverIndicator(await serverState()),
+      ...(isDesktopApp() ? [] : [serverIndicator(await serverState())]),
       element(
         'div',
         { className: 'saves-menu' },

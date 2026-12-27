@@ -3,7 +3,7 @@
  * Controlled via Paramètres (site + in-game). Default: off.
  */
 
-const STORAGE_KEY = 'anoria.cameraDpad';
+const STORAGE_KEY = 'urbanicompta.cameraDpad';
 
 /**
  * @returns {boolean}
@@ -32,7 +32,7 @@ export function setCameraDpadEnabled(enabled) {
     /* ignore */
   }
   try {
-    window.dispatchEvent(new CustomEvent('anoria:camera-dpad-change', { detail: { enabled: !!enabled } }));
+    window.dispatchEvent(new CustomEvent('urbanicompta:camera-dpad-change', { detail: { enabled: !!enabled } }));
   } catch {
     /* ignore */
   }

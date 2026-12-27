@@ -31,7 +31,7 @@ describe('the Problèmes tab: what stands in the way of a building, grouped, eac
 
   test('each alert icon of the map has its line: no worker, no resource, an input missing, a full hub', () => {
     const row = hubRow({ employees: { worker_need: 2, worker: 0 } });
-    const vm = { ...vmOf(row), noResource: true, turn: 0, supplyView: { type: 'Windmill-001', activityShortfall: { wheat: true }, stocks: {}, maxStock: 0 } };
+    const vm = { ...vmOf(row), noResource: true, turn: 0, supplyView: { type: 'Windmill-001', activityShortfall: { wheat: true }, stocks: { food: 480 }, maxStock: 480 } };
     expect(formatProblemsModel(vm).groups.map((group) => group.title)).toEqual(['Personnel', 'Ressources', 'Production', 'Stockage']);
   });
 

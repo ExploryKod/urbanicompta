@@ -1,8 +1,10 @@
+import { requireActiveHamletId } from '../core/persistence/hamlet/hamletSession.js';
 import { DexieSupplyBuildingRepository } from '../contexts/supply/infrastructure/dexie/DexieSupplyBuildingRepository.js';
 import { GetClientPriorityBoardForBuilding } from '../contexts/supply/application/queries/GetClientPriorityBoardForBuilding.js';
 import { EmptyHubGoods } from '../contexts/supply/application/commands/surplus/EmptyHubGoods.js';
 import { GiveUpDeals } from '../contexts/supply/application/commands/surplus/GiveUpDeals.js';
 import { DescribeHubMoves } from '../contexts/supply/application/queries/DescribeHubMoves.js';
+import { QuoteHubTransfer } from '../contexts/supply/application/queries/QuoteHubTransfer.js';
 import { MarkFailedSales } from '../contexts/supply/application/commands/surplus/MarkFailedSales.js';
 import { HubServing } from '../contexts/supply/application/services/HubServing.js';
 import { TransferHubToHub } from '../contexts/supply/application/commands/procurement/TransferHubToHub.js';
@@ -19,6 +21,7 @@ import { ResetSourcesCollectedFlag } from '../contexts/supply/application/comman
 import { SetHubCollectingFlag } from '../contexts/supply/application/commands/surplus/SetHubCollectingFlag.js';
 import { MarkSourceCollectedByHub } from '../contexts/supply/application/commands/surplus/MarkSourceCollectedByHub.js';
 import { ProduceResource } from '../contexts/supply/application/commands/harvest/ProduceResource.js';
+import { FeedHouses } from '../contexts/supply/application/commands/FeedHouses.js';
 import { ConsumeResource } from '../contexts/supply/application/commands/consumption/ConsumeResource.js';
 import { RunResourceCommandForRole } from '../contexts/supply/application/commands/RunResourceCommandForRole.js';
 import { ProcessHubCollection } from '../contexts/supply/application/commands/surplus/ProcessHubCollection.js';
@@ -33,6 +36,7 @@ import { DiscardMerchantDeals } from '../contexts/supply/application/commands/su
 import { getWorldCityById } from '../contexts/geography/domain/catalogs/WorldCityCatalog.js';
 import { resolveGetTimeInfo } from './gameTimeBridge.js';
 import { syncRemovedBuilding } from './parcelsOps.js';
+import { SiteMaterials } from '../contexts/supply/application/services/SiteMaterials.js';
 import { instanceIdFromHouseRow } from '../shared/building-identity/index.js';
 import { getNaturalSources, getQuantityConsumerEntries, getSuppliedCategories, getTotalKeyForCategory } from '../shared/building-catalog/resourceRoleQueries.js';
 import { YearClimate } from '../contexts/supply/application/services/YearClimate.js';
@@ -47,11 +51,20 @@ import { findNaturalSourcesInRange, isWithinRange } from '../contexts/supply/dom
 import { SupplyTraceability } from '../contexts/supply/infrastructure/presentation/SupplyTraceability.js';
 import { GetBuildingSupplyView } from '../contexts/supply/application/queries/GetBuildingSupplyView.js';
 import { DescribeActivitySupplyAccess } from '../contexts/supply/application/queries/DescribeActivitySupplyAccess.js';
+import { DescribeFoodAtHand } from '../contexts/supply/application/queries/DescribeFoodAtHand.js';
+import { DescribeFoodCycles } from '../contexts/supply/application/queries/DescribeFoodCycles.js';
+import { RecordFoodDay } from '../contexts/supply/application/commands/RecordFoodDay.js';
+import { DexieFoodSeasonRepository } from '../contexts/supply/infrastructure/dexie/DexieFoodSeasonRepository.js';
 import { DescribeFoodForecast } from '../contexts/supply/application/queries/DescribeFoodForecast.js';
 import { DescribeSupplyBalance } from '../contexts/supply/application/queries/DescribeSupplyBalance.js';
 import { purchasesOfDeliveries } from '../contexts/supply/domain/policies/DeliveryPurchasePolicy.js';
 import { getSessionGameTime } from './sessionRuntime.js';
-import { MONTHS_PER_YEAR } from '../shared/time/TimeCalendar.js';
+import { mealsOfHouses } from '../shared/population/HouseMealPolicy.js';
+import { MONTHS_PER_YEAR, SEASON_IDS } from '../shared/time/TimeCalendar.js';
+import { isLoseMode } from '../config/loseMode.js';
+import { TimeManager } from '../shared/time/TimeManager.js';
+import { getOrCreateCitizenRegistry } from './citizenRegistry.js';
+import { getOrCreateEmploymentContext } from './createEmploymentContext.js';
 import { DescribeShelfLife } from '../contexts/supply/application/queries/DescribeShelfLife.js';
 import { ListSupplyMapBuildings } from '../contexts/supply/application/queries/ListSupplyMapBuildings.js';
 import { ListHubSupplyViews } from '../contexts/supply/application/queries/ListHubSupplyViews.js';
@@ -170,6 +183,8 @@ export function createSupplyContext({
   // Every seller's price is built on what its stock cost (see PriceBook): the traceability logs the transfers at it, the houses pay it.
   // The climate of the years (YearClimate.js): a crop yields what its year lets it.
   const yearClimate = new YearClimate({ repository: new ClimateRepository('climate'), random: Math.random });
+  /** What the weather of a year leaves of a crop's yield. */
+  const climateYieldOf = async (year, category) => cropHarvestFactor({ category, yearFactor: (await yearClimate.of(year)).harvestFactor });
   // The world's own climate, apart from the city's: it sets the world price of the crops (WorldMarket.js).
   const worldClimate = new YearClimate({ repository: new ClimateRepository('worldClimate'), random: Math.random });
   /**
@@ -179,8 +194,7 @@ export function createSupplyContext({
    */
   const describeScarcity = async () => {
     const views = await supplyBuildingRepositoryImpl.listAllSupplyViews();
-    const monthsToHarvest = monthsToHarvestAt(getSessionGameTime());
-    if (monthsToHarvest === null) throw new Error('[supply] the catalog declares no annual harvest within a year: the scarcity of food cannot be told');
+    const monthsToHarvest = monthsToHarvestAt(getSessionGameTime(), views.map(({ type }) => type));
     return SCARCE_NEEDS.map((need) => {
       const categories = new Set();
       let monthlyDemand = 0;
@@ -278,7 +292,7 @@ export function createSupplyContext({
     removeBuilding: (params) => syncRemovedBuilding(params),
     // A crop yields what the year lets it: the climate of the year, as much as the crop feels it (ClimatePolicy.js).
     yieldFactors: {
-      climate: async ({ category, period }) => cropHarvestFactor({ category, yearFactor: (await yearClimate.of(period?.year ?? 0)).harvestFactor }),
+      climate: ({ category, period }) => climateYieldOf(period?.year ?? 0, category),
     },
   });
   const runProducerCommand = new RunResourceCommandForRole(supplyBuildingRepositoryImpl, produceResource);
@@ -302,7 +316,11 @@ export function createSupplyContext({
       },
     },
     new MarkFailedSales(supplyBuildingRepositoryImpl),
-    new EmptyHubGoods(supplyBuildingRepositoryImpl, hubServing),
+    new EmptyHubGoods(supplyBuildingRepositoryImpl, hubServing, {
+      priceBook,
+      purchasingPower: purchasingPowerOf,
+      recordHubSale: (sale) => traceability.recordHubSale(sale),
+    }),
     new GiveUpDeals(supplyBuildingRepositoryImpl, hubServing)
   );
   const traceability = new SupplyTraceability({
@@ -377,6 +395,11 @@ export function createSupplyContext({
   );
   const getHubStorageInfoView = new GetHubStorageInfoView();
   const describeHubMovesQuery = new DescribeHubMoves(supplyBuildingRepositoryImpl);
+  const quoteHubTransferQuery = new QuoteHubTransfer(supplyBuildingRepositoryImpl, {
+    priceBook,
+    purchasingPower: purchasingPowerOf,
+    cashOf: (buildingId) => consumerMoney.companyFundsOf(buildingId),
+  });
   /** The order of one line of a hub, changed by `change`. */
   const changeHubOrder = async (buildingId, lineId, change) => {
     const row = await supplyBuildingRepositoryImpl.findRowById(buildingId);
@@ -389,8 +412,20 @@ export function createSupplyContext({
   });
   const describeActivitySupplyAccessQuery = new DescribeActivitySupplyAccess(supplyBuildingRepositoryImpl);
   const describeFoodForecastQuery = new DescribeFoodForecast(supplyBuildingRepositoryImpl);
+  // The houses' daily meal: who lives there and who gathers is the population's and the employment's to say.
+  const feedHouses = new FeedHouses({
+    buildings: supplyBuildingRepositoryImpl,
+    citizensByHouse: () => getOrCreateCitizenRegistry().forHamlet(requireActiveHamletId()),
+    foragersByHouse: (rows) => getOrCreateEmploymentContext().foragersByHouse(rows),
+    explorersByHouse: (rows) => getOrCreateEmploymentContext().explorersByHouse(rows),
+    foundersCanDie: isLoseMode,
+  });
+  const foodSeasons = new DexieFoodSeasonRepository();
+  const recordFoodDay = new RecordFoodDay({ seasons: foodSeasons, buildings: supplyBuildingRepositoryImpl, feedHouses });
+  const describeFoodCyclesQuery = new DescribeFoodCycles({ seasons: foodSeasons, buildings: supplyBuildingRepositoryImpl, yieldOf: climateYieldOf });
   const describeSupplyBalanceQuery = new DescribeSupplyBalance(supplyBuildingRepositoryImpl, {
     readChainFlows: (range) => supplyTraceabilityRepositoryImpl.sumChainFlows(range),
+    readWildMeals: async () => mealsOfHouses(await supplyBuildingRepositoryImpl.listAllBuildingRows()).wild,
     currentMonthKey: () => {
       const now = getTimeInfo(getSessionGameTime());
       return now.year * MONTHS_PER_YEAR + now.monthIndex;
@@ -553,6 +588,28 @@ export function createSupplyContext({
       await supplyBuildingRepositoryImpl.updateBuildingFields(buildingId, { clientPriorityByGood });
     },
 
+    /**
+     * The goods of the construction sites, for a day of work (see SiteMaterials.js).
+     * @param {{ cashOf: (buyerId: string | null) => Promise<number>, onGathered: (params: object) => Promise<void>, onBought: (params: object) => Promise<void> }} deps
+     */
+    siteMaterials({ cashOf, onGathered, onBought }) {
+      hubServing.invalidateCache();
+      return new SiteMaterials({
+        buildings: supplyBuildingRepositoryImpl,
+        hubServing,
+        removeBuilding: (params) => syncRemovedBuilding(params),
+        priceOf: async (hub, good) => {
+          const period = getTimeInfo(getSessionGameTime());
+          await priceBook.ensure(period);
+          return priceBook.sellingPrice({ id: hub.id, type: hub.type }, good, period);
+        },
+        cashOf,
+        currentTurn: () => getSessionGameTime(),
+        onGathered,
+        onBought,
+      });
+    },
+
     async runMonthlyResourceCycle({ season, month, timeInfo }) {
       // One building-table snapshot for this whole tick (see HubServing.invalidateCache) instead
       // of a fresh full scan on every single producer's every single draw from a hub.
@@ -632,7 +689,53 @@ export function createSupplyContext({
       return describeResidentBasketQuery.execute();
     },
 
+    /** A day of every house: its people gather and eat a meal — see FeedHouses.js. @param {object} timeInfo @param {number} turn */
+    async feedHouses(timeInfo, turn) {
+      const daysPerMonth = TimeManager.DAYS_PER_MONTH;
+      const run = () => feedHouses.execute({ season: SEASON_IDS[timeInfo.seasonIndex], monthNumber: timeInfo.monthNumber, turn, daysPerMonth });
+      const fed = await (typeof supplyBuildingRepositoryImpl.inUnitOfWork === 'function' ? supplyBuildingRepositoryImpl.inUnitOfWork(run) : run());
+      // The month's figure of the diet: who had eaten his fill on its last day.
+      if ((turn + 1) % daysPerMonth === 0) {
+        for (const { totalKey, ...house } of fed) await traceability.recordHouseConsumptions(timeInfo, [house], totalKey);
+      }
+    },
+
+    /** The meals a house can put in its explorer's bag, up to `meals`, and what its row becomes then; null when nothing is left. @param {{ houseId: string, turn: number, meals: number }} params */
+    async packExplorerProvisions({ houseId, turn, meals }) {
+      return FeedHouses.provisionsOf({ house: await supplyBuildingRepositoryImpl.findRowById(houseId), turn, daysPerMonth: TimeManager.DAYS_PER_MONTH, meals });
+    },
+
+    /** What a house keeps to eat, the hunger of its people, how many of them gather and the wild food around it. @param {string} houseId */
+    async describeHouseMeals(houseId) {
+      return feedHouses.describe({ houseId, season: SEASON_IDS[TimeManager.getTimeInfo(getSessionGameTime()).seasonIndex] });
+    },
+
+    /** Adds the day that has been played, whoever computed it, to what the season gave. @param {number} turn */
+    async recordFoodDay(turn) {
+      const { year, monthIndex, dayInMonth, seasonIndex } = TimeManager.getTimeInfo(turn);
+      await recordFoodDay.execute({ hamletId: requireActiveHamletId(), turn, year, monthIndex, dayInMonth, season: SEASON_IDS[seasonIndex], daysPerMonth: TimeManager.DAYS_PER_MONTH });
+    },
+
+    /** What the last seasons gave, from nature and from the fields — see DescribeFoodCycles.js. */
+    async describeFoodCycles() {
+      const { year, monthIndex } = TimeManager.getTimeInfo(getSessionGameTime());
+      return describeFoodCyclesQuery.execute({ hamletId: requireActiveHamletId(), year, monthIndex });
+    },
+
+    /** Where the people of each house gather today, the nearest first. */
+    async listGatheringPlaces() {
+      return feedHouses.gatheringPlaces({ season: SEASON_IDS[TimeManager.getTimeInfo(getSessionGameTime()).seasonIndex] });
+    },
+
     /** What the farms can expect in a year against the citizens' meals and the granaries' room — see DescribeFoodForecast.js. */
+    async describeFoodAtHand() {
+      const [food, gathering] = await Promise.all([
+        new DescribeFoodAtHand(supplyBuildingRepositoryImpl).execute({ daysPerMonth: TimeManager.DAYS_PER_MONTH }),
+        feedHouses.describeGathering({ season: SEASON_IDS[TimeManager.getTimeInfo(getSessionGameTime()).seasonIndex] }),
+      ]);
+      return { ...food, gathering };
+    },
+
     async describeFoodForecast() {
       return describeFoodForecastQuery.execute();
     },
@@ -660,8 +763,14 @@ export function createSupplyContext({
       await supplyBuildingRepositoryImpl.updateBuildingFields(buildingId, { hubStoragePriority: [...lineIds] });
     },
 
+    /** What sending a surplus would cost and bring to each hub, at today's prices (QuoteHubTransfer). @param {string} buildingId @param {object} move a line's `move` */
+    async quoteHubTransfer(buildingId, move) {
+      const turn = getSessionGameTime();
+      return quoteHubTransferQuery.execute({ hubId: buildingId, move, period: { ...getTimeInfo(turn), turn } });
+    },
+
     /**
-     * Sends part of a line's surplus to other hubs, a little each day (EmptyHubGoods).
+     * Sends part of a line's surplus to other hubs, which buy it, a little each day (EmptyHubGoods).
      * @param {string} buildingId
      * @param {string} lineId
      * @param {ReadonlyArray<{ toId: string, units: number }>} choices
@@ -779,9 +888,6 @@ export function createSupplyContext({
     },
 
     /** Inhabitants lost to famine this month. */
-    async recordFamineDeaths(timeInfo, deaths) {
-      return traceability.recordFamineDeaths(timeInfo, deaths);
-    },
 
     /** The merchants' sale of an imported good to a warehouse — see SupplyTraceability.recordImportDelivery. */
     async recordImportDelivery(params) {

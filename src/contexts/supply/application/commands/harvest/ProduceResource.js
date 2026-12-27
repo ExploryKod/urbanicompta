@@ -13,8 +13,12 @@ import {
   isWithinRange,
   manhattanDistance,
 } from '../../../domain/policies/ResourceRangePolicy.js';
+import { getDaysPerMonth } from '../../../../../config/events.js';
+import { getBuildingDefinition } from '../../../../../shared/building-catalog/buildingCatalog.js';
+import { firstHarvestYearOf } from '../../../../../shared/building-catalog/openPosts.js';
 import { getMaxStockForBuilding } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
 import { tickPerfEnabled } from '../../../../../core/diagnostics/tickPerf.js';
+import { hasMakers } from '../../../../../shared/building-identity/houseLevel.js';
 import { compareIds } from '../../../../../shared/ordering/compareIds.js';
 
 /** Measurement only: a production slower than this is detailed in the console (`[tick-perf] produce …`). */
@@ -43,7 +47,9 @@ const SLOW_PRODUCTION_MS = 20;
  *     own stock, and produces nothing at all unless every one of them is
  *     there (a workshop idles without its raw material instead of
  *     half-producing). Which good, how much, and what it becomes are all
- *     catalog facts; this command still names none of them. An input with
+ *     catalog facts; this command still names none of them. An input with a
+ *     `when` is only asked in the months it names (the fodder of the winter). While one is missing,
+ *     `activityShortfall[category]` says so, as for a `cycle`. An input with
  *     `from: { role, range }` is not read from the building's own stock but
  *     drawn from the nearest working buildings of that role (a warehouse hub)
  *     within `range` that hold the good, taken only once every input is there.
@@ -365,6 +371,8 @@ export class ProduceResource {
       return { produced: false, reason: 'building_not_found' };
     }
 
+    // A business needs walls, and people in them.
+    if (!hasMakers(building)) return { produced: false, reason: 'no_business_in_this_house' };
     const entries = getResourceRoles(building.type).filter((entry) => entry.role === 'producer');
     if (entries.length === 0 || !entries[0].categories?.[0]) {
       return { produced: false, reason: 'unknown_resource_category' };
@@ -414,13 +422,21 @@ export class ProduceResource {
         continue;
       }
 
-      if (!matchesSchedule(entry.schedule, period)) {
+      // The first day a field is seen tells its first harvest: it must have grown before.
+      if (entry.gatheredOverMonth && building.firstHarvestYear === null) {
+        const firstHarvestYear = firstHarvestYearOf(building.type, period);
+        await this.supplyBuildingRepository.updateBuildingFields(buildingId, { firstHarvestYear });
+        building = { ...building, firstHarvestYear };
+      }
+
+      if (!matchesSchedule(entry.schedule, period) || (entry.gatheredOverMonth && period.year < building.firstHarvestYear)) {
         firstFailure ??= 'not_production_period';
         continue;
       }
 
       if (
         entry.requiresOperational !== false &&
+        !entry.gatheredOverMonth &&
         !isOperational({
           type: building.type,
           roadCount: building.roadCount,
@@ -430,6 +446,34 @@ export class ProduceResource {
       ) {
         firstFailure ??= 'not_operational';
         continue;
+      }
+
+      // A harvest is worked for over its month: each day's hands count, and it is in on the last one.
+      let handsShare = null;
+      if (entry.gatheredOverMonth) {
+        if (isLockedForPeriod(building, entry.periodLock, period, category)) {
+          firstFailure ??= 'already_produced_this_period';
+          continue;
+        }
+        const year = period.year;
+        const before = building.harvestWork?.year === year ? building.harvestWork.days : 0;
+        const posts = getBuildingDefinition(building.type).employment.workerNeed;
+        const daysPerMonth = getDaysPerMonth();
+        const over = (period.turn + 1) % daysPerMonth === 0;
+        const days = before + Math.min(building.worker, posts);
+        // `gave`: the baskets of the harvest, null until it is in; nobody came, nothing is
+        const harvestWork = { year, days, gave: over && days === 0 ? 0 : null };
+        await this.supplyBuildingRepository.updateBuildingFields(buildingId, { harvestWork });
+        building = { ...building, harvestWork };
+        if (!over) {
+          firstFailure ??= 'harvest_in_progress';
+          continue;
+        }
+        if (harvestWork.days === 0) {
+          firstFailure ??= 'not_operational';
+          continue;
+        }
+        handsShare = [harvestWork.days, posts * daysPerMonth];
       }
 
       if (isLockedForPeriod(building, entry.periodLock, period, category)) {
@@ -457,7 +501,8 @@ export class ProduceResource {
       // A building makes what its staff makes: the workers present (the sick are not) over the workers it needs. A building lifted from the staffing gate makes it all.
       // The share also scales a transformation's inputs, below, so a half-staffed workshop burns half of what it would.
       const staffed = entry.requiresOperational === false ? 1 : staffingShare({ worker: building.worker, workerNeed: building.workerNeed });
-      if (staffed < 1 && amount > 0) amount = Math.max(1, staffedAmountOf(amount, { worker: building.worker, workerNeed: building.workerNeed }));
+      if (handsShare) amount = Math.max(1, roundQuotient([amount, handsShare[0]], [handsShare[1]]));
+      else if (staffed < 1 && amount > 0) amount = Math.max(1, staffedAmountOf(amount, { worker: building.worker, workerNeed: building.workerNeed }));
 
       // A source that is drawn from gives what it holds, no more: the mine takes the month's amount, or what the rocks in range have left of it.
       const drawing = entry.source?.draw === true;
@@ -482,13 +527,25 @@ export class ProduceResource {
         }
       }
 
+      if (handsShare) {
+        const harvestWork = { ...building.harvestWork, gave: amount };
+        await this.supplyBuildingRepository.updateBuildingFields(buildingId, { harvestWork });
+        building = { ...building, harvestWork };
+      }
+
       // A transformation: this entry turns goods the building already holds
       // into its own output. All or nothing — short of any one input it
       // produces nothing AND stays unlocked for the period, so it runs as
       // soon as it is supplied. The same `multiplier` scales the recipe, so
       // its ratio holds whatever scales the output.
       const inputNeed = (input) => (share < 1 ? Math.max(1, Math.ceil((input.amount ?? 0) * multiplier * share)) : (input.amount ?? 0) * multiplier);
-      const plan = await this.#planInputs(building, entry.inputs ?? [], inputNeed, period?.turn ?? 0);
+      const inputs = (entry.inputs ?? []).filter((input) => !input.when || matchesSchedule(input.when, period));
+      const plan = await this.#planInputs(building, inputs, inputNeed, period?.turn ?? 0);
+      if (plan.missing !== (building.activityShortfall?.[category] === true)) {
+        const activityShortfall = { ...building.activityShortfall, [category]: plan.missing };
+        await this.supplyBuildingRepository.updateBuildingFields(buildingId, { activityShortfall });
+        building = { ...building, activityShortfall };
+      }
       if (plan.missing) {
         firstFailure ??= 'missing_input';
         continue;

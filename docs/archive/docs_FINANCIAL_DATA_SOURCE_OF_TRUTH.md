@@ -4,7 +4,7 @@
 
 Référence : [Journal → Grand livre → Balance → CR + Bilan](https://finref.fr/comptabilite/generale/journal-grand-livre-balance/)
 
-| Document | Anoria | Rôle |
+| Document | Urbanicompta | Rôle |
 |---|---|---|
 | **Journal** | ✅ `db.journal` / exports `docs/ledgers/` | Mouvements chronologiques (logique journal comptable, regroupés mois/année en UI) |
 | **Grand livre** | ❌ absent | Écritures par **compte PCG** (512, 641, 701…) |

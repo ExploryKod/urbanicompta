@@ -339,7 +339,7 @@ class CanvasWorldMap {
   /** @returns {string | null} the tint of a city that is not selected */
   #cityTint(city) {
     if (city.category === WORLD_CITY_CATEGORIES.enemy) return THEME.city.tint.enemy;
-    if (city.id === 'anoria') return THEME.city.tint.capital;
+    if (city.id === 'urbanicompta') return THEME.city.tint.capital;
     return null;
   }
 

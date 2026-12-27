@@ -29,13 +29,13 @@ function splitByWeight(total, weights) {
  * EXPORT. Each export deal (a deal good in a trade warehouse) was made by a merchant house from goods it bought from a
  * warehouse at the value chain's hub price. At the city's order month the deals are consumed and the goods sold to the
  * city at its drawn price (a range around the want's multiplier, moved by `saleBias`). Each merchant house, in
- * proportion to its deals, is credited the sale on its business account (`abroad_sale_<good>`) and pays Anoria's export
+ * proportion to its deals, is credited the sale on its business account (`abroad_sale_<good>`) and pays Urbanicompta's export
  * duty on it (`duty_paid_export_<good>`); the city receives the duty (`export_<good>`). The buying city pays the freight.
  *
  * IMPORT. Against the deals our merchants hold, the city delivers what it OFFERS: each deal is consumed and becomes the
  * real good, filed in a warehouse that has room under the city that sent it (`city:<cityId>`). The merchant houses who
  * made the deals are the importers: each pays, on its own business account, the city's price (`import_<good>`), the
- * transport (`freight_<good>`) and Anoria's import duty (`duty_paid_import_<good>`, received by the city as
+ * transport (`freight_<good>`) and Urbanicompta's import duty (`duty_paid_import_<good>`, received by the city as
  * `customs_import_<good>`), and sells the goods to the warehouse at that cost plus its margin (the month's settlement
  * turns the traceability row into the sale and the purchase). See ImportPricePolicy for the price.
  *
@@ -303,7 +303,7 @@ export class RunMonthlyCityTradeCycle {
     };
     relation.exportFailures = { ...relation.exportFailures, [good]: failures };
 
-    const dutyRate = await this.getCustomsDuty('anoria', 'export', good, turn);
+    const dutyRate = await this.getCustomsDuty('urbanicompta', 'export', good, turn);
     await this.#watchCustoms({ relation, entry, flow: 'export', good, dutyRate, turn, monthIndex, year });
     const review = (sold) => this.#review({ relation, entry, flow: 'export', good, sold, ready: Math.min(1, waiting / entry.trade.quantityPerOrder), dutyRate });
     // What our merchants paid for a unit (the warehouse's price), against what the city pays at the centre of its range,
@@ -340,6 +340,7 @@ export class RunMonthlyCityTradeCycle {
     if (quantity <= 0) return review(false);
     const soldUnits = await this.#sell({ relation, entry, hubs, want, dutyRate, quantity, turn, monthIndex, year });
     this.#useUnderLimit(used, 'export', good, soldUnits);
+    if (soldUnits > 0) relation.lastTradedTurn = turn;
     return review(soldUnits > 0);
   }
 
@@ -448,7 +449,7 @@ export class RunMonthlyCityTradeCycle {
     // What the warehouses can take bounds the delivery too (the filing below counts on it); the deals taken from a warehouse that also receives the good leave their room to it.
     const freed = dealHubs.filter((hub) => receiving.includes(hub)).reduce((sum, hub) => sum + (hub.stocks[offer.merchantGood] ?? 0), 0);
     const planned = Math.min(ordered, waiting, room + freed, await this.#roomUnderLimit(used, 'import', good));
-    const dutyRate = await this.getCustomsDuty('anoria', 'import', good, turn);
+    const dutyRate = await this.getCustomsDuty('urbanicompta', 'import', good, turn);
     await this.#watchCustoms({ relation, entry, flow: 'import', good, dutyRate, turn, monthIndex, year });
     const review = (delivered) => this.#review({ relation, entry, flow: 'import', good, sold: delivered, ready: Math.min(1, waiting / offer.quantityPerOrder), dutyRate });
     const pricing = priceImportDelivery({
@@ -470,6 +471,7 @@ export class RunMonthlyCityTradeCycle {
 
     const deliveredUnits = await this.#deliver({ relation, offer, hubs, quantity: planned, turn, monthIndex, year });
     this.#useUnderLimit(used, 'import', good, deliveredUnits);
+    if (deliveredUnits > 0) relation.lastTradedTurn = turn;
     return review(deliveredUnits > 0);
   }
 
@@ -490,7 +492,7 @@ export class RunMonthlyCityTradeCycle {
     // The hubs just lost their deals: the stocks to file the goods on are the ones they hold now.
     const receiving = hubs.filter((hub) => this.hubHolds(hub, good));
 
-    const delivery = priceImportDelivery({ cityId, offer, quantity: taken, dutyRate: await this.getCustomsDuty('anoria', 'import', good, turn), worldIndex: await this.worldIndexOf(good, { year, monthIndex }), referencePrice: this.referencePriceOf(good) });
+    const delivery = priceImportDelivery({ cityId, offer, quantity: taken, dutyRate: await this.getCustomsDuty('urbanicompta', 'import', good, turn), worldIndex: await this.worldIndexOf(good, { year, monthIndex }), referencePrice: this.referencePriceOf(good) });
 
     // Each merchant house is the importer of the deals it made, in proportion.
     const unitsByHouse = new Map();
@@ -505,7 +507,7 @@ export class RunMonthlyCityTradeCycle {
     const transportOf = splitByWeight(delivery.transport, weights);
     const dutyOf = splitByWeight(delivery.duty, weights);
     const marginOf = splitByWeight(delivery.margin, weights);
-    const dutyRate = await this.getCustomsDuty('anoria', 'import', good, turn);
+    const dutyRate = await this.getCustomsDuty('urbanicompta', 'import', good, turn);
 
     const book = async (result, what) => {
       if (!result?.recorded) throw new Error(`[trade] the journal refused ${what}: ${result?.reason ?? 'no reason given'}`);

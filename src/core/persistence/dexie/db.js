@@ -8,7 +8,7 @@ import Dexie from 'dexie';
 import { reconcileHamletUnlockFlags } from '../hamlet/hamletUnlockMigration.js';
 import { applyResidentDeltas, buildResidents, emptyResidents, residentsOfHouseId } from './residentsProjection.js';
 
-const db = new Dexie('anoriaDb');
+const db = new Dexie('urbanicomptaDb');
 
 const stores = {
   houses: 'instanceId, kind, type, [anchorX+anchorY], [kind+type]',
@@ -49,12 +49,12 @@ db.version(4).stores({
 // v5: unlock is explicit (cheat / future rules) — not inferred from natureSeeded visits.
 db.version(5).stores({}).upgrade(reconcileHamletUnlockFlags);
 
-// v6: the legacy procedural 'roads' tile/mesh is retired — StonePath-001 is
+// v6: the legacy procedural 'roads' tile/mesh is retired — MacadamRoad-001 is
 // the only road tool now (see buildingEconomy.js). Any house row still
 // carrying the old type would throw on scene render (no catalog entry).
 db.version(6).stores({}).upgrade(async (tx) => {
   await tx.table('houses').where('type').equals('roads').modify((row) => {
-    row.type = 'StonePath-001';
+    row.type = 'MacadamRoad-001';
   });
 });
 
@@ -205,6 +205,21 @@ db.version(24).stores({
 // v25: the volume limits the city sets by law on a traded good — units a month, one row per flow and good (RunMonthlyCityTradeCycle reads it). A setting of the game, so no history.
 db.version(25).stores({
   tradeVolumeLimits: '[flow+good]',
+});
+
+// v26: the construction sites, one row per building ordered and not standing yet (SiteWorkPolicy.js); `id` is the building's own once it stands.
+db.version(26).stores({
+  constructionSites: 'id, hamletId',
+});
+
+// v27: who came to live in each house and who left it (DexieHouseHistoryRepository.js), one row per house, day and way.
+db.version(27).stores({
+  houseMoves: '[houseId+turn+way], houseId',
+});
+
+// v28: what each season gave, from nature and from the fields (DexieFoodSeasonRepository.js), one row per hamlet and season.
+db.version(28).stores({
+  foodSeasons: '[hamletId+seasonNumber], hamletId',
 });
 
 // The residents of a house are its citizens (residentsProjection.js): `pop` is not stored on the house row, it is served on every read of the table from the count the

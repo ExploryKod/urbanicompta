@@ -22,6 +22,8 @@
  */
 export const SKILL_CATALOG = Object.freeze({
   fermier: Object.freeze({ label: 'Fermier', emoji: '🌾' }),
+  'construction-simple': Object.freeze({ label: 'Bâtisseur-artisan', emoji: '🔨' }),
+  btp: Object.freeze({ label: 'Bâtisseur du BTP', emoji: '👷' }),
   artisanat: Object.freeze({ label: 'Artisanat', emoji: '🏺' }),
   'artisanat-specialise': Object.freeze({ label: 'Artisanat spécialisé', emoji: '🕯️' }),
   energie: Object.freeze({ label: 'Énergie thermique', emoji: '⚡' }),
@@ -45,9 +47,11 @@ export const SKILL_CATALOG = Object.freeze({
   hospitality: Object.freeze({ label: 'Convivialité', emoji: '🍺' }),
   'employment-eligible': Object.freeze({ label: "Éligibilité à l'emploi", emoji: '💼' }),
   administration: Object.freeze({ label: 'Administration', emoji: '🏛️' }),
-  // The administrators' skills: the owner and one collection per tax (see socialCategoryCatalog.js).
+  // The founders' skills: living off the wild food, building the first houses, the owner and one collection per tax (see socialCategoryCatalog.js).
+  'chasse-cueillette': Object.freeze({ label: 'Chasseur-cueilleur', emoji: '🧺' }),
+  'construction-amateur': Object.freeze({ label: 'Bâtisseur-amateur', emoji: '👷' }),
   proprietaire: Object.freeze({ label: 'Propriétaire', emoji: '🔑' }),
-  perception_ic: Object.freeze({ label: 'Impôt citoyen', emoji: '🧾' }),
+  perception_th: Object.freeze({ label: 'Taxe d’habitation', emoji: '🧾' }),
   perception_ir: Object.freeze({ label: 'Impôt sur le revenu', emoji: '🧾' }),
   perception_tva: Object.freeze({ label: 'TVA', emoji: '🧾' }),
   perception_is: Object.freeze({ label: 'Impôt sur les sociétés', emoji: '🧾' }),
@@ -71,4 +75,14 @@ export const MONEY_SKILLS = Object.freeze(['finance', 'assurance']);
  */
 export function getSkillDisplay(skillId) {
   return SKILL_CATALOG[skillId] ?? { label: '…', emoji: '…' };
+}
+
+/**
+ * A skill's name inside a sentence or a list: without its capital, but an acronym in it (BTP, TVA) stays as it is.
+ * @param {string} skillId
+ * @returns {string}
+ */
+export function skillNameInSentence(skillId) {
+  const { label } = getSkillDisplay(skillId);
+  return label.split(' ').map((word) => (word === word.toUpperCase() ? word : word.toLowerCase())).join(' ');
 }

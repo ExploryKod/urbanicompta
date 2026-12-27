@@ -1,0 +1,5 @@
+# From urbanicompta-rs/, after `pnpm catalog:export`. The server plays the days of the game the player has open.
+[alias]
+# `cargo play`: built optimised, to play (the game's "Rust server" setting). `cargo ville`: the same, for debugging.
+play = "run --release -p urbanicompta-server -- ../catalogs/urbanicompta-catalogs.json --db ../saves/urbanicompta.db --origin http://localhost:5173"
+ville = "run -p urbanicompta-server -- ../catalogs/urbanicompta-catalogs.json --db ../saves/urbanicompta.db --origin http://localhost:5173"

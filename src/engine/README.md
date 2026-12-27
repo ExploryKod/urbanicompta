@@ -6,11 +6,11 @@ Couche technique du jeu (generic subdomain). Équivalent du runtime Unity/Bevy.
 
 - Gérer les entités (IDs) et les composants (données pures)
 - Exécuter les systèmes dans un ordre défini (`SystemRunner`, `Pipeline`)
-- Fournir une boucle de tick (`GameLoop`) — optionnelle ; Anoria utilise encore TimeManager + `game.update`
+- Fournir une boucle de tick (`GameLoop`) — optionnelle ; Urbanicompta utilise encore TimeManager + `game.update`
 
 ## Interdictions
 
-- Aucune règle métier Anoria (routes, nourriture, emploi…)
+- Aucune règle métier Urbanicompta (routes, nourriture, emploi…)
 - Aucun import depuis `contexts/`
 - Aucun import Three.js, Dexie, DOM
 

@@ -5,6 +5,8 @@ import { readGame } from '../../composition/rustGameInputs.js';
 import { applyServerDay, fundCompaniesBeforeMonth } from '../../composition/applyServerDay.js';
 import { watchGame } from '../../composition/serverGameWatch.js';
 import { ServerUnreachable, inMegabytes, reportReachability, serverSession } from '../../composition/savesApi.js';
+import { openLocalConnection } from '../../composition/localConnection.js';
+import { isDesktopApp } from '../../config/desktopApp.js';
 import { serverIndicator } from '../dom/shell/serverIndicator.js';
 import db from '../../core/persistence/dexie/db.js';
 import { requireActiveHamletId } from '../../core/persistence/hamlet/hamletSession.js';
@@ -18,17 +20,16 @@ const SIZE_WARNING = 0.8;
 /** Past this many attempts in a row, the player is told the game is waiting for the server, not merely reconnecting. */
 const ABSENT_AFTER = 3;
 
-/** The width under which the HUD stacks its buttons in the top-right corner (hud.css, hudTopRight.js). */
-const TOUCH_HUD_QUERY = '(max-width: 1024px)';
+/** Where the game is while it is not saved, in the player's words. */
+const heldHere = () => (isDesktopApp() ? 'Votre partie reste sur cet ordinateur' : 'Votre partie reste dans ce navigateur');
 
 /**
  * The server's place in the HUD: its light (with its word on a wide screen), and what it last did when the player asks, or by itself when something is
- * wrong. It sits with the date and the funds; on a narrow screen it is one more button of the top-right stack.
+ * wrong. It sits at the top left on every screen, in the row of the exit door and the hamlet's name: the right side holds the date, the funds and the tools.
  */
 function createServerChip() {
-  const column = document.querySelector('.hud-bar__end');
-  const stack = document.querySelector('.hud-top-right');
-  if (!column || !stack) throw new Error('[server] .hud-bar__end or .hud-top-right is missing from game.html');
+  const row = document.querySelector('.hud-bar__row--exit');
+  if (!row) throw new Error('[server] .hud-bar__row--exit is missing from game.html');
 
   const button = document.createElement('button');
   button.type = 'button';
@@ -48,15 +49,17 @@ function createServerChip() {
   };
   button.addEventListener('click', () => open(detail.hidden));
 
-  const touch = window.matchMedia(TOUCH_HUD_QUERY);
-  const place = () => (touch.matches ? stack : column).append(chip);
-  touch.addEventListener('change', place);
-
   let wrong = false;
   return {
     /** @param {'online' | 'connecting' | 'offline'} state @param {string} text what the server last did, or why it did not */
     show(state, text) {
       const reachable = state !== 'offline';
+      // At home there is no server to speak of: the light only comes when the days stop being computed.
+      if (reachable && isDesktopApp()) {
+        wrong = false;
+        chip.remove();
+        return;
+      }
       const indicator = serverIndicator(state);
       button.replaceChildren(indicator);
       button.setAttribute('aria-label', indicator.textContent);
@@ -65,15 +68,16 @@ function createServerChip() {
       // Opened by itself when the server stops answering, closed by itself when it is back: in between the player's choice stands.
       if (wrong === reachable) open(!reachable);
       wrong = !reachable;
-      if (!chip.isConnected) place();
+      if (!chip.isConnected) row.append(chip);
     },
   };
 }
 
+const openSocket = () => new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/urbanicompta-ws`);
+
 export function createServerMode() {
-  const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const remote = createRemoteSimulation({
-    url: `${protocol}//${location.host}/anoria-ws`,
+    openConnection: isDesktopApp() ? openLocalConnection : openSocket,
     readGame,
     askLogin: openLogin,
     session: serverSession,
@@ -82,11 +86,11 @@ export function createServerMode() {
     onLost: () => {
       failures += 1;
       tell(false, failures < ABSENT_AFTER
-        ? 'connexion perdue, nouvelle tentative…'
-        : 'le jeu attend le serveur et réessaie de lui-même. Votre partie reste dans ce navigateur tant que vous ne la quittez pas');
+        ? 'le calcul des jours s’est interrompu, nouvelle tentative…'
+        : `le jeu réessaie de lui-même. ${heldHere()} tant que vous ne la quittez pas`);
     },
     onSize: (size, most) => {
-      sizeNote = size > most * SIZE_WARNING ? ` · partie de ${inMegabytes(size)} sur ${inMegabytes(most)} permis` : '';
+      sizeNote = most !== null && size > most * SIZE_WARNING ? ` · partie de ${inMegabytes(size)} sur ${inMegabytes(most)} permis` : '';
     },
   });
   /** Said beside the light while the game nears the largest the account may send. */
@@ -111,8 +115,8 @@ export function createServerMode() {
       not_logged_in: 'Appuyez sur **lecture** pour vous connecter.',
     }[refusal.reason];
     const next = limit ?? 'Appuyez sur **lecture** pour réessayer.';
-    const why = limit ? refusal.message.charAt(0).toUpperCase() + refusal.message.slice(1) : `Le serveur n’a pas pu calculer le jour : ${refusal.message}`;
-    void noticeModal({ title: 'Jeu en pause', message: `${why}\n\n${next}\n\nVotre partie reste dans ce navigateur tant que vous ne la quittez pas et n’en commencez pas une autre.` });
+    const why = limit ? refusal.message.charAt(0).toUpperCase() + refusal.message.slice(1) : `Le jour n’a pas pu être calculé : ${refusal.message}`;
+    void noticeModal({ title: 'Jeu en pause', message: `${why}\n\n${next}\n\n${heldHere()} tant que vous ne la quittez pas et n’en commencez pas une autre.` });
   };
   /** Runs a call to the server: one that fails turns the light orange, and the failure is the turn's. */
   const asked = async (work) => {
@@ -138,12 +142,12 @@ export function createServerMode() {
 
     /**
      * Day `turn`, computed by the server and written into the game. Returns what the turn still has to act on.
-     * @returns {Promise<{ neglected: string[], stateUnpaid: Record<string, number>, taxUncollectedYear: number | null }>}
+     * @returns {Promise<{ neglected: string[], stateUnpaid: Record<string, number>, taxUncollectedYear: number | null, cooperative: { houseType: string, capital: number } | null }>}
      */
     async playDay(turn) {
       const opensMonth = TimeManager.getTimeInfo(turn).dayInMonth === 1;
       // A company created since the last month receives its founding capital before the server settles its first one.
-      const { waiting } = opensMonth ? await fundCompaniesBeforeMonth(turn) : { waiting: 0 };
+      const { waiting, cooperative } = opensMonth ? await fundCompaniesBeforeMonth(turn) : { waiting: 0, cooperative: null };
       const { serverMs, day } = await asked(() => remote.advance({ turn, hamletId: requireActiveHamletId(), opensMonth }));
       failures = 0;
       tell(true, `jour ${turn} calculé en ${Math.round(serverMs)} ms`);
@@ -151,6 +155,7 @@ export function createServerMode() {
         neglected: day.neglected,
         stateUnpaid: waiting > 0 ? { ...day.stateUnpaid, company_capital_paid: waiting } : day.stateUnpaid,
         taxUncollectedYear: day.taxUncollectedYear,
+        cooperative,
       };
     },
   };

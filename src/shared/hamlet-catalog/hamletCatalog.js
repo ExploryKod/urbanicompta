@@ -29,7 +29,7 @@
 export const HAMLET_CATALOG = Object.freeze([
   {
     slug: 'eraanurbs',
-    name: 'Anoria',
+    name: 'Urbanicompta',
     color: '#c9a227',
     starting: true,
     map: { q: 0, r: 0, sprite: 'hamlet', labelAnchor: 'top' },
@@ -77,7 +77,8 @@ export const HAMLET_CATALOG = Object.freeze([
   },
 ]);
 
-export const HAMLET_NAME_MAX_LENGTH = 10;
+/** The narrowest place that shows a name is the hamlet switcher, 84 px wide (`.hamlet-switcher__name`): twelve letters fit there. */
+export const HAMLET_NAME_MAX_LENGTH = 12;
 
 for (const hamlet of HAMLET_CATALOG) {
   if (hamlet.name.length > HAMLET_NAME_MAX_LENGTH) {

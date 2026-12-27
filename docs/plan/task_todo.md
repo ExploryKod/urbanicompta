@@ -42,7 +42,7 @@ where it should bite.
 
 ## Relief: buildings stand on the ground of their tile (decided 2026-10-31, step 1 built)
 
-A custom map (editor) makes its relief with Kenney terrain pieces stacked on a tile (`stackObjects`, `baseLocalY`; the Anoria map has two levels, 0 and 0.5).
+A custom map (editor) makes its relief with Kenney terrain pieces stacked on a tile (`stackObjects`, `baseLocalY`; the Urbanicompta map has two levels, 0 and 0.5).
 Buildings used to stand at one fixed height (`KENNEY_CITY_KIT_PLATFORM_HEIGHT`), so on a plateau they sank into it. The vertical axis of the 3D scene is Y; a
 tile `(x, y)` sits at world `(x, ·, y)`; a height is a `baseLocalY`, relative to `WORLD_PLATFORM_Y`.
 

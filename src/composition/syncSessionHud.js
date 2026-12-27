@@ -10,7 +10,9 @@ import {
   mapEmploymentGroupsForHud,
 } from './hudPopulationAggregates.js';
 import { getHudResourceScopeSnapshot, getHudNatureResourceScopeSnapshot } from './hudResourceAggregates.js';
-import { getSessionCity } from './sessionRuntime.js';
+import { getSessionCity, getSessionGameTime } from './sessionRuntime.js';
+import { SEASON_IDS } from '../shared/time/TimeCalendar.js';
+import { TimeManager } from '../shared/time/TimeManager.js';
 import { allSocialGroups } from '../contexts/employment/domain/catalogs/HouseGroupSectorEligibilityPolicy.js';
 
 /**
@@ -30,11 +32,13 @@ function workerCountsFromGroups(groups) {
  * Sync population rail: country totals + active hamlet (dual column).
  *
  * @param {{
- *   updateFamishedPopulation?: (country: { disette: number, penurie: number }, hamlet?: { disette: number, penurie: number }) => void,
+ *   updateFamishedPopulation?: (country: { fed: number, disette: number, penurie: number }, hamlet?: { fed: number, disette: number, penurie: number }) => void,
  *   updateHungerRisk?: (country: { disette: number, penurie: number }, hamlet?: { disette: number, penurie: number }) => void,
  *   updateDeaths?: (n: number) => void,
  *   updateSickDeaths?: (n: number) => void,
  *   updateSuicides?: (n: number) => void,
+ *   updateHungerStages?: (country: Record<string, number>, hamlet: Record<string, number>) => void,
+ *   updateMeals?: (country: import('../shared/population/HouseMealPolicy.js').MealCount, hamlet: import('../shared/population/HouseMealPolicy.js').MealCount) => void,
  *   updateIllness?: (illness: { physical: { mild: number, severe: number }, mental: { mild: number, severe: number } }) => void,
  *   updatePopulationTotals?: Function,
  *   updateGroupHud?: Function,
@@ -50,11 +54,13 @@ export async function syncPopRailHud(gameUI) {
     ]);
 
     gameUI.updateFamishedPopulation?.(
-      { disette: country.disettePopulation, penurie: country.penuriePopulation },
-      { disette: hamlet.disettePopulation, penurie: hamlet.penuriePopulation }
+      { fed: country.fedPopulation, disette: country.disettePopulation, penurie: country.penuriePopulation },
+      { fed: hamlet.fedPopulation, disette: hamlet.disettePopulation, penurie: hamlet.penuriePopulation }
     );
 
     gameUI.updateHungerRisk?.(country.hungerRisk, hamlet.hungerRisk);
+    gameUI.updateHungerStages?.(country.hungerStages, hamlet.hungerStages);
+    gameUI.updateMeals?.(country.meals, hamlet.meals);
 
     const countryGroups = mapEmploymentGroupsForHud(
       country.employment.byGroup,
@@ -111,6 +117,9 @@ export async function syncPopRailHud(gameUI) {
       cityHamlet: resourcesHamlet.city,
       natureCountry: natureCountry.nature,
       natureHamlet: natureHamlet.nature,
+      natureCapacityCountry: natureCountry.natureCapacity,
+      natureCapacityHamlet: natureHamlet.natureCapacity,
+      season: SEASON_IDS[TimeManager.getTimeInfo(getSessionGameTime()).seasonIndex],
     });
   } catch (err) {
     console.warn('[syncPopRailHud] resources:', err);
@@ -154,8 +163,7 @@ export async function syncSessionHud({
   }
 
   try {
-    const snapshot = await getOrCreateAccountingContext().getTreasurySnapshot();
-    gameUI.updateFunds(snapshot.funds);
+    gameUI.updateFunds((await getOrCreateAccountingContext().getSpendableFunds()).funds);
   } catch (err) {
     console.warn('[syncSessionHud] treasury:', err);
   }

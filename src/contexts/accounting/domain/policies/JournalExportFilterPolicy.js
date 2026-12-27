@@ -1,10 +1,11 @@
 /** @param {object} entry */
 export function isJournalIncomeType(entry) {
   return (
-    entry.type === 'citizen_tax' ||
+    entry.type === 'housing_tax' ||
     entry.type === 'payroll_tax' ||
     entry.type === 'vat' ||
     entry.type === 'producer_revenue' ||
+    entry.type === 'works_revenue' ||
     entry.type === 'corporate_tax_revenue' ||
     entry.type === 'corporate_tax_debt_received' ||
     entry.type === 'contribution_debt_received' ||

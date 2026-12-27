@@ -7,7 +7,7 @@ import { TimeManager } from '../../../src/shared/time/TimeManager.js';
 
 describe('the price list', () => {
   test('holds every good of a seller that holds a role several times (a market: food, then pottery...)', async () => {
-    const bench = await startPrefabBench('anoria-tour-107');
+    const bench = await startPrefabBench('urbanicompta-tour-107');
     try {
       const prices = await getOrCreateSupplyContext().listSellingPrices(TimeManager.getTimeInfo(bench.prefab.turn));
       const distributors = prices.filter((row) => row.stage === 'distributor');

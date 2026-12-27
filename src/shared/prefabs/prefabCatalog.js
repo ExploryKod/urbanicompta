@@ -1,7 +1,7 @@
 /**
  * Prefabs: a city saved from a running game and started again from its own data, at the turn it was saved.
  *
- * The files in `anoria-tour-107/` are the game's exports of one moment (the pause's "Tout télécharger"): the city's
+ * The files in `urbanicompta-tour-107/` are the game's exports of one moment (the pause's "Tout télécharger"): the city's
  * buildings (with their neighbours), the journal (the city's own account and the flux of the companies and the houses,
  * two files that together are the whole journal), the supply traceability, and the trade relations. IndexedDB itself
  * cannot be exported, so the export of each part is what a prefab is made of. Objectives are not part of a prefab.
@@ -9,8 +9,8 @@
 
 // The prefab is a development tool (the menu's "Prefab" button exists on localhost only): the production build does not ship it, nor load this module
 // (GameSessionBootstrap imports it only under `import.meta.env.DEV`). The three journals, 4 MB together, are fetched when a prefab is started (`loadPrefab`).
-import city from './anoria-tour-107/city-2026-10-25-132501.json' with { type: 'json' };
-import relationsExport from './anoria-tour-107/relations-2026-10-25T12-25-01-522Z.json' with { type: 'json' };
+import city from './urbanicompta-tour-107/city-2026-10-25-132501.json' with { type: 'json' };
+import relationsExport from './urbanicompta-tour-107/relations-2026-10-25T12-25-01-522Z.json' with { type: 'json' };
 
 /**
  * @typedef {{
@@ -39,8 +39,8 @@ function turnOfCityExport(cityExport) {
 // `@__PURE__`: building this index has no effect of its own (turnOfCityExport only reads), so a build that never calls getPrefabCitySize / loadPrefab
 // (the production one) drops the index and the prefab's data with it.
 const PREFAB_INDEX = /* @__PURE__ */ Object.freeze({
-  'anoria-tour-107': /* @__PURE__ */ Object.freeze({
-    id: 'anoria-tour-107',
+  'urbanicompta-tour-107': /* @__PURE__ */ Object.freeze({
+    id: 'urbanicompta-tour-107',
     turn: turnOfCityExport(city),
     hamletId: '3b383d94-a2c4-4912-b359-967fde804409',
     citySize: city.config.citySize,
@@ -50,9 +50,9 @@ const PREFAB_INDEX = /* @__PURE__ */ Object.freeze({
       const [journalCityExport, journalPrivateExport, transactionsExport] = await Promise.all([
         // No `with: { type: 'json' }` here: Vite's dev server answers a JSON module as JavaScript, which a browser refuses when the import asks for JSON
         // ("Expected a JSON module script but the server responded with a MIME type of text/javascript"). Vite reads the file as JSON by its extension.
-        import('./anoria-tour-107/journal-2026-10-25-132501.json'),
-        import('./anoria-tour-107/flux-prives-2026-10-25-132501.json'),
-        import('./anoria-tour-107/transactions-2026-10-25-132501.json'),
+        import('./urbanicompta-tour-107/journal-2026-10-25-132501.json'),
+        import('./urbanicompta-tour-107/flux-prives-2026-10-25-132501.json'),
+        import('./urbanicompta-tour-107/transactions-2026-10-25-132501.json'),
       ]);
       return {
         journal: [...journalCityExport.default.entries, ...journalPrivateExport.default.entries],
@@ -63,7 +63,7 @@ const PREFAB_INDEX = /* @__PURE__ */ Object.freeze({
 });
 
 /** The prefab the menu's "Prefab" button starts. */
-export const START_PREFAB_ID = 'anoria-tour-107';
+export const START_PREFAB_ID = 'urbanicompta-tour-107';
 
 /** @param {string} prefabId */
 function indexOf(prefabId) {

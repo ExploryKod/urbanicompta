@@ -53,3 +53,16 @@ export const COMPANY_AID_BOUNDS = Object.freeze({
  */
 export const SHARE_NOMINAL_VALUE = 1;
 export const MINIMUM_SHARE_PRICE = 0.1;
+
+/**
+ * The monthly aid to one company (docs/gameplay/CITY_BUILDINGS.md): the city pays `percent` of what the company's sales leave unpaid of its running costs, never more than `monthlyCap` euros a
+ * month. A company the player set none for receives none. What is missing is read over the last `COVERAGE_MONTHS` months settled: one alone says little of a trade that follows the harvests.
+ */
+export const OPERATING_AID_BOUNDS = Object.freeze({
+  percent: Object.freeze({ min: 0, max: 100 }),
+  monthlyCap: Object.freeze({ min: 0, max: 5000 }),
+});
+export const COVERAGE_MONTHS = 2;
+
+/** What bringing the goods in and out costs, their loss included: taken off the sales, it leaves the margin. */
+export const COVERAGE_GOODS_ACCOUNTS = Object.freeze(['607', '6037', '608', '6241', '6353']);

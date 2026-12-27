@@ -7,7 +7,7 @@ import { hexDistance, hexKey } from '../../../../shared/geography/hexCoordinates
 
 export const WORLD_MAP_HEX_SIZE = KENNEY_HEX_DEFAULT_RADIUS;
 
-/** Map centre — Anoria. */
+/** Map centre — Urbanicompta. */
 const WORLD_CENTER = Object.freeze({ q: 0, r: 0 });
 
 /** @typedef {'grassland' | 'coast' | 'forest' | 'hill' | 'mountain' | 'desert'} WorldTerrainKey */

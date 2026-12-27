@@ -1,6 +1,6 @@
-# Le serveur d'Anoria
+# Le serveur d'Urbanicompta
 
-Le serveur est écrit en Rust (`anoria-rs/`). Il garde les comptes et les parties sauvegardées dans un fichier SQLite, et calcule les jours de la partie ouverte.
+Le serveur est écrit en Rust (`urbanicompta-rs/`). Il garde les comptes et les parties sauvegardées dans un fichier SQLite, et calcule les jours de la partie ouverte.
 
 - [Les commandes de tous les jours](#les-commandes-de-tous-les-jours)
 - [Changer de mode](#changer-de-mode)
@@ -19,16 +19,16 @@ Toutes se lancent depuis la racine du dépôt, sauf mention contraire.
 | Pour | Commande |
 |---|---|
 | Exporter les catalogues (avant le serveur, et après chaque changement de catalogue) | `pnpm catalog:export` |
-| Lancer le serveur, optimisé (pour jouer) | `cargo play` (depuis `anoria-rs/`) |
-| Lancer le serveur, pour déboguer | `cargo ville` (depuis `anoria-rs/`) |
+| Lancer le serveur, optimisé (pour jouer) | `cargo play` (depuis `urbanicompta-rs/`) |
+| Lancer le serveur, pour déboguer | `cargo ville` (depuis `urbanicompta-rs/`) |
 | Lancer le jeu | `pnpm dev`, puis ouvrir `http://localhost:5173` |
-| Tester le serveur | `cargo test --manifest-path anoria-rs/Cargo.toml -p anoria-server` |
+| Tester le serveur | `cargo test --manifest-path urbanicompta-rs/Cargo.toml -p urbanicompta-server` |
 
 Si le terminal ne trouve pas `cargo` : `source "$HOME/.cargo/env"`.
 
-En local, les sauvegardes sont dans `saves/anoria.db`.
+En local, les sauvegardes sont dans `saves/urbanicompta.db`.
 
-Le serveur n'accepte que les pages dont l'adresse lui est donnée (`--origin`). `cargo play` et `cargo ville` autorisent `http://localhost:5173` (`anoria-rs/.cargo/config.toml`). Pour jouer depuis un téléphone sur le même réseau, lancer `pnpm dev --host` (seulement sur un réseau de confiance, avec Vite à jour : [pourquoi](../security/dependencies.md#les-choix-et-leurs-raisons)) et ajouter l'adresse du PC :
+Le serveur n'accepte que les pages dont l'adresse lui est donnée (`--origin`). `cargo play` et `cargo ville` autorisent `http://localhost:5173` (`urbanicompta-rs/.cargo/config.toml`). Pour jouer depuis un téléphone sur le même réseau, lancer `pnpm dev --host` (seulement sur un réseau de confiance, avec Vite à jour : [pourquoi](../security/dependencies.md#les-choix-et-leurs-raisons)) et ajouter l'adresse du PC :
 
 ```bash
 cargo play --origin http://192.168.1.20:5173
@@ -38,8 +38,9 @@ cargo play --origin http://192.168.1.20:5173
 
 | Pour | Commande |
 |---|---|
-| Publier le jeu | `bash deploy/deploy.sh` |
-| Publier le serveur (et les catalogues) | `bash deploy/server.sh` |
+| Tout publier (le serveur, puis le jeu) | `bash deploy/deploy.sh` |
+| Publier le jeu seul | `bash deploy/front.sh` |
+| Publier le serveur seul (et les catalogues) | `bash deploy/server.sh` |
 | Créer un compte, ou changer son mot de passe | `bash deploy/account.sh <pseudo>` |
 | Voir les journaux du serveur | `ssh anoria-deploy journalctl --user -u anoria-server -f` |
 | Voir son état | `ssh anoria-deploy systemctl --user status anoria-server` |
@@ -106,8 +107,8 @@ Téléphone / PC (navigateur)
         ▼
       nginx (certificat Certbot)
         ├── /              → fichiers du jeu (/var/www/anoria/current)
-        ├── /anoria-api/   → 127.0.0.1:3000   (REST : connexion, sauvegardes)
-        └── /anoria-ws     → 127.0.0.1:3000   (WebSocket : calcul des jours)
+        ├── /urbanicompta-api/   → 127.0.0.1:3000   (REST : connexion, sauvegardes)
+        └── /urbanicompta-ws     → 127.0.0.1:3000   (WebSocket : calcul des jours)
                                    │
                            anoria-server (Rust)
                                    │
@@ -169,46 +170,38 @@ Avant de commencer, regarder la place libre du VPS (`df -h`) : les sauvegardes p
    sudo loginctl enable-linger <utilisateur de déploiement>
    ```
 
-2. **Ajouter les limites** : copier `deploy/nginx/anoria-limits.conf` dans `/etc/nginx/conf.d/` sur le VPS.
-
-3. **Relayer vers le serveur** : copier `deploy/nginx/anoria-server.conf` dans `/etc/nginx/snippets/`, puis ajouter la ligne `include snippets/anoria-server.conf;` dans le bloc du site (celui qui a `root /var/www/anoria/current;`) de `/etc/nginx/sites-enabled/anoria`. Sans éditeur, après une copie de sauvegarde hors de `sites-enabled` :
+2. **Installer les fichiers nginx**, depuis le PC. Il faut un second alias dans `~/.ssh/config`, `anoria`, vers un utilisateur du VPS qui a droit à `sudo` :
 
    ```bash
-   sudo sed -i '/root \/var\/www\/anoria\/current;/a \    include snippets/anoria-server.conf;' "$(readlink -f /etc/nginx/sites-enabled/anoria)"
+   bash deploy/nginx.sh --first
    ```
 
-   **Ne pas remplacer ce fichier** par celui du dépôt : il contient les lignes HTTPS écrites par Certbot.
+   Le fichier du site (`/etc/nginx/sites-enabled/anoria`) garde son domaine et les lignes HTTPS de Certbot ; ses routes passent dans `snippets/anoria-site.conf`, qui vient du dépôt. Si nginx refuse, tout est remis comme avant. **Ne jamais remplacer ce fichier** par `deploy/nginx/anoria.conf`.
 
-4. **Recharger nginx** :
-
-   ```bash
-   sudo nginx -t && sudo systemctl reload nginx
-   ```
-
-5. **Publier**, depuis le PC :
+3. **Publier**, depuis le PC :
 
    ```bash
-   bash deploy/server.sh
    bash deploy/deploy.sh
    ```
 
-   `deploy.sh` augmente le numéro de version dans `package.json` à chaque publication.
+   Il publie le serveur (`server.sh`), puis le jeu (`front.sh`), et augmente le numéro de version dans `package.json` à chaque publication.
 
-6. **Créer son compte** : `bash deploy/account.sh <pseudo>`. Le compte `demo` se crée tout seul au démarrage du serveur.
+4. **Créer son compte** : `bash deploy/account.sh <pseudo>`. Le compte `demo` se crée tout seul au démarrage du serveur.
 
-7. **Vérifier** : ouvrir le site, se connecter, ouvrir une partie, la sauvegarder puis la charger.
+5. **Vérifier** : ouvrir le site, se connecter, ouvrir une partie, la sauvegarder puis la charger.
 
 ### Mettre à jour un serveur déjà installé
 
 | Ce qui a changé | À faire |
 |---|---|
-| le jeu (`src/`, les pages) | `bash deploy/deploy.sh` |
-| le serveur, les règles, un catalogue, `anoria-server.service` | `bash deploy/server.sh`, puis `bash deploy/deploy.sh` |
-| `deploy/nginx/anoria-limits.conf` | le recopier dans `/etc/nginx/conf.d/`, puis recharger nginx |
-| `deploy/nginx/anoria.conf` | **reporter à la main les lignes changées** dans le fichier du VPS, puis recharger nginx |
-| `deploy/nginx/anoria-server.conf` | le recopier dans `/etc/nginx/snippets/`, puis recharger nginx |
+| le jeu (`src/`, les pages) | `bash deploy/front.sh` |
+| le serveur, les règles, un catalogue, `anoria-server.service` | `bash deploy/deploy.sh` |
+| l'application de bureau à télécharger | `bash deploy/desktop.sh` (ou `--withdraw` pour tout retirer), une fois les [deux paquets fabriqués](../DESKTOP_APP.md#mettre-en-ligne) |
+| un fichier de `deploy/nginx/` (une nouvelle page, un en-tête, une limite) | `bash deploy/nginx.sh` |
 
-Aucun script ne touche à nginx. La règle des mots de passe s'applique à la création d'un compte ou au changement de mot de passe : un compte plus ancien garde le sien tant qu'on ne relance pas `deploy/account.sh`.
+`nginx.sh` envoie les fichiers, les contrôle (`nginx -t`) et recharge nginx ; s'ils sont refusés, il remet les anciens. Il est à part parce qu'il demande le mot de passe `sudo`. `front.sh` prévient quand les routes du VPS ne sont plus celles du dépôt. Les versions d'avant restent sur le VPS dans `/var/backups/anoria-nginx/`.
+
+La règle des mots de passe s'applique à la création d'un compte ou au changement de mot de passe : un compte plus ancien garde le sien tant qu'on ne relance pas `deploy/account.sh`.
 
 Pour un autre nom de domaine, changer les `--origin` dans `deploy/anoria-server.service` et le `server_name` de nginx.
 
@@ -216,12 +209,21 @@ Pour un autre nom de domaine, changer les `--origin` dans `deploy/anoria-server.
 
 | Fichier | Rôle |
 |---|---|
+| `deploy/deploy.sh` | met tout en ligne : `server.sh`, puis `front.sh` |
+| `deploy/front.sh` | construit et publie le jeu |
 | `deploy/server.sh` | compile, envoie et redémarre le serveur |
+| `deploy/desktop.sh` | signe et envoie l'application de bureau que propose la page `/download` |
 | `deploy/anoria-server.service` | le service systemd |
 | `deploy/account.sh` | crée un compte sur le VPS |
-| `deploy/nginx/anoria.conf` | les routes du site |
-| `deploy/nginx/anoria-server.conf` | le relais vers le serveur, pris par `include` |
+| `deploy/nginx.sh` | envoie les fichiers nginx et recharge nginx |
+| `deploy/nginx/install.sh` | la partie de `nginx.sh` qui tourne sur le VPS : copie, contrôle, retour en arrière |
+| `deploy/nginx/anoria-site.conf` | les routes du site et le cache |
+| `deploy/nginx/anoria-security.conf` | les en-têtes de sécurité |
+| `deploy/nginx/anoria.conf` | modèle du fichier du site (domaine) pour un nouveau VPS, jamais envoyé |
+| `deploy/nginx/anoria-server.conf` | le relais vers le serveur |
 | `deploy/nginx/anoria-limits.conf` | les limites par visiteur |
+
+**Les noms `anoria` du VPS.** Le jeu s'appelait Anoria. Sur le VPS, les dossiers, le service, les fichiers nginx, la base et les alias `ssh` ont gardé ce nom : personne ne les voit, et les renommer couperait le site et toucherait aux comptes. Tout le reste s'appelle Urbanicompta, adresses comprises.
 
 Sur le VPS, tout le serveur tient dans `~/anoria-server/` : le binaire, `catalogs/` et `saves/anoria.db`.
 
@@ -229,11 +231,11 @@ Sur le VPS, tout le serveur tient dans `~/anoria-server/` : le binaire, `catalog
 
 | Symptôme | Cause probable |
 |---|---|
-| « connexion perdue, reconnexion… » qui dure | serveur arrêté (voir son état et ses journaux), ou bloc `/anoria-ws` absent de nginx |
+| « connexion perdue, reconnexion… » qui dure | serveur arrêté (voir son état et ses journaux), ou bloc `/urbanicompta-ws` absent de nginx |
 | Connexion refusée en WebSocket (403) | l'adresse de la page n'est pas dans les `--origin` |
-| « Le serveur de sauvegarde est injoignable » | serveur arrêté, ou blocs `/anoria-api` absents |
+| « Le serveur de sauvegarde est injoignable » | serveur arrêté, ou blocs `/urbanicompta-api` absents |
 | Le serveur ne démarre pas | catalogues absents, ou aucun `--origin` : lire les journaux |
-| « the proxy gives no X-Real-IP, the login is refused » | la ligne `proxy_set_header X-Real-IP $remote_addr;` manque dans le bloc `/anoria-api/session` de nginx |
+| « the proxy gives no X-Real-IP, the login is refused » | la ligne `proxy_set_header X-Real-IP $remote_addr;` manque dans le bloc `/urbanicompta-api/session` de nginx |
 
 ## La connexion et sa sécurité
 

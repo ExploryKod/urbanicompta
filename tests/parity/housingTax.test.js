@@ -1,0 +1,69 @@
+import { describe, test, expect } from '@jest/globals';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { RecordLedgerEntry } from '../../src/contexts/accounting/application/commands/journal/RecordLedgerEntry.js';
+import { RecordHousingTaxIncome } from '../../src/contexts/accounting/application/services/RecordHousingTaxIncome.js';
+import { CollectHousingTax } from '../../src/contexts/accounting/application/services/game/CollectHousingTax.js';
+import { entryLegsOf } from '../../src/contexts/accounting/domain/policies/EntryLegsPolicy.js';
+import { listResidentialTypes } from '../../src/shared/building-identity/index.js';
+
+/**
+ * Drawn years of housing tax collected by the JS, for the Rust core to collect again (`urbanicompta-rs/urbanicompta-core/tests/housing_tax.rs`).
+ * TAX_OUT=<file> writes them.
+ */
+const file = process.env.TAX_OUT;
+
+function seeded(seed) {
+  let state = seed;
+  return (count) => {
+    state = (state * 48271) % 2147483647;
+    return state % count;
+  };
+}
+
+(file ? describe : describe.skip)('the housing tax', () => {
+  test('writes what drawn months collect', async () => {
+    const below = seeded(13);
+    const types = listResidentialTypes();
+    const lines = [];
+    const keys = new Set();
+    const getTimeInfo = (turn) => ({ year: Math.floor(turn / 360), monthIndex: Math.floor(turn / 30) % 12, month: `mois ${Math.floor(turn / 30) % 12}` });
+    const port = {
+      hasBusinessKey: async (key) => keys.has(key),
+      appendEntry: async (row) => {
+        if (row.businessKey && keys.has(row.businessKey)) return { skipped: true };
+        if (row.businessKey) keys.add(row.businessKey);
+        lines.push({ ...row, legs: entryLegsOf(row).legs });
+        return { skipped: false };
+      },
+    };
+    const record = new RecordLedgerEntry(port, { getTimeInfo }, async () => 0, () => 'h1');
+    const recordLedgerEntry = { execute: (params) => record.execute(params) };
+
+    const steps = [];
+    // Twice a month for thirty years: a collector may arrive within November.
+    for (let turn = 30; turn < 30 * 360; turn += 15) {
+      const houses = Array.from({ length: below(6) }, (_, index) => ({ id: `house-${index}`, type: types[below(types.length)], level: 1 + below(3), pop: below(9) }));
+      const rate = [0, 0.0004, 0.07, 0.125, 0.4][below(5)];
+      const hasCollector = below(4) !== 0;
+      const result = await new CollectHousingTax({
+        getTreasurySnapshot: {
+          execute: async () => ({ turn, lastTaxYear: lines.findLast((line) => line.type === 'housing_tax')?.taxYear ?? null }),
+        },
+        recordHousingTaxIncome: new RecordHousingTaxIncome(recordLedgerEntry, () => 'h1'),
+        recordLedgerEntry,
+        houseReadPort: { listHouses: async () => houses },
+        getHousingTaxRate: () => rate,
+        getTimeInfo,
+        hasTaxCollector: async () => hasCollector,
+        requireActiveHamletId: () => 'h1',
+      }).execute({ time: turn });
+      steps.push({ turn, ...getTimeInfo(turn), rate, hasCollector, houses, uncollected: result.housingTaxUncollectedYear != null, lineCount: lines.length });
+    }
+    expect(lines.filter((line) => line.type === 'housing_tax').length).toBeGreaterThan(10);
+    expect(steps.some((step) => step.uncollected)).toBe(true);
+
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify({ steps, lines }));
+  });
+});

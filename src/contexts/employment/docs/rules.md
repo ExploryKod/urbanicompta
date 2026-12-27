@@ -1,6 +1,6 @@
 # Règle métier (Employment bounded context)
 
-À chaque tour de redistribution (mensuel), le bounded context **Employment** remplit les bâtiments qui peuvent employer des travailleurs à partir de la main-d'œuvre disponible dans les maisons.
+À chaque tour de redistribution (chaque jour), le bounded context **Employment** remplit les bâtiments qui peuvent employer des travailleurs à partir de la main-d'œuvre disponible dans les maisons.
 
 ---
 
@@ -60,6 +60,17 @@ Règles strictes :
 - **Fermes** (`Farm-*`) : éligibles **sans route** — embauche et agrégats (manque, no-work) dès la pose.
 - **Autres postes** (marché, moulin, usine…) : `roadCount > 0` requis.
 
+### 3.1 Les postes ouverts changent dans l'année (`openPosts.js`, `posts.rs`)
+
+`workerNeed` est le nombre de postes au plus. Un métier qui déclare `permanentPosts` n'ouvre que ceux-là toute l'année :
+
+- **un champ** : 1 fermier toute l'année, 3 le mois de sa récolte. La récolte dépend des bras présents **sur tout le mois** ;
+- **le marché** : 1 poste, puis un de plus à chaque tranche d'habitants (`inhabitantsPerPost`) ;
+- **le grenier** : ses 6 postes dès sa construction (une maison de commerçants), chacun ouvrant une part de ses places (`roomByStaff`, voir `docs/gameplay/FIRST_STAGES.md`) ;
+- **le dépôt de chantier** : 1 organisateur sans chantier, 2 avec, et autant de bâtisseurs que ses chantiers peuvent en occuper.
+
+Pourquoi : une ferme payait 3 ouvriers 12 mois sur 12 pour une seule vente par an, et n'y gagnait rien.
+
 ### 3 bis. Éligibilité route
 
 - Maisons : seules celles avec route contribuent au pool ouvrier.
@@ -88,7 +99,12 @@ Pourquoi :
 - **La maison la plus basse d'abord** : une ferme servie en premier prenait les habitants de niveau 2, et l'atelier qu'eux seuls peuvent tenir restait vide à côté
   de fermiers sans emploi.
 
-Le serveur Rust fait la même chose (`anoria-core/src/employment.rs`) ; les deux sont comparés par `tests/parity/town.test.js`.
+### 4.1 Les activités libres
+
+Celui qui n'a pas d'emploi payé **cueille**, **bâtit en amateur** ou **part en explorateur** (`FreeTimePolicy.js`, §7.1), dans l'ordre que le joueur règle par catégorie sociale. Les emplois payés passent toujours avant. Une activité
+libre n'est pas un emploi : elle ne compte ni dans le chômage évité, ni pour garder une maison habitée.
+
+Le serveur Rust fait la même chose (`urbanicompta-core/src/employment.rs`) ; les deux sont comparés par `tests/parity/town.test.js`.
 
 ---
 
@@ -214,16 +230,16 @@ attribués, avant de toucher au catalogue. Aucune compétence n'est partagée au
 
 ---
 
-## 7. Immigration *(à faire)*
+## 7. Immigration
 
-L’immigration est pilotée par le **taux d’attractivité**, sous réserve des blocages ci-dessous.
+Construit : les habitants arrivent et partent par groupe de 6 (`src/contexts/housing/README.md`). Une maison où personne n'a d'emploi payé pendant 30 jours se vide, et reste vide 15 jours ; les causes de départ s'ajoutent et vont alors plus vite (`docs/gameplay/FIRST_STAGES.md`). À niveau égal, les maisons donnent un travailleur chacune à leur tour. Qui vient, et
+pourquoi : [`IMMIGRATION_AND_PRESTIGE.md`](../../../../docs/gameplay/IMMIGRATION_AND_PRESTIGE.md).
 
-### 7.1 Taux d’attractivité *(à faire)*
+### 7.1 L'explorateur et le prestige
 
-- Valeur normalisée (ex. 0–100 %).
-- Immigration mensuelle = fonction du taux ; à 0, pas d’immigration par attractivité seule.
-- Facteurs hors Employment (qualité de vie, services, etc.) — **à préciser**.
-- Entrée Employment : `unemploymentPercentage` (chômage **ouvrier** uniquement).
+- Un fondateur (son poste) ou un citoyen sans emploi (activité libre) part chercher des habitants, payé par la ville. Pendant le voyage il ne tient aucun poste, et compte dans la limite d'explorateurs
+  demandée par le joueur.
+- Le prestige fait venir des groupes tout seuls dès le niveau 1. À partir du niveau 4 il dépend aussi des atouts de la ville, dont la part de ses citoyens qui ont un emploi.
 
 ### 7.2 Blocage si chômage ouvrier > 10 % *(à faire)*
 

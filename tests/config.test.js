@@ -139,7 +139,7 @@ describe('config.employment', () => {
         });
 
         test('les moulins ont les plus gros besoins', () => {
-            expect(buildingNeeds['Windmill-001'].worker_need).toBe(4);
+            expect(buildingNeeds['Windmill-001'].worker_need).toBe(6);
         });
 
         test('les routes ne nécessitent pas d\'employés', () => {

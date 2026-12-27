@@ -8,8 +8,11 @@ import { getOrCreateAccountingContext } from './createAccountingContext.js';
 import { getOrCreateConstructionContext } from './createConstructionContext.js';
 import { getOrCreateIntelligenceContext } from './createIntelligenceContext.js';
 import { getOrCreateHousingContext } from './createHousingContext.js';
+import { getOrCreateEmploymentContext } from './createEmploymentContext.js';
 import { resolveGetTimeInfo } from './gameTimeBridge.js';
 import { MONTHS_PER_YEAR } from '../shared/time/TimeCalendar.js';
+import { formatEuro } from '../contexts/accounting/presentation/index.js';
+import { getBuildingDefinition } from '../shared/building-catalog/buildingCatalog.js';
 import { LINE_LABELS } from '../contexts/accounting/application/services/DebtLines.js';
 import { tickPerfEnabled } from '../core/diagnostics/tickPerf.js';
 import { DexieCityTradeRepository } from '../contexts/geography/infrastructure/dexie/DexieCityTradeRepository.js';
@@ -17,7 +20,13 @@ import { STATE_ARREARS_KINDS } from '../shared/accounting-catalog/StateArrearsCa
 import { getOrCreateGameplayContext } from './createGameplayContext.js';
 import { getOrCreateSupplyContext } from './createSupplyContext.js';
 import { ANNOUNCED_PHASES } from '../shared/climate/ClimateCatalog.js';
+import { announceHarvestHands } from './harvestNotice.js';
 import { getCumulativeDeaths } from './gameplayMortalityState.js';
+import { FIRST_CHAIN } from '../shared/construction-catalog/ConstructionSiteCatalog.js';
+import { isTent } from '../shared/building-identity/houseLevel.js';
+import { houseIsOutsideHealth } from '../shared/population/workforceQueries.js';
+import { BUILDING_KIND_HOUSE, resolveBuildingKind } from '../shared/building-identity/index.js';
+import { breakEvenPeopleOf, COVERAGE_WARNING_PERCENT } from '../contexts/accounting/domain/policies/CompanyCoveragePolicy.js';
 
 /**
  * @param {object} params
@@ -42,7 +51,7 @@ export async function persistGameplayTurn({ gameStore, housing, time }) {
     foodNeeded: 0,
     salaries: 0,
     salesTax: 0.2,
-    citizenTax: 0.2,
+    housingTax: 0.2,
     markets: 0,
     foodMarkets: 0,
     goodsMarkets: 0,
@@ -54,6 +63,44 @@ export async function persistGameplayTurn({ gameStore, housing, time }) {
   });
 
   return { totalPop };
+}
+
+/** The houses can pay their rent themselves: the player is invited to lower the housing aid, once a year at most. */
+async function inviteToLowerHousingAid({ time, timeInfo }) {
+  const accounting = getOrCreateAccountingContext();
+  const rate = await accounting.getHousingAidRate();
+  if (rate === 0) return;
+  const affordability = await accounting.getHousingAffordability();
+  if (!affordability?.ready) return;
+  const { houses, shortAt } = affordability;
+  await getOrCreateIntelligenceContext().announceMilestone({
+    milestoneId: 'housing-aid-ready', turn: time, occurrence: timeInfo.year,
+    params: { houses, able: houses - shortAt(0), percent: Math.round(rate * 100), shortAtHalf: shortAt(rate / 2), halfPercent: Math.round(rate * 50) },
+  });
+}
+
+/** The granary's staff costs far more than its sales pay: the player is told, once a year at most, that the city carries it, and what would let it stand on its own. */
+async function warnOfCarriedGranary({ time, timeInfo, people }) {
+  const accounting = getOrCreateAccountingContext();
+  const coverage = await accounting.getCompanyCoverage(FIRST_CHAIN.granary);
+  if (!coverage || coverage.cityPercent < COVERAGE_WARNING_PERCENT) return;
+  const rows = await getOrCreateConstructionContext().listAllBuildingRows();
+  const board = await accounting.getCityAidBoard();
+  await getOrCreateIntelligenceContext().announceMilestone({
+    milestoneId: 'granary-carried', turn: time, occurrence: timeInfo.year,
+    params: {
+      granaryType: FIRST_CHAIN.granary,
+      marketType: FIRST_CHAIN.market,
+      marketStands: rows.some(({ type }) => type === FIRST_CHAIN.market),
+      cityPercent: coverage.cityPercent,
+      missingLabel: formatEuro(coverage.missing),
+      cashMonths: Math.max(0, Math.floor(coverage.cash / coverage.missing)),
+      treasuryMonths: board?.monthsLeft ?? null,
+      people,
+      peopleNeeded: breakEvenPeopleOf(coverage, people),
+      tents: rows.some((row) => resolveBuildingKind(row.type) === BUILDING_KIND_HOUSE && !houseIsOutsideHealth(row.type) && isTent(row)),
+    },
+  });
 }
 
 /**
@@ -76,16 +123,33 @@ export async function processGameTurnBudget({ city, buildings, time, totalPop, h
     let rentArrearsMs = 0;
     let departuresMs = 0;
     const timeInfo = resolveGetTimeInfo()(time);
+    let departed = 0;
     if (!hosted) {
       const rentArrearsMonths = await getOrCreateAccountingContext().getRentArrearsMonths();
       rentArrearsMs = performance.now() - afterMonthStartedAt;
-      await getOrCreateHousingContext().runMonthlyDepartures({
+      ({ departed } = await getOrCreateHousingContext().runMonthlyDepartures({
         monthKey: timeInfo.year * MONTHS_PER_YEAR + timeInfo.monthIndex,
-        signals: { rentUnpaid: rentArrearsMonths },
-      });
+        turn: time,
+        signals: { rentUnpaid: rentArrearsMonths, mortgageUnpaid: await getOrCreateAccountingContext().getMortgageMissedMonths() },
+        paid: await getOrCreateAccountingContext().getHousesPaidOn(time),
+      }));
       departuresMs = performance.now() - afterMonthStartedAt - rentArrearsMs;
       // The houses left empty owe nothing any more: the owner knows it will not be paid (no prosecution in the game).
       await getOrCreateAccountingContext().writeOffVacantRentDebts({ time });
+    }
+    // The first house whose business received its capital: the player reads why money left the Treasury, once in the game.
+    if (result.cooperative) {
+      const { houseType, capital } = result.cooperative;
+      await getOrCreateIntelligenceContext().announceMilestone({
+        milestoneId: 'first-cooperative',
+        turn: time,
+        params: {
+          houseType,
+          capitalLabel: formatEuro(capital),
+          upkeepLabel: formatEuro(getBuildingDefinition(houseType).accounting.maintenance),
+          cityPercent: Math.round((await getOrCreateAccountingContext().getHouseMaintenanceSubsidyRate()) * 100),
+        },
+      });
     }
     // A city with no money left, that trades with a partner city, is offered a gift by it (once per game): the player is told and answers from the dépêche.
     const partnerIds = (await new DexieCityTradeRepository().getActiveRelations()).map((relation) => relation.cityId);
@@ -110,7 +174,13 @@ export async function processGameTurnBudget({ city, buildings, time, totalPop, h
       });
     }
     // The buildings whose upkeep was not paid this month wear, and the ones worn out may collapse (docs/gameplay/PLAN_COLLAPSE.md).
-    await getOrCreateGameplayContext().wearBuildings.execute({ neglected: result.neglectedBuildings ?? [] });
+    const { collapsed } = await getOrCreateGameplayContext().wearBuildings.execute({ neglected: result.neglectedBuildings ?? [], turn: time });
+    // The day's posts were shared out before these people left or died: they are shared out again, or a house would count more workers than residents until tomorrow. (The
+    // server has done it for the departures of the day it played.)
+    if (departed > 0 || collapsed.length > 0) await getOrCreateEmploymentContext().distributeCityWorkers();
+    await announceHarvestHands({ time, timeInfo });
+    await inviteToLowerHousingAid({ time, timeInfo });
+    await warnOfCarriedGranary({ time, timeInfo, people: totalPop });
     // A bank whose losses ate its capital keeps running, and the player is told once a month what he can do (recapitalise it, or liquidate it).
     const solvency = await getOrCreateAccountingContext().getBankSolvency();
     // Before that, the supervisor: a bank thin on capital is warned, then has its lending frozen, once a month, so the player can act before it is insolvent.
@@ -119,7 +189,7 @@ export async function processGameTurnBudget({ city, buildings, time, totalPop, h
         milestoneId: 'bank-capital',
         turn: time,
         occurrence: timeInfo.year * MONTHS_PER_YEAR + timeInfo.monthIndex,
-        params: { bankType: solvency.bankType, centralBankType: getOrCreateAccountingContext().getCentralBankType(), status: solvency.capitalStatus, ratio: solvency.ratio },
+        params: { bankType: solvency.bankType, status: solvency.capitalStatus, ratio: solvency.ratio },
       });
     }
     if (solvency?.insolvent) {
@@ -127,7 +197,7 @@ export async function processGameTurnBudget({ city, buildings, time, totalPop, h
         milestoneId: 'bank-insolvent',
         turn: time,
         occurrence: timeInfo.year * MONTHS_PER_YEAR + timeInfo.monthIndex,
-        params: { bankType: solvency.bankType, centralBankType: getOrCreateAccountingContext().getCentralBankType(), equity: solvency.equity },
+        params: { bankType: solvency.bankType, equity: solvency.equity },
       });
     }
     if (tickPerfEnabled()) {
@@ -152,11 +222,11 @@ export async function processGameTurnBudget({ city, buildings, time, totalPop, h
     });
   }
   // November without a tax collector: a dépêche says so, once for the year (the modal shows it at the end of the tick).
-  if (result?.citizenTaxUncollectedYear != null) {
+  if (result?.housingTaxUncollectedYear != null) {
     await getOrCreateIntelligenceContext().announceMilestone({
       milestoneId: 'tax-uncollected',
       turn: time,
-      occurrence: result.citizenTaxUncollectedYear,
+      occurrence: result.housingTaxUncollectedYear,
     });
   }
   return result;

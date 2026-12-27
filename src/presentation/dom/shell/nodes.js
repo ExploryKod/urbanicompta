@@ -1,6 +1,6 @@
 import { getSuppliedCategories } from '../../../shared/building-catalog/resourceRoleQueries.js';
 import { listDepositKinds } from '../../../shared/building-catalog/depositQueries.js';
-import { renderHudResourceRows } from './hudResourceRows.js';
+import { renderHudHungerRows, renderHudMealRows, renderHudResourceRows } from './hudResourceRows.js';
 import { getResidentialGroupLabel } from './ResidentialGroupLabels.js';
 // game.js
 export const displayTime = document.querySelector('.info-panel .display-time');
@@ -41,6 +41,8 @@ const popHudRoot = '#hud-pop-rail';
 // Every figure that follows the rail's scope (the hamlet or the country) is one element: GameUI writes the figure of the scope on show.
 export const displayPopTotal = document.querySelector(`${popHudRoot} .pop-total.pop-detail-value--scoped`);
 export const displayPopActiveTotal = document.querySelector(`${popHudRoot} .pop-active-total.pop-detail-value--scoped`);
+export const displayFedPop = document.querySelector(`${popHudRoot} .display-fed-pop.pop-detail-value--scoped`);
+export const iconFed = document.querySelector(`${popHudRoot} .pop-detail-icon--fed`);
 export const displayHungerRisk = document.querySelector(`${popHudRoot} .display-hunger-risk.pop-detail-value--scoped`);
 export const iconHungerRisk = document.querySelector(`${popHudRoot} .pop-detail-icon--hunger-risk`);
 export const displayDisettePop =document.querySelector(`${popHudRoot} .display-disette-pop.pop-detail-value--scoped`);
@@ -124,6 +126,12 @@ const POP_RESOURCE_NATURE_PRODUCTS = listDepositKinds();
 renderHudResourceRows({ root: popHudRoot, destination: 'city', panelId: 'hud-pop-panel-ressources-ville', products: POP_RESOURCE_CITY_PRODUCTS });
 renderHudResourceRows({ root: popHudRoot, destination: 'nature', panelId: 'hud-pop-panel-ressources-nature', products: POP_RESOURCE_NATURE_PRODUCTS });
 
+/** The figures of the city's last day of meals, by key (CITY_MEAL_WORDS). */
+export const popMealNodes = renderHudMealRows(popHudRoot);
+
+/** How many are at each degree of hunger, by stage id (HUNGER_STAGES). */
+export const popHungerNodes = renderHudHungerRows(popHudRoot);
+
 /**
  * @param {'city' | 'nature'} destination
  * @param {ReadonlyArray<string>} products
@@ -174,7 +182,6 @@ export const roadButton = document.getElementById('roads-btn');
 export const bullDozeButton = document.getElementById('bulldoze-btn');
 export const selectButton = document.getElementById('select-btn');
 export const playerButton = document.getElementById('player-btn');
-export const housesButton = document.getElementById('residential-btn');
 export const infrastructureButton = document.getElementById('infrastructure-btn');
 export const bookshopButton = document.getElementById('bookshop-btn');
 

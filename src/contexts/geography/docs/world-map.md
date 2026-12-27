@@ -109,7 +109,7 @@ pick (renderer) ─► selection (scene) ─► panel (DOM) ─► action (catal
 
 ### 4.1 What the world already has to rest on
 
-- **Seven cities with a hex site and a category**: near, far, neutral, owned by Anoria (the port, Maris), and an **enemy** (Vexlor), around the capital
+- **Seven cities with a hex site and a category**: near, far, neutral, owned by Urbanicompta (the port, Maris), and an **enemy** (Vexlor), around the capital
   (`WorldCityCatalog.js`, `WorldCityHexCatalog.js`).
 - **A graph of connections** between them, each `inter-city` or `hostile`: the routes already exist.
 - **Trade terms per city** (`TradeCatalog.js`): a relation with a satisfaction score and thresholds, an order rhythm, a transport mode with a distance

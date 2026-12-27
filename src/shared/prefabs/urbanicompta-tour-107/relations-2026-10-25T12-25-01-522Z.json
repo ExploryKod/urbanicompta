@@ -1,0 +1,146 @@
+{
+  "exportDate": "2026-10-25T12:25:01.521Z",
+  "relations": [
+    {
+      "cityId": "briga",
+      "lastTradedTurn": 99,
+      "status": "active",
+      "goodSatisfaction": { "export": { "wheat": 0, "carrot": 0, "pumpkin": 0 }, "import": { "coal": 0 } },
+      "goodReview": { "export": {}, "import": {} },
+      "contractStartMonth": 1,
+      "contractEndMonth": null,
+      "lastOrderMonth": 20,
+      "ceased": null,
+      "importCeased": {},
+      "importFailures": {
+        "coal": {
+          "no_merchants": 0,
+          "no_warehouse": 0,
+          "warehouse_full": 0
+        }
+      },
+      "exportCeased": {},
+      "exportFailures": {}
+    },
+    {
+      "cityId": "maris",
+      "lastTradedTurn": 99,
+      "status": "active",
+      "goodSatisfaction": { "export": { "gold": 0, "gildedPlate": 0, "iron": 0, "carrotCake": 0 }, "import": { "petrol": 0 } },
+      "goodReview": { "export": {}, "import": {} },
+      "contractStartMonth": 1,
+      "contractEndMonth": null,
+      "lastOrderMonth": 21,
+      "ceased": null,
+      "importCeased": {},
+      "importFailures": {
+        "petrol": {
+          "no_merchants": 1,
+          "no_warehouse": 0,
+          "warehouse_full": 0
+        }
+      },
+      "exportCeased": {
+        "carrotCake": {
+          "reason": "export_no_merchants",
+          "by": "merchants",
+          "turn": 64
+        }
+      },
+      "exportFailures": {
+        "carrotCake": {
+          "export_no_merchants": 11,
+          "export_no_warehouse": 0
+        }
+      }
+    },
+    {
+      "cityId": "olivea",
+      "lastTradedTurn": null,
+      "status": "active",
+      "goodSatisfaction": { "export": { "wood": 0, "rock": 0, "iron": 0 }, "import": {} },
+      "goodReview": { "export": {}, "import": {} },
+      "contractStartMonth": 1,
+      "contractEndMonth": null,
+      "lastOrderMonth": 21,
+      "ceased": null,
+      "importCeased": {},
+      "importFailures": {},
+      "exportCeased": {
+        "wood": {
+          "reason": "export_no_merchants",
+          "by": "merchants",
+          "turn": 64
+        }
+      },
+      "exportFailures": {
+        "wood": {
+          "export_no_merchants": 11,
+          "export_no_warehouse": 0
+        }
+      }
+    },
+    {
+      "cityId": "piceta",
+      "lastTradedTurn": 99,
+      "status": "active",
+      "goodSatisfaction": { "export": { "wheat": 0 }, "import": { "uranium": 0 } },
+      "goodReview": { "export": {}, "import": {} },
+      "contractStartMonth": 1,
+      "contractEndMonth": null,
+      "lastOrderMonth": 20,
+      "ceased": null,
+      "importCeased": {},
+      "importFailures": {
+        "uranium": {
+          "no_merchants": 0,
+          "no_warehouse": 0,
+          "warehouse_full": 0
+        }
+      },
+      "exportCeased": {},
+      "exportFailures": {}
+    },
+    {
+      "cityId": "silvania",
+      "lastTradedTurn": 99,
+      "status": "active",
+      "goodSatisfaction": { "export": { "gold": 0, "book": 0, "decoratedPot": 0, "decoratedPlate": 0, "gildedPot": 0 }, "import": { "exoticWood": 0 } },
+      "goodReview": { "export": {}, "import": {} },
+      "contractStartMonth": 1,
+      "contractEndMonth": null,
+      "lastOrderMonth": 20,
+      "ceased": null,
+      "importCeased": {},
+      "importFailures": {
+        "exoticWood": {
+          "no_merchants": 0,
+          "no_warehouse": 0,
+          "warehouse_full": 0
+        }
+      },
+      "exportCeased": {
+        "book": {
+          "reason": "export_no_merchants",
+          "by": "merchants",
+          "turn": 79
+        },
+        "decoratedPot": {
+          "reason": "export_no_merchants",
+          "by": "merchants",
+          "turn": 79
+        }
+      },
+      "exportFailures": {
+        "book": {
+          "export_no_merchants": 5,
+          "export_no_warehouse": 0
+        },
+        "decoratedPot": {
+          "export_no_merchants": 5,
+          "export_no_warehouse": 0
+        }
+      }
+    }
+  ]
+}

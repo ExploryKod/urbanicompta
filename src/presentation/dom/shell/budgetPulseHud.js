@@ -1,11 +1,11 @@
 /**
  * The budget's dot and its summary: a coloured dot beside the funds (on the funds button too, on a narrow screen), and on hover, or a tap on the funds, the
- * last twelve months by theme. It follows the funds: each time they are drawn (`anoria:funds-shown`, GameUI.js), it reads the budget again.
+ * last twelve months by theme. It follows the funds: each time they are drawn (`urbanicompta:funds-shown`, GameUI.js), it reads the budget again.
  */
 import { formatEuro } from '../../../contexts/accounting/presentation/formatMoney.js';
 import '../styles/budget-pulse.css';
 
-export const FUNDS_SHOWN_EVENT = 'anoria:funds-shown';
+export const FUNDS_SHOWN_EVENT = 'urbanicompta:funds-shown';
 
 /** The word each status is said with: the colour alone says nothing to who cannot tell it apart. */
 const STATUS_WORDS = Object.freeze({ critical: 'Critique', declining: 'En baisse', growing: 'En hausse', steady: 'Stable' });
@@ -53,6 +53,10 @@ function drawPanel(panel, pulse) {
   if (pulse.borrowed !== 0) addLine(till, 'Emprunté', pulse.borrowed);
   if (pulse.repaid !== 0) addLine(till, 'Remboursé', -pulse.repaid);
   addAmount(till, 'En caisse aujourd’hui', pulse.cash);
+  if (pulse.blocked > 0) {
+    addAmount(till, 'Bloqué pour les prêts immobiliers', pulse.blocked);
+    addAmount(till, 'Disponible', pulse.cash - pulse.blocked);
+  }
 
   const debts = element('dl', 'budget-pulse__lines budget-pulse__lines--total');
   if (pulse.loanDebt > 0) addAmount(debts, 'Dette des prêts', pulse.loanDebt);

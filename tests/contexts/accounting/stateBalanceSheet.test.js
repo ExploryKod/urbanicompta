@@ -38,7 +38,7 @@ describe('the balance sheet of the starter city', () => {
     const { loadPrefab } = await import('../../../src/shared/prefabs/prefabCatalog.js');
     const { LegsFold } = await import('../../../src/contexts/accounting/domain/policies/LegsFold.js');
     const { useHamletForTests } = await import('../../../src/core/persistence/hamlet/hamletSession.js');
-    const prefab = await loadPrefab('anoria-tour-107');
+    const prefab = await loadPrefab('urbanicompta-tour-107');
     useHamletForTests(prefab.hamletId);
     const fold = new LegsFold();
     for (const line of prefab.journal) fold.add(line);

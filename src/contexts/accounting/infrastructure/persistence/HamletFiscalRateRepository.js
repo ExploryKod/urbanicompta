@@ -3,6 +3,7 @@ import { requireActiveHamletId } from '../../../../core/persistence/hamlet/hamle
 import { getServiceCategories } from '../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
 import { getVatCategories, getVatCategoryOf, getVatItems } from '../../../../shared/resource-catalog/VatCategoryCatalog.js';
 import { assertCompanyAidPolicy } from '../../domain/policies/CompanyAidPolicy.js';
+import { assertOperatingAid } from '../../domain/policies/CompanyCoveragePolicy.js';
 import { readDifficultyPreset } from './readDifficultyPreset.js';
 import { SICKNESS_COVERS, assertSicknessCover } from '../../../../shared/accounting-catalog/SicknessCoverCatalog.js';
 import {
@@ -19,6 +20,8 @@ import {
   VAT_RATE_BOUNDS,
 } from '../../domain/catalogs/FiscalRateCatalog.js';
 
+const HOUSING_FINANCE_FIELDS = Object.freeze(['mortgageFund', 'mortgagePrudence', 'mortgageRate', 'mortgageMonths', 'constructionSubsidyPercent', 'ownerRetentionRate']);
+
 /**
  * The fiscal rates of the active hamlet, stored on its own row in the game database: the rates are part of the
  * game, emptied and imported with it. Every read is asynchronous and strict: a hamlet without a rate, or a value out
@@ -31,14 +34,14 @@ export class HamletFiscalRateRepository {
   }
 
   /** @returns {Promise<number>} */
-  async getCitizenTaxPerCapita() {
-    return this.#read('citizenTaxPerCapita');
+  async getHousingTaxRate() {
+    return this.#read('housingTaxRate');
   }
 
-  /** @param {number} amount @returns {Promise<number>} */
-  async setCitizenTaxPerCapita(amount) {
-    await this.#write({ citizenTaxPerCapita: amount });
-    return amount;
+  /** @param {number} rate a fraction @returns {Promise<number>} */
+  async setHousingTaxRate(rate) {
+    await this.#write({ housingTaxRate: rate });
+    return rate;
   }
 
   /** @returns {Promise<number>} the share of a house's upkeep the hamlet pays, a fraction */
@@ -50,6 +53,29 @@ export class HamletFiscalRateRepository {
   async setHouseMaintenanceSubsidyRate(rate) {
     await this.#write({ houseMaintenanceSubsidyRate: rate });
     return rate;
+  }
+
+  /** @returns {Promise<number>} the share of every rent the city pays, a fraction */
+  async getHousingAidRate() {
+    return this.#read('housingAidRate');
+  }
+
+  /** @param {number} rate a fraction @returns {Promise<number>} */
+  async setHousingAidRate(rate) {
+    await this.#write({ housingAidRate: rate });
+    return rate;
+  }
+
+  /** How houses are paid for: the loans of the city, its share of the works, what the property company keeps. @returns {Promise<Record<typeof HOUSING_FINANCE_FIELDS[number], number>>} */
+  async getHousingFinance() {
+    return Object.fromEntries(await Promise.all(HOUSING_FINANCE_FIELDS.map(async (field) => [field, await this.#read(field)])));
+  }
+
+  /** @param {Partial<Record<typeof HOUSING_FINANCE_FIELDS[number], number>>} partial */
+  async setHousingFinance(partial) {
+    for (const field of Object.keys(partial)) if (!HOUSING_FINANCE_FIELDS.includes(field)) throw new Error(`[fiscal] "${field}" does not say how houses are paid for`);
+    await this.#write(partial);
+    return this.getHousingFinance();
   }
 
   /** @returns {Promise<number>} the corporate tax rate the player set, a fraction */
@@ -67,7 +93,7 @@ export class HamletFiscalRateRepository {
   async getSalarySettings() {
     const [
       minimumWageMode, minimumWage, minimumWageBasketRatio, salaryTaxThreshold1, salaryTaxRate1, salaryTaxThreshold2, salaryTaxRate2, unemploymentBenefitRate,
-      employerContributionRate, employeeContributionRate, rentCapPerHouse, administratorStipend,
+      employerContributionRate, employeeContributionRate, rentCapRate, administratorStipend,
     ] = await Promise.all([
       this.#readMinimumWageMode(),
       this.#read('minimumWage'),
@@ -79,22 +105,22 @@ export class HamletFiscalRateRepository {
       this.#read('unemploymentBenefitRate'),
       this.#read('employerContributionRate'),
       this.#read('employeeContributionRate'),
-      this.#read('rentCapPerHouse'),
+      this.#read('rentCapRate'),
       this.#read('administratorStipend'),
     ]);
     return {
       minimumWageMode, minimumWage, minimumWageBasketRatio, salaryTaxThreshold1, salaryTaxRate1, salaryTaxThreshold2, salaryTaxRate2, unemploymentBenefitRate,
-      employerContributionRate, employeeContributionRate, rentCapPerHouse, administratorStipend,
+      employerContributionRate, employeeContributionRate, rentCapRate, administratorStipend,
     };
   }
 
-  /** @returns {Promise<{ enabled: boolean, cap: number }>} the hamlet's rent control: whether the owner's rent is capped, and the ceiling (whole euros a month per house) */
+  /** @returns {Promise<{ enabled: boolean, capRate: number }>} the hamlet's rent control: whether the rents are capped, and the ceiling of a year's rent (a fraction of the rental value) */
   async getRentControl() {
     const hamletId = requireActiveHamletId();
     const row = await this.db.hamlets.get(hamletId);
     if (!row) throw new Error(`[fiscal] hamlet ${hamletId} has no row`);
     if (typeof row.rentControlEnabled !== 'boolean') throw new Error(`[fiscal] hamlet ${hamletId} has no rent control switch: its rates are written when it is created`);
-    return { enabled: row.rentControlEnabled, cap: await this.#read('rentCapPerHouse') };
+    return { enabled: row.rentControlEnabled, capRate: await this.#read('rentCapRate') };
   }
 
   /** @param {boolean} enabled @returns {Promise<boolean>} */
@@ -291,6 +317,26 @@ export class HamletFiscalRateRepository {
     return written;
   }
 
+  /** @returns {Promise<Record<string, { percent: number, monthlyCap: number }>>} the monthly aids the player set, by building id: a company that is not there receives none */
+  async getOperatingAids() {
+    const hamletId = requireActiveHamletId();
+    const aids = (await this.db.hamlets.get(hamletId))?.operatingAids;
+    if (!aids) throw new Error(`[operating-aid] hamlet ${hamletId} has no monthly aids: they are written when the hamlet is created`);
+    return aids;
+  }
+
+  /**
+   * @param {string} buildingId
+   * @param {{ percent: number, monthlyCap: number }} aid
+   * @param {ReadonlyArray<string>} standing the companies that stand: the aid of one that is gone is dropped
+   */
+  async setOperatingAid(buildingId, aid, standing) {
+    const { percent, monthlyCap } = assertOperatingAid(aid);
+    if (!standing.includes(buildingId)) throw new Error(`[operating-aid] building ${buildingId} is not a company of the hamlet`);
+    const kept = Object.entries(await this.getOperatingAids()).filter(([id]) => standing.includes(id));
+    await this.db.hamlets.update(requireActiveHamletId(), { operatingAids: { ...Object.fromEntries(kept), [buildingId]: { percent, monthlyCap } } });
+  }
+
   /**
    * Writes the default rates on a hamlet that has none yet: done once, when the hamlet is created.
    * @param {string} hamletId
@@ -307,6 +353,7 @@ export class HamletFiscalRateRepository {
     if (!row.sicknessCover) defaults.sicknessCover = preset.sicknessCover;
     if (typeof row.insuranceMandatory !== 'boolean') defaults.insuranceMandatory = preset.insuranceMandatory;
     if (!row.companyAid) defaults.companyAid = { policy: { ...preset.companyAid }, committedUntilYear: null };
+    if (!row.operatingAids) defaults.operatingAids = {};
     if (typeof row.rentControlEnabled !== 'boolean') defaults.rentControlEnabled = preset.rentControlEnabled;
     if (!row.serviceSubsidy) {
       defaults.serviceSubsidy = Object.fromEntries(getServiceCategories().map((service) => [service, preset.serviceSubsidyPercent]));

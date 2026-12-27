@@ -54,7 +54,7 @@ Créez `server/ably-server.js` :
 
 ```javascript
 /**
- * Serveur Ably pour Anoria City Builder - Multijoueur
+ * Serveur Ably pour Urbanicompta City Builder - Multijoueur
  * 
  * Ce serveur utilise Ably comme relais WebSocket
  * et Vercel Functions pour la logique métier

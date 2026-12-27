@@ -47,6 +47,18 @@ import { isEmploymentWorkplaceType } from './employmentOps.js';
 export function createConstructionSessionApi(construction) {
   return Object.freeze({
     placeBuildingAtTile: (params) => construction.placeBuildingAtTile(params),
+    listSites: () => construction.listSites(),
+    /** The real houses in the place of the tents, the property company and the loans (housingDesk.js). */
+    housingDesk: construction.housingDesk,
+    canWorkOnSite: (site) => construction.canWorkOnSite(site),
+    countFreeBuilders: () => construction.countFreeBuilders(),
+    isSiteBilled: (site) => construction.isSiteBilled(site),
+    stampSites: (city) => construction.stampSites(city),
+    cancelSite: (params) => construction.cancelSite(params),
+    listOpenSites: () => construction.listOpenSites(),
+    setSitePriority: (params) => construction.setSitePriority(params),
+    setSiteCompany: (params) => construction.setSiteCompany(params),
+    foundCamp: (params) => construction.foundCamp(params),
     bulldozeBuildingAtTile: (params) => construction.bulldozeBuildingAtTile(params),
     placeBuildingRecord: (data) => construction.placeBuildingRecord(data),
     reclaimStaleBuildingRecordsForPlacement: (params) =>
@@ -76,8 +88,10 @@ export function createAccountingSessionApi(accounting, cityAssets = null) {
   return Object.freeze({
     getTreasuryBalance: () => accounting.getTreasuryBalance(),
     getTreasurySnapshot: () => accounting.getTreasurySnapshot(),
+    getSpendableFunds: () => accounting.getSpendableFunds(),
     getFinancialHealth: () => accounting.getFinancialHealth(),
     getBudgetPulse: () => accounting.getBudgetPulse(),
+    getHamletEconomy: () => accounting.getHamletEconomy(),
     getActiveLoans: () => accounting.getActiveLoans(),
     getGeneralLedger: (filters) => accounting.getGeneralLedger(filters),
     getCityLedgerYearComparison: (options) => accounting.getCityLedgerYearComparison(options),
@@ -86,17 +100,26 @@ export function createAccountingSessionApi(accounting, cityAssets = null) {
     exportJournalJson: (filters) => accounting.exportJournalJson(filters),
     exportJournalPdf: () => accounting.exportJournalPdf(),
 
+    getHousingAidRate: () => accounting.getHousingAidRate(),
+    setHousingAidRate: (rate) => accounting.setHousingAidRate(rate),
+    getHousingAffordability: () => accounting.getHousingAffordability(),
+    getCityAidBoard: () => accounting.getCityAidBoard(),
     getHouseMaintenanceSubsidyRate: () => accounting.getHouseMaintenanceSubsidyRate(),
     setHouseMaintenanceSubsidyRate: (rate) => accounting.setHouseMaintenanceSubsidyRate(rate),
     getCompanyAid: () => accounting.getCompanyAid(),
     setCompanyAid: (policy) => accounting.setCompanyAid(policy),
+    listCityBuildings: () => accounting.listCityBuildings(),
+    describeCityBuilding: (buildingId) => accounting.describeCityBuilding(buildingId),
+    quoteOperatingAid: (params) => accounting.quoteOperatingAid(params),
+    setOperatingAid: (params) => accounting.setOperatingAid(params),
     describeAidCompanies: () => accounting.describeAidCompanies(),
     injectCompanyAid: (params) => accounting.injectCompanyAid(params),
+    listStakeBuyers: () => accounting.listStakeBuyers(),
     sellCityStake: (params) => accounting.sellCityStake(params),
     getCorporateTaxRate: () => accounting.getCorporateTaxRate(),
     setCorporateTaxRate: (rate) => accounting.setCorporateTaxRate(rate),
-    getCitizenTaxPerCapita: () => accounting.getCitizenTaxPerCapita(),
-    setCitizenTaxPerCapita: (amount) => accounting.setCitizenTaxPerCapita(amount),
+    getHousingTaxRate: () => accounting.getHousingTaxRate(),
+    setHousingTaxRate: (amount) => accounting.setHousingTaxRate(amount),
     getSalarySettings: () => accounting.getSalarySettings(),
     getWageBoard: (marketRows) => accounting.getWageBoard(marketRows),
     getSocialSecurityBoard: () => accounting.getSocialSecurityBoard(),
@@ -109,8 +132,10 @@ export function createAccountingSessionApi(accounting, cityAssets = null) {
     businessAccountOf: (enterpriseId) => accounting.businessAccountOf(enterpriseId),
     businessAccountOfHouse: (houseId, activity) => accounting.businessAccountOfHouse(houseId, activity),
     getTaxCollection: () => accounting.getTaxCollection(),
+    getSocialRates: () => accounting.getSocialRates(),
     revalueMinimumWage: () => accounting.revalueMinimumWage(),
     getWagePerWorkerOf: (buildingType) => accounting.getWagePerWorkerOf(buildingType),
+    getWagesByTrade: (buildingType) => accounting.getWagesByTrade(buildingType),
     setSalarySettings: (partial) => accounting.setSalarySettings(partial),
     getInsuranceLaw: () => accounting.getInsuranceLaw(),
     setInsuranceMandatory: (mandatory) => accounting.setInsuranceMandatory(mandatory),
@@ -146,10 +171,11 @@ export function createAccountingSessionApi(accounting, cityAssets = null) {
     getBuildingBalanceSheet: (buildingId, accountKind) => accounting.getBuildingBalanceSheet(buildingId, accountKind),
     getBuildingLedger: (buildingId, accountKind) => accounting.getBuildingLedger(buildingId, accountKind),
     getInsolvency: (buildingId) => accounting.getInsolvency(buildingId),
+    listLiquidationThreats: () => accounting.listLiquidationThreats(),
+    listCompanyDebts: () => accounting.listCompanyDebts(),
     exportBuildingAccountJson: (buildingId, accountKind) => accounting.exportBuildingAccountJson(buildingId, accountKind),
     getHouseResidents: (houseId) => accounting.getHouseResidents(houseId),
     hasBuildingAccount: (buildingType) => accounting.hasBuildingAccount(buildingType),
-    isPropertyOwner: (houseId) => accounting.isPropertyOwner(houseId),
     findBankBuildingId: () => accounting.findBankBuildingId(),
     isBankStaffed: (bankId) => accounting.isBankStaffed(bankId),
     getHouseholdDepositBalance: (houseId, bankId) => accounting.getHouseholdDepositBalance(houseId, bankId),
@@ -228,6 +254,9 @@ export function createSupplySessionApi(supply) {
   return Object.freeze({
     getClimateOfYear: (year) => supply.getClimateOfYear(year),
     describeScarcity: () => supply.describeScarcity(),
+    /** The food the hamlet holds now, in meals, against the people it has to feed. */
+    describeFoodAtHand: () => supply.describeFoodAtHand(),
+    describeHouseMeals: (houseId) => supply.describeHouseMeals(houseId),
     listHubSupplyViews: () => supply.listHubSupplyViews(),
     listSupplyMapBuildings: () => supply.listSupplyMapBuildings(),
     listSupplyStockSnapshots: () => supply.listSupplyStockSnapshots(),
@@ -242,11 +271,14 @@ export function createSupplySessionApi(supply) {
       supply.getAllSupplyTraceabilityTransactions(hamletId),
     recordBuildingEvent: (params) => supply.recordBuildingEvent(params),
     describeSupplyBalance: () => supply.describeSupplyBalance(),
+    /** What the last seasons gave, from nature and from the fields, and when each field is harvested. */
+    describeFoodCycles: () => supply.describeFoodCycles(),
     getHubStorageInfoView: (hubKind, buildingRow, options = {}) =>
       supply.getHubStorageInfoView(hubKind, buildingRow, options),
     cycleHubOrderMode: (buildingId, lineId) => supply.cycleHubOrderMode(buildingId, lineId),
     adjustHubOrderCeiling: (buildingId, lineId, steps) => supply.adjustHubOrderCeiling(buildingId, lineId, steps),
     setHubStoragePriority: (buildingId, lineIds) => supply.setHubStoragePriority(buildingId, lineIds),
+    quoteHubTransfer: (buildingId, move) => supply.quoteHubTransfer(buildingId, move),
     sendHubSurplus: (buildingId, lineId, choices) => supply.sendHubSurplus(buildingId, lineId, choices),
     stopHubTransfers: (buildingId, good) => supply.stopHubTransfers(buildingId, good),
     getClientPriorityBoardForBuilding: (buildingId) => supply.getClientPriorityBoardForBuilding(buildingId),
@@ -264,7 +296,10 @@ export function createSupplySessionApi(supply) {
 export function createEmploymentSessionApi(employment) {
   return Object.freeze({
     getStaffingBoard: () => employment.getStaffingBoard(),
+    getFoundersByPost: () => employment.getFoundersByPost(),
     getStaffingRule: (buildingType) => employment.getStaffingRule(buildingType),
+    getStaffingTab: (buildingType) => employment.getStaffingTab(buildingType),
+    getStaffingChoices: () => employment.getStaffingChoices(),
     changeStaffingRule: (buildingType, change) => employment.changeStaffingRule(buildingType, change),
     applyStaffingPlan: () => employment.applyStaffingPlan(),
     getSectorName: (sector) => employment.getSectorName(sector),
@@ -288,12 +323,14 @@ export function createHousingSessionApi(housing) {
     getCityPopulationSummary: () => housing.getCityPopulationSummary(),
     /** The hamlet's average health over its citizens, how many they are, how many are sick and its environment (null while nobody lives there). */
     getCityHealth: (params) => housing.getCityHealth(params),
+    /** The hamlet's prestige with the figure of each factor, how its settlers live, who is about to come. */
+    describePrestige: (params) => housing.describePrestige(params),
     /** Every citizen of the active hamlet, house by house in their stable order (what a city export carries). */
     listCitizens: async () => [...(await getOrCreateCitizenRegistry().forHamlet(requireActiveHamletId())).values()].flat(),
-    /** How many inhabitants of the active hamlet go hungry, and for which of the two causes (disette: they cannot pay; pénurie: nothing to buy). */
+    /** How many inhabitants of the active hamlet go hungry, for which of the two causes (disette: they cannot pay; pénurie: nothing to buy), how many are at each stage of hunger, and their last day of meals. */
     getHunger: async () => {
       const snapshot = await getHudPopulationScopeSnapshot('active');
-      return { famished: snapshot.famishedPopulation, disette: snapshot.disettePopulation, penurie: snapshot.penuriePopulation, atRisk: snapshot.hungerRisk };
+      return { famished: snapshot.famishedPopulation, disette: snapshot.disettePopulation, penurie: snapshot.penuriePopulation, atRisk: snapshot.hungerRisk, stages: snapshot.hungerStages, meals: snapshot.meals };
     },
   });
 }
@@ -346,7 +383,7 @@ export function assembleSessionApi({
         describeEconomy: async () => {
           const [economy, baskets, reading] = await Promise.all([accounting.getHamletEconomy(), supply.describeResidentBasket(), getDevelopmentReading()]);
           const joined = economyOf({ economy, baskets });
-          return { ...joined, development: developmentOf({ economy: joined, reading, periodKey: gameTimeInfo().monthIndex }) };
+          return { ...joined, development: developmentOf({ economy: joined, reading, periodKey: gameTimeInfo().monthNumber }) };
         },
         describePurchasingPower: async () => {
           const [budgets, baskets] = await Promise.all([accounting.getHouseholdBudgets(), supply.describeResidentBasket()]);

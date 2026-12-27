@@ -64,6 +64,10 @@
  * @property {number} sector
  * @property {number} [workerNeed] Omitted when computed dynamically by the
  *   owning bounded context.
+ * @property {number} [permanentPosts] The posts open all year when `workerNeed` is only the most it can take (see openPosts.js): the others open in the month of the harvest, as the
+ *   hamlet grows (`inhabitantsPerPost`) or with the construction sites.
+ * @property {number} [inhabitantsPerPost] One post for each such number of inhabitants of the hamlet, between `permanentPosts` and `workerNeed`.
+ * @property {number} [foundingPosts] The crew a construction company's founding capital and month are costed on.
  * @property {string} [requiredSkill] Citizen skill a worker must have to staff
  *   this workplace (see shared/population/socialCategoryCatalog.js). Omitted
  *   means any worker can staff it.
@@ -92,6 +96,8 @@
  *   Only meaningful for 'hub'.
  * @property {Array<{ id: string, label: string, note?: string, categories: string[] }>} [storageViews] On a 'hub' role: the flows of goods it
  *   holds, read apart in its info panel (one chart each — e.g. a trade warehouse's exports and imports). Omitted: one chart.
+ * @property {boolean} [roomByStaff] On a 'hub': `maxStock` is its room with all its posts filled, and each worker at work opens an equal part of it
+ *   (resourceRoleQueries.stockRoomOf). What it already holds stays when a worker leaves; nothing more comes in.
  * @property {number} [maxStock] Max total units this building type can hold
  *   (a silo's storage, a market stall's shelves). Declared on the role
  *   entry that holds the stock. Omitted means UNBOUNDED — there is no
@@ -105,6 +111,8 @@
  *   entry on a building that has inhabitants (household gathering): how
  *   `amount` is read. 'building' (default) = a fixed amount whatever the
  *   population; 'population' = amount × the building's inhabitants.
+ * @property {boolean} [gatheredOverMonth] On a 'producer' harvested once a year: the crop is the share of the month's hands that were there, not what stood on the first day.
+ *   An input (`inputs`) may carry a `when` schedule: it is asked only in the months it names (the fodder of the cows, when there is no grass).
  * @property {boolean} [requiresOperational] A 'producer' is normally gated
  *   on being operational (road + staffed, see OperationalGatePolicy.js).
  *   `false` lifts that gate — e.g. a house gathering food without a road.
@@ -123,6 +131,7 @@
  *   periods of its own demand (pop × `amount`) it wants to hold. A distributor
  *   fills only the gap up to that target; omitted means the consumer takes
  *   whatever it is offered. See ResourceRolePolicy.computeConsumerDeficit.
+ * @property {boolean} [mealByMeal] On a 'consumer' role: its stock is eaten a meal a day (FeedHouses.js), so the once-a-period consumption leaves it alone.
  * @property {string} [totalKey] Which stock field aggregates this role's
  *   categories (e.g. 'food' for wheat/carrot/cabbage/fruit/game). Required
  *   when `categories` has more than one entry — a role with 0 or 1 category
@@ -241,6 +250,9 @@
  * @property {Record<string, { share: number }>} [tileDeposits] On a terrain: the deposits its ground carries, and the
  *   share of its tiles that hold each.
  * @property {boolean} [isRoad] This type is a road (every variant of the road tool declares it): see roadQueries.js.
+ * @property {string} [roadTool] On a road: the tool it is a piece of (the tool names itself); its upkeep is the tool's.
+ * @property {number} [roadGrade] On a road tool: how good its surface is; a road is never replaced by one of a lower grade.
+ * @property {string} [builtWithSkill] On a road tool: the skill a house of the hamlet must hold for it to be laid. Omitted: anybody can.
  * @property {number} [roadRange] How far a road may be for this building to count as connected: tiles of
  *   Manhattan distance from ANY tile of its footprint to a road tile. Omitted means 1 (a road touching it).
  *   Only meaningful when the building needs a road (see `requiresRoad`).
@@ -256,8 +268,8 @@
  *   each placement takes the first one no standing building holds (`companyId` on its row), and a type that lists companies limits itself to as many (`maxPerHamlet`).
  * @property {boolean} [undemolishable] The player cannot demolish this building (the mayor's house: its owners hold every other building, so it cannot
  *   leave; a "move" will come later). Omitted means it can be demolished.
- * @property {string} [firstBuiltNews] The milestone dépêche announced the first time the hamlet builds this one
- *   (a key of NewsDraftCatalog.js's milestones).
+ * @property {{ founders: number }} [foundingCamp] A new game starts with this building standing and that many people in it
+ *   (one building of the catalog declares it).
  * @property {string[]} [requiresPlaced] Building types that must already be placed in the hamlet before this one can be
  *   (every house waits for the mayor's house). Omitted/empty means unconstrained.
  * @property {PlacementRequirement[]} [placementRequires] One or more other

@@ -1,4 +1,4 @@
-/** Writes a day the Rust server played into the game's database (`anoria-server/src/export.rs`): all of it, or nothing. */
+/** Writes a day the Rust server played into the game's database (`urbanicompta-server/src/export.rs`): all of it, or nothing. */
 import db from '../core/persistence/dexie/db.js';
 import sessionJournalStore from '../contexts/accounting/infrastructure/session/SessionJournalStore.js';
 import { sessionLedgerBuffer } from '../contexts/accounting/infrastructure/session/SessionLedgerBuffer.js';
@@ -8,22 +8,21 @@ import { requireActiveHamletId } from '../core/persistence/hamlet/hamletSession.
 import { getOrCreateAccountingContext } from './createAccountingContext.js';
 import { recordDeaths } from './gameplayMortalityState.js';
 import { listResidentialTypes } from '../shared/building-identity/index.js';
-import { getOrCreateSupplyContext } from './createSupplyContext.js';
 import { TimeManager } from '../shared/time/TimeManager.js';
 
-/** The yearly citizen tax's line says its year and what each kind of house paid (`RecordCitizenTaxIncome.js`). */
+/** The yearly housing tax's line says its year and what each kind of house paid (`RecordHousingTaxIncome.js`). */
 async function withTaxDetail(lines) {
-  if (!lines.some((line) => line.type === 'citizen_tax')) return lines;
+  if (!lines.some((line) => line.type === 'housing_tax')) return lines;
   const houses = new Map((await db.houses.toArray()).map((row) => [row.instanceId, row]));
-  const breakdown = { ...Object.fromEntries(listResidentialTypes().map((type) => [type, 0])), total: 0, population: 0 };
-  for (const paid of lines.filter((line) => line.type === 'citizen_tax_paid')) {
+  const breakdown = { ...Object.fromEntries(listResidentialTypes().map((type) => [type, 0])), total: 0, houses: 0 };
+  for (const paid of lines.filter((line) => line.type === 'housing_tax_paid')) {
     const house = houses.get(paid.accountBuildingId);
     if (!house) throw new Error(`[server] a house that paid the tax is not in the game: ${paid.accountBuildingId}`);
     breakdown[house.type] += paid.amount;
     breakdown.total += paid.amount;
-    breakdown.population += house.pop;
+    breakdown.houses += 1;
   }
-  return lines.map((line) => (line.type === 'citizen_tax' ? { ...line, taxYear: line.year, taxBreakdown: breakdown } : line));
+  return lines.map((line) => (line.type === 'housing_tax' ? { ...line, taxYear: line.year, taxBreakdown: breakdown } : line));
 }
 
 async function writeBuildings(day) {
@@ -36,6 +35,12 @@ async function writeBuildings(day) {
     const next = { ...row, ...patch };
     if (patch.employees) next.employees = { ...row.employees, ...patch.employees };
     await db.houses.put(next);
+  }
+}
+
+async function writeSites(day) {
+  for (const [id, progress] of Object.entries(day.sites)) {
+    if ((await db.constructionSites.update(id, progress)) === 0 && !(await db.constructionSites.get(id))) throw new Error(`[server] the server worked on a construction site the game does not have: ${id}`);
   }
 }
 
@@ -89,9 +94,10 @@ export async function applyServerDay(day) {
   // The journal's memory must hold the disk's lines before it is given new ones.
   await sessionJournalStore.ensureHydrated();
   const written = [];
-  const tables = [db.houses, db.citizens, db.journal, db.supplyTraceability, db.cityRelations, db.relationEvents, db.wageRates, db.gameSettings];
+  const tables = [db.houses, db.citizens, db.journal, db.supplyTraceability, db.cityRelations, db.relationEvents, db.wageRates, db.gameSettings, db.constructionSites];
   await db.transaction('rw', tables, async () => {
     await writeBuildings(day);
+    await writeSites(day);
     // Through the registry: it keeps the residents in memory, and the game is sent back to the server from that memory.
     await getOrCreateCitizenRegistry().replaceResidents(hamletId, day.citizens);
     for (const line of await withTaxDetail(day.lines)) {
@@ -105,13 +111,7 @@ export async function applyServerDay(day) {
   // Only after the commit: the memory never holds a line the disk refused.
   for (const { row, id } of written) sessionLedgerBuffer.appendPersisted(row, id);
 
-  const { famine, health, suicide } = day.deaths;
-  if (famine > 0) {
-    recordDeaths(famine, 'famine');
-    await getOrCreateSupplyContext().recordFamineDeaths(TimeManager.getTimeInfo(day.turn), famine);
-  }
-  if (health > 0) recordDeaths(health, 'health');
-  if (suicide > 0) recordDeaths(suicide, 'suicide');
+  for (const [cause, count] of Object.entries(day.deaths)) if (count > 0) recordDeaths(count, cause);
 }
 
 /** Before the server settles a month: the companies created since the last one receive their founding capital. */

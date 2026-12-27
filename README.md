@@ -1,6 +1,6 @@
-# Anoria
+# Urbanicompta
 
-Un jeu de gestion de ville dans le navigateur, sur ordinateur et sur téléphone, avec un serveur de simulation en Rust.
+Un jeu de gestion de ville dans le navigateur, sur ordinateur et sur téléphone, avec un serveur de simulation en Rust. Il s'installe aussi comme une [application de bureau](#lapplication-de-bureau), jouable sans connexion.
 
 En ligne : [urbanicompta.fr](https://www.urbanicompta.fr/)
 
@@ -19,7 +19,7 @@ Le jeu calcule ses jours sur le serveur Rust (`VITE_SIMULATION_MODE=server` dans
 
 ```bash
 pnpm catalog:export
-cd anoria-rs
+cd urbanicompta-rs
 cargo play
 ```
 
@@ -33,17 +33,69 @@ Ouvrir `http://localhost:5173` et se connecter avec le compte de démonstration 
 
 Sans Rust, mettre `VITE_SIMULATION_MODE=js` dans `.env` et lancer seulement `pnpm dev`.
 
+### L'application de bureau
+
+Le jeu entier dans sa fenêtre, sans navigateur ni connexion. C'est une copie **figée** : elle ne change pas quand le code change, et ses parties sont séparées de celles de `localhost`.
+
+**Fabriquer et installer (Linux)**, Urbanicompta fermé, depuis la racine du projet :
+
+```bash
+pnpm desktop:build
+sudo apt install ./desktop/out/urbanicompta_*_amd64.deb
+```
+
+Réinstaller met à jour et garde les parties. On lance le jeu par le menu des applications (**Urbanicompta**) ou en tapant `urbanicompta`.
+
+**Toutes les commandes**
+
+| Commande | Ce qu'elle fait |
+|---|---|
+| `pnpm desktop:build` (ou `desktop:build:linux`) | fabrique le `.deb` et augmente la version : 0.0.36 → 0.0.37 |
+| `pnpm desktop:build --minor` | pareil, pour une grande étape : 0.0.37 → 0.1.0 |
+| `pnpm desktop:build:windows:linux` | fabrique le `.deb` et le `.zip` Windows en même temps, avec le même numéro ; `--minor` marche aussi |
+| `pnpm desktop:build:windows` | fabrique le `.zip` Windows seul, sans changer le numéro |
+| `bash deploy/desktop.sh` | signe les deux paquets et les met en ligne sur la page `/download` du site ; `--withdraw` les retire |
+| `pnpm desktop:start` | ouvre la fenêtre sans installer, avec des parties à part |
+| `dpkg -s urbanicompta \| grep Version` | dit quelle version est installée |
+| `sudo apt remove urbanicompta` | désinstalle, sans effacer les parties |
+
+Les fichiers fabriqués sont dans `desktop/out/`, où un nouveau paquet remplace l'ancien. La version et sa date se lisent en bas de l'accueil du jeu. Le numéro est celui de `package.json`, que chaque fabrication modifie.
+
+**La première fois, ou sur un nouvel ordinateur** (après l'installation locale ci-dessus, Rust compris) :
+
+```bash
+pnpm exec install-electron              # le moteur de la fenêtre
+```
+
+Et seulement pour fabriquer la version Windows :
+
+```bash
+rustup target add x86_64-pc-windows-gnu
+sudo apt install mingw-w64
+pnpm desktop:windows-engine             # le moteur Windows
+```
+
+Après une mise à jour d'Electron, relancer `pnpm exec install-electron` et `pnpm desktop:windows-engine`. Si l'un des deux manque, la fabrication s'arrête et donne la commande à taper.
+
+**Sur Windows** : extraire tout le `.zip` dans un dossier au chemin court (`C:\Jeux`), puis lancer `Urbanicompta.exe`.
+
+**En cas de problème**, les erreurs du dernier lancement sont dans `~/.local/state/urbanicompta/urbanicompta.log` (Windows : `%LOCALAPPDATA%\urbanicompta\journal`). Les parties sont dans `~/.local/share/urbanicompta/`.
+
+Comment ça marche et pourquoi : [la documentation de l'application](docs/DESKTOP_APP.md).
+
 ### Tests
 
 ```bash
 pnpm test
 pnpm lint:security
-cargo test --manifest-path anoria-rs/Cargo.toml
+cargo test --manifest-path urbanicompta-rs/Cargo.toml
 ```
 
 ### Documentation
 
 **[Sommaire de toute la documentation](docs/README.md)** : manuel du joueur, architecture, domaines du code, plans, bugs et tests.
+
+**[Polices du titre](public/fonts/README.md)** : licences, polices versionnées ou non, et barre pour les tester sur l'accueil.
 
 ### Le serveur
 
@@ -135,3 +187,7 @@ Ce que l'on peut faire à ce stade :
 - tenir une comptabilité en partie double, avec impôts, banques, banque centrale et emprunts ;
 - affronter les crises : climat, prix mondiaux, entreprises en difficulté, bâtiments qui s'usent ;
 - sauvegarder en ligne et reprendre sa partie sur un autre appareil.
+
+## Licence
+
+Code visible, mais pas libre : [PolyForm Strict 1.0.0](LICENSE.md). Usage privé et non commercial permis ; ni modification, ni redistribution, ni vente sans accord écrit. Ce qui vient d'autres auteurs garde sa licence : [NOTICE.md](NOTICE.md).

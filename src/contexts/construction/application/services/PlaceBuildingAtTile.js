@@ -1,13 +1,43 @@
 import { createBuildingInstanceId } from '../../../../shared/building-identity/index.js';
 import { createEmptyStocks } from '../../../../shared/building-catalog/resourceRoleQueries.js';
+import { siteKindOf } from '../../../../shared/construction-catalog/constructionSiteQueries.js';
 import {
   canPlaceBuildingAtTile,
   isRoadBuildingType,
+  resolveFootprintDimensions,
   stampBuildingFootprint,
 } from '../../domain/policies/FootprintAvailabilityPolicy.js';
 
 /**
- * Player placement: footprint checks → reclaim ghosts → pay → stamp city tiles.
+ * The record of a building as it is first written, before the repository gives it what its kind asks (solidity, level).
+ * @param {{ instanceId: string, buildingType: string, x: number, y: number, gameTurn: number, price: number, rotationStep: number, assetCatalog: object, employees: object }} params
+ */
+export function newBuildingRecord({ instanceId, buildingType, x, y, gameTurn, price, rotationStep, assetCatalog, employees }) {
+  const { width, height, gridSize } = resolveFootprintDimensions(assetCatalog, buildingType, rotationStep);
+  return {
+    instanceId,
+    type: buildingType,
+    category: 'construction',
+    stocks: createEmptyStocks(),
+    gameTurn,
+    isBuilding: true,
+    roads: 0,
+    stage: 0,
+    stageName: '',
+    price,
+    maintenance: 0,
+    x,
+    y,
+    gridSize,
+    footprintWidth: width,
+    footprintHeight: height,
+    placementRotationStep: rotationStep,
+    employees,
+  };
+}
+
+/**
+ * Player placement: footprint checks → reclaim ghosts → pay → stamp city tiles. A building that takes time to build (ConstructionSiteCatalog) opens a site instead of standing at once.
  * Presentation (scene.update, employment, multiplayer, toasts) stays at the call site.
  */
 export class PlaceBuildingAtTile {
@@ -19,10 +49,12 @@ export class PlaceBuildingAtTile {
    * @param {() => Promise<unknown>} deps.awaitBudgetReady
    * @param {Record<string, { price?: number, gridSize?: number }>} deps.assetCatalog
    * @param {(buildingId: string, catalog: object) => number | null | undefined} deps.getAssetPrice
+   * @param {(params: { city: object, instanceId: string, buildingType: string, x: number, y: number, width: number, height: number, rotationStep: number, price: number, turn: number }) => Promise<{ ordered: boolean, quote: number }>} deps.orderSite not ordered when the city cannot pay the quote
    * @param {(params: { city: object, x: number, y: number, buildingType: string, assetCatalog: object }) => { ok: boolean, reason?: string }} [deps.validatePlacement]
    */
   constructor({
     placeBuildingWithPayment,
+    orderSite,
     reclaimStaleBuildingRecords,
     getDefaultEmployees,
     awaitBudgetReady,
@@ -31,6 +63,7 @@ export class PlaceBuildingAtTile {
     validatePlacement = null,
   }) {
     this.placeBuildingWithPayment = placeBuildingWithPayment;
+    this.orderSite = orderSite;
     this.reclaimStaleBuildingRecords = reclaimStaleBuildingRecords;
     this.getDefaultEmployees = getDefaultEmployees;
     this.awaitBudgetReady = awaitBudgetReady;
@@ -48,16 +81,18 @@ export class PlaceBuildingAtTile {
    * @param {string} params.buildingType
    * @param {number} params.gameTurn
    * @param {number} [params.placementRotationStep]
+   * @param {boolean} [params.immediate] the map editor: the building stands at once, whatever it is
    * @returns {Promise<{
    *   success: boolean,
    *   reason?: string,
    *   buildingType: string,
    *   price?: number,
    *   instanceId?: string,
+   *   site?: boolean,
    *   gridSize?: number,
    * }>}
    */
-  async execute({ city, x, y, buildingType, gameTurn, placementRotationStep = 0 }) {
+  async execute({ city, x, y, buildingType, gameTurn, placementRotationStep = 0, immediate = false }) {
     const normalizedRotationStep = ((placementRotationStep % 4) + 4) % 4;
     const placement = canPlaceBuildingAtTile({
       city,
@@ -133,26 +168,25 @@ export class PlaceBuildingAtTile {
       const price = this.getAssetPrice(buildingType, this.assetCatalog) || 0;
       const instanceId = createBuildingInstanceId();
 
-      const dbHouseData = {
+      if (!immediate && siteKindOf(buildingType) !== null) {
+        const { ordered, quote } = await this.orderSite({
+          city, instanceId, buildingType, x, y, width: footprintWidth, height: footprintHeight, rotationStep: normalizedRotationStep, price, turn: gameTurn,
+        });
+        if (!ordered) return { success: false, reason: 'insufficient_funds', buildingType, price: quote };
+        return { success: true, site: true, buildingType, price: quote, instanceId, gridSize };
+      }
+
+      const dbHouseData = newBuildingRecord({
         instanceId,
-        type: buildingType,
-        category: 'construction',
-        stocks: createEmptyStocks(),
-        gameTurn,
-        isBuilding: true,
-        roads: 0,
-        stage: 0,
-        stageName: '',
-        price,
-        maintenance: 0,
+        buildingType,
         x,
         y,
-        gridSize,
-        footprintWidth,
-        footprintHeight: footprintHeight,
-        placementRotationStep: normalizedRotationStep,
+        gameTurn,
+        price,
+        rotationStep: normalizedRotationStep,
+        assetCatalog: this.assetCatalog,
         employees: this.getDefaultEmployees(buildingType),
-      };
+      });
 
       const paymentResult = await this.placeBuildingWithPayment(dbHouseData);
 

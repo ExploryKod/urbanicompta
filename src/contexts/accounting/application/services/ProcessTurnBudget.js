@@ -7,7 +7,7 @@ export const JOURNAL_KEPT_FULL_YEARS = 5;
 export class ProcessTurnBudget {
   /**
    * @param {object} deps
-   * @param {(time: number) => Promise<object>} deps.collectCitizenTaxes
+   * @param {(time: number) => Promise<object>} deps.collectHousingTax
    * @param {(time: number) => object} deps.getTimeInfo
    * @param {<T>(work: () => Promise<T>) => Promise<T>} [deps.inJournalBatch] runs the month's settlement so that all its lines are written to disk at once
    * @param {({ time: number, deliveredTime: number }) => Promise<{ stateUnpaid?: Record<string, number> } | void>} deps.settleProducerCharges the month's charges; it says what the State
@@ -15,6 +15,7 @@ export class ProcessTurnBudget {
    * @param {({ time: number, deliveredTime: number }) => Promise<void>} [deps.settleBankDepositInterest] a bank's
    *   monthly interest to its depositors — run right before settleProducerCharges, same day, same month, so the
    *   expense it books already exists in the journal when the bank's own taxable profit is computed
+   * @param {({ time: number }) => Promise<{ stateUnpaid: Record<string, number> }>} [deps.settleOperatingAid] the monthly aid to the companies the player chose
    * @param {({ time: number }) => Promise<void>} [deps.settleBankRefinancing] the month's interest and repayment of the bank's refinancing by the central bank
    * @param {({ time: number }) => Promise<void>} [deps.settleBankCompanyCredit] the month's interest and repayment of the companies' credit from the bank
    * @param {({ time: number }) => Promise<void>} [deps.settleHouseholdSavings] what the households save at the bank, or draw from it, once their month is paid
@@ -58,10 +59,10 @@ export class ProcessTurnBudget {
     };
 
     try {
-      const taxCollection = await this.deps.collectCitizenTaxes(time);
-      stepDone('citizenTaxes');
+      const taxCollection = await this.deps.collectHousingTax(time);
+      stepDone('housingTax');
       // November without a tax collector: the caller says so to the player (see runGameTurnEconomy.js).
-      if (taxCollection?.citizenTaxUncollectedYear != null) result.citizenTaxUncollectedYear = taxCollection.citizenTaxUncollectedYear;
+      if (taxCollection?.housingTaxUncollectedYear != null) result.housingTaxUncollectedYear = taxCollection.housingTaxUncollectedYear;
 
       const timeInfo = this.deps.getTimeInfo(time);
       if (!timeInfo.month) throw new Error(`[ProcessTurnBudget] the calendar gave no month name for turn ${time}`);
@@ -72,6 +73,8 @@ export class ProcessTurnBudget {
         stepStartedAt = performance.now();
         if (this.deps.fundNewCompanies) {
           const founding = await this.deps.fundNewCompanies({ time });
+          // The first business of a house funded this month: the caller tells the player (see runGameTurnEconomy.js).
+          result.cooperative = founding?.cooperative ?? null;
           // Companies the Treasury could not fund whole wait for their capital: they are among what the State left unpaid this month.
           if (founding?.waiting > 0) result.stateUnpaid = { ...result.stateUnpaid, company_capital_paid: founding.waiting };
         }
@@ -85,6 +88,10 @@ export class ProcessTurnBudget {
         // The State pays what it owes from the months it could not pay (its arrears), before this month's own payments: the oldest debts come first.
         if (this.deps.settleStateArrears) await this.deps.settleStateArrears({ time });
         stepDone('stateArrears');
+        // The monthly aid of the city to the companies the player chose, before their charges: it helps pay the wages.
+        const operatingAid = await this.deps.settleOperatingAid?.({ time });
+        if (Object.keys(operatingAid?.stateUnpaid ?? {}).length > 0) result.stateUnpaid = { ...result.stateUnpaid, ...operatingAid.stateUnpaid };
+        stepDone('operatingAid');
         const producerMonth = await this.deps.settleProducerCharges({ time, deliveredTime: time - 1 });
         // What the State could not pay because its Treasury was empty (by kind of payment): the caller tells the player.
         if (producerMonth && Object.keys(producerMonth.stateUnpaid ?? {}).length > 0) result.stateUnpaid = { ...result.stateUnpaid, ...producerMonth.stateUnpaid };
@@ -93,9 +100,14 @@ export class ProcessTurnBudget {
         stepDone('producerCharges');
         // The rents come last of the month's charges: a house pays what is left of its month, and what it cannot pay stays a debt.
         if (this.deps.settleHouseRents) {
-          await this.deps.settleHouseRents({ time, deliveredTime: time - 1 });
+          const rents = await this.deps.settleHouseRents({ time, deliveredTime: time - 1 });
+          // The city's share of the rents, when its Treasury could not pay it.
+          if (Object.keys(rents?.stateUnpaid ?? {}).length > 0) result.stateUnpaid = { ...result.stateUnpaid, ...rents.stateUnpaid };
         }
         stepDone('houseRents');
+        // The instalments of the households the city lent to, out of what the month left them.
+        if (this.deps.settleMortgages) await this.deps.settleMortgages({ time, deliveredTime: time - 1 });
+        stepDone('mortgages');
         // What the companies the city helped owe it back (the interest and the repayments of their loans, the dividends in January), once the month's charges are settled.
         if (this.deps.settleCompanyAid) await this.deps.settleCompanyAid({ time });
         stepDone('companyAid');
@@ -132,7 +144,7 @@ export class ProcessTurnBudget {
         if (this.deps.inJournalBatch) await this.deps.inJournalBatch(settleMonth);
         else await settleMonth();
         // `settleMonth` times its own steps; what is left of the whole is the batch's own cost (opening it, writing its lines to disk at the end).
-        const stepsMs = Object.entries(stepMs).filter(([step]) => step !== 'citizenTaxes').reduce((sum, [, ms]) => sum + ms, 0);
+        const stepsMs = Object.entries(stepMs).filter(([step]) => step !== 'housingTax').reduce((sum, [, ms]) => sum + ms, 0);
         stepMs.monthBatchOverhead = performance.now() - settleStartedAt - stepsMs;
         stepStartedAt = performance.now();
       }

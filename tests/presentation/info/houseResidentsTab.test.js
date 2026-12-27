@@ -2,6 +2,7 @@
  * @jest-environment jsdom
  */
 import { describe, test, expect } from '@jest/globals';
+import { formatLeaving } from '../../../src/presentation/dom/info/presenters/formats/houseMovesFormat.js';
 import { renderHouseResidentsTab } from '../../../src/presentation/dom/info/views/houseResidentsInfoView.js';
 
 // The Habitants tab of a house: small cards in a grid (the house first, then each citizen); pressing one opens its sheet, with the way back to the cards.
@@ -11,7 +12,9 @@ function model(residents) {
   return {
     buildingId: 'house-1',
     buildingType: 'House-Blue',
+    leaving: null,
     accounting: { getHouseResidents: async () => residents },
+    meals: { table: { fresh: { game: [600, 0, 0, 0] }, reserve: { wheat: 600 }, onTheWay: {}, brought: { game: 440 }, eaten: {}, lastEaten: {}, drank: { clean: 0, raw: 300, juice: 0 }, thirst: 0, missed: { [residents[0].id]: 0b111110, [residents[1].id]: 0 }, hunger: { [residents[0].id]: 4, [residents[1].id]: 0 } }, foragers: 1, inReach: { game: 12 } },
     health: {
       average: 60,
       mentalAverage: 65,
@@ -43,6 +46,19 @@ describe('the Habitants tab', () => {
     expect(cards[2].textContent).toContain('Léa');
     expect(cards[1].classList.contains('is-sick')).toBe(false);
     expect(cards[2].classList.contains('is-sick')).toBe(true);
+  });
+
+  test('above the cards, the days left before a departure and each of its reasons, the soonest first', async () => {
+    const container = document.createElement('div');
+    const departures = { rentUnpaid: { count: 1, remaining: 3 }, noIncome: { count: 6, remaining: 12 }, jobless: { count: 24, remaining: 8 }, sick: { count: 1, remaining: null } };
+    const leaving = formatLeaving({ buildingType: 'House-Blue', buildingPop: 6, buildingRow: { departures }, daysPerMonth: 5 });
+    await renderHouseResidentsTab(container, { ...model(RESIDENTS), leaving });
+
+    expect(container.querySelector('.house-leaving__title').textContent).toContain('Départ dans 8 jours');
+    expect([...container.querySelectorAll('.house-leaving li strong')].map(({ textContent }) => textContent)).toEqual(['8 jours', '12 jours', '3 mois', 'accélère le départ']);
+    expect([...container.querySelectorAll('.house-leaving__bar > span')].map(({ style }) => style.width)).toEqual(['75%', '33%', '25%']);
+    expect(container.querySelector('.house-leaving').textContent).toContain('Aucun emploi');
+    expect(formatLeaving({ buildingType: 'House-Mayor', buildingPop: 6, buildingRow: {}, daysPerMonth: 5 })).toBeNull();
   });
 
   test('pressing a card opens its sheet in place of the cards, and the way back restores them', async () => {
@@ -80,8 +96,8 @@ describe('the Habitants tab', () => {
     expect(container.querySelectorAll('.health-histogram')).toHaveLength(2);
   });
 
-  // The administrators stand outside health: their cards say so in place of the scores, and their sheets carry the reason, with no histogram.
-  test('a house outside health: its cards say "Immortels", with no meter, and its sheets give the reason', async () => {
+  // The founders have no health: their cards say who goes hungry in place of the scores, and their sheets what they have to eat, with no histogram.
+  test('the founders\' house: its cards say who goes hungry, with no meter, and its sheets what there is to eat', async () => {
     const container = document.createElement('div');
     const administrators = { ...model(RESIDENTS), health: { outsideHealth: true } };
     administrators.accounting = { getHouseResidents: async () => RESIDENTS.map((resident) => ({ ...resident, status: 'administrator', health: 5, mentalHealth: 5 })) };
@@ -89,16 +105,17 @@ describe('the Habitants tab', () => {
 
     const cards = [...container.querySelectorAll('button.house-card')];
     expect(cards).toHaveLength(3);
-    expect(cards.every((card) => card.textContent.includes('Immortels'))).toBe(true);
+    expect(cards.map((card) => card.querySelector('.house-card__score').textContent)).toEqual(['🟠 Faim', '🟠 Faim', '🟢 Bien nourri']);
     expect(container.querySelector('.house-card__meter')).toBeNull();
-    expect(cards.some((card) => card.classList.contains('is-sick'))).toBe(false);
+    expect(cards.map((card) => card.classList.contains('is-sick'))).toEqual([true, true, false]);
 
     cards[1].click();
-    expect(container.querySelector('.house-resident-card__note').textContent).toContain('immortels');
+    expect(container.querySelector('.house-resident-card__facts').textContent).toMatch(/5 repas manqués en 10 jours.*60 %/);
     expect(container.querySelector('.health-histogram')).toBeNull();
     container.querySelector('.house-sheet__back').click();
     container.querySelector('button.house-card--house').click();
-    expect(container.querySelector('.house-resident-card__note').textContent).toContain('immortels');
+    expect(container.querySelector('.house-resident-card__facts').textContent).toContain('réserve6 repas · 3 jours');
+    expect(container.querySelector('.house-resident-card__facts').textContent).toContain('🦌 12');
   });
 
   test('a citizen\'s card shows both scores, and his sheet both histograms', async () => {

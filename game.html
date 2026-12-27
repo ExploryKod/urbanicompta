@@ -16,6 +16,7 @@
     <link rel="stylesheet" href="/src/presentation/dom/styles/tutorial.css">
     <link rel="stylesheet" href="/src/presentation/dom/styles/modals/objectives.css">
     <link rel="stylesheet" href="/src/presentation/dom/styles/modals/news-event-modal.css">
+    <link rel="stylesheet" href="/src/presentation/dom/styles/modals/construction-site.css">
     <link rel="stylesheet" href="/src/presentation/dom/styles/modals/shelf-life.css">
     <link rel="stylesheet" href="/src/presentation/dom/styles/parameters.css">
     <link rel="stylesheet" href="/src/presentation/dom/styles/legends.css">
@@ -52,6 +53,7 @@
     <link rel="stylesheet" href="/src/presentation/dom/styles/modals/commerce-section.css" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="/src/presentation/dom/styles/modals/administrator-panel-flat.css" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="/src/presentation/dom/styles/modals/taxes-section.css" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="/src/presentation/dom/styles/modals/city-buildings-section.css" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="/src/presentation/dom/styles/multiplayer.css" media="print" onload="this.media='all'">
     <!-- Last of the game's sheets (the order of the links is the order of the cascade): the phone-portrait rules must win over every sheet above -->
     <link rel="stylesheet" href="/src/presentation/dom/styles/game-mobile-portrait.css">
@@ -73,6 +75,7 @@
         <link rel="stylesheet" href="/src/presentation/dom/styles/modals/news-event-modal.css">
         <link rel="stylesheet" href="/src/presentation/dom/styles/modals/administrator-panel-flat.css">
         <link rel="stylesheet" href="/src/presentation/dom/styles/modals/taxes-section.css">
+        <link rel="stylesheet" href="/src/presentation/dom/styles/modals/city-buildings-section.css">
         <link rel="stylesheet" href="/src/presentation/dom/styles/multiplayer.css">
     </noscript>
 
@@ -188,6 +191,15 @@
                         <h2 id="info-building-title">Informations</h2>
                         <p id="info-building-meta" class="info-building__meta" hidden></p>
                     </div>
+                    <div class="info-building__siblings" role="group" aria-label="Bâtiments du même type" hidden>
+                        <button type="button" class="info-building__sibling" data-dir="-1" title="Précédent du même type" aria-label="Bâtiment précédent du même type">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                        </button>
+                        <span class="info-building__siblings-count" aria-live="polite"></span>
+                        <button type="button" class="info-building__sibling" data-dir="1" title="Suivant du même type" aria-label="Bâtiment suivant du même type">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                        </button>
+                    </div>
                     <button type="button" class="panel-close-btn" title="Fermer" aria-label="Fermer le panneau d'information">
                         <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle-x" aria-hidden="true">
                             <circle cx="12" cy="12" r="10"/>
@@ -214,7 +226,6 @@
                     <button type="button" role="tab" id="tab-messages" data-tab="messages" aria-controls="panel-messages" aria-selected="false" tabindex="-1" hidden>💬 Messages</button>
                     <button type="button" role="tab" id="tab-finance" data-tab="finance" aria-controls="panel-finance" aria-selected="false" tabindex="-1" hidden>💰 Finances</button>
                     <button type="button" role="tab" id="tab-residents" data-tab="residents" aria-controls="panel-residents" aria-selected="false" tabindex="-1" hidden>👥 Habitants</button>
-                    <button type="button" role="tab" id="tab-prices" data-tab="prices" aria-controls="panel-prices" aria-selected="false" tabindex="-1" hidden>🏷️ Prix</button>
                     <button type="button" role="tab" id="tab-problems" data-tab="problems" aria-controls="panel-problems" aria-selected="false" tabindex="-1" hidden>⚠️ Problèmes</button>
                 </div>
                 <div class="info-building__tab-arrows" hidden>
@@ -243,7 +254,6 @@
                     <div id="panel-messages" role="tabpanel" class="info-building__tabpanel" aria-labelledby="tab-messages" tabindex="0" hidden></div>
                     <div id="panel-finance" role="tabpanel" class="info-building__tabpanel" aria-labelledby="tab-finance" tabindex="0" hidden></div>
                     <div id="panel-residents" role="tabpanel" class="info-building__tabpanel" aria-labelledby="tab-residents" tabindex="0" hidden></div>
-                    <div id="panel-prices" role="tabpanel" class="info-building__tabpanel" aria-labelledby="tab-prices" tabindex="0" hidden></div>
                     <div id="panel-problems" role="tabpanel" class="info-building__tabpanel" aria-labelledby="tab-problems" tabindex="0" hidden></div>
                 </div>
             </div>
@@ -290,19 +300,6 @@
                     </div>
                 </div>
 
-                <div class="toolbar__container">
-                    <div class="toolbar__sub-container">
-                        <div class="toolbar__label">Habitations</div>
-                <div class="toolbar__buttons">
-                    <button type="button" id="residential-btn" class="toolbar-btn" data-group="houses" title="Habitations">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-house-plus-icon lucide-house-plus"><path d="M12.35 21H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 .71-1.53l7-6a2 2 0 0 1 2.58 0l7 6A2 2 0 0 1 21 10v2.35"/><path d="M14.8 12.4A1 1 0 0 0 14 12h-4a1 1 0 0 0-1 1v8"/><path d="M15 18h6"/><path d="M18 15v6"/>
-                        </svg>
-                    </button>
-                  
-                </div>
-            </div>
-        </div>
-
         <div class="toolbar__container">
             <div class="toolbar__sub-container">
                 <div class="toolbar__label">Infrastructure</div>
@@ -331,7 +328,7 @@
                             <button type="button" id="scholars-btn" class="toolbar-btn" data-group="scholars" data-social-group="scholars" title="Savants">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-graduation-cap"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
                             </button>
-                            <button type="button" id="administrators-btn" class="toolbar-btn" data-group="administrators" data-social-group="administrators" title="Administrateurs">
+                            <button type="button" id="administrators-btn" class="toolbar-btn" data-group="administrators" data-social-group="administrators" title="Fondateurs">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-landmark"><line x1="3" x2="21" y1="22" y2="22"/><line x1="6" x2="6" y1="18" y2="11"/><line x1="10" x2="10" y1="18" y2="11"/><line x1="14" x2="14" y1="18" y2="11"/><line x1="18" x2="18" y1="18" y2="11"/><polygon points="12 2 20 7 4 7"/></svg>
                             </button>
                         </div>
@@ -502,7 +499,7 @@
                 </button>
               </div>
 
-              <!-- The road tool, one click next to the house button (filled from the catalog by CompactToolbar.js: its id, name and icon) -->
+              <!-- The road tool, one click next to the house button (the road the player took last in the build bar: quickRoadTool.js) -->
               <div class="legend-btns toolbar-mobile-toggle-btn construction-tool-fab" hidden>
                 <button type="button" id="toolbar-road-btn" class="toolbar-toggle-btn toolbar-tool-fab">
                   <span class="toolbar-toggle-icon" aria-hidden="true"></span>
@@ -623,7 +620,7 @@
               </div>
         </div>
 
-        <!-- Camera D-pad FAB — visibility gated by Paramètres (anoria.cameraDpad) -->
+        <!-- Camera D-pad FAB — visibility gated by Paramètres (urbanicompta.cameraDpad) -->
         <div id="camera-dpad-fab" class="camera-dpad-fab" hidden aria-hidden="true">
           <div class="legend-btns toolbar-mobile-controls-toggle-btn">
             <button id="mobile-controls-toggle" class="toolbar-toggle-btn" title="Afficher/masquer les contrôles caméra" aria-pressed="false">
@@ -831,7 +828,7 @@
                                 <span class="pop-detail-value pop-detail-value--scoped">0</span>                            </span>
                         </div>
                         <div class="pop-detail-metric pop-group-row" data-metric="pop" data-social-group="administrators">
-                            <span class="pop-detail-emoji" title="Administrateurs" aria-hidden="true">🏛️</span>
+                            <span class="pop-detail-emoji" title="Fondateurs" aria-hidden="true">🏛️</span>
                             <span class="pop-detail-values">
                                 <span class="pop-detail-value pop-detail-value--scoped">0</span>                            </span>
                         </div>
@@ -864,6 +861,15 @@
                 </div>
                 <div class="pop-detail-block pop-detail-famine" aria-label="Faim">
                     <span class="pop-detail-block__title" aria-hidden="true">Faim</span>
+                    <div class="pop-detail-metric pop-detail-fed">
+                        <span class="pop-detail-icon pop-detail-icon--fed" aria-hidden="true">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-wheat"><path d="M2 22 16 8"/><path d="M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 14l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 10l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4Z"/><path d="M11.47 17.47 13 19l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L5 19l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/><path d="M15.47 13.47 17 15l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L9 15l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/><path d="M19.47 9.47 21 11l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L13 11l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z"/></svg>
+                        </span>
+                        <span class="pop-detail-values" aria-label="Citoyens nourris">
+                            <span class="pop-detail-value display-fed-pop pop-detail-value--scoped">0</span>                        </span>
+                    </div>
+                    <!-- How hungry they are, a row per degree (hudResourceRows.js); below, why -->
+                    <div class="pop-detail-groups"></div>
                     <div class="pop-detail-metric pop-detail-hunger-risk">
                         <span class="pop-detail-icon pop-detail-icon--hunger-risk" aria-hidden="true"></span>
                         <span class="pop-detail-values" aria-label="Citoyens menacés par la faim">
@@ -1102,7 +1108,12 @@
                 aria-labelledby="hud-pop-tab-ressources-ville"
                 hidden
             >
-                <div class="pop-detail-groups" aria-label="Stocks réservés à la ville">
+                <div class="pop-detail-block pop-detail-meals" aria-label="Repas du dernier jour">
+                    <span class="pop-detail-block__title" aria-hidden="true">Repas</span>
+                    <div class="pop-detail-groups"></div>
+                </div>
+                <span class="pop-detail-block__title" aria-hidden="true">Stocks</span>
+                <div class="pop-detail-groups" data-stocks aria-label="Stocks réservés à la ville">
                 </div>
             </section>
             <section
@@ -1112,7 +1123,7 @@
                 aria-labelledby="hud-pop-tab-ressources-nature"
                 hidden
             >
-                <div class="pop-detail-groups" aria-label="Ressources naturelles sur la carte">
+                <div class="pop-detail-groups" data-stocks aria-label="Ressources naturelles sur la carte">
                 </div>
             </section>
             </div>
@@ -1362,6 +1373,9 @@
                         <div class="hud-bar__row hud-bar__row--slot" aria-hidden="true"></div>
                     </div>
 
+                    <!-- The city's levels: prestige, economy, health (cityLevelsHud.js) -->
+                    <div id="city-levels" class="city-levels" role="group" aria-label="Niveaux de la ville"></div>
+
                     <div class="hud-bar__end">
                         <!-- Touch HUD (≤1024px): three buttons in the top-right corner, one under the other; each opens its panel to its left (hudTopRight.js) -->
                         <div class="hud-top-right" role="group" aria-label="Date, fonds et caméra">
@@ -1463,6 +1477,11 @@
             >
                 <header class="mobile-build-bar__header">
                     <span class="mobile-build-bar__title">Construction</span>
+                    <!-- The order of the buildings under a pill (CompactToolbar.js) -->
+                    <div class="mobile-build-bar__sort" id="mobile-build-bar-sort" role="group" aria-label="Ranger les bâtiments par">
+                        <button type="button" class="mobile-build-bar__sort-btn" data-sort="theme">Thème</button>
+                        <button type="button" class="mobile-build-bar__sort-btn" data-sort="level">Niveau</button>
+                    </div>
                     <button type="button" id="mobile-build-bar-close" class="mobile-build-bar__close" title="Fermer" aria-label="Fermer la barre de construction">
                         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="m18 6-12 12"/>
@@ -1483,24 +1502,21 @@
                         </svg>
                     </button>
                 </div>
-                <div class="mobile-build-bar__carousel splide" id="mobile-build-bar-tools" role="tabpanel" aria-label="Outils">
-                    <div class="splide__arrows mobile-build-bar__arrows">
-                        <button type="button" class="splide__arrow splide__arrow--prev mobile-build-bar__arrow" aria-label="Outils précédents">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <path d="m15 18-6-6 6-6"/>
-                            </svg>
-                        </button>
-                        <button type="button" class="splide__arrow splide__arrow--next mobile-build-bar__arrow" aria-label="Outils suivants">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <path d="m9 18 6-6-6-6"/>
-                            </svg>
-                        </button>
-                    </div>
-                    <div class="splide__track">
-                        <ul class="splide__list"></ul>
-                    </div>
-                    <p class="mobile-build-bar__direct-hint" aria-live="polite">Ajoutez la construction directement — <kbd>S</kbd> pour choisir</p>
+                <div class="mobile-build-bar__tools-row" id="mobile-build-bar-tools" role="tabpanel" aria-label="Outils">
+                    <button type="button" id="mobile-build-bar-tools-prev" class="mobile-build-bar__arrow mobile-build-bar__pills-arrow" aria-label="Outils précédents">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="m15 18-6-6 6-6"/>
+                        </svg>
+                    </button>
+                    <ul class="mobile-build-bar__tools" data-page-arrow="mobile-build-bar-tools-next" data-page-prev-arrow="mobile-build-bar-tools-prev"></ul>
+                    <button type="button" id="mobile-build-bar-tools-next" class="mobile-build-bar__arrow mobile-build-bar__pills-arrow" aria-label="Outils suivants">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="m9 18 6-6-6-6"/>
+                        </svg>
+                    </button>
                 </div>
+                <!-- What the dot on each card means: one colour per level (CompactToolbar.js) -->
+                <ul class="mobile-build-bar__legend" id="mobile-build-bar-legend" aria-label="Niveau de maison qui fournit les travailleurs"></ul>
             </section>
 
             <section
@@ -1802,6 +1818,22 @@
             <div class="administrator-nav-carousel">
             <div class="administrator-nav-buttons" role="tablist" aria-label="Catégories du panneau administrateur">
                 <button 
+                    class="administrator-nav-btn report-btn" 
+                    id="admin-nav-report"
+                    data-section="report"
+                    title="Rapport"
+                    aria-label="Ouvrir la section Rapport">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-text">
+                        <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>
+                        <path d="M14 2v4a2 2 0 0 0 2 2h4"/>
+                        <path d="M10 9H8"/>
+                        <path d="M16 13H8"/>
+                        <path d="M16 17H8"/>
+                    </svg>
+                    <span class="sr-only">Rapport</span>
+                </button>
+
+                <button 
                     type="button"
                     class="administrator-nav-btn" 
                     id="admin-nav-finances"
@@ -1898,16 +1930,29 @@
 
                 <button
                     class="administrator-nav-btn"
-                    id="admin-nav-companyAid"
-                    data-section="companyAid"
-                    title="Aide aux entreprises"
-                    aria-label="Ouvrir la section Aide aux entreprises">
+                    id="admin-nav-cityBuildings"
+                    data-section="cityBuildings"
+                    title="Bâtiments et ville"
+                    aria-label="Ouvrir la section Bâtiments et ville">
                     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M11 17h3v2a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3a3.16 3.16 0 0 0 2-2h1a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1h-1a5 5 0 0 0-2-4V3a4 4 0 0 0-3.2 1.6l-.3.4H11a6 6 0 0 0-6 6v1a5 5 0 0 0 2 4v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1z"/>
                         <path d="M16 10h.01"/>
                         <path d="M2 8v1a2 2 0 0 0 2 2h1"/>
                     </svg>
-                    <span class="sr-only">Aide aux entreprises</span>
+                    <span class="sr-only">Bâtiments et ville</span>
+                </button>
+
+                <button
+                    class="administrator-nav-btn"
+                    id="admin-nav-housing"
+                    data-section="housing"
+                    title="Maisons et SCI"
+                    aria-label="Ouvrir la section Maisons et SCI">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/>
+                        <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+                    </svg>
+                    <span class="sr-only">Maisons et SCI</span>
                 </button>
 
                 <button
@@ -2023,22 +2068,6 @@
                         <path d="M10 12h4"/>
                     </svg>
                     <span class="sr-only">Archives</span>
-                </button>
-
-                <button 
-                    class="administrator-nav-btn report-btn" 
-                    id="admin-nav-report"
-                    data-section="report"
-                    title="Rapport"
-                    aria-label="Ouvrir la section Rapport">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-text">
-                        <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>
-                        <path d="M14 2v4a2 2 0 0 0 2 2h4"/>
-                        <path d="M10 9H8"/>
-                        <path d="M16 13H8"/>
-                        <path d="M16 17H8"/>
-                    </svg>
-                    <span class="sr-only">Rapport</span>
                 </button>
             </div>
                 <button type="button" class="administrator-nav-arrow" id="administrator-nav-back" title="Précédent" aria-label="Catégories précédentes">
@@ -2158,7 +2187,7 @@
                                                 <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
                                             </svg>
                                         </td>
-                                        <td class="label-col finances-row-label">Impôt Citoyen</td>
+                                        <td class="label-col finances-row-label">Taxe d’habitation</td>
                                         <td class="last-year-col finances-value-positive" data-field="incomeTaxLastYear" id="income-tax-last-year">0</td>
                                         <td class="this-year-col finances-value-positive" data-field="incomeTaxThisYear" id="income-tax-this-year">0</td>
                                     </tr>
@@ -2189,9 +2218,10 @@
                                     </tr>
                                     <tr>
                                         <td class="indicator-col">
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-ship">
-                                                <path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"></path>
-                                                <path d="M21 21V2l-9 6-9-6v19"></path>
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sailboat">
+                                                <path d="M10 2v15"></path>
+                                                <path d="M7 22a4 4 0 0 1-4-4 1 1 0 0 1 1-1h16a1 1 0 0 1 1 1 4 4 0 0 1-4 4z"></path>
+                                                <path d="M9.159 2.46a1 1 0 0 1 1.521-.193l9.977 8.98A1 1 0 0 1 20 13H4a1 1 0 0 1-.824-1.567z"></path>
                                             </svg>
                                         </td>
                                         <td class="label-col finances-row-label">Douanes à l'exportation</td>
@@ -2200,9 +2230,10 @@
                                     </tr>
                                     <tr>
                                         <td class="indicator-col">
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-ship">
-                                                <path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"></path>
-                                                <path d="M21 21V2l-9 6-9-6v19"></path>
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sailboat">
+                                                <path d="M10 2v15"></path>
+                                                <path d="M7 22a4 4 0 0 1-4-4 1 1 0 0 1 1-1h16a1 1 0 0 1 1 1 4 4 0 0 1-4 4z"></path>
+                                                <path d="M9.159 2.46a1 1 0 0 1 1.521-.193l9.977 8.98A1 1 0 0 1 20 13H4a1 1 0 0 1-.824-1.567z"></path>
                                             </svg>
                                         </td>
                                         <td class="label-col finances-row-label">Douanes à l'importation</td>
@@ -2243,6 +2274,18 @@
                                     </tr>
                                     <tr>
                                         <td class="indicator-col"></td>
+                                        <td class="label-col finances-row-label">Terrains vendus</td>
+                                        <td class="last-year-col finances-value-positive" data-field="landSalesLastYear" id="land-sales-last-year">0</td>
+                                        <td class="this-year-col finances-value-positive" data-field="landSalesThisYear" id="land-sales-this-year">0</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="indicator-col"></td>
+                                        <td class="label-col finances-row-label">Intérêts des prêts immobiliers</td>
+                                        <td class="last-year-col finances-value-positive" data-field="mortgageInterestLastYear" id="mortgage-interest-last-year">0</td>
+                                        <td class="this-year-col finances-value-positive" data-field="mortgageInterestThisYear" id="mortgage-interest-this-year">0</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="indicator-col"></td>
                                         <td class="label-col finances-row-label">Dons de villes partenaires</td>
                                         <td class="last-year-col finances-value-positive" data-field="benefactorGiftsLastYear" id="benefactor-gifts-last-year">0</td>
                                         <td class="this-year-col finances-value-positive" data-field="benefactorGiftsThisYear" id="benefactor-gifts-this-year">0</td>
@@ -2254,7 +2297,7 @@
                                                 <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>
                                             </svg>
                                         </td>
-                                        <td class="label-col finances-row-label">Capitaux prêts</td>
+                                        <td class="label-col finances-row-label">Emprunts reçus<span class="finances-explanation">À rembourser</span></td>
                                         <td class="last-year-col finances-value-positive" data-field="loanCapitalLastYear" id="loan-capital-last-year">0</td>
                                         <td class="this-year-col finances-value-positive" data-field="loanCapitalThisYear" id="loan-capital-this-year">0</td>
                                     </tr>
@@ -2283,9 +2326,15 @@
                                                 <path d="m14.91 7.79-3.64-3.64a1.4 1.4 0 0 0-3.71 1.47l2.35 2.35"/>
                                             </svg>
                                         </td>
-                                        <td class="label-col finances-row-label">Constructions</td>
+                                        <td class="label-col finances-row-label">Constructions<span class="finances-explanation">Chantiers, bâtiments et routes</span></td>
                                         <td class="last-year-col finances-value-negative" data-field="constructionLastYear" id="construction-last-year">0</td>
                                         <td class="this-year-col finances-value-negative" data-field="constructionThisYear" id="construction-this-year">0</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="indicator-col"></td>
+                                        <td class="label-col finances-row-label">Capital et prêts aux entreprises<span class="finances-explanation">Fonds de départ des entreprises et des coopératives des maisons, moins ce qui revient</span></td>
+                                        <td class="last-year-col finances-value-negative" data-field="companyFundingLastYear" id="company-funding-last-year">0</td>
+                                        <td class="this-year-col finances-value-negative" data-field="companyFundingThisYear" id="company-funding-this-year">0</td>
                                     </tr>
                                     <tr>
                                         <td class="indicator-col">
@@ -2319,7 +2368,7 @@
                                                 <line x1="22" x2="17" y1="8" y2="13"/>
                                             </svg>
                                         </td>
-                                        <td class="label-col finances-row-label">Salaires chômeurs</td>
+                                        <td class="label-col finances-row-label">Allocations chômage<span class="finances-explanation">Versées aux habitants sans emploi</span></td>
                                         <td class="last-year-col finances-value-negative" data-field="unemploymentBenefitLastYear" id="unemployment-benefit-last-year">0</td>
                                         <td class="this-year-col finances-value-negative" data-field="unemploymentBenefitThisYear" id="unemployment-benefit-this-year">0</td>
                                     </tr>
@@ -2331,21 +2380,33 @@
                                     </tr>
                                     <tr>
                                         <td class="indicator-col"></td>
-                                        <td class="label-col finances-row-label">Subventions des services</td>
+                                        <td class="label-col finances-row-label">Aide aux services publics<span class="finances-explanation">Ce que les habitants ne paient pas eux-mêmes</span></td>
                                         <td class="last-year-col finances-value-negative" data-field="serviceSubsidyLastYear" id="service-subsidy-last-year">0</td>
                                         <td class="this-year-col finances-value-negative" data-field="serviceSubsidyThisYear" id="service-subsidy-this-year">0</td>
                                     </tr>
                                     <tr>
                                         <td class="indicator-col"></td>
-                                        <td class="label-col finances-row-label">Subvention entretien entreprise</td>
+                                        <td class="label-col finances-row-label">Aide à l’entretien des entreprises<span class="finances-explanation">Moins les dividendes et les intérêts reçus d’elles</span></td>
                                         <td class="last-year-col finances-value-negative" data-field="companySubsidyLastYear" id="companysubsidy-last-year">0</td>
                                         <td class="this-year-col finances-value-negative" data-field="companySubsidyThisYear" id="companysubsidy-this-year">0</td>
                                     </tr>
                                     <tr>
                                         <td class="indicator-col"></td>
-                                        <td class="label-col finances-row-label">Subvention entretien habitation</td>
+                                        <td class="label-col finances-row-label">Aide à l’entretien des maisons<span class="finances-explanation">Part payée par la ville, réglable</span></td>
                                         <td class="last-year-col finances-value-negative" data-field="housingSubsidyLastYear" id="housingsubsidy-last-year">0</td>
                                         <td class="this-year-col finances-value-negative" data-field="housingSubsidyThisYear" id="housingsubsidy-this-year">0</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="indicator-col"></td>
+                                        <td class="label-col finances-row-label">Aide au logement<span class="finances-explanation">Part des loyers payée par la ville</span></td>
+                                        <td class="last-year-col finances-value-negative" data-field="housingAidLastYear" id="housing-aid-last-year">0</td>
+                                        <td class="this-year-col finances-value-negative" data-field="housingAidThisYear" id="housing-aid-this-year">0</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="indicator-col"></td>
+                                        <td class="label-col finances-row-label">Garanties versées<span class="finances-explanation">Salaires et épargne, quand une entreprise ou une banque disparaît</span></td>
+                                        <td class="last-year-col finances-value-negative" data-field="guaranteesLastYear" id="guarantees-last-year">0</td>
+                                        <td class="this-year-col finances-value-negative" data-field="guaranteesThisYear" id="guarantees-this-year">0</td>
                                     </tr>
                                     <tr>
                                         <td class="indicator-col">
@@ -2366,10 +2427,29 @@
                                         <td class="this-year-col finances-value-negative" data-field="diplomaticGiftsThisYear" id="diplomatic-gifts-this-year">0</td>
                                     </tr>
                                     <tr>
+                                        <td class="indicator-col"></td>
+                                        <td class="label-col finances-row-label">Voyages d’explorateurs</td>
+                                        <td class="last-year-col finances-value-negative" data-field="explorationsLastYear" id="explorations-last-year">0</td>
+                                        <td class="this-year-col finances-value-negative" data-field="explorationsThisYear" id="explorations-this-year">0</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="indicator-col"></td>
+                                        <td class="label-col finances-row-label">Prêts immobiliers aux foyers (nets des remboursements)</td>
+                                        <td class="last-year-col finances-value-negative" data-field="mortgagesLastYear" id="mortgages-last-year">0</td>
+                                        <td class="this-year-col finances-value-negative" data-field="mortgagesThisYear" id="mortgages-this-year">0</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="indicator-col"></td>
+                                        <td class="label-col finances-row-label">Aides à la construction de maisons</td>
+                                        <td class="last-year-col finances-value-negative" data-field="constructionSubsidiesLastYear" id="construction-subsidies-last-year">0</td>
+                                        <td class="this-year-col finances-value-negative" data-field="constructionSubsidiesThisYear" id="construction-subsidies-this-year">0</td>
+                                    </tr>
+                                    <tr>
                                         <td class="indicator-col">
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-ship">
-                                                <path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"></path>
-                                                <path d="M21 21V2l-9 6-9-6v19"></path>
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sailboat">
+                                                <path d="M10 2v15"></path>
+                                                <path d="M7 22a4 4 0 0 1-4-4 1 1 0 0 1 1-1h16a1 1 0 0 1 1 1 4 4 0 0 1-4 4z"></path>
+                                                <path d="M9.159 2.46a1 1 0 0 1 1.521-.193l9.977 8.98A1 1 0 0 1 20 13H4a1 1 0 0 1-.824-1.567z"></path>
                                             </svg>
                                         </td>
                                         <td class="label-col finances-row-label">Importations</td>
@@ -2384,7 +2464,7 @@
                                                 <circle cx="17.5" cy="17.5" r="2.5"/>
                                             </svg>
                                         </td>
-                                        <td class="label-col finances-row-label">Intérêts</td>
+                                        <td class="label-col finances-row-label">Intérêts des emprunts<span class="finances-explanation">Le prix de l’argent emprunté</span></td>
                                         <td class="last-year-col finances-value-negative" data-field="loanInterestLastYear" id="loan-interest-last-year">0</td>
                                         <td class="this-year-col finances-value-negative" data-field="loanInterestThisYear" id="loan-interest-this-year">0</td>
                                     </tr>
@@ -2395,7 +2475,7 @@
                                                 <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>
                                             </svg>
                                         </td>
-                                        <td class="label-col finances-row-label">Remboursements</td>
+                                        <td class="label-col finances-row-label">Remboursement des emprunts<span class="finances-explanation">Capital rendu aux prêteurs</span></td>
                                         <td class="last-year-col finances-value-negative" data-field="loanRepaymentLastYear" id="loan-repayment-last-year">0</td>
                                         <td class="this-year-col finances-value-negative" data-field="loanRepaymentThisYear" id="loan-repayment-this-year">0</td>
                                     </tr>
@@ -2606,12 +2686,12 @@
                                 </div>
                             </div>
 
-                            <div class="work-group-tabs" id="work-group-tabs" role="tablist" aria-label="Groupes sociaux">
+                            <div class="work-group-tabs" id="work-group-tabs" role="tablist" aria-label="Groupes sociaux et chantiers">
                                 <!-- One tab per social group whose houses staff something: WorkSectionPresenter.js -->
                             </div>
 
                             <!-- The same three figures for the group of the selected tab -->
-                            <div class="work-summary work-summary--group">
+                            <div class="work-summary work-summary--group" id="work-group-summary">
                                 <div class="work-summary-item" data-sign="employed">
                                     <span class="work-summary-label">Employés</span>
                                     <span class="work-summary-value" id="work-group-employed">…</span>
@@ -2626,7 +2706,8 @@
                                 </div>
                             </div>
 
-                            <p class="staffing-hint">Glissez un bâtiment par <span aria-hidden="true">⠿</span> vers une priorité. Fermez des postes avec − : le bâtiment produit moins, mais libère des bras pour les autres.</p>
+                            <!-- What to do with the blocks of the tab on screen: WorkSectionPresenter.js -->
+                            <p class="staffing-hint" id="staffing-hint"></p>
 
                             <!-- The priority boxes and their blocks: staffingBoardView.js -->
                             <div class="staffing-board" id="staffing-board"></div>
@@ -2695,13 +2776,19 @@
                 </div>
             </div>
 
-            <div class="administrator-section" id="admin-section-companyAid">
+            <div class="administrator-section" id="admin-section-cityBuildings">
                 <div class="administrator-section-title">
-                    Aide aux entreprises — <span class="admin-hamlet-label" data-hamlet-label></span>
+                    Bâtiments et ville — <span class="admin-hamlet-label" data-hamlet-label></span>
                 </div>
                 <div class="administrator-section-content">
+                    <div class="city-buildings__tabs" role="tablist" aria-label="Bâtiments et ville">
+                        <button type="button" class="city-buildings__tab" id="city-buildings-tab-list" role="tab" aria-controls="city-buildings-list" aria-selected="true">Bâtiments</button>
+                        <button type="button" class="city-buildings__tab" id="city-buildings-tab-rules" role="tab" aria-controls="city-buildings-rules" aria-selected="false">Règles des aides</button>
+                    </div>
+                    <div class="city-buildings" id="city-buildings-list" role="tabpanel" aria-labelledby="city-buildings-tab-list"></div>
+                    <div id="city-buildings-rules" role="tabpanel" aria-labelledby="city-buildings-tab-rules" hidden>
                     <p class="commerce-customs-hint" id="aid-commitment" role="status"></p>
-                    <p class="commerce-customs-hint">Limite : cette politique est la même pour toutes les entreprises du hameau. Dans la réalité, l'aide se décide par entreprise ou par secteur ; pour agir sur une entreprise précise, ouvrez sa fiche (onglet Finances, « Aide de la ville »), ou utilisez le formulaire « Mettre de l'argent dans une entreprise » plus bas, qui liste chacune avec sa position.</p>
+                    <p class="commerce-customs-hint">Le capital versé aux entreprises à leur création. Il est le même pour toutes ; pour en aider une seule, ouvrez-la dans l’onglet « Bâtiments ».</p>
                     <div class="taxes-board aid-board" id="aid-board">
                         <div class="taxes-row">
                             <div class="taxes-row-head"><span class="taxes-row-label">Fonds de roulement financé</span><span class="taxes-row-scope">du stock plein</span></div>
@@ -2734,23 +2821,8 @@
                         </div>
                         <p class="commerce-customs-hint" id="aid-error" role="alert" hidden></p>
                         <button type="button" class="aid-apply-btn" id="aid-apply">S'engager</button>
-                        <div class="aid-inject" id="aid-inject">
-                            <h4 class="aid-inject-title">Mettre de l'argent dans une entreprise</h4>
-                            <p class="commerce-customs-hint">À tout moment, sans attendre une création : devenir actionnaire, prêter (aux conditions de la politique en vigueur) ou apporter du capital sans contrepartie.</p>
-                            <label class="aid-field"><span>Entreprise</span><select id="aid-company"></select></label>
-                            <label class="aid-field"><span>Forme</span>
-                                <select id="aid-form">
-                                    <option value="shareholder">L'État actionnaire (capital et dividendes)</option>
-                                    <option value="loan">Prêt</option>
-                                    <option value="participation">Participation (capital sans contrepartie)</option>
-                                </select>
-                            </label>
-                            <label class="aid-field"><span>Montant (€)</span><input type="number" id="aid-amount" min="1" step="1" inputmode="numeric" value="100" /></label>
-                            <p class="commerce-customs-hint" id="aid-preview" role="status"></p>
-                            <p class="commerce-customs-hint" id="aid-inject-error" role="alert" hidden></p>
-                            <button type="button" class="aid-apply-btn" id="aid-inject-apply">Verser</button>
-                        </div>
                         <p class="commerce-customs-hint">Une fois validée, la politique vaut pour les entreprises créées à partir de maintenant et ne peut plus être changée avant la fin de l'engagement. Un prêt garde ses conditions jusqu'à son remboursement.</p>
+                    </div>
                     </div>
                 </div>
             </div>
@@ -2781,6 +2853,8 @@
                         <ul class="ownership-list" id="ownership-companies"></ul>
                         <h4 class="ownership-title">Les coopératives des maisons</h4>
                         <ul class="ownership-list" id="ownership-cooperatives"></ul>
+                        <h4 class="ownership-title">Les terrains de la ville</h4>
+                        <div id="ownership-land"></div>
                         <h4 class="ownership-title">Les bâtiments et leurs propriétaires</h4>
                         <ul class="ownership-list" id="ownership-buildings"></ul>
                         <h4 class="ownership-title" data-help="city.ownership.claims">Dettes et créances</h4>
@@ -2791,6 +2865,41 @@
                         <ul class="ownership-list" id="ownership-claims"></ul>
                         <h4 class="ownership-title">Bilan de la ville</h4>
                         <div class="ownership-sheet" id="ownership-sheet"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="administrator-section" id="admin-section-housing">
+                <div class="administrator-section-title">
+                    Maisons et SCI — <span class="admin-hamlet-label" data-hamlet-label></span>
+                </div>
+                <div class="administrator-section-content">
+                    <div class="taxes-board ownership-board">
+                        <h4 class="ownership-title" data-help="housing.company">La SCI des fondateurs</h4>
+                        <ul class="ownership-list" id="housing-company"></ul>
+                        <div class="housing-amount" id="housing-capital">
+                            <label for="housing-capital-amount">Capital à apporter, en euros</label>
+                            <div class="housing-amount__controls">
+                                <input type="number" id="housing-capital-amount" inputmode="numeric" min="1" step="1" />
+                                <button type="button" class="modal-btn secondary housing-action" id="housing-capital-apply">Apporter</button>
+                            </div>
+                        </div>
+                        <h4 class="ownership-title">Les tentes à remplacer</h4>
+                        <ul class="housing-tents" id="housing-tents"></ul>
+                        <h4 class="ownership-title">Les maisons de la SCI et de la ville</h4>
+                        <ul class="ownership-list" id="housing-houses"></ul>
+                        <h4 class="ownership-title" data-help="housing.loans">Les prêts aux habitants</h4>
+                        <div class="housing-amount" id="housing-fund">
+                            <label for="housing-fund-amount">Argent réservé aux prêts, en euros</label>
+                            <div class="housing-amount__controls">
+                                <input type="number" id="housing-fund-amount" inputmode="numeric" min="0" step="1" />
+                                <button type="button" class="modal-btn secondary housing-action" id="housing-fund-apply">Réserver</button>
+                            </div>
+                        </div>
+                        <ul class="ownership-list" id="housing-loans"></ul>
+                        <div class="housing-choices" id="housing-loan-choices"></div>
+                        <h4 class="ownership-title">Aider à bâtir</h4>
+                        <div class="housing-choices" id="housing-build-choices"></div>
                     </div>
                 </div>
             </div>
@@ -2867,15 +2976,15 @@
                         <button type="button" role="tab" data-taxes-tab="vat" aria-selected="false" tabindex="-1">TVA</button>
                     </div>
                     <div class="taxes-board" id="taxes-board" role="tabpanel" data-taxes-panel="general">
-                        <p class="commerce-customs-hint" id="tax-citizen-notice" role="alert" hidden></p>
+                        <p class="commerce-customs-hint" id="tax-housing-notice" role="alert" hidden></p>
                         <div class="taxes-row">
                             <div class="taxes-row-head">
-                                <span class="taxes-row-label">Impôt par citoyen</span>
+                                <span class="taxes-row-label">Taxe d’habitation</span>
                                 <span class="taxes-row-scope">Hameau</span>
                             </div>
                             <div class="commerce-customs-controls">
-                                <input type="range" id="tax-citizen-slider" class="commerce-customs-slider" step="5" aria-label="Impôt par citoyen, en euros" />
-                                <span class="commerce-customs-value" id="tax-citizen-value">…</span>
+                                <input type="range" id="tax-housing-slider" class="commerce-customs-slider" step="1" aria-label="Taxe d’habitation, en pourcentage de la valeur locative de chaque maison, une fois par an" />
+                                <span class="commerce-customs-value" id="tax-housing-value">…</span>
                             </div>
                         </div>
                         <p class="commerce-customs-hint" id="tax-corporate-notice" role="alert" hidden></p>
@@ -3036,122 +3145,13 @@
                             <path d="M16 13H8"/>
                             <path d="M16 17H8"/>
                         </svg>
-                        Rapport
+                        Conseiller principal
                     </div>
                     <div class="administrator-section-content">
+                        <!-- The headline and the themes, grouped by how they fare: written by ReportSectionPresenter.js when the section opens -->
                         <div class="report-board" id="report-board">
-                            <div class="report-header">
-                                <div class="report-header-icon">
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-user-circle">
-                                        <circle cx="12" cy="12" r="10"/>
-                                        <circle cx="12" cy="12" r="3"/>
-                                        <path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662"/>
-                                    </svg>
-                                </div>
-                                <h3 class="report-header-title">Conseiller Principal</h3>
-                            </div>
-
-                            <div class="report-period-info" id="report-period-info">
-                                Rapport basé sur les données de cette année
-                            </div>
-
-                            <div class="report-list" id="report-list">
-                                <div class="report-item normal">
-                                    <div class="report-item-bullet"></div>
-                                    <div class="report-item-content">
-                                        <div class="report-item-label">Emploi</div>
-                                        <div class="report-item-status normal">La ville n'a pas de problèmes d'emploi</div>
-                                    </div>
-                                </div>
-
-                                <div class="report-item normal">
-                                    <div class="report-item-bullet"></div>
-                                    <div class="report-item-content">
-                                        <div class="report-item-label">Finances</div>
-                                        <div class="report-item-status normal">Aucun changement prévu</div>
-                                    </div>
-                                </div>
-
-                                <div class="report-item danger">
-                                    <div class="report-item-bullet"></div>
-                                    <div class="report-item-content">
-                                        <div class="report-item-label">Migration</div>
-                                        <div class="report-item-status danger">Le manque de logements empêche l'immigration</div>
-                                    </div>
-                                </div>
-
-                                <div class="report-item danger">
-                                    <div class="report-item-bullet"></div>
-                                    <div class="report-item-content">
-                                        <div class="report-item-label">Stocks alimentaires</div>
-                                        <div class="report-item-status danger">Nos niveaux de nourriture sont faibles</div>
-                                    </div>
-                                </div>
-
-                                <div class="report-item danger">
-                                    <div class="report-item-bullet"></div>
-                                    <div class="report-item-content">
-                                        <div class="report-item-label">Consommation alimentaire</div>
-                                        <div class="report-item-status danger">AUCUNE NOURRITURE stockée le mois dernier !</div>
-                                    </div>
-                                </div>
-
-                                <div class="report-item positive">
-                                    <div class="report-item-bullet"></div>
-                                    <div class="report-item-content">
-                                        <div class="report-item-label">Militaire</div>
-                                        <div class="report-item-status positive">Aucune menace signalée</div>
-                                    </div>
-                                </div>
-
-                                <div class="report-item positive">
-                                    <div class="report-item-bullet"></div>
-                                    <div class="report-item-content">
-                                        <div class="report-item-label">Criminalité</div>
-                                        <div class="report-item-status positive">Aucun problème signalé</div>
-                                    </div>
-                                </div>
-
-                                <div class="report-item normal">
-                                    <div class="report-item-bullet"></div>
-                                    <div class="report-item-content">
-                                        <div class="report-item-label">Santé</div>
-                                        <div class="report-item-status normal">La santé de la ville est moyenne</div>
-                                    </div>
-                                </div>
-
-                                <div class="report-item positive">
-                                    <div class="report-item-bullet"></div>
-                                    <div class="report-item-content">
-                                        <div class="report-item-label">Éducation</div>
-                                        <div class="report-item-status positive">Aucun problème signalé</div>
-                                    </div>
-                                </div>
-
-                                <div class="report-item positive">
-                                    <div class="report-item-bullet"></div>
-                                    <div class="report-item-content">
-                                        <div class="report-item-label">Religion</div>
-                                        <div class="report-item-status positive">Tous les besoins sont satisfaits</div>
-                                    </div>
-                                </div>
-
-                                <div class="report-item positive">
-                                    <div class="report-item-bullet"></div>
-                                    <div class="report-item-content">
-                                        <div class="report-item-label">Divertissement</div>
-                                        <div class="report-item-status positive">Tous les besoins sont satisfaits</div>
-                                    </div>
-                                </div>
-
-                                <div class="report-item positive">
-                                    <div class="report-item-bullet"></div>
-                                    <div class="report-item-content">
-                                        <div class="report-item-label">Sentiment de la ville</div>
-                                        <div class="report-item-status positive">Les habitants sont satisfaits de vous</div>
-                                    </div>
-                                </div>
-                            </div>
+                            <p class="report-headline" id="report-headline" aria-live="polite">…</p>
+                            <div id="report-groups"></div>
                         </div>
                     </div>
                 </div>
@@ -3184,7 +3184,7 @@
                 <div class="journal-filter-pills">
                     <div class="journal-filter-pills-section">
                         <span class="journal-filter-pills-label">Revenus:</span>
-                        <button class="journal-filter-pill" data-filter="taxes" data-types='["citizen_tax","payroll_tax","vat","corporate_tax_revenue","social_contribution"]'>
+                        <button class="journal-filter-pill" data-filter="taxes" data-types='["housing_tax","payroll_tax","vat","corporate_tax_revenue","social_contribution"]'>
                             <span class="pill-color" style="background: var(--pcg4-bg); color: var(--pcg4-fg);"></span>
                             <span class="pill-label">Impôts et taxes</span>
                         </button>
@@ -3211,7 +3211,7 @@
                     </div>
                     <div class="journal-filter-pills-section">
                         <span class="journal-filter-pills-label">Dépenses:</span>
-                        <button class="journal-filter-pill" data-filter="taxes_paid" data-types='["income_tax","citizen_tax_paid","corporate_tax","employee_contribution"]'>
+                        <button class="journal-filter-pill" data-filter="taxes_paid" data-types='["income_tax","housing_tax_paid","corporate_tax","employee_contribution"]'>
                             <span class="pill-color" style="background: var(--pcg4-paid-bg); color: var(--pcg4-paid-fg);"></span>
                             <span class="pill-label">Impôts payés</span>
                         </button>
@@ -3245,7 +3245,7 @@
                         </button>
                         <button class="journal-filter-pill" data-filter="unemployment_benefit" data-types='["unemployment_benefit"]'>
                             <span class="pill-color" style="background: var(--pcg64-bg); color: var(--pcg64-fg);"></span>
-                            <span class="pill-label">Salaires chômeurs</span>
+                            <span class="pill-label">Allocations chômage</span>
                         </button>
                         <button class="journal-filter-pill" data-filter="employer_contribution" data-types='["employer_contribution"]'>
                             <span class="pill-color" style="background: var(--pcg64-bg); color: var(--pcg64-fg);"></span>
@@ -3392,12 +3392,17 @@
         <div class="supply-traceability-content">
             <div class="supply-traceability-tabs">
                 <button type="button" class="supply-traceability-tab active" data-tab="balance">⚖️ Équilibre</button>
+                <button type="button" class="supply-traceability-tab" data-tab="cycles">🔄 Cycles</button>
                 <button type="button" class="supply-traceability-tab" data-tab="power">💶 Pouvoir d'achat</button>
                 <button type="button" class="supply-traceability-tab" data-tab="charts">📊 Satisfaction</button>
             </div>
 
             <div class="supply-traceability-tab-content active" id="supply-traceability-balance-tab">
                 <div class="supply-balance-list" id="supply-balance-container"></div>
+            </div>
+
+            <div class="supply-traceability-tab-content" id="supply-traceability-cycles-tab">
+                <div id="supply-cycles-container"></div>
             </div>
 
             <div class="supply-traceability-tab-content" id="supply-traceability-power-tab">
@@ -3690,6 +3695,17 @@
         <div class="parameters-panel-content">
             <div class="parameters-content">
                 <div class="parameters-section">
+                    <h4 class="parameters-section-title">Fin de partie</h4>
+                    <div class="parameters-control-group">
+                        <label class="parameters-control-label" for="lose-mode-toggle">
+                            <span class="parameters-control-text">On peut perdre la partie</span>
+                            <input type="checkbox" id="lose-mode-toggle" class="parameters-switch" disabled>
+                        </label>
+                        <p class="parameters-control-note">Fixé au début de la partie (paramètres de la page d'accueil) : il ne peut plus changer ensuite.</p>
+                    </div>
+                </div>
+
+                <div class="parameters-section">
                     <h4 class="parameters-section-title">Gestion des évènements</h4>
                     <div class="parameters-control-group">
                         <label class="parameters-control-label">
@@ -3799,7 +3815,7 @@
                 </div>
 
                 <!-- Phone in portrait only: the floating cookie button is hidden there (game-mobile-portrait.css) and this takes its place -->
-                <div class="parameters-section parameters-section--cookies">
+                <div class="parameters-section parameters-section--cookies" data-web-only>
                     <h4 class="parameters-section-title">Cookies</h4>
                     <div class="parameters-control-group">
                         <div class="parameters-control-label" style="cursor: default;">

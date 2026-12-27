@@ -18,6 +18,7 @@ import { expandYearClosings } from './YearClosingPolicy.js';
 import { postingsOf } from './AccountLedgerPolicy.js';
 import { isCashAccount, isEcriture } from './EntryLegsPolicy.js';
 import { DEPOSIT_INTEREST_TYPES } from './DepositBalancePolicy.js';
+import { HOUSEHOLD_INCOME_TYPES } from '../../../../shared/accounting-catalog/HouseholdIncomeCatalog.js';
 import { INCOME_STATEMENT, goodOfJournalType, isVariableChargeAccount, pcgOfJournalType, statementLineOfAccount } from '../../../../shared/accounting-catalog/PcgJournalCatalog.js';
 
 const toCentimes = (amount) => Math.round(amount * 100);
@@ -261,7 +262,7 @@ export function ratiosOf(statement, { unitsSold }) {
  * @param {{ year: number, month?: number, accountKind?: string | null, salesNature?: 'merchandise' | 'production' | 'services' | null, unitsSold?: number | null }} period a month (1 to 12) of a year, or the whole year when month is not given;
  *   accountKind picks a house's account; `salesNature` is required for every account but a house's personal one; `unitsSold` the units the building
  *   sold that month (null when not read: the cost of a unit then shows nothing)
- * @returns {{ statement: ReturnType<typeof incomeStatementOf> | null, wagesReceived: number, publicWageReceived: number, benefitReceived: number, servicesPaid: number, goodsBought: number, incomeTax: number, citizenTax: number, householdResult: number }}
+ * @returns {{ statement: ReturnType<typeof incomeStatementOf> | null, wagesReceived: number, publicWageReceived: number, benefitReceived: number, servicesPaid: number, goodsBought: number, incomeTax: number, housingTax: number, householdResult: number }}
  */
 export function buildingFinanceFigures(entries, buildingId, { year, month = null, accountKind = null, salesNature, unitsSold = null }) {
   if (!buildingId) throw new Error('[finance] a building account needs its building');
@@ -286,8 +287,8 @@ export function buildingFinanceFigures(entries, buildingId, { year, month = null
   const of = (type) => byType.get(type) ?? 0;
 
   // The income tax the city gave back at the year's close (an advance that was too high) reaches the household like any receipt.
-  const householdIncome = of('household_wage') + of('public_wage') + of('household_benefit') + of('household_sickness_benefit') + of('household_insurance_benefit') + of('household_participation') + of('household_dividend') + of('income_tax_refund');
-  const householdCharges = of('service_purchase') + of('consumer_purchase') + of('rent_paid') + of('income_tax') + of('citizen_tax_paid') + withheld.tax + withheld.contribution;
+  const householdIncome = HOUSEHOLD_INCOME_TYPES.reduce((sum, type) => sum + of(type), 0) + of('income_tax_refund');
+  const householdCharges = of('service_purchase') + of('consumer_purchase') + of('rent_paid') + of('income_tax') + of('housing_tax_paid') + of('mortgage_repaid') + of('mortgage_interest_paid') + withheld.tax + withheld.contribution;
   const householdResult = householdIncome - householdCharges;
 
   const statement = accountKind === 'particulier' ? null : incomeStatementOf(entries, buildingId, { year, month, accountKind, salesNature });
@@ -308,14 +309,17 @@ export function buildingFinanceFigures(entries, buildingId, { year, month = null
     publicWageReceived: fromCentimes(of('public_wage')),
     benefitReceived: fromCentimes(of('household_benefit') + of('household_sickness_benefit') + of('household_insurance_benefit')),
     participationReceived: fromCentimes(of('household_participation')),
-    dividendReceived: fromCentimes(of('household_dividend')),
+    dividendReceived: fromCentimes(of('household_dividend') + (accountKind === 'particulier' ? of('private_dividend_received') : 0)),
     incomeTaxRefunded: fromCentimes(of('income_tax_refund')),
+    explorationReceived: fromCentimes(of('household_exploration_pay')),
     servicesPaid: fromCentimes(of('service_purchase')),
     goodsBought: fromCentimes(of('consumer_purchase')),
     rentPaid: fromCentimes(of('rent_paid')),
     // The income tax paid: what was withheld from the pays, and what the year's regularisation charged on top.
     incomeTax: fromCentimes(of('income_tax') + withheld.tax),
-    citizenTax: fromCentimes(of('citizen_tax_paid')),
+    housingTax: fromCentimes(of('housing_tax_paid')),
+    // The instalment of the loan the city made for the house, interest and capital.
+    mortgagePaid: fromCentimes(of('mortgage_repaid') + of('mortgage_interest_paid')),
     employeeContributionPaid: fromCentimes(withheld.contribution),
     householdResult: fromCentimes(householdResult),
     details,
@@ -328,7 +332,7 @@ export function buildingFinanceFigures(entries, buildingId, { year, month = null
  * month (settled the same day), less what it has already bought. Nothing is stored: the carried savings are what the
  * balance was before the month's lines, so the budget is derived from the balance and the lines. `wages` also holds a
  * civil servant's salary and the unemployment benefit (all settled income); `services` also holds the income tax and
- * the citizen tax withheld (settled charges, like a service bill) — the personal account does not separate them further.
+ * the housing tax withheld (settled charges, like a service bill) — the personal account does not separate them further.
  *
  * @param {Array<{ type: string, amount: number, year: number, month: number, accountBuildingId: string | null, accountKind?: string | null }>} entries
  * @param {string} houseId
@@ -350,17 +354,18 @@ export function householdBudgetOf(entries, houseId, { year, month, balance }) {
   for (const entry of entries) {
     if (accountKeyOf(entry) !== accountKey || entry.year !== year || entry.month !== month) continue;
     const amount = toCentimes(entry.amount);
-    if (['household_wage', 'public_wage', 'household_benefit', 'household_sickness_benefit', 'household_insurance_benefit', 'household_participation', 'household_dividend', 'income_tax_refund'].includes(entry.type)) {
+    if (HOUSEHOLD_INCOME_TYPES.includes(entry.type) || entry.type === 'income_tax_refund') {
       wages += amount;
       // The payer kept the contribution and the tax back: they are charges of the month beside the service bills, though they never reached the account.
       const kept = withheldOf(entry);
       services += kept.contribution + kept.tax;
-    } else if (['service_purchase', 'rent_paid', 'income_tax', 'citizen_tax_paid'].includes(entry.type)) services += amount;
+    } else if (['service_purchase', 'rent_paid', 'income_tax', 'housing_tax_paid', 'mortgage_repaid', 'mortgage_interest_paid'].includes(entry.type)) services += amount;
     else if (entry.type === 'consumer_purchase') purchases += amount;
-    else if (entry.type === 'deposit') depositedOut += amount;
-    else if (entry.type === 'withdrawal' || entry.type === 'deposit_guarantee_received') returnedIn += amount;
+    // What some of its people took along when they left the city is no spending of those who stay.
+    else if (['deposit', 'stake_bought', 'emigration_transfer', 'land_purchase', 'house_works', 'house_purchase'].includes(entry.type)) depositedOut += amount;
+    else if (['withdrawal', 'deposit_guarantee_received', 'mortgage_received', 'immigration_fortune'].includes(entry.type)) returnedIn += amount;
     // The interest on savings is added to the savings, not to the account's cash: it is no part of the month's budget.
-    else if (entry.type === DEPOSIT_INTEREST_TYPES.house || entry.type === 'od_deposit_lost') continue;
+    else if (entry.type === DEPOSIT_INTEREST_TYPES.house || entry.type === 'od_deposit_lost' || entry.type === 'od_stake_left' || entry.type === 'od_mortgage_abandoned' || !isEcriture(entry)) continue;
     else throw new Error(`[budget] a personal account holds a "${entry.type}" line, which the household budget does not know`);
   }
   const saved = toCentimes(balance);
@@ -383,7 +388,7 @@ export function householdBudgetOf(entries, houseId, { year, month, balance }) {
  * @param {Array<object>} entries the journal lines
  * @param {string} houseId
  * @param {{ settled: { year: number, month: number }, bought: { year: number, month: number } }} months
- * @returns {{ wagesReceived: number, publicWageReceived: number, benefitReceived: number, servicesPaid: number, incomeTax: number, citizenTax: number, goodsBought: number, householdResult: number }}
+ * @returns {{ wagesReceived: number, publicWageReceived: number, benefitReceived: number, servicesPaid: number, incomeTax: number, housingTax: number, goodsBought: number, householdResult: number }}
  */
 export function householdLastMonthOf(entries, houseId, { settled, bought }) {
   const settledFigures = buildingFinanceFigures(entries, houseId, { ...settled, accountKind: 'particulier' });
@@ -395,10 +400,13 @@ export function householdLastMonthOf(entries, houseId, { settled, bought }) {
     participationReceived: settledFigures.participationReceived,
     dividendReceived: settledFigures.dividendReceived,
     incomeTaxRefunded: settledFigures.incomeTaxRefunded,
+    // Paid when the explorer leaves, any day of the month: read from the month it was paid in, like the goods.
+    explorationReceived: boughtFigures.explorationReceived,
     servicesPaid: settledFigures.servicesPaid,
     rentPaid: settledFigures.rentPaid,
     incomeTax: settledFigures.incomeTax,
-    citizenTax: settledFigures.citizenTax,
+    housingTax: settledFigures.housingTax,
+    mortgagePaid: settledFigures.mortgagePaid,
     employeeContributionPaid: settledFigures.employeeContributionPaid,
     goodsBought: boughtFigures.goodsBought,
     // The services come from the settlement month, the goods from the month they were bought in, like the two lines they detail.
@@ -410,12 +418,55 @@ export function householdLastMonthOf(entries, houseId, { settled, bought }) {
         + toCentimes(settledFigures.participationReceived)
         + toCentimes(settledFigures.dividendReceived)
         + toCentimes(settledFigures.incomeTaxRefunded)
+        + toCentimes(boughtFigures.explorationReceived)
         - toCentimes(settledFigures.servicesPaid)
         - toCentimes(settledFigures.rentPaid)
         - toCentimes(settledFigures.incomeTax)
-        - toCentimes(settledFigures.citizenTax)
+        - toCentimes(settledFigures.housingTax)
+        - toCentimes(settledFigures.mortgagePaid)
         - toCentimes(settledFigures.employeeContributionPaid)
         - toCentimes(boughtFigures.goodsBought),
     ),
   };
+}
+
+/**
+ * What each household was paid in a month, net of what the payers withheld: the pays of its workers, and all of it with the benefits. This is what a loan is granted on (HousingLoanOfferPolicy.js).
+ * @param {Array<object>} entries the journal lines
+ * @param {{ year: number, month: number }} period the month they are written in (1 to 12)
+ * @returns {Map<string, { wages: number, total: number }>} by house, in centimes
+ */
+export function householdPayOf(entries, { year, month }) {
+  const pays = new Map();
+  for (const entry of entries) {
+    if (entry.accountKind !== 'particulier' || entry.year !== year || entry.month !== month || !PAYSLIP_TYPES.has(entry.type)) continue;
+    const kept = withheldOf(entry);
+    const pay = pays.get(entry.accountBuildingId) ?? { wages: 0, total: 0 };
+    const net = toCentimes(entry.amount) - kept.contribution - kept.tax;
+    pay.total += net;
+    if (entry.type === 'household_wage' || entry.type === 'public_wage') pay.wages += net;
+    pays.set(entry.accountBuildingId, pay);
+  }
+  return pays;
+}
+
+/**
+ * What each household has left of its month once its current expenses are paid, before its rent: its pays and benefits, less what their payers withheld, its services and its
+ * goods. What comes once a year (the housing tax, the dividends, the tax adjustment) is left out. This is what says whether a house could pay a rent (HousingAidPolicy.js).
+ * @param {Array<object>} entries the journal lines
+ * @param {{ year: number, month: number }} period the month (1 to 12)
+ * @returns {Map<string, number>} by house, in centimes; a house with no line that month is absent
+ */
+export function householdMarginsOf(entries, { year, month }) {
+  const margins = new Map();
+  for (const entry of entries) {
+    if (entry.accountKind !== 'particulier' || entry.year !== year || entry.month !== month) continue;
+    let change = 0;
+    if (PAYSLIP_TYPES.has(entry.type) || entry.type === 'household_insurance_benefit') {
+      const kept = withheldOf(entry);
+      change = toCentimes(entry.amount) - kept.contribution - kept.tax;
+    } else if (entry.type === 'service_purchase' || entry.type === 'consumer_purchase') change = -toCentimes(entry.amount);
+    margins.set(entry.accountBuildingId, (margins.get(entry.accountBuildingId) ?? 0) + change);
+  }
+  return margins;
 }

@@ -1,6 +1,5 @@
 import { balanceSheetView } from './balanceSheetView.js';
 import { loadingNote } from '../../shell/loadingState.js';
-import { companyAidSection } from './companyAidSection.js';
 import { accountLedgerView, trialBalanceView } from './accountLedgerView.js';
 import { labelCells } from './stackableTable.js';
 import { initScrollStripArrows } from '../../shell/scrollStripArrows.js';
@@ -150,9 +149,10 @@ const RATIO_ROWS = (() => {
 /** The personal account of a house: what it earns and what it pays for its own needs. */
 /** @type {ReadonlyArray<StatementRow>} */
 /** A household's disposable income: what it earned less the levies it owes (taxes and social contributions). */
-const disposableIncomeOf = (f) =>
-  f.wagesReceived + f.publicWageReceived + f.benefitReceived + f.participationReceived + f.dividendReceived + f.incomeTaxRefunded
-  - (f.incomeTax + f.citizenTax + f.employeeContributionPaid);
+const incomeOf = (f) =>
+  f.wagesReceived + f.publicWageReceived + f.benefitReceived + f.participationReceived + f.dividendReceived + f.incomeTaxRefunded + f.explorationReceived;
+const disposableIncomeOf = (f) => incomeOf(f)
+  - (f.incomeTax + f.housingTax + f.employeeContributionPaid);
 
 /**
  * A household is not a company: no PCG compte de résultat. Its account follows the national accounts' sequence for the household sector
@@ -183,13 +183,14 @@ const personalRowsOf = (enterprises) => {
   { label: dividend, kind: 'line', flow: 'income', amount: (f) => f.dividendReceived },
   // An advance of income tax that went beyond the tax of the year, given back at its close.
   { label: 'Impôt sur le revenu remboursé', kind: 'line', flow: 'income', optional: true, amount: (f) => f.incomeTaxRefunded },
-  { label: 'Total revenus', kind: 'subtotal', amount: (f) => f.wagesReceived + f.publicWageReceived + f.benefitReceived + f.participationReceived + f.dividendReceived + f.incomeTaxRefunded },
+  { label: 'Voyages d’explorateur payés par la ville', kind: 'line', flow: 'income', optional: true, amount: (f) => f.explorationReceived },
+  { label: 'Total revenus', kind: 'subtotal', amount: incomeOf },
 
   { label: 'Prélèvements obligatoires', kind: 'section', flow: 'charge' },
   { label: 'Impôt sur le revenu', kind: 'line', flow: 'charge', amount: (f) => f.incomeTax },
-  { label: 'Impôt citoyen', kind: 'line', flow: 'charge', amount: (f) => f.citizenTax },
+  { label: 'Taxe d’habitation', kind: 'line', flow: 'charge', amount: (f) => f.housingTax },
   { label: 'Cotisations salariales', kind: 'line', flow: 'charge', amount: (f) => f.employeeContributionPaid },
-  { label: 'Total prélèvements', kind: 'subtotal', amount: (f) => f.incomeTax + f.citizenTax + f.employeeContributionPaid },
+  { label: 'Total prélèvements', kind: 'subtotal', amount: (f) => f.incomeTax + f.housingTax + f.employeeContributionPaid },
 
   { label: 'Revenu disponible', kind: 'subtotal', hint: 'Revenus − prélèvements obligatoires', amount: (f) => disposableIncomeOf(f) },
 
@@ -235,19 +236,9 @@ export async function renderBuildingFinanceTab(container, model) {
   openedDetail = null;
 
   if (resolveBuildingKind(model.buildingType) !== BUILDING_KIND_HOUSE) {
-    // The city's aid is read once and opened from the "Se financer" pill of the account; the account re-draws itself when a month is picked.
-    // A building that is no company has no aid (no pill); one whose aid cannot be read shows why when the pill is opened.
-    let financing = null;
-    try {
-      const section = await companyAidSection(model);
-      if (section) financing = { section, error: null };
-    } catch (error) {
-      console.error('[BuildingFinanceTab] the city\'s aid could not be shown:', error);
-      financing = { section: null, error };
-    }
     const account = el('div', 'building-finance-account');
     container.append(account);
-    await renderAccount(account, model, null, COMPANY_ROWS, () => true, financing);
+    await renderAccount(account, model, null, COMPANY_ROWS);
     return;
   }
 
@@ -283,12 +274,9 @@ export async function renderBuildingFinanceTab(container, model) {
  * @param {string | null} accountKind
  * @param {ReadonlyArray<StatementRow>} rows
  * @param {() => boolean} [stillCurrent] false once the user has moved to another sub-tab
- * @param {{ section: HTMLElement | null, error: Error | null } | null} [financing] the city's aid to this company (null: the building is no company)
  */
-async function renderAccount(container, model, accountKind, rows, stillCurrent = () => true, financing = null) {
+async function renderAccount(container, model, accountKind, rows, stillCurrent = () => true) {
   container.replaceChildren(loadingNote('des comptes'));
-  // The reading left open by another building may not exist here: the aid is for companies only.
-  if (financeView === 'financing' && !financing) financeView = 'statement';
   const isPersonal = accountKind === 'particulier';
   let finance;
   let bankId = null;
@@ -308,19 +296,15 @@ async function renderAccount(container, model, accountKind, rows, stillCurrent =
     return;
   }
   if (!stillCurrent()) return;
-  const rerender = () => renderAccount(container, model, accountKind, rows, stillCurrent, financing);
+  if (finance.vacant) {
+    container.replaceChildren(el('p', 'building-finance-note', 'Personne n’habite ici : pas de compte, pas de loyer.'));
+    return;
+  }
+  const rerender = () => renderAccount(container, model, accountKind, rows, stillCurrent);
   const figures = withCarryForward(finance);
   // A company's account reads as its statement or as its ratios (a pill each); the JSON of the account is one click away.
   const content = el('div', 'building-finance-content');
-  // What speaks of a period (the month pills, the cash, the note): hidden while the city's aid is open, which depends on no month.
-  const periodElements = [];
   const showContent = () => {
-    const financingOpen = !isPersonal && financeView === 'financing';
-    for (const element of periodElements) element.style.display = financingOpen ? 'none' : '';
-    if (financingOpen) {
-      content.replaceChildren(financing.error ? el('p', 'building-finance-note', `L'aide de la ville n'est pas disponible : ${financing.error.message}`) : financing.section);
-      return;
-    }
     // A household's purchase line opened: the table of what it adds up, until the player goes back.
     if (isPersonal && openedDetail) {
       content.replaceChildren(detailTable(openedDetail, figures, () => {
@@ -360,12 +344,11 @@ async function renderAccount(container, model, accountKind, rows, stillCurrent =
   const periodNote = el('p', 'building-finance-note', finance.scope === 'year'
     ? "L'année est la somme des lignes du journal de l'année ; la trésorerie ci-dessus est celle d'aujourd'hui."
     : "Les ventes et les charges d'un mois sont réglées le premier jour du mois suivant : « Mois dernier » est donc l'activité du mois précédent.");
-  periodElements.push(months, cash, cashDetails, periodNote);
   showContent();
   container.replaceChildren(
     ...(administratorPay ? [administratorPayNotice(administratorPay)] : []),
     months,
-    financeToolbar(model, accountKind, isPersonal, showContent, financing),
+    financeToolbar(model, accountKind, isPersonal, showContent),
     content,
     cash,
     cashDetails,
@@ -451,19 +434,16 @@ function pillsArrow(direction) {
  * @param {string | null} accountKind
  * @param {boolean} isPersonal a household's budget has no ratios
  * @param {() => void} showContent redraws the open reading
- * @param {{ section: HTMLElement | null, error: Error | null } | null} financing the city's aid to this company: its pill, apart from the readings (null: no pill)
  */
-function financeToolbar(model, accountKind, isPersonal, showContent, financing) {
+function financeToolbar(model, accountKind, isPersonal, showContent) {
   const bar = el('div', 'building-finance-toolbar');
   if (!isPersonal) {
     const pills = el('div', 'building-finance-pills');
-    // The readings of the account, then — in a colour of its own — the way to put money into it, which is no reading.
     const readings = [
       ['statement', 'Compte de résultat'], ['ratios', 'Ratios'], ['balance', 'Bilan'], ['ledger', 'Grand livre'], ['trial', 'Balance'],
-      ...(financing ? [['financing', 'Se financer']] : []),
     ];
     const buttons = readings.map(([id, label]) => {
-      const button = el('button', `building-finance-pill-tab${id === 'financing' ? ' building-finance-pill-financing' : ''}${id === financeView ? ' is-active' : ''}`, label);
+      const button = el('button', `building-finance-pill-tab${id === financeView ? ' is-active' : ''}`, label);
       button.type = 'button';
       button.addEventListener('click', () => {
         financeView = id;

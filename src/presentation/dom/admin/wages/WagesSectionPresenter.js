@@ -2,6 +2,7 @@ import { getSkillDisplay } from '../../../../shared/population/skillCatalog.js';
 import { formatEuro } from '../../../../contexts/accounting/presentation/formatMoney.js';
 import { createSliderRow } from '../sliderRow.js';
 import { UNRESOLVED_TERM, goodIcon, goodLabel } from '../../shell/CatalogVocabulary.js';
+import { FOUNDER_POSTS, TAX_COLLECTOR_POST } from '../../../../shared/population/FounderPostCatalog.js';
 import { administratorPayNotice } from '../../shell/administratorPayNotice.js';
 
 /** What the market says of a skill this month, in words and in the colour family of the journal. */
@@ -112,28 +113,28 @@ export class WagesSectionPresenter {
       }),
       this.#rentControlSelect(rentControl.enabled),
       createSliderRow({
-        label: 'Plafond du loyer',
+        label: 'Plafond du loyer annuel',
         scope: 'Hameau',
-        min: this.bounds.rentCapPerHouse.min,
-        max: this.bounds.rentCapPerHouse.max,
-        value: settings.rentCapPerHouse,
-        unit: '€/mois',
+        min: this.bounds.rentCapPercent.min,
+        max: this.bounds.rentCapPercent.max,
+        value: Math.round(settings.rentCapRate * 100),
+        unit: '% de la valeur locative',
         active: rentControl.enabled,
-        ariaLabel: 'Plafond du loyer mensuel de chaque maison, quand le hameau encadre les loyers : au-delà, le propriétaire ne peut pas le demander et supporte la perte',
+        ariaLabel: 'Plafond du loyer d’une année, en pourcentage de la valeur locative de la maison, quand le hameau encadre les loyers : au-delà, le propriétaire ne peut pas le demander et supporte la perte',
         store: async (value) => {
-          await this.accounting.setSalarySettings({ rentCapPerHouse: value });
+          await this.accounting.setSalarySettings({ rentCapRate: value / 100 });
           await this.refresh();
         },
       }),
       this.#rentQuoteNotice(rentQuote),
       createSliderRow({
-        label: 'Traitement des administrateurs',
+        label: 'Traitement des fondateurs',
         scope: 'Hameau',
         min: this.bounds.administratorStipend.min,
         max: this.bounds.administratorStipend.max,
         value: settings.administratorStipend,
         unit: '€/mois',
-        ariaLabel: "Traitement mensuel de chaque administrateur (la maison du maire), à ne pas confondre avec le salaire minimum : une charge directe pour le hameau ; trop bas, la maison du maire ne paie pas ses besoins et ses compétences restent limitées",
+        ariaLabel: "Traitement mensuel d’un fondateur qui tient une fonction publique (percepteur, banque centrale) : une charge directe pour le hameau. Les autres fondateurs ne sont pas payés",
         store: async (value) => {
           await this.accounting.setSalarySettings({ administratorStipend: value });
           await this.refresh();
@@ -145,7 +146,7 @@ export class WagesSectionPresenter {
     const social = await this.accounting.getSocialSecurityBoard();
     const socialBoard = document.getElementById('wages-social');
     if (!socialBoard) throw new Error('[wages] #wages-social is missing from the page');
-    socialBoard.replaceChildren(this.#socialCard(social));
+    socialBoard.replaceChildren(this.#socialCard(social, (await this.accounting.getTaxCollection()).income));
 
     const costOfLivingBoard = document.getElementById('wages-cost-of-living');
     if (!costOfLivingBoard) throw new Error('[wages] #wages-cost-of-living is missing from the page');
@@ -212,14 +213,18 @@ export class WagesSectionPresenter {
   }
 
   /**
-   * The rent the owner asks now, and its result when the cap keeps it under what its charges need (a loss, shown as a negative figure for now).
-   * @param {{ rent: number, breakEven: number, capped: boolean, monthlyLoss: number } | null} quote null when no house is an owner
+   * The rent the owner asks now, and its result when the cap keeps it under its costs (a loss, shown as a negative figure for now).
+   * @param {{ rents: Record<string, number>, total: number, breakEvenTotal: number, capped: boolean, monthlyLoss: number } | null} quote null when no house is an owner
    */
   #rentQuoteNotice(quote) {
     if (!quote) return el('p', 'commerce-customs-hint', "Aucun propriétaire : aucun loyer n'est demandé.");
-    const text = quote.capped
-      ? `Loyer demandé : ${formatEuro(quote.rent)} par maison, plafonné ; il en faudrait ${formatEuro(quote.breakEven)} pour couvrir les charges. Le propriétaire perd ${formatEuro(quote.monthlyLoss)} par mois (résultat : ${formatEuro(-quote.monthlyLoss)}).`
-      : `Loyer demandé : ${formatEuro(quote.rent)} par maison, ce qui couvre les charges du propriétaire (après la subvention du hameau).`;
+    const rents = Object.values(quote.rents);
+    const [lowest, highest] = [Math.min(...rents), Math.max(...rents)];
+    const each = lowest === highest ? `${formatEuro(lowest)} par maison` : `de ${formatEuro(lowest)} à ${formatEuro(highest)} par maison, selon sa valeur locative`;
+    const asked = `Loyers demandés : ${formatEuro(quote.total)} par mois (${each})`;
+    const text = quote.monthlyLoss > 0
+      ? `${asked}, plafonnés ; il en faudrait ${formatEuro(quote.breakEvenTotal)} pour couvrir les charges. Le propriétaire perd ${formatEuro(quote.monthlyLoss)} par mois (résultat : ${formatEuro(-quote.monthlyLoss)}).`
+      : `${asked}${quote.capped ? ', plafonnés' : ''}. Ils couvrent les charges du propriétaire ; le reste revient aux fondateurs.`;
     return el('p', 'commerce-customs-hint', text);
   }
 
@@ -250,7 +255,7 @@ export class WagesSectionPresenter {
   }
 
   /** @param {{ contributions: number, benefits: number, balance: number }} social */
-  #socialCard(social) {
+  #socialCard(social, collected) {
     const card = el('section', 'price-card');
     card.append(el('h3', 'price-card-title', 'Sécurité sociale — dernier règlement'));
     const table = el('table', 'price-table');
@@ -266,6 +271,10 @@ export class WagesSectionPresenter {
       row(social.balance >= 0 ? 'Excédent' : 'Déficit (pris sur le trésor de la ville)', social.balance, social.balance >= 0 ? 'sales' : 'external'),
     );
     card.append(table);
+    if (!collected) {
+      const collector = FOUNDER_POSTS[TAX_COLLECTOR_POST].label.toLowerCase();
+      card.append(el('p', 'commerce-customs-hint', `Aucun fondateur n’est ${collector} : aucune cotisation n’est prélevée, et ni le chômage ni la maladie ne sont indemnisés.`));
+    }
     return card;
   }
 

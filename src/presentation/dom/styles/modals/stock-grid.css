@@ -154,6 +154,27 @@
   background: #f1f4f5;
 }
 
+/* A place nobody is there to open: the sign of who looks for work, on a pale red. */
+.stock-place--closed,
+.stock-key__sample--closed {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fbe9e7;
+}
+
+.stock-place--closed img,
+.stock-key__sample--closed img {
+  display: block;
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+}
+
+.stock-place--closed img {
+  opacity: 0.55;
+}
+
 .stock-place.is-dimmed {
   opacity: 0.5;
 }
@@ -325,6 +346,17 @@
   font-weight: 600;
 }
 
+.building-summary__heading {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* The gaps of the summary space its parts: the list brings none of its own. */
+.building-summary .house-moves {
+  margin: 0;
+}
+
 .building-summary__more {
   align-self: flex-start;
   min-height: 40px;
@@ -399,4 +431,52 @@
 .building-summary__card .stock-fill {
   margin-top: auto;
   background: #dfe5e8;
+}
+
+/* The actions of a building's sheet: one bar at the top left of the first tab, every button of the same size. */
+.building-info-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+  margin: 0 0 14px;
+}
+
+.building-info-action {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  min-height: 40px;
+  padding: 4px 8px;
+  border: none;
+  appearance: none;
+  border-radius: 8px;
+  background: #fff3e0;
+  color: #a33600;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+}
+
+.building-info-action:hover {
+  background: #ffe6c4;
+}
+
+.building-info-action:focus-visible {
+  outline: 2px solid var(--cta);
+  outline-offset: 2px;
+}
+
+@media (min-width: 640px) {
+  .building-info-actions {
+    grid-template-columns: repeat(auto-fill, 136px);
+  }
+
+  .building-info-action {
+    padding: 4px 12px;
+    font-size: 14px;
+  }
 }

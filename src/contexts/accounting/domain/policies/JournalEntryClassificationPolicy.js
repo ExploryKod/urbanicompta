@@ -28,22 +28,27 @@ export function isInformativeJournalType(type) {
  */
 export function isJournalEntryIncomeForMonthlySummary(entry, allEntries, getTimeInfo) {
   let isIncome =
-    entry.type === 'citizen_tax' ||
+    entry.type === 'housing_tax' ||
     entry.type === 'payroll_tax' ||
     entry.type === 'vat' ||
     entry.type === 'producer_revenue' ||
+    entry.type === 'works_revenue' ||
     entry.type === 'corporate_tax_revenue' ||
     entry.type === 'corporate_tax_debt_received' ||
     entry.type === 'contribution_debt_received' ||
     entry.type === 'service_sales' ||
     entry.type === 'service_subsidy_received' ||
     entry.type === 'subsidy_companies_received' ||
+    entry.type === 'operating_aid_received' ||
     entry.type === 'subsidy_housing_received' ||
     entry.type === 'social_contribution' ||
     entry.type === 'household_participation' ||
     entry.type === 'household_dividend' ||
     entry.type === 'income_tax_refund' ||
     entry.type === 'rent_received' ||
+    entry.type === 'housing_aid_received' ||
+    entry.type === 'stake_sold' ||
+    entry.type === 'private_dividend_received' ||
     entry.type === 'premises_rent_received' ||
     entry.type === 'premises_rent_debt_received' ||
     entry.type === 'company_capital_received' ||

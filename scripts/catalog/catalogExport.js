@@ -3,8 +3,12 @@
  * this only serializes their data. A module's exported functions are rules, not data, and are left out; a value JSON cannot carry throws, naming its path.
  */
 import * as buildings from '../../src/shared/building-catalog/buildingCatalog.js';
-import { getAnnualHarvestSchedule, salesNatureOf } from '../../src/shared/building-catalog/resourceRoleQueries.js';
+import * as openPosts from '../../src/shared/building-catalog/openPosts.js';
+import { costedPostsOf } from '../../src/shared/building-catalog/openPosts.js';
+import { harvestScheduleOf, salesNatureOf } from '../../src/shared/building-catalog/resourceRoleQueries.js';
 import { buildingMaintenanceCost, maintenanceCategoryOf } from '../../src/contexts/accounting/domain/policies/BuildingMaintenanceBreakdownPolicy.js';
+import { kindHasSolidity, monthlyWearOf } from '../../src/shared/solidity/SolidityPolicy.js';
+import { resolveBuildingKind } from '../../src/shared/building-identity/index.js';
 import { wageFloorOf } from '../../src/contexts/accounting/domain/policies/WageRatePolicy.js';
 import { createWorldReferencePrices } from '../../src/composition/createWorldReferencePrices.js';
 import { MONTHS, MONTH_IDS, SEASON_IDS, getTimeInfo } from '../../src/shared/time/TimeCalendar.js';
@@ -35,13 +39,22 @@ import * as hamlets from '../../src/shared/hamlet-catalog/hamletCatalog.js';
 import * as landUses from '../../src/shared/land-catalog/LandUseCatalog.js';
 import * as citizens from '../../src/shared/population/CitizenCatalog.js';
 import * as citizenStatuses from '../../src/shared/population/CitizenStatusCatalog.js';
+import * as immigration from '../../src/shared/population/ImmigrationCatalog.js';
+import * as houseMoves from '../../src/shared/population/HouseMovesCatalog.js';
 import * as departureCauses from '../../src/shared/population/DepartureCauseCatalog.js';
+import * as outbreaks from '../../src/shared/population/OutbreakCatalog.js';
+import * as householdIncome from '../../src/shared/accounting-catalog/HouseholdIncomeCatalog.js';
 import * as development from '../../src/shared/population/DevelopmentCatalog.js';
+import * as housingFinance from '../../src/shared/accounting-catalog/HousingFinanceCatalog.js';
+import * as constructionSites from '../../src/shared/construction-catalog/ConstructionSiteCatalog.js';
+import * as founderPosts from '../../src/shared/population/FounderPostCatalog.js';
+import * as meals from '../../src/shared/population/MealCatalog.js';
 import * as healthFactors from '../../src/shared/population/HealthFactorCatalog.js';
 import * as hungerCauses from '../../src/shared/population/HungerCauseCatalog.js';
 import * as skills from '../../src/shared/population/skillCatalog.js';
 import * as socialCategories from '../../src/shared/population/socialCategoryCatalog.js';
 import * as collectionRefusals from '../../src/shared/resource-catalog/CollectionRefusalCatalog.js';
+import * as wildFoods from '../../src/shared/resource-catalog/WildFoodCatalog.js';
 import * as resourceCategories from '../../src/shared/resource-catalog/ResourceCategoryCatalog.js';
 import * as scarcity from '../../src/shared/resource-catalog/ScarcityCatalog.js';
 import * as valueChain from '../../src/shared/resource-catalog/ValueChainCatalog.js';
@@ -78,9 +91,14 @@ const derived = Object.freeze({
   tradedGoods: trade.listTradedGoodIds(),
   maintenanceByType: Object.fromEntries(Object.keys(buildings.buildingCatalog).map((type) => [type, buildingMaintenanceCost(type)])),
   maintenanceCategoryByType: Object.fromEntries(Object.keys(buildings.buildingCatalog).map((type) => [type, maintenanceCategoryOf(type)])),
+  // Only the types that have a solidity bar.
+  monthlyWearByType: Object.fromEntries(Object.keys(buildings.buildingCatalog).filter((type) => buildings.buildingCatalog[type].construction && kindHasSolidity(resolveBuildingKind(type)) && !['nature', 'zones', 'infrastructure'].includes(buildings.buildingCatalog[type].construction.category)).map((type) => [type, monthlyWearOf(type)])),
   // Null: the building sells nothing, so it carries no stock.
   salesNatureByType: Object.fromEntries(Object.keys(buildings.buildingCatalog).map((type) => [type, salesNatureOf(type)])),
-  annualHarvestSchedule: getAnnualHarvestSchedule(),
+  // The harvest month of each field that feeds the citizens.
+  harvestScheduleByType: Object.fromEntries(Object.keys(buildings.buildingCatalog).map((type) => [type, harvestScheduleOf([type])]).filter(([, schedule]) => schedule.values.length > 0)),
+  // The posts a company's month, and the unit it makes, are costed on.
+  costedPosts: Object.fromEntries(Object.keys(buildings.buildingCatalog).filter((type) => buildings.buildingCatalog[type].employment?.workerNeed).map((type) => [type, costedPostsOf(type)])),
   // What the world sells each good a city trades at, read from the catalogs alone.
   worldReferencePrices: Object.fromEntries(
     trade.TRADE_CATALOG.flatMap((city) => [...city.offers, ...city.wants.filter((want) => want.merchantGood)])
@@ -98,9 +116,10 @@ const derived = Object.freeze({
 export const CATALOG_MODULES = Object.freeze({
   ledgerTypes,
   derived,
+  openPosts,
   buildings, bank, benefactorGift, companyAid, depreciation, externalLenders, fiscalRates, labourMarket, objectives, payables, producerCharges, treasury,
   employmentSectors, disasters, worldCities, demographics, insurance, legalForms, pcgJournal, sicknessCover, socialFunds, stateArrears, climate, hamlets, landUses, citizens,
-  citizenStatuses, departureCauses, development, healthFactors, hungerCauses, skills, socialCategories, collectionRefusals, resourceCategories, scarcity, valueChain,
+  citizenStatuses, departureCauses, outbreaks, householdIncome, houseMoves, immigration, development, constructionSites, housingFinance, founderPosts, meals, wildFoods, healthFactors, hungerCauses, skills, socialCategories, collectionRefusals, resourceCategories, scarcity, valueChain,
   vatCategories, solidity, terrain, trade, yearClosing,
 });
 

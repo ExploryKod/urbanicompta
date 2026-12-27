@@ -15,17 +15,17 @@ import { TRADE_CATALOG } from '../../src/shared/trade-catalog/TradeCatalog.js';
 import { getOrCreateEmploymentContext } from '../../src/composition/createEmploymentContext.js';
 import { startPrefabBench } from '../helpers/prefabBench.js';
 import { getOrCreateHousingContext } from '../../src/composition/createHousingContext.js';
-import { readDealVolumes } from '../helpers/rustRecording.js';
+import { readChoices, readDealVolumes, readSettings } from '../helpers/rustRecording.js';
 import { isLoseMode } from '../../src/config/loseMode.js';
 
 /**
- * The days left in the starter city's month (supply, housing, health, sharing of the workers; no month's accounts), for the Rust core to play again (`anoria-rs/anoria-core/tests/prefab_day.rs`). PREFAB_DAY_OUT=<file> writes it.
+ * The days left in the starter city's month (supply, founders' meal, housing, health, sharing of the workers; no month's accounts), for the Rust core to play again (`urbanicompta-rs/urbanicompta-core/tests/prefab_day.rs`). PREFAB_DAY_OUT=<file> writes it.
  */
 const file = process.env.PREFAB_DAY_OUT;
 
 (file ? describe : describe.skip)('a day of supply of the starter city', () => {
   test('writes what the day does', async () => {
-    const bench = await startPrefabBench('anoria-tour-107');
+    const bench = await startPrefabBench('urbanicompta-tour-107');
     try {
       const supply = getOrCreateSupplyContext();
       const accounting = getOrCreateAccountingContext();
@@ -50,7 +50,11 @@ const file = process.env.PREFAB_DAY_OUT;
       const vatRates = await accounting.getVatRates();
       const worldIndex = await getOrCreateTradeContext().getWorldPrices(timeInfo);
       const importDuty = {};
-      for (const offer of TRADE_CATALOG.flatMap((entry) => entry.offers)) importDuty[offer.good] = await accounting.getCustomsDutyInForce('anoria', 'import', offer.good, turn);
+      for (const offer of TRADE_CATALOG.flatMap((entry) => entry.offers)) importDuty[offer.good] = await accounting.getCustomsDutyInForce('urbanicompta', 'import', offer.good, turn);
+
+      // What the player has chosen: the founders' plan says who gathers.
+      const choices = await readChoices(turn);
+      const settings = await readSettings();
 
       const traced = (await db.supplyTraceability.count());
       // Every day left in the month: the price book and the conditions read above hold until it ends.
@@ -59,13 +63,14 @@ const file = process.env.PREFAB_DAY_OUT;
         useGameTurnForTests(day);
         const info = TimeManager.getTimeInfo(day);
         await supply.runMonthlyResourceCycle({ season, month, timeInfo: info });
+        await supply.feedHouses(info, day);
         // As in a game's turn, once the supply is done: people arrive, houses change tier, on the month's last day health is judged,
         // then the workers are shared out.
         const housing = getOrCreateHousingContext();
-        await housing.growAllHousePopulation({ monthIndex: info.monthIndex, applyFamineLimits: isLoseMode() });
-        await housing.evolveAllHouseBuildings({ periodKey: info.monthIndex });
+        await housing.moveHouseGroups({ turn: day });
+        await housing.evolveAllHouseBuildings({ periodKey: info.monthNumber });
         if (info.dayInMonth === TimeManager.DAYS_PER_MONTH) {
-          await housing.evolveHealthOfHouses({ monthKey: info.monthNumber, periodKey: info.monthIndex, deathsEnabled: isLoseMode() });
+          await housing.evolveHealthOfHouses({ turn: day, monthKey: info.monthNumber, periodKey: info.monthNumber, deathsEnabled: isLoseMode() });
         }
         const employment = getOrCreateEmploymentContext();
         await employment.distributeCityWorkers();
@@ -74,7 +79,7 @@ const file = process.env.PREFAB_DAY_OUT;
 
       const after = await buildings();
       const moves = (await db.supplyTraceability.orderBy(':id').offset(traced).toArray())
-        .filter((row) => ['source_to_hub', 'source_to_distributor', 'hub_to_building', 'distributor_to_consumer'].includes(row.transactionType))
+        .filter((row) => ['source_to_hub', 'hub_to_hub', 'source_to_distributor', 'hub_to_building', 'distributor_to_consumer'].includes(row.transactionType))
         .map(({ transactionType, fromId, toId, foodType, quantity, price }) => ({ transactionType, fromId, toId, foodType, quantity, price }));
       const funds = {};
       for (const row of after.filter((each) => each.kind === 'house')) funds[row.instanceId] = await accounting.getBuildingAccountBalance(row.instanceId, 'particulier');
@@ -83,7 +88,7 @@ const file = process.env.PREFAB_DAY_OUT;
       expect(moves.some((move) => move.transactionType === 'distributor_to_consumer')).toBe(true);
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, JSON.stringify({
-        days, season, month, year: timeInfo.year, monthIndex: timeInfo.monthIndex, daysPerMonth: TimeManager.DAYS_PER_MONTH,
+        ...settings, choices, days, season, month, year: timeInfo.year, monthIndex: timeInfo.monthIndex, daysPerMonth: TimeManager.DAYS_PER_MONTH,
         stored, before, after, moves, loseMode: isLoseMode(), citizens: await db.citizens.toArray(),
         // The journal lines the days wrote (their wording is not compared).
         lines: (await bench.journalWritten()).map((line) => ({ ...line, description: '' })), funds, yieldFactors, dealVolumes, vatRates, worldIndex, importDuty,
@@ -93,5 +98,5 @@ const file = process.env.PREFAB_DAY_OUT;
     } finally {
       bench.stop();
     }
-  }, 240000);
+  }, 900000);
 });

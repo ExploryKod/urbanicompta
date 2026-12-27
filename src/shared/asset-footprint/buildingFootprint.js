@@ -41,6 +41,11 @@ export const BUILDING_FOOTPRINT = Object.freeze({
   'School': Object.freeze({ width: 2, depth: 2 }),
   'Theatre': Object.freeze({ width: 3, depth: 2 }),
   'Farm-Cabbage': Object.freeze({ width: 1, depth: 1 }),
+  'Farm-Turnip': Object.freeze({ width: 1, depth: 1 }),
+  'Farm-Melon': Object.freeze({ width: 1, depth: 1 }),
+  'Farm-Pumpkin': Object.freeze({ width: 1, depth: 1 }),
+  'Farm-Hens': Object.freeze({ width: 2, depth: 2 }),
+  'Farm-Cows': Object.freeze({ width: 2, depth: 2 }),
   'Farm-Carrot': Object.freeze({ width: 1, depth: 1 }),
   'Farm-Wheat': Object.freeze({ width: 1, depth: 1 }),
   'Farm-Olive': Object.freeze({ width: 1, depth: 1 }),
@@ -58,6 +63,7 @@ export const BUILDING_FOOTPRINT = Object.freeze({
   'Mine': Object.freeze({ width: 1, depth: 2 }),
   // Lumberjack reassigns its geometry to Kenney industrial building-o (see buildingAssets.js) — 1x2 there.
   // Furniture workshop / Warehouse reassign to Kenney industrial building-f (2x2) / building-a (3x2).
+  BuildersYard: Object.freeze({ width: 2, depth: 2 }),
   'Factory-Furniture': Object.freeze({ width: 2, depth: 2 }),
   'Warehouse': Object.freeze({ width: 3, depth: 2 }),
   'TradeWarehouse': Object.freeze({ width: 2, depth: 2 }), // industrial building-h
@@ -76,15 +82,29 @@ export const BUILDING_FOOTPRINT = Object.freeze({
   'House-Blue': Object.freeze({ width: 2, depth: 2 }),
   'House-Purple': Object.freeze({ width: 2, depth: 2 }),
   'House-Red': Object.freeze({ width: 2, depth: 2 }),
+  // The look of the houses at level 0, on the same plot
+  'Tents-Artisans': Object.freeze({ width: 2, depth: 2 }),
+  'Tents-Merchants': Object.freeze({ width: 2, depth: 2 }),
+  'Tents-Scholars': Object.freeze({ width: 2, depth: 2 }),
   // Market-Stall-Red wears Kenney commercial building-c, whose real bounding box is 1x2 (a 1x1 footprint let a
   // road sit under the far half of the mesh, and never counted a road beside it as touching the market).
   'Market-Stall-Red': Object.freeze({ width: 1, depth: 2 }),
   'StonePath-001': Object.freeze({ width: 1, depth: 1 }),
+  'StonePath-Bend-001': Object.freeze({ width: 1, depth: 1 }),
   'StonePath-Cross-001': Object.freeze({ width: 1, depth: 1 }),
   'StonePath-Tee-001': Object.freeze({ width: 1, depth: 1 }),
   'StonePath-End-001': Object.freeze({ width: 1, depth: 1 }),
-  'StonePath-Left-001': Object.freeze({ width: 1, depth: 1 }),
-  'StonePath-Right-001': Object.freeze({ width: 1, depth: 1 }),
+  'DirtPath-001': Object.freeze({ width: 1, depth: 1 }),
+  'DirtPath-Bend-001': Object.freeze({ width: 1, depth: 1 }),
+  'DirtPath-Cross-001': Object.freeze({ width: 1, depth: 1 }),
+  'DirtPath-Tee-001': Object.freeze({ width: 1, depth: 1 }),
+  'DirtPath-End-001': Object.freeze({ width: 1, depth: 1 }),
+  'MacadamRoad-001': Object.freeze({ width: 1, depth: 1 }),
+  'MacadamRoad-Cross-001': Object.freeze({ width: 1, depth: 1 }),
+  'MacadamRoad-Tee-001': Object.freeze({ width: 1, depth: 1 }),
+  'MacadamRoad-End-001': Object.freeze({ width: 1, depth: 1 }),
+  'MacadamRoad-Left-001': Object.freeze({ width: 1, depth: 1 }),
+  'MacadamRoad-Right-001': Object.freeze({ width: 1, depth: 1 }),
   // Windmill-001 wears a Kenney industrial mesh whose real bounding box is 1x2: a mismatch here is what makes the
   // mesh straddle its neighbour tile at placement time.
   'Windmill-001': Object.freeze({ width: 1, depth: 2 }),

@@ -1,6 +1,7 @@
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
 import { isRoadType } from '../../../../shared/building-catalog/roadQueries.js';
-import { getAnnualHarvestSchedule, getAnnualSupplyEntry, getConsumerEntries, getPerCapitaDemand } from '../../../../shared/building-catalog/resourceRoleQueries.js';
+import { harvestMonthOf } from '../../../../shared/building-catalog/openPosts.js';
+import { getAnnualSupplyEntry, getConsumerEntries, getPerCapitaDemand, isRoomByStaff } from '../../../../shared/building-catalog/resourceRoleQueries.js';
 import { getSkillDisplay } from '../../../../shared/population/skillCatalog.js';
 import { SOCIAL_CATEGORY } from '../../../../shared/population/socialCategoryCatalog.js';
 import { MONTHS, MONTHS_PER_YEAR, SEASONS } from '../../../../shared/time/TimeCalendar.js';
@@ -33,7 +34,7 @@ import { MONTHS, MONTHS_PER_YEAR, SEASONS } from '../../../../shared/time/TimeCa
  * (is on it or past it). At least one of `when` / `step` is required. `delay`: turns the moment must last before the toast shows (required, 0 = at once).
  * `duration`: milliseconds it stays on screen, unless taken off earlier: when its moment goes off, or as soon as its `until` conditions hold (the player did
  * what it points at). `highlight`: a part of the interface it points at while it shows ('construction': the house-shaped button that opens the build bar).
- * @typedef {{ id: string, kind: 'info' | 'success' | 'warning', duration: number, when?: TutorialCondition[], unless?: TutorialCondition[], step?: string, delay: number, priority: number, until?: TutorialCondition[], highlight?: 'construction' | 'road' | 'history' | 'pause' | 'houses' | 'artisans' | 'merchants' | Array<'construction' | 'road' | 'history' | 'pause' | 'houses' | 'artisans' | 'merchants'>, text: string }} TutorialToast
+ * @typedef {{ id: string, kind: 'info' | 'success' | 'warning', duration: number, when?: TutorialCondition[], unless?: TutorialCondition[], step?: string, delay: number, priority: number, until?: TutorialCondition[], highlight?: 'construction' | 'road' | 'history' | 'pause' | 'artisans' | 'merchants' | Array<'construction' | 'road' | 'history' | 'pause' | 'artisans' | 'merchants'>, text: string }} TutorialToast
  *
  * A dispatch is a dépêche triggered like a toast (same `when` / `unless` / `step` / `delay`), outside the sequence of steps: it comes when its moment
  * comes, whichever step the player is on. Announced once (Intelligence's once-only rule).
@@ -65,7 +66,8 @@ function validateCounted(kind) {
 
 const ofType = (facts, type) => facts.buildings.filter((building) => building.type === type);
 const roadsOf = (facts) => facts.buildings.filter((building) => isRoadType(building.type));
-const isStaffed = (building) => building.workerNeed > 0 && building.workers >= building.workerNeed;
+/** A building whose room its workers open one by one (the granary) is staffed from the first of them: it stores and sells. */
+const isStaffed = (building) => building.workerNeed > 0 && building.workers >= (isRoomByStaff(building.type) ? 1 : building.workerNeed);
 
 /**
  * What a house of that type eats over a year when it is full, in units of the catalog: its first tier's population (houses start there) times a
@@ -209,7 +211,7 @@ const CONDITION_KINDS = Object.freeze({
       return Number.isInteger(months) && months <= argument;
     },
   }),
-  // The annual harvest is on: the month the catalog's harvest schedule names.
+  // The annual harvest is on: the harvest month of the tutorial's field.
   harvest: Object.freeze({
     validate: (argument) => {
       if (argument !== true) throw new Error('[tutorial] the condition "harvest" takes `true`');
@@ -224,7 +226,7 @@ const CONDITION_KINDS = Object.freeze({
       return building.fed;
     }),
   }),
-  // At least one house of that type has reached that level (its stored `level`: 1 at the start, more as it evolves); with `every: true`, every house of that
+  // At least one house of that type has reached that level (its stored `level`: 0 for a tent, 1 for a new house, more as it evolves); with `every: true`, every house of that
   // type has (and at least one stands).
   leveled: Object.freeze({
     validate: (argument) => {
@@ -343,19 +345,16 @@ function fieldsToFeed(argument) {
   return String(Math.ceil((Number(houses) * need) / yearly));
 }
 
-/** `{harvest:when}`: the season(s) or month(s) the catalog's harvest schedule names. */
-function harvestWhen() {
-  const schedule = getAnnualHarvestSchedule();
-  if (!schedule || (schedule.unit !== 'season' && schedule.unit !== 'month') || !Array.isArray(schedule.values) || schedule.values.length === 0) {
-    throw new Error(`[tutorial] "{harvest:when}": the catalog's harvest schedule must name seasons or months, got ${JSON.stringify(schedule)}`);
-  }
-  // A season or a month is written with a capital in the catalog; in the middle of a sentence it takes none ("en automne").
-  return schedule.values.join(', ').toLowerCase();
+/** `{harvest:<field id>}`: the month that field is harvested in, without the capital of the calendar's name. */
+function harvestWhen(fieldType) {
+  const month = harvestMonthOf(fieldType);
+  if (month === null) throw new Error(`[tutorial] "{harvest:${fieldType}}": the catalog gives it no harvest`);
+  return MONTHS[month].toLowerCase();
 }
 
 /**
  * The words the catalog decides, put into a text: `{building:<id>}` is that building's name, `{skill:<id>}` that skill's label, `{skillicon:<id>}` its
- * emoji, `{harvest:when}` the harvest's season or month, `{farms:<n>*<house id>/<field id>}` the fields it takes to feed n such houses.
+ * emoji, `{harvest:<field id>}` the month that field is harvested in, `{farms:<n>*<house id>/<field id>}` the fields it takes to feed n such houses.
  * An id the catalogs do not know throws: no stand-in word.
  * @param {string} text
  * @returns {string}
@@ -363,10 +362,7 @@ function harvestWhen() {
 export function resolveTutorialText(text) {
   const resolved = text.replace(TOKEN, (_whole, kind, id) => {
     if (kind === 'farms') return fieldsToFeed(id);
-    if (kind === 'harvest') {
-      if (id !== 'when') throw new Error(`[tutorial] "{harvest:${id}}": only {harvest:when} exists`);
-      return harvestWhen();
-    }
+    if (kind === 'harvest') return harvestWhen(id);
     if (kind === 'skillicon') {
       const emoji = getSkillDisplay(id).emoji;
       if (emoji === '…') throw new Error(`[tutorial] "{skillicon:${id}}" is not a skill of the skill catalog`);
@@ -569,7 +565,7 @@ export function validateTutorialDispatches(dispatches, steps) {
   }
 }
 
-const HIGHLIGHT_TARGETS = Object.freeze(['constructionMode', 'construction', 'road', 'history', 'pause', 'houses', 'artisans', 'merchants']);
+const HIGHLIGHT_TARGETS = Object.freeze(['constructionMode', 'construction', 'road', 'history', 'pause', 'artisans', 'merchants', 'scholars']);
 /** An objective may also point at a building's button in the build bar: `tool:House-Red`. */
 const TOOL_TARGET_PREFIX = 'tool:';
 

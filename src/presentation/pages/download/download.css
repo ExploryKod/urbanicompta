@@ -1,0 +1,67 @@
+@import '../site/legal-prose.css';
+
+.download__status {
+  color: var(--site-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.download section {
+  margin: 0;
+  padding: 20px 0;
+  border-top: 1px solid var(--site-border-light);
+}
+
+.download section:last-of-type {
+  padding-bottom: 0;
+}
+
+.download h2 {
+  margin-bottom: 8px;
+  font-size: 1.1rem;
+}
+
+/* The whole width under the thumb on a phone, its own width beyond. */
+.download__btn {
+  margin: 12px 0 16px;
+}
+
+.download a.download__btn:hover {
+  text-decoration: none;
+}
+
+/* A command or a checksum: one click selects it whole, and it wraps rather than overflow. */
+.download .download__code {
+  display: block;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: var(--border-radius-small);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.download ol {
+  margin: 0 0 8px;
+  padding-left: 1.3rem;
+  line-height: 1.5;
+}
+
+.download__note {
+  color: var(--site-text-muted);
+}
+
+.download__check summary {
+  min-height: 40px;
+  line-height: 40px;
+  color: var(--site-text-muted);
+  cursor: pointer;
+}
+
+@media (min-width: 480px) {
+  .download__btn {
+    display: inline-block;
+    width: auto;
+    min-width: 280px;
+  }
+}

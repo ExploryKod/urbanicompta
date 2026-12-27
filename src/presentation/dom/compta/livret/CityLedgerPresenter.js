@@ -95,12 +95,17 @@ export function renderCityLedgerTable(comparison) {
     { key: 'socialContributions', thisYear: 'socialContributionsThisYear', lastYear: 'socialContributionsLastYear' },
     { key: 'centralBankProfit', thisYear: 'centralBankProfitThisYear', lastYear: 'centralBankProfitLastYear' },
     { key: 'bankPremiums', thisYear: 'bankPremiumsThisYear', lastYear: 'bankPremiumsLastYear' },
+    { key: 'landSales', thisYear: 'landSalesThisYear', lastYear: 'landSalesLastYear' },
+    { key: 'mortgageInterest', thisYear: 'mortgageInterestThisYear', lastYear: 'mortgageInterestLastYear' },
     { key: 'benefactorGifts', thisYear: 'benefactorGiftsThisYear', lastYear: 'benefactorGiftsLastYear' },
     { key: 'loanCapital', thisYear: 'loanCapitalThisYear', lastYear: 'loanCapitalLastYear' },
   ];
 
   const expenseFields = [
     { key: 'construction', thisYear: 'constructionThisYear', lastYear: 'constructionLastYear' },
+    { key: 'companyFunding', thisYear: 'companyFundingThisYear', lastYear: 'companyFundingLastYear' },
+    { key: 'mortgages', thisYear: 'mortgagesThisYear', lastYear: 'mortgagesLastYear' },
+    { key: 'constructionSubsidies', thisYear: 'constructionSubsidiesThisYear', lastYear: 'constructionSubsidiesLastYear' },
     { key: 'maintenance', thisYear: 'maintenanceThisYear', lastYear: 'maintenanceLastYear' },
     { key: 'salary', thisYear: 'salaryThisYear', lastYear: 'salaryLastYear' },
     {
@@ -112,8 +117,11 @@ export function renderCityLedgerTable(comparison) {
     { key: 'serviceSubsidy', thisYear: 'serviceSubsidyThisYear', lastYear: 'serviceSubsidyLastYear' },
     { key: 'companySubsidy', thisYear: 'companySubsidyThisYear', lastYear: 'companySubsidyLastYear' },
     { key: 'housingSubsidy', thisYear: 'housingSubsidyThisYear', lastYear: 'housingSubsidyLastYear' },
+    { key: 'housingAid', thisYear: 'housingAidThisYear', lastYear: 'housingAidLastYear' },
+    { key: 'guarantees', thisYear: 'guaranteesThisYear', lastYear: 'guaranteesLastYear' },
     { key: 'repairs', thisYear: 'repairsThisYear', lastYear: 'repairsLastYear' },
     { key: 'diplomaticGifts', thisYear: 'diplomaticGiftsThisYear', lastYear: 'diplomaticGiftsLastYear' },
+    { key: 'explorations', thisYear: 'explorationsThisYear', lastYear: 'explorationsLastYear' },
     { key: 'imports', thisYear: 'importsThisYear', lastYear: 'importsLastYear' },
     { key: 'loanInterest', thisYear: 'loanInterestThisYear', lastYear: 'loanInterestLastYear' },
     { key: 'loanRepayment', thisYear: 'loanRepaymentThisYear', lastYear: 'loanRepaymentLastYear' },

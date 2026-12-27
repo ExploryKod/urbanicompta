@@ -20,6 +20,7 @@ import { createLandContext } from './createLandContext.js';
 import { toSupplySeason, toSupplyMonth } from './supplyTimeLabels.js';
 import { createGameRuntime } from './createGameRuntime.js';
 import { assembleSessionApi } from './sessionApi.js';
+import { patienceOf } from '../shared/population/DeparturePacePolicy.js';
 import { isCheatCodesAllowed } from '../config/cheatCodes.js';
 import { GAME_CHEAT_FLAGS, readGameCheatFlag } from '../core/persistence/cheat/gameCheatFlags.js';
 
@@ -76,6 +77,23 @@ export function bootGameContexts() {
     isCheatCodesAllowed() ? await readGameCheatFlag(GAME_CHEAT_FLAGS.housePopulation) : null);
   const intelligence = getOrCreateIntelligenceContext();
   const trade = getOrCreateTradeContext({ supply, accounting });
+  // Who comes to live in the city and who leaves it (docs/gameplay/IMMIGRATION_AND_PRESTIGE.md).
+  housing.setMovePorts({
+    countPartners: () => trade.countPartners(),
+    isFit: (citizen, houseType) => employment.isFit(citizen, houseType),
+    explorersByHouse: async () => employment.explorersByHouse(await construction.listAllBuildingRows()),
+    packProvisions: (params) => supply.packExplorerProvisions(params),
+    payExplorer: (params) => accounting.payExplorer(params),
+    payTenantSearch: (params) => accounting.housing.payTenantSearch(params),
+    welcomeWealthy: (params) => accounting.housing.welcomeWealthy(params),
+    householdMoney: (houseId) => accounting.housing.householdMoney(houseId),
+    settleEmigration: (params) => accounting.settleEmigration(params),
+    // What makes people wait longer, or not, before they leave (DeparturePacePolicy.js).
+    readPace: async () => ({
+      patience: patienceOf(await accounting.getDifficultyLevel()),
+      benefitPercent: Math.round((await accounting.getSocialRates()).unemploymentBenefitRate * 100),
+    }),
+  });
   const land = createLandContext({ supply, accounting, construction });
   const sessionApi = assembleSessionApi({
     construction,
@@ -89,6 +107,7 @@ export function bootGameContexts() {
     gameplay,
   });
   const runtime = createGameRuntime({
+    construction,
     parcels,
     supply,
     housing,

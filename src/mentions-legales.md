@@ -1,6 +1,6 @@
 # Mentions Légales
 
-> **Page site :** [/legal](https://anoria.vercel.app/legal) — contact : amauryproject.slum874@passinbox.com
+> **Page site :** [/legal](https://www.urbanicompta.fr/legal) — contact : amauryproject.slum874@passinbox.com
 
 ## 1. Informations sur l'éditeur
 
@@ -8,7 +8,7 @@ Le site web **Urbanicompta** (ci-après "le Site") est édité par :
 
 **Urbanicompta**  
 Site web de jeu de construction de ville  
-URL du site : [https://anoria.vercel.app/](https://anoria.vercel.app/)  
+URL du site : [https://www.urbanicompta.fr/](https://www.urbanicompta.fr/)  
 **Contact :** amauryproject.slum874@passinbox.com
 
 ## 2. Directeur de publication

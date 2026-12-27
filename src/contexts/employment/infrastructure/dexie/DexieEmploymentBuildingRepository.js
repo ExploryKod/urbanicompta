@@ -4,6 +4,7 @@ import { isActiveHamletRow } from '../../../../core/persistence/hamlet/hamletSes
 import { residentsCountOf } from '../../../../shared/population/residentsCount.js';
 import { createEmploymentBuildingSnapshot } from '../../domain/EmploymentBuildingSnapshot.js';
 import { staffFigureOf } from '../../../../shared/building-catalog/staffingFigures.js';
+import { crewFactsOf, crewsOfRow } from '../../../../shared/building-catalog/siteCrewQueries.js';
 import { levelOfRow } from '../../../../shared/building-identity/houseLevel.js';
 import {
   isHouseType,
@@ -12,6 +13,7 @@ import {
 } from '../../domain/policies/BuildingRolePolicy.js';
 import {
   canonicalizeHouseRecord,
+  footprintFromRecord,
   instanceIdFromHouseRow,
 } from '../../../../shared/building-identity/index.js';
 
@@ -32,6 +34,12 @@ export class DexieEmploymentBuildingRepository {
       sector: employees.sector ?? 0,
       workerSources: employees.workerSources ?? {},
       appointedFrom: employees.appointedFrom ?? {},
+      freeTime: house.freeTime ?? null,
+      expedition: house.expedition ?? null,
+      outbreak: house.outbreak ?? null,
+      mealTable: house.mealTable ?? null,
+      wealthy: house.wealthy === true,
+      ...(crewFactsOf(house.type) ? { crews: crewsOfRow(house), crewFloor: employees.crewFloor } : {}),
     });
   }
 
@@ -66,6 +74,16 @@ export class DexieEmploymentBuildingRepository {
     return rows.filter(isActiveHamletRow).map((row) => this.#toSnapshot(row)).filter((snapshot) => isWorkplace(snapshot));
   }
 
+  /** Every construction company by each tile of its footprint (keyed "x,y"), at the level that says how it looks. @returns {Promise<Map<string, { id: string, type: string, level: number }>>} */
+  async indexSiteCompaniesByTile() {
+    const index = new Map();
+    for (const row of (await db.houses.toArray()).filter((one) => isActiveHamletRow(one) && crewFactsOf(one.type))) {
+      const company = { id: instanceIdFromHouseRow(row), type: row.type, level: row.employees.crewLevel };
+      for (const tile of footprintFromRecord(row).tiles) index.set(`${tile.x},${tile.y}`, company);
+    }
+    return index;
+  }
+
   async listAllSnapshots() {
     const rows = await db.houses.toArray();
     return rows.filter(isActiveHamletRow).map((row) => this.#toSnapshot(row));
@@ -82,7 +100,7 @@ export class DexieEmploymentBuildingRepository {
       if (!(employees.worker_need > 0)) continue;
 
       await this.#putFields(instanceIdFromHouseRow(house), {
-        employees: { ...employees, worker: 0, workerSources: {}, absentSources: {}, appointedFrom: {} },
+        employees: { ...employees, worker: 0, workerSources: {}, absentSources: {}, weakened: 0, appointedFrom: {} },
       });
     }
   }
@@ -109,15 +127,40 @@ export class DexieEmploymentBuildingRepository {
    * @param {string} buildingId
    * @param {Record<string, number>} sources
    * @param {Record<string, number>} absentSources of those workers, how many are sick (so do not work), by house: `{ houseId: absent }`
+   * @param {number} weakened how many of the others are missing today, too weak from hunger or thirst: they keep their wage, so no house is named
    */
-  async saveWorkerSources(buildingId, sources, absentSources) {
+  async saveWorkerSources(buildingId, sources, absentSources, weakened) {
     if (!buildingId) return;
     if (!absentSources || typeof absentSources !== 'object') throw new Error(`[employment] ${buildingId}: the absent workers must be told, got ${absentSources}`);
+    if (!Number.isInteger(weakened)) throw new Error(`[employment] ${buildingId}: the workers missing from hunger must be told, got ${weakened}`);
     const row = await db.houses.get(buildingId);
     if (!row) return;
     await this.#putFields(buildingId, {
-      employees: { ...this.#employeesOf(row), workerSources: sources, absentSources },
+      employees: { ...this.#employeesOf(row), workerSources: sources, absentSources, weakened },
     });
+  }
+
+  /** How many of a house's people do each free activity. @param {string} houseId @param {Record<string, number>} freeTime */
+  async saveFreeTime(houseId, freeTime) {
+    await this.#putFields(houseId, { freeTime });
+  }
+
+  /** The posts a workplace has open today. @param {string} buildingId @param {number} posts */
+  async saveOpenPosts(buildingId, posts) {
+    const row = await db.houses.get(buildingId);
+    if (!row) return;
+    await this.#putFields(buildingId, { employees: { ...this.#employeesOf(row), worker_need: posts } });
+  }
+
+  /**
+   * What a day leaves of a construction company's staff: its crews, the posts it keeps until the month is paid, its level and its posts in all.
+   * @param {string} buildingId
+   * @param {{ crews: ReadonlyArray<object>, crewFloor: Record<string, number>, crewLevel: number, workerNeed: number }} staff
+   */
+  async saveCrews(buildingId, { crews, crewFloor, crewLevel, workerNeed }) {
+    const row = await db.houses.get(buildingId);
+    if (!row) return;
+    await this.#putFields(buildingId, { employees: { ...this.#employeesOf(row), crews, crewFloor, crewLevel, worker_need: workerNeed } });
   }
 
   /**

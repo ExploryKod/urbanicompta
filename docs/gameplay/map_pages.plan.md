@@ -1,6 +1,6 @@
 # Cartes stratégiques — plan d’implémentation (hex Kenney + Phaser)
 
-Document de conception et feuille de route pour les pages **`/world`** (monde extérieur) et **`/hamlets`** (royaume interne), rendues en **grille hexagonale** avec le pack **Kenney Hexagon** et **Phaser 4**, tout en conservant l’architecture Anoria (BC + `mapApi`, pas de Dexie dans les scènes).
+Document de conception et feuille de route pour les pages **`/world`** (monde extérieur) et **`/hamlets`** (royaume interne), rendues en **grille hexagonale** avec le pack **Kenney Hexagon** et **Phaser 4**, tout en conservant l’architecture Urbanicompta (BC + `mapApi`, pas de Dexie dans les scènes).
 
 **Statut :** S1–S2 livrés (view models + pages statiques SVG/DOM) — S2.5+ à faire (hex + Phaser)  
 **Branche :** `feature/hamlets-rule` (ou dérivée cartes)  
@@ -24,7 +24,7 @@ Document de conception et feuille de route pour les pages **`/world`** (monde ex
 ### Flux de navigation
 
 ```text
-/world  → clic capitale Anoria     → /hamlets
+/world  → clic capitale Urbanicompta     → /hamlets
 /hamlets → sélection hameau débloqué → voyage (mapApi) → /game
 /world  → clic ville commerçante   → panneau HTML commerce (routes, quotas)
 ```

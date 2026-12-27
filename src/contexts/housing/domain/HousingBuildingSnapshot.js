@@ -1,4 +1,6 @@
 import { getResourceStockShape } from '../../../shared/building-catalog/resourceRoleQueries.js';
+import { houseLevelOf } from '../../../shared/building-identity/houseLevel.js';
+import { requireMonthNumber } from '../../../shared/time/TimeCalendar.js';
 import { edibleBasketsFromCategories } from './value-objects/FoodStocks.js';
 
 /**
@@ -11,13 +13,11 @@ import { edibleBasketsFromCategories } from './value-objects/FoodStocks.js';
  * @property {number | null} y
  * @property {number} roadCount
  * @property {number} pop
- * @property {number} level Mutable per-instance tier progression (1 = autarky,
+ * @property {number} level Mutable per-instance tier progression (0 = tent, 1 = autarky,
  *   any tier the social group's catalog declares beyond that — see
  *   `socialCategoryCatalog.js`). Distinct from the house color, which never
  *   changes after placement — see `residentialGroup` in the shared building
  *   catalog.
- * @property {number | null} lastPopulationGrowthMonth
- * @property {number | null} [lastFamineDeathMonth]
  * @property {{ totalUnfed?: number, month?: number, categoriesTaken?: string[] } | null} [lastConsumption]
  * @property {import('./value-objects/FoodStocks.js').FoodStocks} [stocks]
  * @property {number} [price]
@@ -34,9 +34,7 @@ export function createHousingBuildingSnapshot({
   y = null,
   roadCount = 0,
   pop,
-  level = 1,
-  lastPopulationGrowthMonth = null,
-  lastFamineDeathMonth = null,
+  level,
   lastConsumption = null,
   stocks = {},
   price = 0,
@@ -58,9 +56,7 @@ export function createHousingBuildingSnapshot({
     y,
     roadCount: roadCount ?? 0,
     pop,
-    level: Number.isFinite(level) && level >= 1 ? Math.floor(level) : 1,
-    lastPopulationGrowthMonth: lastPopulationGrowthMonth ?? null,
-    lastFamineDeathMonth: lastFamineDeathMonth ?? null,
+    level: houseLevelOf({ id, type, level }),
     // `...lastConsumption` passthrough first — same fix as `servedFlags`
     // above: a field this constructor doesn't name explicitly (e.g.
     // `categoriesTaken`, read by HouseTierRequirementPolicy's `goodsVariety`
@@ -68,7 +64,7 @@ export function createHousingBuildingSnapshot({
     lastConsumption: lastConsumption
       ? {
           ...lastConsumption,
-          month: Number.isFinite(lastConsumption.month) ? Math.floor(lastConsumption.month) : 0,
+          month: requireMonthNumber(lastConsumption.month),
           totalUnfed: Number.isFinite(lastConsumption.totalUnfed)
             ? Math.max(0, Math.floor(lastConsumption.totalUnfed))
             : 0,

@@ -5,7 +5,7 @@ import { MakeDiplomaticGift } from '../contexts/geography/application/workflows/
 import { SetTradeEmbargo } from '../contexts/geography/application/workflows/SetTradeEmbargo.js';
 import { RenewRelation } from '../contexts/geography/application/workflows/RenewRelation.js';
 import { DexieTradeVolumeLimitRepository } from '../contexts/geography/infrastructure/dexie/DexieTradeVolumeLimitRepository.js';
-import { tradedGoodsOf } from '../contexts/geography/domain/policies/PartnerPolicy.js';
+import { isTradingWith, tradedGoodsOf } from '../contexts/geography/domain/policies/PartnerPolicy.js';
 import { embargoKey, embargoesIn, partnerEmbargoesIn, readRelation } from '../contexts/geography/domain/policies/RelationMemoryPolicy.js';
 import { getDaysPerMonth } from '../config/events.js';
 import { turnsPerYear } from '../shared/time/TimeCalendar.js';
@@ -172,7 +172,7 @@ export function createTradeContext({ supply, accounting }) {
     const period = resolveGetTimeInfo()(turn);
     const localUnitPrice = await homePriceOf(offer.good, period);
     if (localUnitPrice === null) return true;
-    const dutyRate = await dutyInForce('anoria', 'import', offer.good, turn);
+    const dutyRate = await dutyInForce('urbanicompta', 'import', offer.good, turn);
     const worldIndices = await worldIndicesAt(period);
     if (!Object.hasOwn(worldIndices, offer.good)) throw new Error(`[world-market] "${offer.good}" is not a good that crosses a border: it has no world price`);
     const delivery = priceImportDelivery({ cityId: entry.cityId, offer, quantity: offer.quantityPerOrder, dutyRate, worldIndex: worldIndices[offer.good], referencePrice: referencePriceOf(offer.good) });
@@ -192,7 +192,7 @@ export function createTradeContext({ supply, accounting }) {
     const offer = getTradeCatalogEntry(cityId)?.offers.find((candidate) => candidate.good === good);
     if (!offer) return null;
     const period = resolveGetTimeInfo()(turn);
-    const dutyRate = await accounting.getCustomsDutyInForce('anoria', 'import', good, turn);
+    const dutyRate = await accounting.getCustomsDutyInForce('urbanicompta', 'import', good, turn);
     return priceImportDelivery({ cityId, offer, quantity: offer.quantityPerOrder, dutyRate, worldIndex: await worldMarket.indexOf(good, period), referencePrice: referencePriceOf(good) }).unit.sale;
   });
   /**
@@ -265,6 +265,12 @@ export function createTradeContext({ supply, accounting }) {
   });
 
   return {
+    /** How many cities the hamlet really trades with now (`isTradingWith`). @returns {Promise<number>} */
+    async countPartners() {
+      const now = { turn: getSessionGameTime(), turnsPerYear: turnsPerYear(getDaysPerMonth()) };
+      return (await cityTradeRepository.getAllRelations()).filter((relation) => isTradingWith(relation, now)).length;
+    },
+
     /** What one order takes of the good a deal is for: the deal is open while less than that waits. 0 when nothing would take it. @param {string} dealGood */
     getDealVolumePerOrder(dealGood) {
       return dealVolumePerOrder(dealGood, null);
@@ -288,6 +294,7 @@ export function createTradeContext({ supply, accounting }) {
         contractStartMonth: startMonth,
         contractEndMonth: null,
         lastOrderMonth: null,
+        lastTradedTurn: null,
         ceased: null,
         importCeased: {},
         importFailures: {},
@@ -327,6 +334,7 @@ export function createTradeContext({ supply, accounting }) {
           contractStartMonth: monthIndex,
           contractEndMonth: null,
           lastOrderMonth: null,
+          lastTradedTurn: null,
           ceased: null,
           importCeased: {},
           importFailures: {},
@@ -361,7 +369,7 @@ export function createTradeContext({ supply, accounting }) {
           imported.add(offer.good);
           const warehousePrice = average(offer.good, 'hub');
           if (warehousePrice === null) continue;
-          const dutyRate = await accounting.getCustomsDutyInForce('anoria', 'import', offer.good, turn);
+          const dutyRate = await accounting.getCustomsDutyInForce('urbanicompta', 'import', offer.good, turn);
           const delivery = priceImportDelivery({ cityId: entry.cityId, offer, quantity: offer.quantityPerOrder, dutyRate, worldIndex: await worldMarket.indexOf(offer.good, period), referencePrice: referencePriceOf(offer.good) });
           waterfalls.push(buildPriceWaterfall({
             good: offer.good,
@@ -439,7 +447,7 @@ export function createTradeContext({ supply, accounting }) {
           embargoed: embargoes.has(embargoKey('export', want.good)),
           partnerEmbargoed: partnerEmbargoes.has(embargoKey('export', want.good)),
           ceased: relation?.exportCeased[want.good] ?? null,
-          ourDuty: await accounting.getCustomsDutyInForce('anoria', 'export', want.good, turn),
+          ourDuty: await accounting.getCustomsDutyInForce('urbanicompta', 'export', want.good, turn),
           priceRange: { low: centre * (1 - entry.sale.spread), high: centre * (1 + entry.sale.spread) },
           ...climateOf('export', want.good),
         });
@@ -451,7 +459,7 @@ export function createTradeContext({ supply, accounting }) {
           embargoed: embargoes.has(embargoKey('import', offer.good)),
           partnerEmbargoed: partnerEmbargoes.has(embargoKey('import', offer.good)),
           ceased: relation?.importCeased[offer.good] ?? null,
-          ourDuty: await accounting.getCustomsDutyInForce('anoria', 'import', offer.good, turn),
+          ourDuty: await accounting.getCustomsDutyInForce('urbanicompta', 'import', offer.good, turn),
           priceRange: null,
           ...climateOf('import', offer.good),
         });

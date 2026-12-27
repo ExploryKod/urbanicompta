@@ -9,6 +9,7 @@ import { createEmptyCityLedgerYearLines } from '../../../src/contexts/accounting
 import { GetCityLedgerYearComparison } from '../../../src/contexts/accounting/application/queries/city-ledger/GetCityLedgerYearComparison.js';
 import { GetTreasuryBalance } from '../../../src/contexts/accounting/application/queries/treasury/GetTreasuryBalance.js';
 import { LegsFold } from '../../../src/contexts/accounting/domain/policies/LegsFold.js';
+import { buildYearClosingLine } from '../../../src/contexts/accounting/domain/policies/YearClosingPolicy.js';
 import { booked } from '../../helpers/booked.js';
 
 /** What moved the city's cash, by account, in centimes: the shape the fold gives. */
@@ -95,7 +96,7 @@ describe('Accounting — city ledger', () => {
   describe('GetCityLedgerYearComparison', () => {
     test('assembles the comparison from the fold: the lines of each year, its cash, the result carried from the year before', async () => {
       const { journal, treasury, time } = portsOf(
-        [line('h1', 0, 'capital_funds', 475), line('h1', 1, 'citizen_tax', 10), line('h1', 2, 'citizen_tax', 25)],
+        [line('h1', 0, 'capital_funds', 475), line('h1', 1, 'housing_tax', 10), line('h1', 2, 'housing_tax', 25)],
         2
       );
 
@@ -109,6 +110,18 @@ describe('Accounting — city ledger', () => {
       expect(result.debt).toBe(0);
     });
 
+    // Regression: the capital of a cooperative (261) read as a construction, and the aid to the rents (65741) as the upkeep of the houses. Before and after a purge.
+    test('payments that share an account are shown under their own name, and still add up to the cash', async () => {
+      const paid = [['construction', 30], ['company_capital_paid', 4], ['subsidy_housing', 12], ['housing_aid', 7], ['wage_guarantee', 5]].map(([type, amount]) => line('h1', 0, type, amount));
+      paid.push(booked({ ...paid[0], amount: 10, legs: [{ account: '261', debit: 1000, credit: 0 }, { account: '515', debit: 0, credit: 1000 }] }));
+      const closed = buildYearClosingLine({ year: 0, hamletId: 'h1', accountBuildingId: null, accountKind: null, lines: paid, getTimeInfo: () => ({ monthIndex: 0 }) });
+      for (const lines of [paid, [closed]]) {
+        const { journal, treasury, time } = portsOf(lines, 0);
+        const { thisYear } = await new GetCityLedgerYearComparison(journal, treasury, time).execute();
+        expect(thisYear).toMatchObject({ construction: 40, companyFunding: 4, housingSubsidy: 12, housingAid: 7, guarantees: 5, totalExpenses: 68, balance: -68 });
+      }
+    });
+
     test('debt on comparison when the cash is negative', async () => {
       const { journal, treasury, time } = portsOf([line('h1', 0, 'construction', 50)], 0);
 
@@ -119,7 +132,7 @@ describe('Accounting — city ledger', () => {
 
     test('each hamlet shows only its own lines and cash; hamlets add up to the whole city', async () => {
       const { journal, treasury, time } = portsOf(
-        [line('h1', 0, 'citizen_tax', 100), line('h1', 0, 'construction', 30), line('h2', 0, 'citizen_tax', 40), line('h2', 0, 'maintenance', 10)],
+        [line('h1', 0, 'housing_tax', 100), line('h1', 0, 'construction', 30), line('h2', 0, 'housing_tax', 40), line('h2', 0, 'maintenance', 10)],
         0
       );
       const query = new GetCityLedgerYearComparison(journal, treasury, time);

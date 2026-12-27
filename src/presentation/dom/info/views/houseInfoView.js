@@ -34,7 +34,6 @@ import { renderClientPriorityTab } from './clientPriorityInfoView.js';
  */
 export function renderHouseSkillsView(container, model) {
   container.innerHTML = '';
-
   appendHouseholdSkills(container, model.skills, model.upcomingSkills);
   appendHouseholdEmployers(container, model.employers);
   appendHouseholdProblems(container, model.problems);

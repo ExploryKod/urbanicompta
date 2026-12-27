@@ -10,7 +10,7 @@ import { MONTH_IDS } from '../../src/shared/time/TimeCalendar.js';
 
 /**
  * Some years of collection played by the JS for every hub of the catalog, with drawn stocks, money and storage orders, for the Rust core to play again
- * (`anoria-rs/anoria-core/tests/collect.rs`). COLLECT_OUT=<file> writes it.
+ * (`urbanicompta-rs/urbanicompta-core/tests/collect.rs`). COLLECT_OUT=<file> writes it.
  */
 const file = process.env.COLLECT_OUT;
 

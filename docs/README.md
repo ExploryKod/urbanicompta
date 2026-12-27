@@ -24,6 +24,7 @@ Chaque document est décrit en une ligne. Un document ajouté, renommé ou suppr
 |---|---|
 | Comment joue-t-on ? | [Manuel du joueur](gameplay/game_vision.md) |
 | Comment lancer ou publier le serveur ? | [Le serveur](server/server.md#les-commandes-de-tous-les-jours) |
+| Comment fabriquer et installer l'application de bureau ? | [README, l'application de bureau](../README.md#lapplication-de-bureau) |
 | Pourquoi ce choix de sécurité ? | [Les choix et leurs raisons](server/server.md#les-choix-et-leurs-raisons) |
 | Que reste-t-il pour la mise en ligne ? | [Plan de mise en ligne](plan/server.plan.md) |
 | Où est écrite telle donnée ? | [Source de vérité](plan/SOURCE_OF_TRUTH.md) |
@@ -53,6 +54,7 @@ L'état vient de l'en-tête du document ou de ce que décrivent les [règles du 
 | [Relations commerciales](gameplay/PLAN_TRADE_RELATIONS.md) | Personnalités, satisfaction, contrats, embargos | en partie |
 | [La monnaie et les banques](gameplay/PLAN_BANK_MONEY.md) | États, banque centrale fédérale, dépôts | construit |
 | [Qui possède quoi](gameplay/PLAN_OWNERSHIP.md) | Actionnaires, prêteurs, patrimoine | état des lieux |
+| [De la tente à la maison](gameplay/TENTS_AND_HOUSES.md) | Tentes, SCI, prêt immobilier, arrivants riches | construit, pas encore joué |
 | [Solidité et effondrement](gameplay/PLAN_COLLAPSE.md) | Usure des bâtiments non entretenus | construit |
 | [Les crises](gameplay/PLAN_CRISES.md) | Climat, offre et demande, cours mondiaux | fondations construites, pas les scénarios |
 | [Imports, prix et capital](gameplay/PLAN_IMPORTS_PRICES_CAPITAL.md) | Chaîne des prix et fonds des entreprises | phases 1 à 3 construites, 4 en partie (en anglais) |
@@ -158,6 +160,8 @@ L'état vient de l'en-tête du document ou de ce que décrivent les [règles du 
 |---|---|
 | [Le serveur](server/server.md) | [Commandes](server/server.md#les-commandes-de-tous-les-jours) · [modes](server/server.md#changer-de-mode) · [différences avec un site classique](server/server.md#ce-qui-change-par-rapport-à-un-site-classique) · [installation sur un VPS](server/server.md#installer-le-serveur-sur-un-vps) · [sécurité](server/server.md#la-connexion-et-sa-sécurité) · [choix](server/server.md#les-choix-et-leurs-raisons) |
 | [Plan de mise en ligne](plan/server.plan.md) | Où on en est et ce qu'il reste à faire |
+| [L'application de bureau](DESKTOP_APP.md) | Fabriquer et installer le `.deb`, où sont les parties, comment ça marche et pourquoi |
+| [Plan de l'application de bureau](plan/desktop.plan.md) | Ce qui reste : le premier lancement, puis Windows et Steam |
 | [Plan de déploiement du jeu](deploy.plan.md) | La première mise en ligne sur un VPS OVHcloud, écrite avant le serveur |
 | [Politique de sécurité](../SECURITY.md) | Signaler une faille (en anglais) |
 | [Dépendances](security/dependencies.md) | Failles des paquets : marche à suivre, choix et failles acceptées |

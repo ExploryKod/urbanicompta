@@ -1,5 +1,5 @@
 import { HEALTH_MAX } from './CitizenCatalog.js';
-import { SERVICE_COVERAGE_PERIODS } from './socialCategoryCatalog.js';
+import { REAL_HOUSE, SERVICE_COVERAGE_PERIODS } from './socialCategoryCatalog.js';
 import { getResourceCategoryPresentation } from '../resource-catalog/ResourceCategoryCatalog.js';
 
 /**
@@ -39,7 +39,7 @@ export const INVALIDITY_MONTHS = 3;
  * takes off `CONTAGION_PROTECTION` of it less. Deterministic, no draw: a district that is neglected falls ill together, a cared-for one resists. A first balance.
  */
 export const CONTAGION_RADIUS = 6;
-export const CONTAGION_POINTS_AT_FULL = 15;
+export const CONTAGION_POINTS_AT_FULL = 12;
 export const CONTAGION_PROTECTION = 0.5;
 
 /**
@@ -77,6 +77,8 @@ export const HEALTH_LABELS = Object.freeze({
   /** What a citizen below the sick threshold is, and how a count of them is called. */
   sick: 'Malade',
   sickCount: 'Malades',
+  /** What an illness has made of someone, now. */
+  state: 'État',
   /** Workers assigned to a workplace who are sick, so absent. */
   absentWorkers: 'Absents (malades)',
   /** A citizen's score, of the body and of the mind (the short form is for a small card). */
@@ -86,9 +88,8 @@ export const HEALTH_LABELS = Object.freeze({
   mentalAverage: 'Santé psychique moyenne',
   /** What the environment of the mind is called, under its histogram. */
   mentalEnvironment: 'Niveau de l\'environnement psychique',
-  /** The administrators stand outside health (see `outsideHealth`, socialCategoryCatalog.js): this is what their cards say, and why. */
-  outside: 'Immortels',
-  outsideNote: 'Les administrateurs sont immortels : hors santé, ils ne tombent pas malades, ne deviennent pas invalides et ne meurent pas de maladie.',
+  /** The founders stand outside health (see `outsideHealth`, socialCategoryCatalog.js): what their sheets say of it. */
+  outsideNote: 'Les fondateurs n’ont pas de santé à suivre : seules la faim, la soif et l’eau non filtrée les affaiblissent.',
   /** A citizen who cannot work for good or for as long as he is gravely ill (see HEALTH_SEVERE_BELOW), and how a count of them is called. */
   invalid: 'Invalide',
   invalidCount: 'Invalides',
@@ -117,15 +118,15 @@ export const HEALTH_BASE_LEVEL = 40;
 export const WORKPLACE_POLLUTION_MAX_LEVEL = 3;
 export const POLLUTION_POINTS_PER_LEVEL = 4;
 
-/** @type {ReadonlyArray<Readonly<{ id: string, label: string, requirement?: object, measure: 'met' | 'current' | 'exposure' | 'proximity' | 'hunger', points?: number, pointsPerUnit?: number, maxUnits?: number, pointsAtFull?: number, protection?: object }>>} */
+/** @type {ReadonlyArray<Readonly<{ id: string, label: string, requirement?: object, measure: 'met' | 'unmet' | 'current' | 'exposure' | 'proximity' | 'hunger', points?: number, pointsPerUnit?: number, maxUnits?: number, pointsAtFull?: number, protection?: object }>>} */
 export const HEALTH_FACTORS = Object.freeze([
   Object.freeze({
     id: 'foodVariety',
     label: 'Variété de nourriture',
     requirement: Object.freeze({ kind: 'goodsVariety', outcomeField: 'lastConsumption', min: 3 }),
     measure: 'current',
-    // Each kind of food the house ate this month, up to five: the three crops and the two the cooperative makes of them (bread, cabbage soup). 5 × 6 keeps the best house at
-    // the top of the scale (the guard below): the three crops alone give 18, the whole variety 30.
+    // Each kind of food the house ate this month, up to five, whichever they are (crops, eggs, milk, bread, soup, wild food). 5 × 6 keeps the best house at
+    // the top of the scale (the guard below): three kinds give 18, five or more 30.
     pointsPerUnit: 6,
     maxUnits: 5,
   }),
@@ -161,6 +162,8 @@ export const HEALTH_FACTORS = Object.freeze([
   // A house that went hungry at its last consumption: the body weakens as the mind does (the 'hunger' measure, see MENTAL_HEALTH_FACTORS). A first balance: the worst house
   // (base less pollution, contagion and hunger) must stay above nothing, which the check at the foot of this file enforces.
   Object.freeze({ id: 'hunger', label: 'Faim', measure: 'hunger', points: -10 }),
+  // Life under canvas: the points come off as long as the dwelling has no walls.
+  Object.freeze({ id: 'tent', label: 'Vie sous la tente', requirement: REAL_HOUSE, measure: 'unmet', points: -6 }),
   // The sick of the houses around (see CONTAGION_* above): takes points off in proportion to their share, less where a doctor or a hospital covers the house.
   Object.freeze({
     id: 'contagion',
@@ -240,7 +243,7 @@ export function unemployedShareOf(seeking, workers) {
 
 /** The most points a factor can give (0 for a factor that only takes points off). */
 export function maxPointsOfFactor(factor) {
-  if (factor.measure === 'exposure' || factor.measure === 'proximity' || factor.measure === 'unemployment' || factor.measure === 'hunger') return 0;
+  if (factor.measure === 'exposure' || factor.measure === 'proximity' || factor.measure === 'unemployment' || factor.measure === 'hunger' || factor.measure === 'unmet') return 0;
   return factor.measure === 'met' ? factor.points : factor.pointsPerUnit * factor.maxUnits;
 }
 
@@ -248,7 +251,7 @@ export function maxPointsOfFactor(factor) {
 export function worstPointsOfFactor(factor) {
   if (factor.measure === 'exposure') return factor.pointsPerUnit * factor.maxUnits;
   if (factor.measure === 'proximity' || factor.measure === 'unemployment') return factor.pointsAtFull;
-  if (factor.measure === 'hunger') return factor.points;
+  if (factor.measure === 'hunger' || factor.measure === 'unmet') return factor.points;
   return 0;
 }
 

@@ -6,8 +6,8 @@ import { scaleEuros } from '../../../../shared/money/fixedPoint.js';
 
 /**
  * What one delivery of an import costs the merchants and what they sell it for, step by step (see TRADE_IMPORT):
- * the city's price, the transport (outside Anoria), the customs duty on those two (to the city's treasury), then the
- * merchants' margin on the whole cost (earned inside Anoria, so outside the duty's base). Amounts are rounded to the
+ * the city's price, the transport (outside Urbanicompta), the customs duty on those two (to the city's treasury), then the
+ * merchants' margin on the whole cost (earned inside Urbanicompta, so outside the duty's base). Amounts are rounded to the
  * centime; the sale is the sum of the rounded parts, so the lines of a delivery always add up to what the warehouse pays.
  *
  * @param {{ cityId: string, offer: { good: string, baseMultiplier: number }, quantity: number, dutyRate: number, worldIndex: number, referencePrice: number }} delivery `worldIndex`: the world price index of the good that month (WorldMarket.js); `referencePrice`: the world's reference price of the good (createWorldReferencePrices.js)

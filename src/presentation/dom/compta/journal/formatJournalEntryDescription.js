@@ -1,4 +1,8 @@
 import { formatEuro } from '../../../../contexts/accounting/presentation/formatMoney.js';
+import { buildingName, goodLabel } from '../../shell/CatalogVocabulary.js';
+
+/** The lines that carry the building they are for ("Building: <type>"): its construction, and what its site does with the goods and the building. */
+const BUILDING_LINES = new Set(['construction', 'od_site_materials', 'od_site_delivered', 'od_site_abandoned']);
 
 const MONTH_NAMES =
   'Janvier|Février|Mars|Avril|Mai|Juin|Juillet|Août|Septembre|Octobre|Novembre|Décembre';
@@ -10,7 +14,7 @@ const DESCRIPTION_PREFIX_BY_TYPE = {
   salary: /^Salaires fonctionnaires\s*-\s*/i,
   unemployment_benefit: /^Salaires chômeurs\s*-\s*/i,
   maintenance: /^Maintenance mensuelle\s*-\s*/i,
-  citizen_tax: /^Impôt Citoyen(?:\s*\([^)]*\))?\s*-\s*/i,
+  housing_tax: /^Taxe d’habitation(?:\s*\([^)]*\))?\s*-\s*/i,
   construction: /^Building:\s*/i,
   capital_funds: /^Capital de départ:\s*/i,
   loan_capital: /^Capital prêt\s*-\s*/i,
@@ -100,9 +104,9 @@ export function formatJournalEntryDetails(entry) {
     return calc ? [{ label: 'Calcul chômeurs', value: calc[1] }] : [];
   }
 
-  if (entry.type === 'citizen_tax') {
-    const population = raw.match(/\((\d+\s*hab\.)\)/i);
-    return population ? [{ label: 'Population', value: population[1] }] : [];
+  if (entry.type === 'housing_tax') {
+    const houses = raw.match(/\((\d+)\s*log\.\)/i);
+    return houses ? [{ label: 'Logements', value: houses[1] }] : [];
   }
 
   if (
@@ -117,9 +121,13 @@ export function formatJournalEntryDetails(entry) {
     return [];
   }
 
-  if (entry.type === 'construction') {
+  if (BUILDING_LINES.has(entry.type)) {
     const building = raw.replace(/^Building:\s*/i, '').trim();
-    return building ? [{ label: 'Bâtiment', value: building }] : [];
+    if (!building) return [];
+    const facts = [{ label: 'Bâtiment', value: buildingName(building) }];
+    // A line of its site says what it paid for: the bill of a construction company, or a good.
+    if (entry.resource) facts.push({ label: 'Pour', value: entry.resource === 'works' ? 'Facture des travaux' : goodLabel(entry.resource) });
+    return facts;
   }
 
   if (entry.type === 'capital_funds') {

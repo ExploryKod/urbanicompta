@@ -165,7 +165,7 @@ export function initMobileToolbar() {
     }
   });
 
-  window.addEventListener('anoria:camera-dpad-change', () => {
+  window.addEventListener('urbanicompta:camera-dpad-change', () => {
     applyCameraDpadVisibility();
     applyMobileControlsResponsiveState();
   });

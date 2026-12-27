@@ -14,7 +14,7 @@ import { initLoansPopup, processLoanPayments } from '../../src/presentation/dom/
 
 /**
  * Drawn turns of loan installments paid by the JS, and drawn January revaluations of the minimum wage, for the Rust core to do again
- * (`anoria-rs/anoria-core/tests/city_loans.rs`). LOANS_OUT=<file> writes them.
+ * (`urbanicompta-rs/urbanicompta-core/tests/city_loans.rs`). LOANS_OUT=<file> writes them.
  */
 const file = process.env.LOANS_OUT;
 
@@ -72,6 +72,7 @@ function seeded(seed) {
         getActiveLoans: async () => loans,
         loanInstallmentOf,
         getTreasurySnapshot: () => snapshot.execute(),
+        getSpendableFunds: async () => ({ funds: stateCash() / 100, blocked: 0 }),
         recordLoanInterest: (...args) => recording.recordLoanInterest(...args),
         recordLoanRepayment: (...args) => recording.recordLoanRepayment(...args),
         recordInfoLoanInstallment: (params) => recording.recordInfoLoanInstallment(params),
@@ -84,7 +85,7 @@ function seeded(seed) {
     const steps = [];
     for (turn = 1; turn <= 400; turn++) {
       const funding = below(5) === 0 ? 1 + below(400) : 0;
-      if (funding > 0) await record.execute({ turn, type: 'citizen_tax', amount: funding, description: 'Fonds', businessKey: `funding:${turn}` });
+      if (funding > 0) await record.execute({ turn, type: 'housing_tax', amount: funding, description: 'Fonds', businessKey: `funding:${turn}` });
       loans = Array.from({ length: below(4) }, (_, index) => {
         const total = (100 + below(2000)) + below(100) / 100;
         const interest = below(3) === 0 ? 0 : below(Math.floor(total / 3) * 100) / 100;

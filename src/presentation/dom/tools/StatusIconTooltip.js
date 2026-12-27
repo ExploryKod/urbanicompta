@@ -9,6 +9,7 @@ const MEANINGS = Object.freeze({
   'no-work': 'Sans travailleurs : le bâtiment est à l’arrêt',
   'no-resource': 'Plus de ressource naturelle à portée',
   'collapse-risk': 'Manque d’entretien : risque d’être perdu dans les mois qui viennent',
+  'founders-hungry': 'Les fondateurs ont faim : ils travaillent moins bien',
   'input-shortage': 'Matière manquante : une activité attend ce qu’il lui faut',
   'failed-sell': 'Vente ratée : des produits sont restés invendus',
   'hub-full': 'Stock plein : plus de place pour de nouveaux produits',
@@ -20,6 +21,12 @@ const MEANINGS = Object.freeze({
   isCollecting: 'Collecte la récolte',
   'sold-to-hub': 'Récolte vendue à un entrepôt',
 });
+
+/** The one icon whose meaning has a figure: how long the company still has before it is liquidated. @param {number | null} months */
+function unpaidDebtsMeaning(months) {
+  if (!Number.isInteger(months)) throw new Error(`[status icons] the padlock is shown without the months left before the liquidation (${months})`);
+  return `Dettes impayées : liquidation ${months === 0 ? 'à la fin du mois' : `dans ${months} mois`}`;
+}
 
 /** Gap between the cursor and the tooltip, in pixels. */
 const OFFSET = 14;
@@ -50,8 +57,9 @@ function tooltip() {
  * @param {string[]} spriteNames the status icons showing on the building under the cursor
  * @param {number} clientX
  * @param {number} clientY
+ * @param {{ liquidationInMonths: number | null, emptyMeaning: string | null, mourningMeaning: string | null }} facts what the building itself adds to a meaning
  */
-export function updateStatusIconTooltip(spriteNames, clientX, clientY) {
+export function updateStatusIconTooltip(spriteNames, clientX, clientY, { liquidationInMonths, emptyMeaning, mourningMeaning }) {
   const element = tooltip();
   if (spriteNames.length === 0) {
     element.hidden = true;
@@ -60,7 +68,10 @@ export function updateStatusIconTooltip(spriteNames, clientX, clientY) {
   element.replaceChildren(
     ...spriteNames.map((name) => {
       const line = document.createElement('div');
-      line.textContent = MEANINGS[name] ?? unresolvedTerm('status icon meaning', name);
+      if (name === 'unpaid-debts') line.textContent = unpaidDebtsMeaning(liquidationInMonths);
+      else if (name === 'empty-house') line.textContent = emptyMeaning ?? unresolvedTerm('status icon meaning', name);
+      else if (name === 'mourning') line.textContent = mourningMeaning ?? unresolvedTerm('status icon meaning', name);
+      else line.textContent = MEANINGS[name] ?? unresolvedTerm('status icon meaning', name);
       return line;
     })
   );

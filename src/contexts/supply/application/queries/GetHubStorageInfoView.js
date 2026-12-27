@@ -1,9 +1,9 @@
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
-import { getResourceRoles } from '../../../../shared/building-catalog/resourceRoleQueries.js';
+import { getResourceRoles, isRoomByStaff } from '../../../../shared/building-catalog/resourceRoleQueries.js';
 import { getResourceCategoryPresentation } from '../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
 import { HUB_STORAGE_MODES, HUB_STORAGE_PERCENT_DEFAULT, HUB_STORAGE_MODE_LABELS, planHubStorage } from '../../domain/policies/HubStorageOrdersPolicy.js';
 import { describeStockOrigins } from '../../domain/policies/HubStockOriginsPolicy.js';
-import { getCategoriesForRole, getMaxStockForBuilding, getCollectionSchedule } from '../../domain/policies/ResourceRolePolicy.js';
+import { getCategoriesForRole, getMaxStockForBuilding, harvestSaleScheduleOf } from '../../domain/policies/ResourceRolePolicy.js';
 import { monthsUntilNextMatch } from '../../domain/policies/ResourceSchedulePolicy.js';
 import { computeCarryOver, computeAutonomyMonths } from '../../domain/policies/HubCapacityPolicy.js';
 
@@ -16,7 +16,7 @@ export class GetHubStorageInfoView {
    * @param {'hub'} params.hubKind
    * @param {object|null|undefined} params.buildingRow
    * @param {Record<string, number>|null|undefined} [params.stocks]
-   * @param {number|null|undefined} [params.maxStock]
+   * @param {number} params.maxStock the room it has open (the supply view's)
    * @param {Awaited<ReturnType<import('./DescribeHubMoves.js').DescribeHubMoves['execute']>>} [params.moves] What of the surplus could go to other hubs
    * @param {((monthsAhead: number) => object)|null} [params.timeContextAhead] Calendar from now, to say when the hub next collects
    * @param {(producerId: string) => string | null} [params.resolveProducerType] Producer instance id →
@@ -24,13 +24,17 @@ export class GetHubStorageInfoView {
    *   no repository of its own, so the caller resolves it (createSupplyContext.js).
    * @param {(producerId: string) => string | null} [params.resolveProducerName] Lot key of a trade city → its name.
    */
-  execute({ hubKind, buildingRow, stocks = null, maxStock = null, moves = {}, timeContextAhead = null, resolveProducerType = () => null, resolveProducerName = () => null }) {
+  execute({ hubKind, buildingRow, stocks = null, maxStock, moves = {}, timeContextAhead = null, resolveProducerType = () => null, resolveProducerName = () => null }) {
     if (!buildingRow) {
       return Object.freeze({ hubKind, lines: Object.freeze([]) });
     }
 
     const hubStocks = stocks ?? buildingRow.stocks ?? {};
-    const totalCapacity = maxStock ?? getMaxStockForBuilding(buildingRow.type);
+    if (!Number.isFinite(maxStock)) throw new Error(`[hub storage] the room a ${buildingRow.type} has open must be given, got ${maxStock}`);
+    const totalCapacity = maxStock;
+    // The places its missing workers would open, and how many workers that is (`roomByStaff`).
+    const closedCapacity = isRoomByStaff(buildingRow.type) ? getMaxStockForBuilding(buildingRow.type) - totalCapacity : 0;
+    const missingHands = closedCapacity > 0 ? Math.ceil((closedCapacity * getBuildingDefinition(buildingRow.type).employment.workerNeed) / getMaxStockForBuilding(buildingRow.type)) : 0;
     const plan = planHubStorage({ ...buildingRow, maxStock: totalCapacity }, hubStocks);
     const productIds = getCategoriesForRole(buildingRow.type, 'hub');
     const currentTotal = totalCapacity - plan.free;
@@ -50,7 +54,7 @@ export class GetHubStorageInfoView {
         return Object.freeze({
           productId,
           amount,
-          overMax: line.held > line.ceiling,
+          overMax: line.overCeiling,
           emoji,
           label,
           carryOver: carryOver[productId] ?? 0,
@@ -85,6 +89,8 @@ export class GetHubStorageInfoView {
       workerNeed: buildingRow.employees?.worker_need ?? 0,
       productIds,
       totalCapacity,
+      closedCapacity,
+      missingHands,
       currentTotal,
       remainingTotal: Math.max(0, plan.free),
       lines,
@@ -95,7 +101,7 @@ export class GetHubStorageInfoView {
         lines: Object.freeze(plan.lines.map((line) => Object.freeze({
           ...line,
           modeLabel: HUB_STORAGE_MODE_LABELS[line.mode],
-          // While emptying: 'moving' (goods are leaving) or 'blocked' (no other hub can take them), else null.
+          // While emptying: 'moving' (goods are leaving), 'blocked' (no other hub has room) or 'unpaid' (none can pay), else null.
           emptying: line.mode === 'empty' ? (buildingRow.hubEmptying?.[line.goods.find((good) => good !== line.deal)] ?? null) : null,
           transfers: (buildingRow.hubTransfers ?? []).filter((transfer) => line.goods.includes(transfer.good)),
           move: moves[line.id] ?? null,
@@ -106,9 +112,9 @@ export class GetHubStorageInfoView {
       // What is left from before the last harvest, and how long the stock lasts at last month's pace.
       carryOverTotal: lines.reduce((sum, line) => sum + line.carryOver, 0),
       autonomyMonths: computeAutonomyMonths(currentTotal, buildingRow.lastOutflow?.units),
-      // Months until the hub's own collection schedule next fires (its harvest), when a calendar is given.
+      // Months until the next harvest it keeps comes in, when a calendar is given.
       harvestInMonths: timeContextAhead
-        ? monthsUntilNextMatch(getCollectionSchedule(buildingRow.type), timeContextAhead)
+        ? monthsUntilNextMatch(harvestSaleScheduleOf(buildingRow.type), timeContextAhead)
         : null,
       storageViews,
       linkedMarkets: Object.freeze(

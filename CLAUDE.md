@@ -1,4 +1,4 @@
-# Instructions for Claude Code — Anoria
+# Instructions for Claude Code — Urbanicompta
 
 ## No silent fallbacks
 
@@ -33,8 +33,20 @@ A term the catalog does not give is shown as "…" with a one-time `console.warn
 what is still hardcoded or undeclared stands out (`pnpm console:tag vocabulary --follow` while `pnpm dev` runs). This
 is the one exception to "no silent fallbacks": it is visible and warned about, never a made-up word.
 
-Still hand-written on purpose: the tutorial and news narrative, generic role nouns ("Fermes"), the placeholder
-report, accounting labels.
+Still hand-written on purpose: the tutorial and news narrative, generic role nouns ("Fermes"), the chief advisor's
+sentences (`advisorThemes.js`; the names in them come from the catalog), accounting labels.
+
+## Ask before creating or changing an icon
+
+Never create an icon, nor change one (its drawing, its colours, its file), without asking the user first, every time: say which icon is missing and where it would go, and
+propose the name of an existing one (Lucide first). The user usually supplies the file, in `public/icons/`. Look there before asking. Using an icon that is already there needs no question.
+
+## An icon made by an AI is credited as such
+
+Every icon an AI creates (drawn, or written from memory after an existing set) is listed in `credits.html`, section "Icônes créées par IA", in the same change as the file:
+"Créé par IA — <name of the AI> (<company>), modèle <model>, <tool>, <month and year>", then the name of each icon and what it is used for. Name the model that really made it,
+never a guess. When the drawing follows an existing icon (Lucide, for example), say so and keep its author and licence: the AI's name never replaces theirs. An icon the user
+supplied, or copied as it is from its source, is credited to that source and not to an AI.
 
 ## Calendar: days per month has one source and is frozen in a game
 
@@ -65,9 +77,32 @@ Write few tests, and only for what must not break: the core rules (calendar, jou
 year and rate labels) and a bug that was just fixed (a regression test). Never write a test that checks a
 feature was removed, nor one per UI wording or per small change. A test is not a rule: the rule lives here.
 
+## Checks: as long as the change deserves, no longer
+
+Long checks slow everything down: run each at its moment, not after every step.
+
+- **While working**: only the tests of what is being changed.
+- **A rule that changes on both sides (JS and Rust)**: the drawn scenario of that rule (`tests/parity/turn.test.js` and the like, well under a minute), recorded and replayed once.
+- **At the end of a feature**: the whole Jest suite, ESLint and the build, once.
+- **The whole months of the starter city** (`tests/parity/prefabMonth*.test.js`, several minutes each): only when the change touches the accounting or the month's settlement, or before
+  putting the game online. Record only the scenario that goes through the change. Never for a change of interface.
+
+Say which checks were not run, and why.
+
+## Ask before running the game or a long simulation
+
+Always ask the user first, every time, before running the game yourself (a browser that plays it, a script that starts a game, a dev server opened to look at a game) and before
+launching a long game test (the simulations: the whole months of the starter city `prefabMonth*`, a recorded scenario replayed over many days). Say what it would check and about how
+long it takes. The other tests (the Jest suite without the simulations, ESLint, the build) need no question.
+
+## Never check the rendering by eye without the user's agreement
+
+Never look at how a screen renders (a screenshot, a headless browser, a static mock-up page opened to be looked at) without asking the user first, every time, even when the game itself
+does not run. Say in the report that the rendering was not looked at.
+
 ## A catalog or default change that moves a building's stored fields updates the prefab too
 
-`src/shared/prefabs/anoria-tour-107/` is a real city exported at a turn, bundled as the game's starter prefab.
+`src/shared/prefabs/urbanicompta-tour-107/` is a real city exported at a turn, bundled as the game's starter prefab.
 When a change to the catalog or to a building's default fields (`employment.workerNeed`, a default `employees`
 shape, a stat derived from the catalog, ...) means an existing building's *stored* data no longer matches what
 the game would now compute for it, check whether the prefab's `city-*.json` holds that building type and fix its
@@ -78,14 +113,40 @@ exposed it.
 ## A building wears when its upkeep is not paid, and may collapse
 
 Every building but a road or the nature has a `solidity` bar (`src/shared/solidity/`, row field, strict: a missing bar throws). Each month `WearBuildings` wears the buildings whose
-upkeep was not paid (`neglected`, told by the settlement: the State's refused upkeep, a company in difficulty), and a worn-out one may collapse: it is demolished as the player would,
+upkeep was not paid that month (`neglected`, told by the settlement; a company's other debts do not count), by what their type declares (`SolidityCatalog`), and repairs the others a little; a worn-out one may collapse: it is demolished as the player would,
 and part of the people inside die under the cause `accident`. Plan and figures: `docs/gameplay/PLAN_COLLAPSE.md`.
+
+## Settlers live on what they find, then on their work
+
+Every resident eats a meal a day (`HouseMealPolicy`): what the house gathered first, then the market's baskets. A plain tree gives a wild food in every season (`WildFoodCatalog`, guarded by its test): a map may have neither water nor bushes. Hunger has degrees, read from the meals missed over the last 10 days (`HUNGER_STAGES`: slight hunger, hunger, great hunger, famine), and each is stable: it slows everybody's work, down to nothing but gathering in a famine; a paid worker misses days in proportion (`handsLost`, `employees.weakened`) and keeps the wage, unlike the sick (`absentSources`). It never kills outside the founders' house: people leave, by groups of 6 as they
+come (`HouseMovesCatalog`, `DepartureCauseCatalog`). Whoever has no paid job gathers or builds, in the order the player sets per social category (`FreeTimePolicy`). The causes of departure counted in days (no job, no income in the household, hunger, thirst, illness) add up and
+hurry each other (`DeparturePacePolicy`; the difficulty sets the patience). Gatherers bring raw water back too, which can make people ill (`OutbreakCatalog`); a tank filters it. Contributions and unemployment benefits exist only
+while a founder collects the taxes **and** somebody earns a wage. The founders build the tents and every workplace of level 0 (yard, tank, granary, market, farms), with no maximum: a founder holds one post, so who collects the taxes builds nothing. As long as somebody is put to build for nothing those sites are free; once nobody is, the construction company takes them over by itself, bills them and hires (`companyMayWork`). The granary has 6 posts from the start and each worker present opens a sixth of its room (`roomByStaff`, `stockRoomOf`; it keeps what it holds when one leaves). Doc: `docs/gameplay/FIRST_STAGES.md`. The city pays a share of every rent, the **housing aid** (`housingAidRate`, 100 % at first, `SettleHouseRents`): the house owes the rest only, and an empty Treasury makes the city
+the debtor, never the house. Design and reasons: `docs/gameplay/PLAN_SETTLERS.plan.md`.
+
+## Nobody comes to a city nobody knows, and who leaves takes the money along
+
+A group settles only once it has heard of the city: an **explorer** (a founders' post, or a free activity of the citizens without a job) goes and tells it, with provisions and a pay from the city (`SendExplorers`), **when the player says so** (`OrderExplorer`: his bag, `explorerBag`, takes a meal a day off his house's table, as long as everybody there eats enough), or
+the city's **prestige** does (`PrestigePolicy`: levels 0 to 6, always derived and never stored, all of it can fall; each level is a threshold per factor, all to be met, the inhabitants being one factor among others; from level 4 groups wait for a house to be built). A group first *books* a house
+(`booking`), then arrives. A house that lost somebody mourns (`MourningPolicy`, read from `lastDeaths`, never stored): nobody books it nor moves in for `MOURNING_DAYS`. Those who leave take their share of their household's account and savings out of the city (`SettleEmigration`): an empty house keeps only its walls and its business's capital, and a household's
+first rent is for the first whole month it lives there (`livedInSince`, on every inhabited house). Figures: `ImmigrationCatalog`; server: `immigration.rs`. Doc: `docs/gameplay/IMMIGRATION_AND_PRESTIGE.md`.
 
 ## Who owns what is derived, and a loan names its lender
 
 No row says who owns it: ownership is read (`OwnershipRegisterPolicy`, `getOwnershipRegister`, the admin "Patrimoine" section) from the journal and the buildings, never stored. A city loan
-names its lender: a bank of the game (`lenderBuildingId`) or a partner city (`lenderCityId`, `ExternalLenderCatalog`); one that names neither throws. The city may sell the shares it holds to the property company (`SellCityStake`: `stake_sold`/`stake_bought`, at their cost); every holder is paid its dividend in January
+names its lender: a bank of the game (`lenderBuildingId`) or a partner city (`lenderCityId`, `ExternalLenderCatalog`); one that names neither throws. The city may sell the shares it holds to the property company or to a household with savings (`SellCityStake`: `stake_sold`/`stake_bought`, at what they are worth now; the gain or the loss is `od_stake_gain`/`od_stake_loss`; a demolished house's go back to the city); every holder is paid its dividend in January
 (`SettleCompanyAid`), and the city has a balance sheet read from its account (`StateBalanceSheetPolicy`, never plugged). Plan: `docs/gameplay/PLAN_OWNERSHIP.md`.
+
+## A tent is free, a real house is paid for
+
+A dwelling starts as a **tent** (level 0, `TENT_LEVEL`; no rent, tax, business nor level 2, only the vital trades). A real house is a professionals' site in its place (`replaces`), paid by whoever its `payer` names: the founders' property company, or its household with
+a loan of the city (`mortgages.rs`, `MortgageBook`). Who owns a house is read from the journal (`info_house_title`; no title = the company), never stored on the row. The money kept aside to lend (`mortgageFund`) is not the State's to spend: read
+`stateCash` / `getSpendableFunds`, never the raw cash, before letting the city pay. Three instalments missed in a row: the household leaves and the city takes the house back. From prestige level 4 some groups come rich (`wealthy`) and buy an empty house, only where all is there to reach level 3 soon: they take only the trades of that level, draw no benefit, and leave when disappointed (`WealthyHomePolicy.js`). Doc: `docs/gameplay/TENTS_AND_HOUSES.md`.
+
+## A house's rental value sets its rent and its housing tax
+
+A house's level gives its rental value (`rentalValue` in `socialCategoryCatalog.js`, read by `rentalValueOf`, never stored). The owner (the founders' property company) asks a share of it (`rentYield`), and
+shares its costs among the tenants by it; the founders pay themselves no rent, and the hamlet pays only those in a public office (`foundersInOffice`). A rent cap is a share of it, and the housing tax (`housing_tax`, November) is levied on it, never on the rent paid nor per head. Doc: `docs/gameplay/RENTAL_VALUE_AND_HOUSING_TAX.md`.
 
 ## Prices follow the climate, supply and demand, and the world
 
@@ -96,7 +157,7 @@ shelf); every traded good has a world price index (`WorldMarket`) that multiplie
 
 Leaving a game deletes all of it, and a new game started without loading one is the first day. So everything a game holds or the player changes **inside** a game (a rate, a duty, a
 counter, a flag) is erased with it and held by its named saves, wherever it is stored. The storage is not the point, forgetting to empty it is: what is in the game's database
-(`anoriaDb`) goes and is saved by itself, so it is the natural place; anything of a game kept elsewhere (`localStorage`, `sessionStorage`, memory, the server) must be erased on leaving
+(`urbanicomptaDb`) goes and is saved by itself, so it is the natural place; anything of a game kept elsewhere (`localStorage`, `sessionStorage`, memory, the server) must be erased on leaving
 **and** when a new game starts (a tab closed on a game never went through leaving), and added to the save. Preferences of the device (display, speed, the choices made before a game
 on the settings page, the server login) stay. The server keeps a game only when the player saves it under a name.
 
@@ -161,12 +222,12 @@ the same as an écriture against the debt it owes (the charge debited, the debt 
 oldest first, when it has the money (`PayableCatalog`, `DebtPolicy`). The debt is derived from those lines, never stored. A company starts with a founding capital the city pays it
 once (`FOUNDING_CAPITAL_MONTHS` months of its charges at full staffing, `FundNewCompanies`): the company's equity (101) against the
 city's holding in it (261), never repaid, an investment of the city rather than a running expense. A company that carries a stock also
-gets a working capital, the share of its full stock the player's aid policy sets (`CompanyAidCatalog`, the admin panel's "Aide aux entreprises"), in three
+gets a working capital, the share of its full stock the player's aid policy sets (`CompanyAidCatalog`, the "Règles des aides" tab of the admin panel's "Bâtiments et ville"), in three
 forms the player splits: **participation** (capital with no return, as the founding capital), **loan** (274 for the city, 164 for the company; interest from a
 date the player sets, repaid out of the month's profit by `SettleCompanyAid`; its terms stamped on the line when granted), **State shareholder** (capital that
 gives a stake, so a January dividend: stake × payout rate × distributable result). The policy binds the player for 2 to 8 years he chooses; the stake is
 computed (the shares it holds over all the shares), never set: capital put in later as a shareholder buys shares at the price of a share then (the company's book equity over its shares, `CompanyAidCatalog`), so a company that has grown costs more to enter, and a participation buys none. A liquidated company repays its loan from its cash before the capital goes back; the rest is abandoned
-and lost by the city. The policy is global to the hamlet (one for all the companies); an aid to one company is a one-off contribution (`InjectCompanyAid`), made from the company's own sheet (Finances tab, "Aide de la ville") or from the admin panel's list. A policy per company or per sector is a limit still to lift. Whether a company is funded is read from the journal. A company already in a starter prefab carries its capital lines in the prefab's journal. An account below
+and lost by the city. The policy is global to the hamlet (one for all the companies); an aid to one company is a one-off contribution (`InjectCompanyAid`), made from the company's card in "Bâtiments et ville". There too, per company, the **monthly aid** (`SettleOperatingAid`, `operating_aid.rs`): a share of what its sales leave unpaid of its running costs, under a cap, paid before its wages, lost when the Treasury is empty. Doc: `docs/gameplay/CITY_BUILDINGS.md`. Whether a company is funded is read from the journal. A company already in a starter prefab carries its capital lines in the prefab's journal. An account below
 nothing shows on the balance sheet as an overdraft (519), a debt.
 
 Each hamlet is a State of one federation with one currency (`docs/gameplay/PLAN_BANK_MONEY.md`): the policy rate and the reserve ratio are the federation's, one
@@ -222,7 +283,7 @@ inside a turn's hot path. A view that waits for the journal shows "…", never a
 ## Two notions in the city ledger, two rows
 
 The ledger's lines are read from the fold of the journal's legs (what moved the city's cash in the year, by M57 account, see
-`CityLedgerLineMappingPolicy`): money that moved against an account no line takes throws. A new account the city books against
+`CityLedgerLineMappingPolicy`): money that moved against an account no line takes throws. Payments of a different nature that rightly share an account (261, 65741) have each their own line, told apart by their type (`TYPES_APART`): the books never change for the sake of a label. A new account the city books against
 needs its line there.
 
 "Trésorerie" is the cash in the till: at 31 December for a past year, now for the current one (the snapshot with
@@ -254,6 +315,12 @@ specialised crafts `artisanat-specialise`), granted by the house tier that opens
 shows on its card (`houseSkillTier`, `lowestHouseTierForWorkers`); a second scale (the skill's own level 1, 2...) said "niv. 1" on the house for a fire-fighting that the fire station
 shows "niv. 2". A more advanced trade that pays more says so in `START_WAGE_BY_SKILL` (LabourMarketCatalog.js). Guarded by `tests/shared/population/socialCategoryCatalog.test.js`.
 
+## The desktop application is the same build, at `app://urbanicompta/`
+
+`pnpm desktop:build` packs the site's build, an Electron window (`desktop/`) and `urbanicompta-local` (the Rust program, no port) into a `.deb`. The page knows where it runs by its address (`isDesktopApp`), never by a build setting.
+There, nothing speaks of a server, an account or cookies: mark such markup `data-web-only`, and nothing is loaded from an outside site. A new page is one entry in `desktop/siteRoutes.mjs` **and** one in
+`deploy/nginx/anoria-site.conf`; a new kind of file in `public/` is one entry in `desktop/siteFiles.mjs`. What the server answers about saves and days lives in `account.rs` and `protocol.rs`, shared by both programs. Doc: `docs/DESKTOP_APP.md`.
+
 ## UI: think mobile every time
 
 Any screen, panel, table or card you add or change must work on a phone as well as on a desktop, and the change is not done until it does: design for the narrow
@@ -276,11 +343,19 @@ jumps while it loads and changes shape from one tab or content to the next. The 
 
 A text the player reads in a modal is written to be scanned, not read like a novel: short paragraphs that say one thing, **bold** on the words to catch first, a heading
 only when a part needs one, and lists for anything that enumerates. One convention for all of them, laid out by `src/presentation/dom/shell/richText.js`: a blank line
-starts a block, `## ` is a heading (h3 — the modal's own title is the h2, so the hierarchy is h2 then h3, never skipped), `- ` lines are a list (a row of pills that wraps, one per line,
-no visible bullet), `**…**` is bold. It is built with the DOM (`renderRichText`, text nodes only), never with `innerHTML`: a text that holds markup (a name the player typed)
+starts a block, `## ` is a heading (h3 — the modal's own title is the h2, so the hierarchy is h2 then h3, never skipped), `- ` lines are a list (a grid of left-aligned columns, one
+item per line of text, no bullet, no indent, no background; a single column when an item is a sentence) and each starts with an emoji, its icon (`- 🔨 **…**`, the catalog's when it has one), `**…**` is bold. It is built with the DOM (`renderRichText`, text nodes only), never with `innerHTML`: a text that holds markup (a name the player typed)
 stays text, so there is no escaping to forget. Do not put a text a player or a catalog wrote into `innerHTML`. Everything reads from the left edge (title, paragraphs, lists), never centred. A new modal reuses `ConfirmModal.js`
 (`confirmModal`, `noticeModal`) or the news modal and its classes; it does not write its own text styles. The explanations behind a "?" live in
 `src/shared/help-catalog/HelpCatalog.js` (figures are put in bold automatically; shared sentences are `FRAGMENTS`), a dépêche's text in `NewsDraftCatalog.js`.
+
+**A flash message (toast) is one short sentence**, read before it goes away: never a long explanation, a list of conditions or a "how to". What takes longer to say goes behind its "?"
+(`showFlashToast` in `flashToast.js`), which opens it in a modal the player reads at leisure. An unexpected error keeps its cause in the message.
+
+**Never explain a gesture the screen already shows** (everywhere: dépêches, hints, toasts, tooltips): no "glissez les postes d'une priorité à l'autre", "limitez leur nombre avec −", "cliquez pour agrandir".
+A handle, a − button or a button explains itself. Say what the player cannot see: what a choice causes, and where to go when the screen is not open. **The way to a screen is shown, not told**: a line `> administrator > work` in the
+text draws the real buttons to press, icon and name copied from the page (`src/presentation/dom/shell/interfacePath.js`; a new button is one entry there), never "dans la section X du panneau". What stays: the
+`aria-label`s (a screen reader has no picture), the controls page, and the tutorial when it teaches a gesture nothing on the screen shows (draw a road, right-click a building).
 
 ## What a player types, or another player sends, is text and never markup (XSS)
 
@@ -289,7 +364,7 @@ A profile name, a pseudo, a room or map name, a value read back from storage or 
 into `innerHTML`. Toasts go through `ToastNotifier.js`, which escapes (the library puts the message in innerHTML). A name follows `PlayerNamePolicy.js` on the form, on what
 is read back, and on the multiplayer server (`isValidName`, which never trusts the client). The native platform is enough: no sanitizing library, because we never need
 to render markup a player wrote. The barrier is `pnpm lint:security` (ESLint with `eslint-plugin-no-unsanitized`, `eslint.config.js`): it refuses an `innerHTML` given a value that
-did not go through `html` / `escapeHtml`, and `deploy/deploy.sh` runs it before it builds and publishes. Regression tests: `tests/presentation/dom/shell/xssGuards.test.js`, `richText.test.js`.
+did not go through `html` / `escapeHtml`, and `deploy/front.sh` runs it before it builds and publishes. Regression tests: `tests/presentation/dom/shell/xssGuards.test.js`, `richText.test.js`.
 
 ## Keep the flow: no commands that make the user wait
 

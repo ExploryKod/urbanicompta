@@ -25,6 +25,7 @@ import { createEmptyGameDatabase, deleteGameDatabase, waitForDatabaseReady } fro
 import { importPrefab } from '../../../core/persistence/prefab/importPrefab.js';
 import { ensureHamletCatalog, listHamlets, parseGameHamletPath } from '../../../core/persistence/hamlet/hamletSession.js';
 import { initGameCalendar } from '../../../config/events.js';
+import { initGameLoseMode } from '../../../config/loseMode.js';
 import { createGame } from '../../three/game.js';
 import { DEFAULT_CITY_SIZE } from '../../../shared/gameplay/SimulationDefaults.js';
 import {
@@ -60,6 +61,7 @@ import {
 import { initJournalPopup } from '../compta/journal/JournalPanel.js';
 import { initSupplyTraceabilityPopup } from '../admin/supply-traceability/SupplyTraceabilityPanel.js';
 import { initBudgetPulseHud } from '../shell/budgetPulseHud.js';
+import { initCityLevelsHud } from '../shell/cityLevelsHud.js';
 import { initSupplyBalancePopup } from '../supply-balance/SupplyBalancePanel.js';
 import { initEconomyPopup } from '../economy/EconomyPanel.js';
 import { initNewsEventModal, presentIncomingNewsEvents, waitForNewsModalClosed } from '../intelligence/NewsEventModal.js';
@@ -70,6 +72,9 @@ import { initObjectivesPanel } from '../onboarding/ObjectivesPanel.js';
 import loaderManager from '../shell/LoaderManager.js';
 import { initTutorialPanel } from '../onboarding/TutorialPanel.js';
 import { initTutorialHistory } from '../onboarding/TutorialHistory.js';
+import { entryRoadTool, isRoadType } from '../../../shared/building-catalog/roadQueries.js';
+import { readGameQuickRoad } from '../../../core/persistence/game-city/gameQuickRoad.js';
+import { showQuickRoadTool } from '../tools/quickRoadTool.js';
 import { activateBuildToolButton } from '../tools/ToolPanel.js';
 import { readGameCitySize, writeGameCitySize } from '../../../core/persistence/game-city/gameCitySize.js';
 import { writeGameDifficulty } from '../../../core/persistence/game-city/gameDifficulty.js';
@@ -199,6 +204,9 @@ export async function bootstrapGameSession(assetManager) {
   // Before any context is built: the game's calendar is loaded here (frozen from the pre-game choice on a new game).
   loaderManager.setStep('Chargement du calendrier…');
   await initGameCalendar();
+  await initGameLoseMode();
+  // The road of the quick button is the game's: the first one until the player takes another
+  showQuickRoadTool((await readGameQuickRoad()) ?? entryRoadTool());
   // The hamlets exist before any reader runs (the treasury and the panels file their rows under the active hamlet).
   // A new game starts at the starting hamlet; a reload keeps the hamlet its URL names.
   const isNewGame = isFreshGameIntent();
@@ -330,7 +338,7 @@ export async function bootstrapGameSession(assetManager) {
     trade: getSessionService('trade') ?? null,
     popupManager,
     updateTreasuryDisplay: async () => {
-      const { funds } = await sessionApi.accounting.getTreasurySnapshot();
+      const { funds } = await sessionApi.accounting.getSpendableFunds();
       updateSessionDisplayedFunds(funds);
     },
   });
@@ -339,6 +347,7 @@ export async function bootstrapGameSession(assetManager) {
     registerHandler: registerAppFunction,
   });
   initBudgetPulseHud({ accounting: sessionApi.accounting });
+  initCityLevelsHud({ housing: sessionApi.housing, accounting: sessionApi.accounting, supply: sessionApi.supply });
   initSupplyTraceabilityPopup({ supply: sessionApi.supply });
   initSupplyBalancePopup({ supply: sessionApi.supply, housing: sessionApi.housing, popupManager });
   initEconomyPopup({ supply: sessionApi.supply, accounting: sessionApi.accounting, popupManager });
@@ -360,6 +369,7 @@ export async function bootstrapGameSession(assetManager) {
       registerAppService,
       // A dépêche's button that offers a building to place: the tool is lit in the toolbar and put in hand.
       activateBuildTool: (toolId) => {
+        if (isRoadType(toolId)) showQuickRoadTool(toolId);
         activateBuildToolButton(toolId);
         game.setActiveToolId(toolId);
       },
@@ -403,6 +413,7 @@ export async function bootstrapGameSession(assetManager) {
     employment: sessionApi.employment,
     intelligence: sessionApi.intelligence,
     gameplay: sessionApi.gameplay,
+    land: getSessionService('land'),
     registerAppService,
     registerAppFunction,
     updateDisplayedFunds,

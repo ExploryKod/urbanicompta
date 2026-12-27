@@ -1,5 +1,5 @@
 /**
- * Trade catalog — which cities Anoria can trade with, what they want, at what
+ * Trade catalog — which cities Urbanicompta can trade with, what they want, at what
  * price multiplier, and the terms of the commercial relationship.
  *
  * Intentionally separate from WorldCityCatalog (geography) and
@@ -14,11 +14,11 @@
  *                     good in the customs panel; FiscalRateCatalog's default is 0, 15% on wood) on the sale: the price must clear that or the merchants cease to export it
  *                     (`export_unprofitable`). A developed city pays more than our cost, a developing one less: what we sell it depends on our wages against the world's.
  *                     The buying city pays the freight.
- *   offers          — goods this city SELLS to Anoria (imports), each with a baseMultiplier on the world's reference price times the city's level
- *                     (the city's price per unit), a quantity per order (cq) and the `merchantGood` deal that Anoria's
+ *   offers          — goods this city SELLS to Urbanicompta (imports), each with a baseMultiplier on the world's reference price times the city's level
+ *                     (the city's price per unit), a quantity per order (cq) and the `merchantGood` deal that Urbanicompta's
  *                     merchants make for it. Delivered to a trade warehouse on the order months (`trade.frequencyMonths`, ct),
  *                     against the deals the merchants hold; see TRADE_IMPORT for who pays what.
- *   transport       — how the goods reach Anoria: a `mode` (a key of TRADE_IMPORT.transportModes) and the city's
+ *   transport       — how the goods reach Urbanicompta: a `mode` (a key of TRADE_IMPORT.transportModes) and the city's
  *                     `distanceMultiplier` on that mode's base price.
  *   relation        — contract duration and thresholds (`breakThreshold`, `renewalThreshold`): kept for the contracts (step 8 of the plan) and the relation's break
  *                     (steps 6 and 7); nothing reads them now, neither the satisfaction nor the memory ends a relation yet
@@ -56,12 +56,12 @@
 
 /**
  * How an import is priced and when the merchants give it up. Per unit, in this order:
- *   foreign price      = the good's baseValue × the offer's baseMultiplier        (to the city, outside Anoria)
+ *   foreign price      = the good's baseValue × the offer's baseMultiplier        (to the city, outside Urbanicompta)
  *   transport          = the mode's basePrice × the city's distanceMultiplier × the good's transportWeight
- *                        × (1 − the discount of the delivery's volume tier)         (to carriers, outside Anoria)
+ *                        × (1 − the discount of the delivery's volume tier)         (to carriers, outside Urbanicompta)
  *   customs duty       = (foreign price + transport) × the good's import duty      (to the city's treasury)
  *   merchants' margin  = (foreign price + transport + duty) × merchantMargin       (to the merchant houses)
- * The duty's base is the customs value: the price plus every charge generated outside Anoria, never the merchants'
+ * The duty's base is the customs value: the price plus every charge generated outside Urbanicompta, never the merchants'
  * margin, which is earned inside it.
  *   marketCeiling      — the most the market pays for one unit, as a multiple of the good's world reference price: when the
  *                        landed price plus margin is above it, the merchants cease to deal (`unprofitable`).
@@ -87,7 +87,7 @@ export const TRADE_IMPORT = Object.freeze({
 
 /**
  * How an export is priced and when the merchants give it up. Per unit, our merchants buy the good from a warehouse at the
- * value chain's hub price (their cost), sell it to the city at its drawn price, and pay Anoria's export duty on that sale.
+ * value chain's hub price (their cost), sell it to the city at its drawn price, and pay Urbanicompta's export duty on that sale.
  * The buying city pays the freight (its own merchants bring the goods home), so an export carries no transport charge.
  *   failedOrdersBeforeCease — consecutive order months with no deal waiting before the merchants stop.
  * The merchants cease when the price at the centre of the range, duty taken off, does not cover their cost (`export_unprofitable`).
@@ -176,6 +176,7 @@ export const TRADE_CATALOG = Object.freeze([
     wants: Object.freeze([
       { good: 'wheat',  merchantGood: 'dealWheatExport', baseMultiplier: 1.65 },
       { good: 'carrot', merchantGood: 'dealCarrotExport', baseMultiplier: 1.65 },
+      { good: 'pumpkin', merchantGood: 'dealPumpkin', baseMultiplier: 1.65 },
     ]),
     offers: Object.freeze([{ good: 'coal', merchantGood: 'dealCoal', baseMultiplier: 1.4, quantityPerOrder: 40 }]),
     relation: Object.freeze({ durationMonths: 6, renewalThreshold: 50, breakThreshold: -60 }),
@@ -231,6 +232,7 @@ export const TRADE_CATALOG = Object.freeze([
     wants: Object.freeze([
       { good: 'wheat',  merchantGood: 'dealWheatExport', baseMultiplier: 1.2 },
       { good: 'carrot', merchantGood: 'dealCarrotExport', baseMultiplier: 1.2 },
+      { good: 'pumpkin', merchantGood: 'dealPumpkin', baseMultiplier: 1.2 },
       { good: 'oil',    merchantGood: null, baseMultiplier: 1.5 },
       { good: 'pot',    merchantGood: null, baseMultiplier: 1.3 },
       { good: 'bread', merchantGood: 'dealBread', baseMultiplier: 1.2 },
@@ -543,7 +545,7 @@ export function getTradeCatalogEntry(cityId) {
 }
 
 /**
- * Every good a trade city sells to Anoria.
+ * Every good a trade city sells to Urbanicompta.
  * @returns {string[]}
  */
 export function listImportedGoods() {
@@ -590,7 +592,7 @@ export function transportPerUnit({ cityId, quantity, weight }) {
 }
 
 /**
- * The world market (docs/gameplay/PLAN_CRISES.md): outside Anoria every traded good has a world price, an index around 1 that drifts month by month. It pulls back to its target
+ * The world market (docs/gameplay/PLAN_CRISES.md): outside Urbanicompta every traded good has a world price, an index around 1 that drifts month by month. It pulls back to its target
  * by `reversion` of the gap each month and is shaken by `volatility`; a crop's target is the price a world harvest sets (a poor world year makes it dearer: the target is
  * 1 / the world's harvest factor, to the power `cropCoupling`). The index multiplies the price of every import and of every export, so a city that trades with the world feels its
  * market, and one that does not trade does not. It never leaves [`floor`, `cap`]. First values, to tune by playing.

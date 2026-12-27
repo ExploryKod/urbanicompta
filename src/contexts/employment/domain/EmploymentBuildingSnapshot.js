@@ -14,6 +14,13 @@ export function createEmploymentBuildingSnapshot({
   sector = 0,
   workerSources = {},
   appointedFrom = {},
+  crews = null,
+  crewFloor = null,
+  freeTime = null,
+  expedition = null,
+  outbreak = null,
+  mealTable = null,
+  wealthy = false,
 } = {}) {
   if (!id || typeof id !== 'string') {
     throw new Error('EmploymentBuildingSnapshot: id is required');
@@ -32,7 +39,7 @@ export function createEmploymentBuildingSnapshot({
     // snapshot alone. Defaults to 2 so non-house workplaces (no
     // tier concept) keep prior behavior (skills of a level-2, i.e. any
     // "already past tier 1", house).
-    level: Number.isInteger(level) && level >= 1 ? level : 2,
+    level: Number.isInteger(level) && level >= 0 ? level : 2,
     worker: Number.isFinite(worker) ? Math.max(0, Math.floor(worker)) : 0,
     workerNeed: Number.isFinite(workerNeed) ? Math.max(0, Math.floor(workerNeed)) : 0,
     sector: Number.isFinite(sector) ? Math.floor(sector) : 0,
@@ -42,5 +49,18 @@ export function createEmploymentBuildingSnapshot({
     // The residents the posts of an appointed workplace (`employment.appointed`, the central bank) are filled with, `{ houseId: count }`: named by the house,
     // no part of the labour market, so they are in no house's `workerSources` (those count the jobs a house's workers hold, and its seekers of work).
     appointedFrom: appointedFrom && typeof appointedFrom === 'object' ? appointedFrom : {},
+    // A construction company's staff, crew by crew, and the posts it may not close before the month is paid (DepotStaffingPolicy.js); null for any other building.
+    crews,
+    crewFloor,
+    // What the residents who have no job do of their free time, by activity (FreeActivityCatalog.js); null until the first distribution, and for a building that is no house.
+    freeTime,
+    // The explorer of the house who is on a journey (ExpeditionPolicy.js); null when everyone is home.
+    expedition,
+    // The illness that keeps some of the house in bed (OutbreakCatalog.js); null without one.
+    outbreak,
+    // What its people ate and missed (HouseMealPolicy.js); null before their first day.
+    mealTable,
+    // Its household came rich and takes only the noble trades (`wouldWorkAs`).
+    wealthy,
   });
 }

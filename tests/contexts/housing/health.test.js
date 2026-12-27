@@ -44,6 +44,7 @@ const PERIOD = 5;
 // What does not come from the house itself: the pollution of its workers' workplaces and the share of its neighbours who are sick.
 const around = (workplaceExposure = 0, neighbourSickShare = 0, unemployedShare = 0) => ({ workplaceExposure, neighbourSickShare, unemployedShare });
 const wellServed = {
+  level: 1,
   servedFlags: { doctor: PERIOD, primarySchool: PERIOD },
   lastWaterConsumption: { month: PERIOD, totalUnfed: 0 },
   lastConsumption: { month: PERIOD, totalUnfed: 0, categoriesTaken: ['wheat', 'carrot'] },
@@ -51,7 +52,7 @@ const wellServed = {
 
 describe('health environment — the parts add up to the level', () => {
   test('a house that gives nothing sits at the base level', () => {
-    const environment = describeHealthEnvironment({ servedFlags: {}, lastConsumption: null }, PERIOD, around());
+    const environment = describeHealthEnvironment({ level: 1, servedFlags: {}, lastConsumption: null }, PERIOD, around());
     expect(environment.level).toBe(HEALTH_BASE_LEVEL);
     expect(environment.parts.every((part) => part.points === 0)).toBe(true);
   });
@@ -59,7 +60,7 @@ describe('health environment — the parts add up to the level', () => {
   test('a served house: each factor gives its points, and base plus parts is exactly the level', () => {
     const environment = describeHealthEnvironment(wellServed, PERIOD, around());
     expect(environment.parts.map((part) => [part.id, part.points])).toEqual([
-      ['foodVariety', 12], ['prevention', 12], ['water', 12], ['primaryEducation', 6], ['pollution', 0], ['hunger', 0], ['contagion', 0],
+      ['foodVariety', 12], ['prevention', 12], ['water', 12], ['primaryEducation', 6], ['pollution', 0], ['hunger', 0], ['tent', 0], ['contagion', 0],
     ]);
     expect(environment.base + environment.parts.reduce((sum, part) => sum + part.points, 0)).toBe(environment.level);
   });
@@ -77,12 +78,12 @@ describe('health environment — the parts add up to the level', () => {
 
   // The sick of the houses around spread their illness: points off in proportion to their share, half as many where a doctor or a hospital covers the house.
   test('the sick around take points off, and a doctor or a hospital halves it', () => {
-    const uncovered = { servedFlags: {}, lastConsumption: null };
-    const covered = { servedFlags: { doctor: PERIOD }, lastConsumption: null };
+    const uncovered = { level: 1, servedFlags: {}, lastConsumption: null };
+    const covered = { level: 1, servedFlags: { doctor: PERIOD }, lastConsumption: null };
 
-    expect(describeHealthEnvironment(uncovered, PERIOD, around(0, 0.4)).parts.find((part) => part.id === 'contagion').points).toBeCloseTo(-6, 9);
-    expect(describeHealthEnvironment(covered, PERIOD, around(0, 0.4)).parts.find((part) => part.id === 'contagion').points).toBeCloseTo(-3, 9);
-    expect(describeHealthEnvironment({ servedFlags: { hospital: PERIOD }, lastConsumption: null }, PERIOD, around(0, 0.4)).parts.find((part) => part.id === 'contagion').points).toBeCloseTo(-3, 9);
+    expect(describeHealthEnvironment(uncovered, PERIOD, around(0, 0.4)).parts.find((part) => part.id === 'contagion').points).toBeCloseTo(-4.8, 9);
+    expect(describeHealthEnvironment(covered, PERIOD, around(0, 0.4)).parts.find((part) => part.id === 'contagion').points).toBeCloseTo(-2.4, 9);
+    expect(describeHealthEnvironment({ level: 1, servedFlags: { hospital: PERIOD }, lastConsumption: null }, PERIOD, around(0, 0.4)).parts.find((part) => part.id === 'contagion').points).toBeCloseTo(-2.4, 9);
     expect(neighbourSickShareOf({ sick: 3, residents: 12 })).toBe(0.25);
     expect(neighbourSickShareOf(undefined)).toBe(0);
     expect(() => describeHealthEnvironment(uncovered, PERIOD, around(0, 1.5))).toThrow(/share of sick neighbours/);
@@ -152,7 +153,7 @@ describe('monthly judgement of the houses', () => {
     const record = makeHouseRecord({ type: 'House-Blue', x: 8, y: 10, extra: wellServed });
     houseId = record.instanceId;
     await seedBuilding(record);
-    await repository.savePopulation(houseId, { pop: 3 });
+    await repository.saveArrivals(houseId, { pop: 3 });
   });
 
   test('each citizen moves towards the level of its house, and the month is judged once', async () => {
@@ -160,7 +161,7 @@ describe('monthly judgement of the houses', () => {
     const before = await registry.forHouse({ houseId, hamletId: house.hamletId, pop: 3 });
     const environment = describeHealthEnvironment(house, PERIOD, around());
 
-    expect(await command.execute({ monthKey: 7, periodKey: PERIOD, deathsEnabled: false })).toEqual({ judged: 1, deaths: 0, suicides: 0 });
+    expect(await command.execute({ turn: 40, monthKey: 7, periodKey: PERIOD, deathsEnabled: false })).toEqual({ judged: 1, deaths: 0, suicides: 0 });
 
     const after = await registry.forHouse({ houseId, hamletId: house.hamletId, pop: 3 });
     after.forEach((citizen, index) => {
@@ -170,8 +171,8 @@ describe('monthly judgement of the houses', () => {
     expect((await repository.findById(houseId)).lastHealthMonth).toBe(7);
     expect((await repository.findById(houseId)).sickCount).toBe(after.filter((citizen) => citizen.health < HEALTH_SICK_BELOW).length);
 
-    expect(await command.execute({ monthKey: 7, periodKey: PERIOD, deathsEnabled: false })).toEqual({ judged: 0, deaths: 0, suicides: 0 });
-    expect(await command.execute({ monthKey: 8, periodKey: PERIOD, deathsEnabled: false })).toEqual({ judged: 1, deaths: 0, suicides: 0 });
+    expect(await command.execute({ turn: 40, monthKey: 7, periodKey: PERIOD, deathsEnabled: false })).toEqual({ judged: 0, deaths: 0, suicides: 0 });
+    expect(await command.execute({ turn: 40, monthKey: 8, periodKey: PERIOD, deathsEnabled: false })).toEqual({ judged: 1, deaths: 0, suicides: 0 });
   });
 
   // A grave illness (under the severe threshold) three months in a row makes a citizen invalid; whether for good is his category's fact: the artisans' is, the merchants' is not.
@@ -186,7 +187,7 @@ describe('monthly judgement of the houses', () => {
     const seedHouse = async (type, x, y) => {
       const record = makeHouseRecord({ type, x, y });
       await seedBuilding(record);
-      await repository.savePopulation(record.instanceId, { pop: 3 });
+      await repository.saveArrivals(record.instanceId, { pop: 3 });
       return record.instanceId;
     };
 
@@ -206,7 +207,7 @@ describe('monthly judgement of the houses', () => {
       const id = await seedHouse('House-Red', 20, 20);
       const hamletId = await sicken(id);
 
-      await command.execute({ monthKey: 7, periodKey: PERIOD, deathsEnabled: false });
+      await command.execute({ turn: 40, monthKey: 7, periodKey: PERIOD, deathsEnabled: false });
 
       let row = await repository.findById(id);
       expect(row.invalidCount).toBe(3);
@@ -217,7 +218,7 @@ describe('monthly judgement of the houses', () => {
       const recovered = await registry.forHouse({ houseId: id, hamletId, pop: 3 });
       await db.transaction('rw', db.houses, db.citizens, () => registry.updateHealth(recovered.map((citizen) => withInvalidity(citizen, { severeMonths: 0, invalid: true }))));
       registry.resetForTests();
-      await command.execute({ monthKey: 8, periodKey: PERIOD, deathsEnabled: false });
+      await command.execute({ turn: 40, monthKey: 8, periodKey: PERIOD, deathsEnabled: false });
       row = await repository.findById(id);
       expect(row.invalidCount).toBe(3);
     });
@@ -226,12 +227,12 @@ describe('monthly judgement of the houses', () => {
       const id = await seedHouse('House-Blue', 30, 30);
       const hamletId = await sicken(id);
 
-      await command.execute({ monthKey: 7, periodKey: PERIOD, deathsEnabled: false });
+      await command.execute({ turn: 40, monthKey: 7, periodKey: PERIOD, deathsEnabled: false });
       expect((await repository.findById(id)).invalidCount).toBe(3);
       expect((await registry.forHouse({ houseId: id, hamletId, pop: 3 })).some((citizen) => citizen.invalid)).toBe(false);
 
       await sicken(id, { severeMonths: 5, health: 80 }); // healthy again: not invalid any more
-      await command.execute({ monthKey: 8, periodKey: PERIOD, deathsEnabled: false });
+      await command.execute({ turn: 40, monthKey: 8, periodKey: PERIOD, deathsEnabled: false });
       expect((await repository.findById(id)).invalidCount).toBe(0);
     });
   });
@@ -248,18 +249,18 @@ describe('monthly judgement of the houses', () => {
     const seedHouse = async (type, x, y, pop = 3) => {
       const record = makeHouseRecord({ type, x, y });
       await seedBuilding(record);
-      await repository.savePopulation(record.instanceId, { pop });
+      await repository.saveArrivals(record.instanceId, { pop });
       return record.instanceId;
     };
 
     test('the environment of the mind: culture lifts it, and unemployment, hunger and the nuisance of work take points off', () => {
-      const bare = { servedFlags: {}, lastConsumption: null };
+      const bare = { level: 1, servedFlags: {}, lastConsumption: null };
       expect(describeMentalEnvironment(bare, PERIOD, around()).level).toBe(MENTAL_BASE_LEVEL);
       expect(describeMentalEnvironment({ ...bare, servedFlags: { library: PERIOD, theatre: PERIOD } }, PERIOD, around()).level).toBe(MENTAL_BASE_LEVEL + 10);
       expect(describeMentalEnvironment(bare, PERIOD, around(0, 0, 0.5)).parts.find((part) => part.id === 'unemployment').points).toBe(-10);
       expect(describeMentalEnvironment(bare, PERIOD, around(2)).parts.find((part) => part.id === 'workNuisance').points).toBe(-6);
       expect(describeMentalEnvironment({ ...bare, lastConsumption: { month: PERIOD, totalUnfed: 2 } }, PERIOD, around()).parts.find((part) => part.id === 'hunger').points).toBe(-15);
-      const everything = describeMentalEnvironment({ servedFlags: {}, lastConsumption: { month: PERIOD, totalUnfed: 2 } }, PERIOD, around(3, 0, 1));
+      const everything = describeMentalEnvironment({ level: 1, servedFlags: {}, lastConsumption: { month: PERIOD, totalUnfed: 2 } }, PERIOD, around(3, 0, 1));
       expect(everything.base + everything.parts.reduce((sum, part) => sum + part.points, 0)).toBe(everything.level);
       expect(unemployedShareOf(4, 1)).toBe(0.75);
       expect(unemployedShareOf(0, 0)).toBe(0);
@@ -277,7 +278,7 @@ describe('monthly judgement of the houses', () => {
       await registry.assignWorkplaces(hamletOfHouse, [{ citizen: first, workplaceId: mine.instanceId }]);
       registry.resetForTests();
 
-      await command.execute({ monthKey: 7, periodKey: PERIOD, deathsEnabled: false });
+      await command.execute({ turn: 40, monthKey: 7, periodKey: PERIOD, deathsEnabled: false });
 
       const hamletId = (await repository.findById(id)).hamletId;
       const [worker, firstUnemployed, secondUnemployed] = await registry.forHouse({ houseId: id, hamletId, pop: 3 });
@@ -313,7 +314,7 @@ describe('monthly judgement of the houses', () => {
       await setScores(id, [{ health: 90, mental: 3 }, { health: 90, mental: 90 }, { health: 90, mental: 90 }]);
       nextDraw = 0;
 
-      const result = await command.execute({ monthKey: 7, periodKey: PERIOD, deathsEnabled: true });
+      const result = await command.execute({ turn: 40, monthKey: 7, periodKey: PERIOD, deathsEnabled: true });
 
       expect(result).toMatchObject({ deaths: 0, suicides: 1 });
       expect((await repository.findById(id)).pop).toBe(2);
@@ -326,9 +327,9 @@ describe('monthly judgement of the houses', () => {
       await setScores(mayor, [{ health: 90, mental: 3 }, { health: 90, mental: 3 }, { health: 90, mental: 3 }]);
       nextDraw = 0;
 
-      expect(await command.execute({ monthKey: 7, periodKey: PERIOD, deathsEnabled: false })).toMatchObject({ suicides: 0 });
+      expect(await command.execute({ turn: 40, monthKey: 7, periodKey: PERIOD, deathsEnabled: false })).toMatchObject({ suicides: 0 });
       expect((await repository.findById(merchants)).pop).toBe(3);
-      expect(await command.execute({ monthKey: 8, periodKey: PERIOD, deathsEnabled: true })).toMatchObject({ suicides: 3 });
+      expect(await command.execute({ turn: 40, monthKey: 8, periodKey: PERIOD, deathsEnabled: true })).toMatchObject({ suicides: 3 });
       expect((await repository.findById(mayor)).pop).toBe(3);
     });
 
@@ -340,7 +341,7 @@ describe('monthly judgement of the houses', () => {
       await db.transaction('rw', db.houses, db.citizens, () => registry.updateHealth(inhabitants.map((citizen) => withInvalidity(citizen, { severeMonths: INVALIDITY_MONTHS - 1, invalid: false }))));
       registry.resetForTests();
 
-      await command.execute({ monthKey: 7, periodKey: PERIOD, deathsEnabled: false });
+      await command.execute({ turn: 40, monthKey: 7, periodKey: PERIOD, deathsEnabled: false });
 
       expect((await repository.findById(id)).invalidCount).toBe(3);
     });
@@ -362,8 +363,8 @@ describe('monthly judgement of the houses', () => {
     const far = makeHouseRecord({ type: 'House-Red', x: 60, y: 60, extra: { sickCount: 3 } });
     await seedBuilding(near);
     await seedBuilding(far);
-    await repository.savePopulation(near.instanceId, { pop: 4 });
-    await repository.savePopulation(far.instanceId, { pop: 5 });
+    await repository.saveArrivals(near.instanceId, { pop: 4 });
+    await repository.saveArrivals(far.instanceId, { pop: 5 });
 
     const neighbours = await repository.neighbourSickByHouse(CONTAGION_RADIUS);
 
@@ -400,7 +401,8 @@ describe('monthly judgement of the houses', () => {
       await makeEveryoneVerySick();
       nextDraw = 0;
 
-      expect(await command.execute({ monthKey: 7, periodKey: PERIOD, deathsEnabled: true })).toEqual({ judged: 1, deaths: 3, suicides: 0 });
+      expect(await command.execute({ turn: 40, monthKey: 7, periodKey: PERIOD, deathsEnabled: true })).toEqual({ judged: 1, deaths: 3, suicides: 0 });
+      expect((await repository.findById(houseId)).lastDeaths).toEqual({ turn: 40, causes: { health: 3 } });
 
       const house = await repository.findById(houseId);
       expect(house.pop).toBe(0);
@@ -411,11 +413,11 @@ describe('monthly judgement of the houses', () => {
     test('the same sick citizens survive a draw that spares them, and where deaths are not enabled', async () => {
       await makeEveryoneVerySick();
       nextDraw = 0.99;
-      expect(await command.execute({ monthKey: 7, periodKey: PERIOD, deathsEnabled: true })).toEqual({ judged: 1, deaths: 0, suicides: 0 });
+      expect(await command.execute({ turn: 40, monthKey: 7, periodKey: PERIOD, deathsEnabled: true })).toEqual({ judged: 1, deaths: 0, suicides: 0 });
       expect((await repository.findById(houseId)).pop).toBe(3);
 
       nextDraw = 0;
-      expect(await command.execute({ monthKey: 8, periodKey: PERIOD, deathsEnabled: false })).toEqual({ judged: 1, deaths: 0, suicides: 0 });
+      expect(await command.execute({ turn: 40, monthKey: 8, periodKey: PERIOD, deathsEnabled: false })).toEqual({ judged: 1, deaths: 0, suicides: 0 });
       expect((await repository.findById(houseId)).pop).toBe(3);
     });
 
@@ -424,7 +426,7 @@ describe('monthly judgement of the houses', () => {
     test('the administrators\' house is outside health: it is not judged, nobody there dies, and no figure counts them', async () => {
       const mayor = makeHouseRecord({ type: 'House-Mayor', x: 12, y: 12, extra: wellServed });
       await seedBuilding(mayor);
-      await repository.savePopulation(mayor.instanceId, { pop: 3 });
+      await repository.saveArrivals(mayor.instanceId, { pop: 3 });
       const hamletId = (await repository.findById(mayor.instanceId)).hamletId;
       const inhabitants = await registry.forHouse({ houseId: mayor.instanceId, hamletId, pop: 3 });
       await db.transaction('rw', db.houses, db.citizens, () => registry.updateHealth(inhabitants.map((citizen) => withHealth(citizen, 5))));
@@ -432,7 +434,7 @@ describe('monthly judgement of the houses', () => {
       nextDraw = 0;
 
       // Only the test house of the suite is judged; the administrators' house is skipped.
-      expect(await command.execute({ monthKey: 7, periodKey: PERIOD, deathsEnabled: true })).toEqual({ judged: 1, deaths: 0, suicides: 0 });
+      expect(await command.execute({ turn: 40, monthKey: 7, periodKey: PERIOD, deathsEnabled: true })).toEqual({ judged: 1, deaths: 0, suicides: 0 });
 
       const row = await repository.findById(mayor.instanceId);
       expect(row.pop).toBe(3);
@@ -457,7 +459,7 @@ describe('monthly judgement of the houses', () => {
       recordDeaths(10, 'famine');
       recordDeaths(14, 'health');
 
-      expect(getDeathsByCause()).toEqual({ famine: 10, health: 14, suicide: 0, accident: 0 });
+      expect(getDeathsByCause()).toEqual({ famine: 10, health: 14, waterborne: 0, suicide: 0, accident: 0 });
       expect(getCumulativeDeaths()).toBe(24);
       expect(isDeathGameOverReached()).toBe(false);
       recordDeaths(1, 'health');

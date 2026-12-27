@@ -3,7 +3,7 @@
  * Inspired by simcity-threejs-clone's GameUI pattern
  */
 
-import { HUNGER_CAUSES, HUNGER_RISK } from '../../../shared/population/HungerCauseCatalog.js';
+import { FED, HUNGER_CAUSES, HUNGER_RISK } from '../../../shared/population/HungerCauseCatalog.js';
 import {
     displayTime,
     displaySeason,
@@ -13,6 +13,8 @@ import {
     gameWindow as gameWindowElement,
     displayPopTotal,
     displayPopActiveTotal,
+    displayFedPop,
+    iconFed,
     displayHungerPop,
     displayDisettePop,
     displayHungerRisk,
@@ -30,6 +32,8 @@ import {
     popGroupLaborNodes,
     popLaborCauseNodes,
     popGroupLaborCauseNodes,
+    popHungerNodes,
+    popMealNodes,
     popResourceCityNodes,
     popResourceNatureNodes,
     displayFunds,
@@ -60,7 +64,7 @@ function showFunds(funds) {
     figure.textContent = compact.slice(1);
     displayFundsCompact.replaceChildren(sign, figure);
     // The budget's dot and its summary follow the funds (budgetPulseHud.js).
-    document.dispatchEvent(new CustomEvent('anoria:funds-shown'));
+    document.dispatchEvent(new CustomEvent('urbanicompta:funds-shown'));
 }
 import { TimeManager } from '../../../shared/time/TimeManager.js';
 import { SEASON_KEYS } from '../../../shared/time/TimeCalendar.js';
@@ -71,6 +75,8 @@ import { laborSlotFromStats } from '../../../composition/hudPopulationAggregates
 import { getHudPopRailScope, HUD_POP_RAIL_SCOPE_EVENT } from './hudPopRailScope.js';
 import { raw } from './safeHtml.js';
 import { LABOUR_SIGNS } from './SignCatalog.js';
+import { wildFoodOf } from '../../../shared/resource-catalog/WildFoodCatalog.js';
+import { goodLabel, wildFoodCalendar } from './CatalogVocabulary.js';
 import { installExplainOnClick } from './explainOnClick.js';
 import {
     HUD_CITY_RESOURCE_PRODUCTS,
@@ -212,9 +218,9 @@ function setGroupCounts(nodesByGroup, counts) {
 /**
  * What the population rail was last given, by kind, kept so that it can be drawn again for the other scope (hudPopRailScope.js) without asking the
  * game for its figures again. Each kind holds both scopes' figures; `drawRail*` writes the one of the scope on show.
- * @type {{ totals: object | null, famished: object | null, hungerRisk: object | null, group: object | null, resources: object | null }}
+ * @type {{ totals: object | null, famished: object | null, hungerRisk: object | null, hungerStages: object | null, meals: object | null, group: object | null, resources: object | null }}
  */
-const railHud = { totals: null, famished: null, hungerRisk: null, group: null, resources: null };
+const railHud = { totals: null, famished: null, hungerRisk: null, hungerStages: null, meals: null, group: null, resources: null };
 
 /**
  * In the map editor there is no hamlet yet: the "nature" tab shows what the map being built holds (set by EditorMapResources), for both scopes, in place of
@@ -246,8 +252,17 @@ function drawRailTotals() {
 function drawRailFamished() {
     const famished = railHud.famished?.[railScope()];
     if (!famished) return;
+    setHudCount(displayFedPop, famished.fed);
     setHudCount(displayDisettePop, famished.disette);
     setHudCount(displayHungerPop, famished.penurie);
+}
+
+/** The last day of meals: whole meals, what is missing rounded up and in red. */
+function drawRailMeals() {
+    const meals = railHud.meals?.[railScope()];
+    if (!meals) return;
+    for (const [key, node] of Object.entries(popMealNodes)) setHudCount(node, key === 'missing' ? Math.ceil(meals[key]) : meals[key]);
+    popMealNodes.missing?.classList.toggle('pop-detail-value--lack', meals.missing > 0);
 }
 
 function drawRailHungerRisk() {
@@ -258,6 +273,13 @@ function drawRailHungerRisk() {
         iconHungerRisk.title = `${HUNGER_RISK.label} : ${HUNGER_CAUSES.disette.label.toLowerCase()} ${risk.disette}, ${HUNGER_CAUSES.penurie.label.toLowerCase()} ${risk.penurie}`;
     }
     setHudCount(displayHungerRisk, risk.disette + risk.penurie);
+}
+
+/** How many are at each degree of hunger. */
+function drawRailHungerStages() {
+    const stages = railHud.hungerStages?.[railScope()];
+    if (!stages) return;
+    for (const [id, node] of Object.entries(popHungerNodes)) setHudCount(node, stages[id]);
 }
 
 function drawRailGroupHud() {
@@ -311,6 +333,16 @@ function drawRailGroupHud() {
     }
 }
 
+/** A wild food's row says when it can be taken and when it comes back, and fades out of its season. */
+function drawWildFoodRow(row, kind, left, most, season) {
+    if (!row) return;
+    const inSeason = wildFoodOf(kind).gatheredIn.includes(season);
+    row.classList.toggle('is-out-of-season', !inSeason);
+    row.title = [`${goodLabel(kind)} : ${left} sur ${most}`, inSeason ? 'De saison en ce moment.' : 'Hors saison en ce moment.', ...wildFoodCalendar(kind)].join('\n');
+    // The icon's own title would hide the row's
+    row.querySelector('.pop-detail-emoji')?.removeAttribute('title');
+}
+
 function drawRailResources() {
     const payload = railHud.resources;
     if (!payload && !editorMapNature) return;
@@ -326,6 +358,8 @@ function drawRailResources() {
         const nodes = popResourceNatureNodes[product];
         if (!nodes) continue;
         setHudCount(nodes.value, nature?.[product] ?? 0);
+        // (the map editor has no season and nothing taken yet: the count is all there is to say)
+        if (!editorMapNature && wildFoodOf(product)) drawWildFoodRow(nodes.row, product, nature[product], (country ? payload.natureCapacityCountry : payload.natureCapacityHamlet)[product], payload.season);
     }
 }
 
@@ -333,6 +367,8 @@ function drawRail() {
     drawRailTotals();
     drawRailFamished();
     drawRailHungerRisk();
+    drawRailHungerStages();
+    drawRailMeals();
     drawRailGroupHud();
     drawRailResources();
 }
@@ -558,11 +594,12 @@ class GameUI {
     }
 
     /**
-     * Updates the hunger displays, the two ways to go hungry told apart (see HungerCauseCatalog.js): the words and the disette icon come from the catalog.
-     * @param {{ disette: number, penurie: number }} country - Country-wide famished counts
-     * @param {{ disette: number, penurie: number }} [hamlet] - Active hamlet famished counts
+     * Updates the hunger displays: the inhabitants fed, then the two ways to go hungry told apart (see HungerCauseCatalog.js): the words and the disette icon come from the catalog.
+     * @param {{ fed: number, disette: number, penurie: number }} country - Country-wide counts
+     * @param {{ fed: number, disette: number, penurie: number }} [hamlet] - Active hamlet famished counts
      */
     updateFamishedPopulation(country, hamlet = null) {
+        if (iconFed) iconFed.title = `${FED.label} : ${FED.detail}`;
         if (iconDisette) {
             iconDisette.textContent = HUNGER_CAUSES.disette.icon;
             iconDisette.title = HUNGER_CAUSES.disette.label;
@@ -581,6 +618,18 @@ class GameUI {
     updateHungerRisk(country, hamlet = null) {
         railHud.hungerRisk = { country, hamlet };
         drawRailHungerRisk();
+    }
+
+    /** How many inhabitants are at each degree of hunger, by stage id. @param {Record<string, number>} country @param {Record<string, number>} hamlet */
+    updateHungerStages(country, hamlet) {
+        railHud.hungerStages = { country, hamlet };
+        drawRailHungerStages();
+    }
+
+    /** The city's last day of meals: needed, from the wild, from the markets, missing. @param {object} country @param {object} hamlet */
+    updateMeals(country, hamlet) {
+        railHud.meals = { country, hamlet };
+        drawRailMeals();
     }
 
     /**
@@ -669,6 +718,9 @@ class GameUI {
      *   cityHamlet?: Record<string, number>,
      *   natureCountry?: Record<string, number>,
      *   natureHamlet?: Record<string, number>,
+     *   natureCapacityCountry?: Record<string, number>,
+     *   natureCapacityHamlet?: Record<string, number>,
+     *   season?: string,
      * }} payload
      */
     updateResourcesHud(payload = {}) {
@@ -694,7 +746,7 @@ class GameUI {
      */
     resetInitialHud() {
         // What the rail was given belongs to the city that went: a scope switch must not draw it again for the new one
-        Object.assign(railHud, { totals: null, famished: null, hungerRisk: null, group: null, resources: null });
+        Object.assign(railHud, { totals: null, famished: null, hungerRisk: null, hungerStages: null, meals: null, group: null, resources: null });
         for (const value of document.querySelectorAll('#hud-pop-rail .pop-detail-value')) {
             value.textContent = '…';
         }
@@ -730,7 +782,7 @@ class GameUI {
             }
 
             // Update content if converter function provided
-            // Note: Anoria uses makeInfoBuildingText, so this is a placeholder for future use
+            // Note: Urbanicompta uses makeInfoBuildingText, so this is a placeholder for future use
             if (objectToHTML && typeof objectToHTML === 'function') {
                 const content = infoObjectOverlay.querySelector('.info-content');
                 if (content) {
@@ -763,7 +815,7 @@ class GameUI {
      * Shows loading text/element
      */
     showLoadingText() {
-        // Anoria uses LoaderManager, so this is a placeholder for compatibility
+        // Urbanicompta uses LoaderManager, so this is a placeholder for compatibility
         // Can be extended if needed
     }
 
@@ -771,23 +823,24 @@ class GameUI {
      * Hides loading text/element
      */
     hideLoadingText() {
-        // Anoria uses LoaderManager, so this is a placeholder for compatibility
+        // Urbanicompta uses LoaderManager, so this is a placeholder for compatibility
         // Can be extended if needed
     }
 
     /**
      * Shows game over overlay
-     * @param {string} message - Optional message to display
+     * @param {{ title: string, paragraphs: string[] } | null} [story] how this game ended; none: the text of game.html stands
      */
-    showGameOver(message = null) {
+    showGameOver(story = null) {
         if (overOverlay) {
             overOverlay.classList.add('active');
             overOverlay.removeAttribute('inert');
             overOverlay.setAttribute('aria-hidden', 'false');
             const playAgain = overOverlay.querySelector('#play-again-btn');
             playAgain?.removeAttribute('tabindex');
-            if (message && overOverlayMessage) {
-                overOverlayMessage.textContent = message;
+            if (story && overOverlayMessage) {
+                const written = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+                overOverlayMessage.replaceChildren(written('h1', story.title), ...story.paragraphs.map((text) => written('p', text)));
             }
         }
     }

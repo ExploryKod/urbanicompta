@@ -408,43 +408,6 @@
     }
 }
 
-/* Aide aux entreprises: the form that puts money into a company, one field per line, full width on a phone */
-.aid-inject {
-    display: grid;
-    /* One column that may shrink: left to `auto` it takes the width of the widest field (a select with a long option) and runs out of a phone's panel */
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
-    margin: 16px 0;
-    padding-top: 16px;
-    border-top: 1px solid rgba(0, 0, 0, 0.12);
-}
-
-.aid-inject-title {
-    margin: 0;
-    font-size: 1rem;
-    font-weight: 500;
-}
-
-.aid-field {
-    display: grid;
-    gap: 4px;
-    font-size: 0.85rem;
-    color: rgba(0, 0, 0, 0.6);
-}
-
-.aid-field select,
-.aid-field input {
-    width: 100%;
-    min-width: 0;
-    box-sizing: border-box;
-    min-height: 44px;
-    padding: 0 12px;
-    border: 1px solid rgba(0, 0, 0, 0.23);
-    border-radius: 8px;
-    font-size: 1rem;
-    background: white;
-}
-
 /* Patrimoine: who owns what. Lists with one fact per line, the subject first and the fact under it on a phone, side by side when there is room. */
 .ownership-board .ownership-title {
     margin: 12px 0 0;
@@ -532,4 +495,150 @@
         flex: 1 1 0;
         min-width: 0;
     }
+}
+
+/* "Maisons et SCI": what the property company and the city's loans can pay for. */
+.housing-tents {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+    gap: 12px;
+}
+
+.housing-tent {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    width: 100%;
+    height: 100%;
+    min-height: 44px;
+    padding: 16px;
+    border: none;
+    appearance: none;
+    border-radius: var(--border-radius-small);
+    background: #fff3e0;
+    color: inherit;
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+/* The company cannot pay for this one yet: still opened, for the sheet says what is missing and offers the loan. */
+.housing-tent--short {
+    background: #eceef0;
+    color: #5b6470;
+}
+
+.housing-tent__sign {
+    font-size: 24px;
+    line-height: 1;
+}
+
+.housing-tent:focus-visible {
+    outline: 2px solid var(--cta);
+    outline-offset: 2px;
+}
+
+.housing-choices {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.housing-choices select,
+.housing-amount input {
+    min-height: 44px;
+    min-width: 0;
+    font: inherit;
+}
+
+.housing-amount[hidden] {
+    display: none;
+}
+
+.housing-amount {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.housing-amount__controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.housing-amount__controls input {
+    flex: 1 1 120px;
+    max-width: 240px;
+}
+
+.housing-action {
+    min-height: 44px;
+}
+
+.house-deed-schedule summary {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.house-deed-schedule table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+}
+
+.house-deed-schedule th,
+.house-deed-schedule td {
+    padding: 6px 4px;
+    text-align: right;
+}
+
+.house-deed-schedule th:first-child,
+.house-deed-schedule td:first-child {
+    text-align: left;
+}
+
+/* The interest is the least needed on a phone. */
+@media (max-width: 420px) {
+    .house-deed-schedule th:nth-child(2),
+    .house-deed-schedule td:nth-child(2) {
+        display: none;
+    }
+}
+
+/* "Aides de la ville": one line per aid, the figures on one right edge. */
+.city-aids__title {
+    margin: 0;
+}
+
+.city-aids {
+    margin: 0;
+}
+
+.city-aids__line {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 0;
+    font-size: 14px;
+}
+
+.city-aids__line--total {
+    font-weight: 600;
+}
+
+.city-aids__line dd {
+    margin: 0;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
 }

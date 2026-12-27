@@ -1,7 +1,7 @@
-# Anoria
+# Urbanicompta
 
 <p align="center">
-  <img src="./anoria_view.png" width="100%" height="auto" />
+  <img src="./urbanicompta_view.png" width="100%" height="auto" />
 </p>
 
 

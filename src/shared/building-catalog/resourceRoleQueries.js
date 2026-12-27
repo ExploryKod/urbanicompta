@@ -370,16 +370,12 @@ export function getAnnualSupplyEntry(buildingType) {
 }
 
 /**
- * When those producers harvest (the schedule of the first one the catalog
- * declares), or `null`.
- * @returns {{ unit: string, values?: string[] } | null}
+ * The months the fields that feed the citizens harvest in, those of the types given: each crop has its own.
+ * @param {Iterable<string>} [types] every type of the catalog by default
+ * @returns {{ unit: 'month', values: string[] }} no month when none of them is such a field
  */
-export function getAnnualHarvestSchedule() {
-  for (const type of Object.keys(buildingCatalog)) {
-    const entry = getAnnualSupplyEntry(type);
-    if (entry) return entry.schedule ?? null;
-  }
-  return null;
+export function harvestScheduleOf(types = Object.keys(buildingCatalog)) {
+  return { unit: 'month', values: [...new Set([...types].flatMap((type) => getAnnualSupplyEntry(type)?.schedule.values ?? []))] };
 }
 
 /**
@@ -407,6 +403,26 @@ export function getMaxStockForBuilding(buildingType) {
     (candidate) => Number.isFinite(candidate.maxStock) && candidate.maxStock > 0
   );
   return entry?.maxStock;
+}
+
+/** Whether each worker of a hub opens a part of its room (`roomByStaff`). @param {string} buildingType */
+export function isRoomByStaff(buildingType) {
+  return getResourceRoles(buildingType).some((entry) => entry.role === 'hub' && entry.roomByStaff === true);
+}
+
+/**
+ * The room a building has open with the workers present: all of it, but where each worker opens an equal part of it (`roomByStaff`), measured on all the posts the
+ * catalog gives it and not on those the player leaves open. The server has the same rule (`Building::room`, urbanicompta-rs/urbanicompta-core/src/world.rs).
+ * @param {string} buildingType
+ * @param {number} workers those at work, the sick left out
+ * @returns {number | undefined} undefined without a ceiling
+ */
+export function stockRoomOf(buildingType, workers) {
+  const built = getMaxStockForBuilding(buildingType);
+  if (!isRoomByStaff(buildingType)) return built;
+  if (!Number.isInteger(workers) || workers < 0) throw new Error(`[stock] the room of a "${buildingType}" depends on its workers, got ${workers}`);
+  const posts = getBuildingDefinition(buildingType).employment.workerNeed;
+  return Math.floor((built * Math.min(workers, posts)) / posts);
 }
 
 /**
@@ -480,4 +496,18 @@ export function salesNatureOf(buildingType) {
   if (handedOutCategories.length > 0 && handedOutCategories.every(isService)) return 'services';
   if (roles.some((entry) => entry.role === 'collector' || entry.role === 'hub' || entry.role === 'distributor')) return 'merchandise';
   return null;
+}
+
+/**
+ * Every building type that holds a role for some of the given goods — "who does this in the city".
+ * @param {import('../../../shared/building-catalog/buildingCatalog.js').ResourceRoleKind} role
+ * @param {ReadonlyArray<string>} categories
+ * @returns {string[]} Catalog ids, in catalog order.
+ */
+export function typesHoldingRole(role, categories) {
+  return Object.keys(buildingCatalog).filter((type) =>
+    getResourceRoles(type).some(
+      (entry) => entry.role === role && entry.categories.some((category) => categories.includes(category))
+    )
+  );
 }

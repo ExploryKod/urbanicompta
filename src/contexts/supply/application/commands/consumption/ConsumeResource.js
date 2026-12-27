@@ -1,6 +1,7 @@
 import { takeAcrossCategories } from '../../../domain/value-objects/ResourceStock.js';
 import { matchesSchedule } from '../../../domain/policies/ResourceSchedulePolicy.js';
 import { isLockedForPeriod, buildLockUpdate } from '../../../domain/policies/PeriodLockPolicy.js';
+import { monthNumberOf } from '../../../../../shared/time/TimeCalendar.js';
 import {
   computeConsumerDemand,
   getCategoriesForRole,
@@ -61,6 +62,10 @@ export class ConsumeResource {
       return { consumed: false, reason: 'building_not_found' };
     }
 
+    if (getRoleEntry(building.type, 'consumer', { category, consumption: 'quantity' })?.mealByMeal === true) {
+      return { consumed: false, reason: 'eaten_meal_by_meal' };
+    }
+
     const schedule = getScheduleForRole(building.type, 'consumer', category, 'quantity');
     if (!matchesSchedule(schedule, period)) {
       return { consumed: false, reason: 'not_consumption_period' };
@@ -94,7 +99,7 @@ export class ConsumeResource {
       await this.supplyBuildingRepository.updateBuildingFields(
         buildingId,
         buildLockUpdate(building, periodLock, period, categories[0], {
-          [outcomeField]: { month: period.monthIndex, demand, taken, totalUnfed, categoriesTaken, takenByCategory },
+          [outcomeField]: { month: monthNumberOf(period), demand, taken, totalUnfed, categoriesTaken, takenByCategory },
         })
       );
     }

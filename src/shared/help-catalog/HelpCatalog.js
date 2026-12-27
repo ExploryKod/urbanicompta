@@ -1,3 +1,14 @@
+import { LEVEL_FACTORS } from '../population/CityLevelCatalog.js';
+import { EXPEDITION_MAX_GROUPS, PRESTIGE_LEVELS, WEALTHY_HOME_LEVEL } from '../population/ImmigrationCatalog.js';
+import { DEPARTURE_CAUSES, DISTRESS_SPEEDS } from '../population/DepartureCauseCatalog.js';
+import {
+  CITY_MEAL_WORDS, DAYS_A_MEAL_ERASES, DRINK_WORDS, DRINKING, FORAGER_DAILY_PORTIONS, FORAGING_DAYS_AHEAD, FORAGING_MIN_WORK_PERCENT, HUNGER_STAGES, HUNGER_WINDOW_DAYS, PORTIONS_PER_MEAL, STARVATION_DAYS,
+} from '../population/MealCatalog.js';
+import { outbreakOf, RAW_WATER_OUTBREAK } from '../population/OutbreakCatalog.js';
+import { RESOURCE_CATEGORY_PRESENTATION } from '../resource-catalog/ResourceCategoryCatalog.js';
+import { WILD_FOODS } from '../resource-catalog/WildFoodCatalog.js';
+import { SEASON_EMOJI, SEASON_IDS, SEASONS } from '../time/TimeCalendar.js';
+
 /**
  * The help behind the "?" of the screens (HelpButton.js): one catalog, hand-written, in the code. Nothing is stored in IndexedDB and nothing is generated: what
  * the player reads is chosen here, ahead of the events, and only the figures of the moment are filled in.
@@ -19,6 +30,16 @@
 /** @typedef {{ label: HelpText, text: HelpText, when?: string | ReadonlyArray<string> } | { fragment: string }} HelpItem an item, or the name of a `FRAGMENTS` item shared by several entries (it names no figure) */
 /** @typedef {{ about: string, title: string, message: HelpText, items?: ReadonlyArray<HelpItem>, figures?: Readonly<Record<string, 'euro' | 'percent' | 'index' | 'count' | 'text'>>, states?: ReadonlyArray<string> }} HelpEntry */
 
+const wildKeeps = [Math.min, Math.max].map((pick) => pick(...Object.values(WILD_FOODS).map(({ keepsDays }) => keepsDays)));
+/** What can be gathered or hunted in a season, in words. @param {string} season */
+const wildFoodsOf = (season) => Object.keys(WILD_FOODS).filter((kind) => WILD_FOODS[kind].gatheredIn.includes(season)).map((kind) => RESOURCE_CATEGORY_PRESENTATION[kind].label.toLowerCase()).join(', ');
+/** The same for the four seasons, one line each. */
+const wildFoodsBySeason = SEASON_IDS.map((season, at) => `- ${SEASON_EMOJI[SEASONS[at]]} **${SEASONS[at]}** : ${wildFoodsOf(season)}`).join('\n');
+
+const illness = outbreakOf(RAW_WATER_OUTBREAK);
+/** The causes of departure that add up, with how long each takes alone. */
+const addedCauses = Object.values(DEPARTURE_CAUSES).filter(({ accumulates, threshold }) => accumulates && threshold !== null);
+
 const LOSS_OR_GAIN = Object.freeze(['loss', 'gain']);
 
 /**
@@ -29,6 +50,17 @@ const LOSS_OR_GAIN = Object.freeze(['loss', 'gain']);
 export const FRAGMENTS = Object.freeze({
   notTreasury: { label: 'Ce n’est pas la trésorerie', text: 'Un résultat compare des recettes et des dépenses ; la trésorerie est l’argent en caisse. Une ville peut avoir un bon résultat et peu d’argent (elle a investi), ou l’inverse (elle a emprunté).' },
   perYear: { label: 'Sur une année', text: 'Chiffre annuel : il agrège les mois écoulés, ramenés à une année quand la partie est jeune.' },
+});
+
+/** What a profile is, wherever it is kept. */
+const PROFILE_HELP = Object.freeze({
+  about: 'les profils',
+  title: 'Qu’est-ce qu’un profil ?',
+  message: 'Un **profil** est le **joueur** qui mène une mission.\n\nUne partie se termine, le profil **continue** : il passe d’une mission à l’autre.',
+});
+const PROFILE_PAGE_HELP = Object.freeze({
+  label: 'La page du profil',
+  text: 'Elle est prévue pour son **score**, ses **bonus**, les **biens** à réutiliser, ses **rapports de mission**, ses **quêtes** et ses **révisions**, pour revoir ce que le jeu apprend. Le jeu n’en donne pas encore : la page est vide pour le moment.',
 });
 
 /** @type {Readonly<Record<string, HelpEntry>>} */
@@ -89,7 +121,7 @@ export const HELP = Object.freeze({
     message: 'La ville a mis {amount} dans le **capital des entreprises** qu’elle a fondées (capital de départ, aides).\n\nCet argent **n’est plus en caisse** : il est devenu des **parts d’entreprises**.',
     figures: { amount: 'euro' },
     items: [
-      { label: 'Quand redevient-il de l’argent ?', text: 'Par les dividendes que les entreprises versent chaque janvier à leurs actionnaires, ou si la ville vend ses parts à la société immobilière (fiche de l’entreprise, « Aide de la ville »).' },
+      { label: 'Quand redevient-il de l’argent ?', text: 'Par les dividendes que les entreprises versent chaque janvier à leurs actionnaires, ou si la ville vend ses parts à la société immobilière (panneau administrateur, « Bâtiments et ville »).' },
       { label: 'Le risque', text: 'Si une entreprise est liquidée, la ville récupère ce qu’elle a prêté avant tout ; le capital restant est perdu.' },
     ],
   },
@@ -282,18 +314,19 @@ export const HELP = Object.freeze({
     ],
   },
   // The taxes of the city (TaxesSectionPresenter.js). Every tax is levied only while someone holds its collection: the state says which.
-  'tax.citizen': {
-    about: 'l’impôt par citoyen',
-    title: 'L’impôt par citoyen',
+  'tax.housing': {
+    about: 'la taxe d’habitation',
+    title: 'La taxe d’habitation',
     message: {
-      collected: 'Chaque **novembre**, la ville prélève {amount} **par habitant** sur les maisons de **niveau 2 et plus**.\n\nLes maisons de niveau 1, qui vivent encore de leur terre, sont **exonérées**.',
-      uncollected: 'Personne ne perçoit l’impôt par citoyen : il **n’est pas levé**.\n\nL’avis au-dessus de la ligne dit qui peut le percevoir.',
+      collected: 'Chaque **novembre**, les habitants d’une maison paient à la ville {rate} de sa **valeur locative**.\n\nLes maisons de **niveau 1**, qui vivent encore de leur terre, et les maisons **vides** ne paient rien.',
+      uncollected: 'Personne ne perçoit la taxe d’habitation : elle **n’est pas levée**.\n\nL’avis au-dessus de la ligne dit qui peut le percevoir.',
     },
-    figures: { amount: 'euro' },
+    figures: { rate: 'percent' },
     states: ['collected', 'uncollected'],
     items: [
-      { when: 'collected', label: 'Une fois par an', text: 'Il est levé en novembre, d’un seul coup : la caisse de la ville se remplit à ce moment, pas au fil des mois.' },
-      { when: 'collected', label: 'L’effet', text: 'Plus il est haut, plus la ville encaisse, et moins il reste aux ménages. Seuls les statuts que le catalogue taxe le paient.' },
+      { when: 'collected', label: 'La valeur locative', text: 'Ce que vaut une maison par an pour qui l’habite. Elle monte avec son niveau, et le loyer monte avec elle. Vous la lisez sur la fiche de la maison, onglet Évolution.' },
+      { when: 'collected', label: 'Une fois par an', text: 'Elle est levée en novembre, d’un seul coup : la caisse de la ville se remplit à ce moment, pas au fil des mois.' },
+      { when: 'collected', label: 'L’effet', text: 'Plus le taux est haut, plus la ville encaisse, et moins il reste aux ménages. Le nombre d’habitants ne change rien : une maison à moitié pleine paie autant.' },
     ],
   },
   'tax.corporate': {
@@ -314,7 +347,7 @@ export const HELP = Object.freeze({
     about: 'l’impôt sur le revenu',
     title: 'L’impôt sur le revenu (IR)',
     message: {
-      collected: 'L’impôt sur le revenu est **progressif**, par tranches, sur le revenu **du mois** :\n\n- **Rien** jusqu’à {threshold1}\n- {rate1} sur la part entre {threshold1} et {threshold2}\n- {rate2} sur la part au-delà de {threshold2}',
+      collected: 'L’impôt sur le revenu est **progressif**, par tranches, sur le revenu **du mois** :\n\n- 🟢 **Rien** jusqu’à {threshold1}\n- 🟡 {rate1} sur la part entre {threshold1} et {threshold2}\n- 🟠 {rate2} sur la part au-delà de {threshold2}',
       uncollected: 'Personne ne perçoit l’impôt sur le revenu : il **n’est pas levé**.\n\nL’avis au-dessus de la ligne dit qui peut le percevoir.',
     },
     figures: { threshold1: 'euro', rate1: 'percent', threshold2: 'euro', rate2: 'percent' },
@@ -400,7 +433,7 @@ export const HELP = Object.freeze({
   'trade.balance.levers': {
     about: 'ce qu’on peut faire',
     title: 'Ce qu’on peut faire',
-    message: 'Les **droits de douane** (section Commerce du panneau administrateur) renchérissent les achats à l’étranger et rapportent à la ville : c’est le levier d’aujourd’hui contre un déficit.',
+    message: 'Les **droits de douane** renchérissent les achats à l’étranger et rapportent à la ville : c’est le levier d’aujourd’hui contre un déficit.\n> administrator > customs',
   },
   'trade.dependence.exportPartner': {
     about: 'la dépendance à un client',
@@ -454,15 +487,15 @@ export const HELP = Object.freeze({
       warning: 'Le bâtiment est **fragilisé** ({percent}).\n\nSans entretien, il **risque de s’effondrer** dans les mois qui viennent.',
       'at-risk': 'Le bâtiment est **en danger** ({percent}).\n\nIl peut **s’effondrer à tout moment**.',
     },
-    figures: { percent: 'percent', wear: 'percent', warningBelow: 'percent', riskBelow: 'percent', chance: 'percent', casualty: 'percent' },
+    figures: { percent: 'percent', wear: 'percent', repair: 'percent', warningBelow: 'percent', riskBelow: 'percent', chance: 'percent', casualty: 'percent' },
     states: ['sound', 'warning', 'at-risk'],
     items: [
-      { label: 'Comment elle baisse', text: 'Chaque mois, un bâtiment perd {wear} de solidité. Si son entretien est payé ce mois-là, la perte est annulée ; s’il ne l’est pas, elle reste. L’entretien d’un bâtiment public est payé par la ville : un Trésor vide laisse tout s’user.' },
+      { label: 'Comment elle baisse', text: 'Chaque mois **sans entretien payé**, il perd {wear} de solidité. Seul l’entretien compte : une entreprise en retard sur ses salaires garde ses murs. L’entretien d’un bâtiment public est payé par la ville : un Trésor vide laisse tout s’user.' },
       { label: 'Les seuils', text: 'Sous {warningBelow}, le bâtiment porte une alerte. Sous {riskBelow}, il peut s’effondrer chaque mois, avec un risque qui monte jusqu’à {chance} à zéro.' },
       { label: 'Un effondrement', text: 'Le bâtiment est démoli comme si vous l’aviez fait, et {casualty} des personnes qui s’y trouvent meurent.' },
       { when: 'sound', label: 'Rien à faire', text: 'Tant que l’entretien est payé, la barre reste pleine.' },
-      { when: 'warning', label: 'À faire maintenant', text: 'Payer l’entretien : la barre cesse de baisser. Elle ne remonte pas : il n’existe pas encore de réparation.' },
-      { when: 'at-risk', label: 'À faire maintenant', text: 'Payer l’entretien arrête l’usure mais ne répare pas : le risque d’effondrement reste. Il faut démolir et reconstruire avant qu’il ne s’effondre de lui-même.' },
+      { when: 'warning', label: 'À faire maintenant', text: 'Payer l’entretien : la barre remonte de {repair} par mois.' },
+      { when: 'at-risk', label: 'À faire maintenant', text: 'Payer l’entretien : la barre remonte de {repair} par mois, et le risque disparaît au-dessus de {riskBelow}.' },
     ],
   },
   // The same bar on a farm, said as land that is kept (solidityFormat.js).
@@ -474,18 +507,40 @@ export const HELP = Object.freeze({
       warning: 'L’exploitation est **négligée** ({percent}).\n\nSans entretien, elle **risque d’être perdue** dans les mois qui viennent.',
       'at-risk': 'L’exploitation est **à l’abandon** ({percent}).\n\nElle peut **être perdue à tout moment**.',
     },
-    figures: { percent: 'percent', wear: 'percent', warningBelow: 'percent', riskBelow: 'percent', chance: 'percent', casualty: 'percent' },
+    figures: { percent: 'percent', wear: 'percent', repair: 'percent', warningBelow: 'percent', riskBelow: 'percent', chance: 'percent', casualty: 'percent' },
     states: ['sound', 'warning', 'at-risk'],
     items: [
-      { label: 'Comment il baisse', text: 'Chaque mois, une ferme perd {wear} d’entretien. Si sa charge est payée ce mois-là, la perte est annulée ; sinon elle reste.' },
+      { label: 'Comment il baisse', text: 'Chaque mois **sans entretien payé**, elle perd {wear}. Seul l’entretien compte : une ferme en retard sur ses salaires n’est pas perdue pour autant.' },
       { label: 'Les seuils', text: 'Sous {warningBelow}, la ferme porte une alerte. Sous {riskBelow}, elle peut être perdue chaque mois, avec un risque qui monte jusqu’à {chance} à zéro.' },
       { label: 'Une ferme perdue', text: 'Elle est démolie comme si vous l’aviez fait, et {casualty} des personnes qui s’y trouvent meurent.' },
       { when: 'sound', label: 'Rien à faire', text: 'Tant que l’entretien est payé, la barre reste pleine.' },
-      { when: 'warning', label: 'À faire maintenant', text: 'Payer l’entretien : la barre cesse de baisser. Elle ne remonte pas : il n’existe pas encore de remise en état.' },
-      { when: 'at-risk', label: 'À faire maintenant', text: 'Payer l’entretien arrête la perte mais ne répare pas : le risque reste. Il faut démolir et reconstruire avant de la perdre.' },
+      { when: 'warning', label: 'À faire maintenant', text: 'Payer l’entretien : la barre remonte de {repair} par mois.' },
+      { when: 'at-risk', label: 'À faire maintenant', text: 'Payer l’entretien : la barre remonte de {repair} par mois, et le risque disparaît au-dessus de {riskBelow}.' },
     ],
   },
   // The Patrimoine section.
+  'housing.company': {
+    about: 'la SCI des fondateurs',
+    title: 'Comment avoir de vraies maisons ?',
+    message: 'Une tente est gratuite. Une vraie maison est bâtie par des **professionnels payés** : quelqu’un doit payer.',
+    items: [
+      { label: '🏢 La SCI, avec l’argent de la ville', text: 'Vous lui apportez un **capital** : il ne revient pas au Trésor. Elle bâtit, loue, et la ville récupère une partie de l’argent par le terrain et les impôts.' },
+      { label: '🏢 La SCI, avec ses loyers', text: 'Laissez-lui une part de ses **bénéfices** : elle bâtit sans vous, mais les fondateurs vivent avec moins.' },
+      { label: '🏦 Un prêt aux habitants', text: 'Ils deviennent **propriétaires** et remboursent la ville, tant qu’ils ont un salaire.' },
+      { label: '💰 Des arrivants riches', text: `Avec beaucoup de **prestige**, certains achètent une maison vide avec leur propre argent, si tout y est réuni pour atteindre vite le **niveau ${WEALTHY_HOME_LEVEL}**. Ils ne prennent que les métiers de ce niveau, et repartent s’ils sont déçus.` },
+    ],
+  },
+  'housing.loans': {
+    about: 'les prêts de la ville aux habitants',
+    title: 'Prêter aux habitants : ce que la ville risque',
+    message: 'L’argent **réservé aux prêts** ne peut plus servir à autre chose. Les remboursements y reviennent.',
+    items: [
+      { label: 'Qui peut signer ?', text: 'Un groupe qui touche un **salaire**, si la mensualité ne dépasse pas la part de son revenu que vous fixez.' },
+      { label: 'S’il ne paie plus', text: 'Après **trois mensualités manquées de suite**, les habitants partent. La ville perd le reste du prêt et récupère la maison vide.' },
+      { label: 'Le cercle dangereux', text: 'Moins d’habitants, c’est moins d’impôts et de ventes, donc moins d’emplois, donc d’autres impayés. Si la ville a **emprunté** pour prêter, elle doit quand même rembourser.' },
+      { label: 'Avant de prêter', text: 'Comparez le taux que la ville **paie** à celui qu’elle **reçoit**. Un seul salaire par foyer, c’est un prêt fragile.' },
+    ],
+  },
   'city.ownership.claims': {
     about: 'les dettes et créances',
     title: 'Dettes et créances',
@@ -502,10 +557,103 @@ export const HELP = Object.freeze({
     message: 'Le **serveur** est un programme lancé à part, qui aide le jeu.\n\nVous choisissez de l’utiliser **ou non**, avant une partie : le jeu reste **complet** dans les deux cas.',
     items: [
       { label: 'Avec le serveur', text: 'Il **calcule les jours** de la ville (production, commerce, habitants, comptes) bien plus vite que le navigateur. Il **garde vos sauvegardes** sur votre compte, et vos **profils**.' },
-      { label: 'Sans le serveur', text: 'Tout se calcule **dans votre navigateur**, sans connexion : le jeu se joue partout, même hors ligne. C’est **plus lent** quand la ville grandit, et **la partie ne se sauvegarde pas** ; les missions se jouent avec le profil Alekso.' },
+      { label: 'Sans le serveur', text: 'Tout se calcule **dans votre navigateur**, sans connexion : le jeu se joue partout, même hors ligne. C’est **plus lent** quand la ville grandit, et **la partie ne se sauvegarde pas** ; les profils créés restent dans ce navigateur.' },
       { label: 'Pourquoi un choix', text: 'Le serveur demande d’être lancé et de se connecter. Certains joueurs veulent jouer simplement et tout de suite ; d’autres veulent une grande ville et des sauvegardes.' },
       { label: 'Les voyants', text: '**Vert** : le serveur répond. **Orange** : il est activé mais ne répond pas (lancez-le, puis « Réessayer »). **Rond barré** : vous l’avez désactivé.' },
       { label: 'Quand le changer', text: 'Le choix compte pour la **prochaine partie** ouverte. Il ne se change pas en pleine partie.' },
+    ],
+  },
+  // The "?" of the prestige, in its panel under the top bar (cityLevelsHud.js).
+  'city.prestige': {
+    about: 'le prestige de la ville',
+    title: 'Le prestige de la ville',
+    message: `Plus la ville est **connue**, plus on vient y vivre.\n\nLe prestige suit ce que la ville est **aujourd’hui** : il monte et il peut **baisser**.`,
+    items: [
+      { label: 'Ville inconnue', text: `Personne ne vient tout seul. Seul un **explorateur** amène des habitants, jusqu’à ${EXPEDITION_MAX_GROUPS} groupes par voyage. Il part à votre ordre, depuis la maison des fondateurs.` },
+      { label: `Niveaux 1 à ${PRESTIGE_LEVELS.length}`, text: 'Chaque niveau fixe un **seuil par facteur**, et il faut les atteindre **tous**. Les groupes viennent alors d’eux-mêmes, de plus en plus souvent.' },
+      { label: 'Ce qui compte', text: `${[...new Set(PRESTIGE_LEVELS.flatMap(({ asks }) => Object.keys(asks)))].map((factor) => LEVEL_FACTORS[factor].label).join(', ')}. Une ville voisine compte si l’on a **vraiment échangé** avec elle depuis un an.` },
+      { label: 'La liste d’attente', text: `Une ville attirante a des demandeurs même quand ses maisons sont pleines : ils occupent une maison neuve **dès qu’elle est construite**.` },
+    ],
+  },
+  // The "?" of the food bar, in the economy's panel under the top bar (foodGauge.js). The names of the buildings come from the catalog.
+  'city.food': {
+    about: 'la nourriture de la ville',
+    title: 'La nourriture de la ville',
+    message: 'La barre compare les repas **prêts à manger** au nombre d’habitants. Elle est pleine quand tout le monde peut manger demain.',
+    figures: { inHouses: 'count', inMarkets: 'count', inHubs: 'count', atProducers: 'count', gathered: 'count', markets: 'text', hubs: 'text' },
+    items: [
+      { label: '🏠 Dans les maisons', text: '{inHouses} repas' },
+      { label: '🛒 {markets}', text: '{inMarkets} repas' },
+      { label: '📦 {hubs}', text: '{inHubs} repas' },
+      { label: `${CITY_MEAL_WORDS.wild.emoji} Cueillette et chasse`, text: '{gathered} repas par jour' },
+      { label: '🧺 Pourquoi la réserve fond vite', text: `La nourriture sauvage se garde **${wildKeeps[0]} à ${wildKeeps[1]} jours**, et une maison n’en ramasse jamais plus de **${FORAGING_DAYS_AHEAD} jours** d’avance. Il faut donc assez de chasseurs-cueilleurs **chaque jour** : chacun rapporte au mieux **${(FORAGER_DAILY_PORTIONS / PORTIONS_PER_MEAL).toLocaleString('fr-FR')} repas**.` },
+      { label: '🍂 Selon la saison', text: wildFoodsBySeason },
+      { label: `${DRINK_WORDS.raw.emoji} Et l’eau ?`, text: `Sans citerne, ceux qui cueillent rapportent aussi l’eau des mares, chacun pour **${DRINKING.peoplePerForager} habitants**. Les fruits et les légumes en donnent un peu. Cette eau n’est pas filtrée : elle peut rendre malade (${illness.icon} ${illness.label.toLowerCase()}, **${illness.days} jours** au lit). Sans assez à boire, on travaille moins bien, puis on part.` },
+      { label: '🌾 Récoltes pas encore vendues', text: '{atProducers} repas, **non comptés** : personne ne peut les manger tant qu’ils restent chez le producteur.' },
+      { label: '📅 Et sur l’année ?', text: 'Ce que la ville **produit** face à ce qu’elle **mange** :\n\n> supplyBalance' },
+    ],
+  },
+  // The "?" of the Cycles tab (FoodCyclesView.js).
+  'supply.cycles': {
+    about: 'les cycles de la nourriture',
+    title: 'Chasse, cueillette et récoltes',
+    message: 'Chaque saison garde ce qui a été rapporté. Quand il a manqué quelque chose, la cause est comptée en **jours**.',
+    items: [
+      { label: 'Ce que la nature donne', text: wildFoodsBySeason },
+      { label: 'Une récolte plus faible', text: 'Elle dépend du **climat** de l’année et des jours où le champ avait **ses travailleurs**.' },
+    ],
+  },
+  // The "?" of the hunger of a house and of each of its people (houseResidentsInfoView.js).
+  'house.hunger': {
+    about: 'la faim',
+    title: 'De la petite faim à la famine',
+    message: `La faim se lit sur les repas manqués pendant les **${HUNGER_WINDOW_DAYS} derniers jours**. Elle ne s’aggrave que si la part des repas qui manquent augmente.`,
+    items: [
+      { label: 'Les degrés', text: HUNGER_STAGES.map(({ emoji, label, fromMissed, workPercent }) => `- ${emoji} **${label}** : ${fromMissed === 0 ? '' : `dès **${fromMissed} repas** manqués, `}${workPercent === 0 ? '**plus aucun travail**' : `travail à **${workPercent} %**`}`).join('\n') },
+      { label: 'Aux postes payés aussi', text: 'Un employé affaibli **manque des jours** : à 60 %, quatre sur dix. Il garde son salaire, mais son entreprise produit moins. En famine, il ne vient plus.' },
+      { label: 'Cueillir malgré la faim', text: `Même en famine, ceux qui cueillent et chassent gardent **${FORAGING_MIN_WORK_PERCENT} %** de leur force : c’est ce qui permet d’en sortir.` },
+      { label: 'Partir ou mourir', text: `Qui mange au moins **un repas sur ${DAYS_A_MEAL_ERASES + 1}** tient, affaibli. En dessous, des habitants finissent par **partir**. Un fondateur, lui, **meurt** au bout de **${STARVATION_DAYS} jours** sans repas, si la partie peut être perdue.` },
+      { label: 'Le sac de l’explorateur', text: 'Il prend **un repas par jour** sur la table de sa maison, et s’arrête dès que quelqu’un ne mange plus assez.' },
+    ],
+  },
+  // The "?" of the days left before the people of a house leave (houseResidentsInfoView.js).
+  'house.leaving': {
+    about: 'les départs',
+    title: 'Pourquoi des habitants partent-ils ?',
+    message: 'Quand un ennui dure trop longtemps, un groupe s’en va. Le compte à rebours s’arrête dès que l’ennui est réglé.',
+    items: [
+      { label: 'Un ennui à la fois', text: addedCauses.map(({ icon, label, threshold }) => `- ${icon} **${label}** : ${threshold} jours`).join('\n') },
+      { label: 'Plusieurs ennuis en même temps', text: `Ils s’ajoutent. À deux, tous les comptes vont **${(DISTRESS_SPEEDS[1] / 100).toLocaleString('fr-FR')} fois** plus vite ; à trois, **${(DISTRESS_SPEEDS[2] / 100).toLocaleString('fr-FR')} fois**. Des malades dans la maison comptent aussi.` },
+      { label: '🛟 L’allocation chômage', text: 'Elle fait patienter ceux qui n’ont pas d’emploi, et compte comme un revenu. Il faut un **percepteur** et des **salariés** qui cotisent.' },
+      { label: '🎚️ La difficulté', text: 'Ces durées sont celles du niveau **Moyen** : on est plus patient en **Facile**, moins en **Difficile** et en **Extrême**.' },
+    ],
+  },
+  // The "?" beside the profile's name, on the missions page and on the profile's page.
+  'profile.role': {
+    ...PROFILE_HELP,
+    items: [
+      { label: 'Plusieurs profils', text: 'Un même compte peut en avoir plusieurs, un pour **chaque personne** qui joue, par exemple.' },
+      PROFILE_PAGE_HELP,
+      { label: 'Avec le serveur', text: 'Le profil est gardé sur **votre compte** : vous le retrouvez sur un autre appareil. Lui seul a une page.' },
+      { label: 'Sans le serveur', text: 'Le profil reste dans **ce navigateur** : il sert à jouer, n’a pas de page, et disparaît si vous effacez les données du navigateur.' },
+    ],
+  },
+  // The same, in the desktop application: neither account nor server.
+  'profile.role.desktop': {
+    ...PROFILE_HELP,
+    items: [
+      { label: 'Plusieurs profils', text: 'Un pour **chaque personne** qui joue sur cet ordinateur, par exemple.' },
+      PROFILE_PAGE_HELP,
+    ],
+  },
+  'city.buildings.aid': {
+    about: 'l’aide mensuelle',
+    title: 'L’aide mensuelle',
+    message: 'Chaque mois, la ville paie une **part de ce qui manque** à l’entreprise pour couvrir ses frais, **avant** qu’elle verse ses salaires.\n\nQuand elle vend mieux, l’aide **baisse toute seule**.',
+    items: [
+      { label: 'Ce qui lui manque', text: 'Ses salaires, ses cotisations et son entretien, moins ce que ses ventes lui laissent. C’est une moyenne sur ses deux derniers mois.' },
+      { label: 'Ce que la ville ne rembourse pas', text: 'La marchandise qui s’abîme : l’aide ne dépasse jamais les frais de fonctionnement, ni le plafond choisi.' },
+      { label: 'Si le Trésor est vide', text: 'L’aide du mois n’est pas versée, et elle est perdue. Une dépêche le dit.' },
     ],
   },
   'city.ownership.shareholders': {

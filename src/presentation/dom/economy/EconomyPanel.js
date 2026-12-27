@@ -5,10 +5,12 @@
  * words a service goes by are the catalog's.
  */
 
+import { FED } from '../../../shared/population/HungerCauseCatalog.js';
 import { createModalFocusSession } from '../shell/modalFocus.js';
 import { goodLabel } from '../shell/CatalogVocabulary.js';
 import { showActiveHamletLabel } from '../admin/supply-traceability/SupplyTraceabilityPanel.js';
 import { bindStaticHelps } from '../shell/HelpButton.js';
+import { showReadFailure, showReading } from '../shell/panelState.js';
 import { html } from '../shell/safeHtml.js';
 import { tableHtml } from './ecoTable.js';
 import { renderTradeBalanceTab } from './TradeBalanceTab.js';
@@ -147,7 +149,7 @@ function developmentHtml(economy) {
     caption: 'Vie quotidienne',
     heads: ['Indicateur', 'Habitants'],
     rows: [
-      { cells: ['Nourris', shareOf(development.fedShare)], hint: 'ni en disette ni en pénurie' },
+      { cells: [FED.label, shareOf(development.fedShare)], hint: FED.detail },
       ...coverageRows,
       { cells: ['Au chômage', percent(development.unemploymentPercentage)] },
     ],
@@ -179,9 +181,17 @@ function notMeasuredHtml(economy) {
 export async function renderEconomy() {
   const container = document.getElementById('economy-container');
   if (!container) throw new Error('[economy] the economy container is not in the page');
-  container.querySelectorAll('.eco-tab-content').forEach((content) => {
-    content.innerHTML = html`<p class="supply-balance-loading">${WAIT}</p>`;
-  });
+  const contents = [...container.querySelectorAll('.eco-tab-content')];
+  contents.forEach(showReading);
+  try {
+    await drawEconomy();
+  } catch (error) {
+    contents.forEach((content) => showReadFailure(content, error));
+    throw error;
+  }
+}
+
+async function drawEconomy() {
   const [economy, borrowing] = await Promise.all([deps.supply.describeEconomy(), deps.accounting.getCityBorrowing()]);
   // What the city paid abroad in interest: the commentary of the trade tab quotes it. Not known while the economy is not measured.
   lastInterest = economy.ready ? economy.externalInterest : null;

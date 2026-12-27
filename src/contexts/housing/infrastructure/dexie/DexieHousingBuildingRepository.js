@@ -1,3 +1,4 @@
+import { withDeaths } from '../../../../shared/population/MourningPolicy.js';
 import db from '../../../../core/persistence/dexie/db.js';
 import { createEmptyStocks } from '../../../../shared/building-catalog/resourceRoleQueries.js';
 import { isActiveHamletRow } from '../../../../core/persistence/hamlet/hamletSession.js';
@@ -37,8 +38,6 @@ export class DexieHousingBuildingRepository {
       roadCount: house.roads ?? 0,
       pop: house.pop,
       level: levelOfRow(house),
-      lastPopulationGrowthMonth: house.lastPopulationGrowthMonth ?? null,
-      lastFamineDeathMonth: house.lastFamineDeathMonth ?? null,
       lastConsumption: house.lastConsumption ?? null,
       stocks: house.stocks || createEmptyStocks(),
       price: house.price ?? 0,
@@ -123,15 +122,8 @@ export class DexieHousingBuildingRepository {
     return this.findResidentialHouses();
   }
 
-  async savePopulation(instanceId, payload) {
-    if (!instanceId) return;
-    const fields = { pop: payload.pop };
-    if (payload.lastPopulationGrowthMonth !== undefined) {
-      fields.lastPopulationGrowthMonth = payload.lastPopulationGrowthMonth;
-    }
-    if (payload.lastFamineDeathMonth !== undefined) {
-      fields.lastFamineDeathMonth = payload.lastFamineDeathMonth;
-    }
+  /** Persist a house's population, the groups that move in (WelcomeHouseGroups.js) and its explorer (SendExplorers.js). @param {string} instanceId @param {Record<string, unknown>} fields */
+  async saveArrivals(instanceId, fields) {
     await this.#putFields(instanceId, fields);
   }
 
@@ -200,10 +192,11 @@ export class DexieHousingBuildingRepository {
    * @param {string} instanceId
    * @param {{ citizens: ReadonlyArray<import('../../../../shared/citizens/Citizen.js').Citizen>, monthKey: number }} judgement
    */
-  async saveHealthJudgement(instanceId, { citizens, monthKey, sick, invalid, deaths }) {
+  async saveHealthJudgement(instanceId, { citizens, monthKey, sick, invalid, deaths, turn, toll }) {
     // `deaths` are the ids of citizens who died of poor health this month: they leave with the same write that records the health of the others and lowers the house's
     // population, so the row's `pop` and its citizens never disagree. Among the survivors, `invalid` counts those who are invalid and `sick` those under the sick threshold
     // who are not: together they are the ones who cannot work; the pension is paid for the first (a flat share of the benefit base), the sick leave for the second.
+    // `toll` counts them by cause and `turn` dates them: the house mourns them (MourningPolicy.js).
     // The caller always says who died (an empty list when nobody did): a judgement written without it would pass for "nobody died".
     if (!Array.isArray(deaths)) throw new Error(`[health] house ${instanceId}: the judgement does not say who died (${deaths})`);
     const dying = new Set(deaths);
@@ -218,22 +211,37 @@ export class DexieHousingBuildingRepository {
       if (!row) throw new Error(`[health] house ${instanceId} is not in the hamlet: its health cannot be saved`);
       await this.citizens.updateHealth(survivors);
       await this.citizens.remove(dead);
-      await db.houses.put(canonicalizeHouseRecord({ ...row, lastHealthMonth: monthKey, sickCount: sick, invalidCount: invalid }));
+      await db.houses.put(canonicalizeHouseRecord({ ...row, lastHealthMonth: monthKey, sickCount: sick, invalidCount: invalid,
+        ...(dead.length > 0 ? { lastDeaths: withDeaths(row.lastDeaths, turn, toll) } : {}) }));
     });
   }
 
-  /** Citizens killed by an accident (a building that collapsed): they leave, and so does their share of their house's population (its `pop` is their count). */
-  async removeDeadCitizens(citizens) {
+  /** Persist the illness that keeps people of a house in bed, null when it is over (RunOutbreaks.js). */
+  async saveOutbreak(instanceId, outbreak) {
+    await this.#putFields(instanceId, { outbreak });
+  }
+
+  /**
+   * Citizens who died of a cause of DeathCauseCatalog.js (a building that collapsed, an illness): they leave, and so does their share of their house's population (its `pop` is their
+   * count). Their house mourns them.
+   */
+  async removeDeadCitizens(citizens, turn, cause) {
     if (citizens.length === 0) return;
+    const byHouse = new Map();
+    for (const { houseId } of citizens) byHouse.set(houseId, (byHouse.get(houseId) ?? 0) + 1);
     await db.transaction('rw', db.houses, db.citizens, async () => {
       await this.citizens.remove(citizens);
+      for (const [houseId, count] of byHouse) {
+        const row = await db.houses.get(houseId);
+        // No row: it is the house itself that fell, nobody is left to mourn there.
+        if (row) await db.houses.put(canonicalizeHouseRecord({ ...row, lastDeaths: withDeaths(row.lastDeaths, turn, { [cause]: count }) }));
+      }
     });
   }
 
-  /** Persist the crises of a house (what made inhabitants leave, see RunMonthlyDepartures.js) with its population after the departures. */
-  async saveDepartures(instanceId, { departures, repopulationBans, pop }) {
-    if (!instanceId) return;
-    await this.#putFields(instanceId, { departures, repopulationBans, pop });
+  /** Persist the crises of a house and who left (what made people leave, see RunDepartures.js). */
+  async saveDepartures(instanceId, fields) {
+    await this.#putFields(instanceId, fields);
   }
 
   /**

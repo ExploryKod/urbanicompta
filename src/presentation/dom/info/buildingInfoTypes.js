@@ -9,6 +9,8 @@
  * - `buildingInfoSharedTabs` : handlers communs (services / messages)
  */
 
+import { levelOfRow } from '../../../shared/building-identity/houseLevel.js';
+
 /**
  * @typedef {import('./resolveBuildingInfoGroup.js').BuildingInfoGroupId} BuildingInfoGroupId
  */
@@ -71,7 +73,7 @@
  * @property {object} roadAccess
  * @property {object | null} supplyView
  * @property {object | null} stocks
- * @property {number} houseLevel
+ * @property {number | undefined} houseLevel undefined for what is no house
  * @property {object | null} lastConsumption
  * @property {object} employment
  * @property {object | null} [employmentSummary] The city's employment, fetched only for an understaffed workplace: it says why the post stays empty.
@@ -79,11 +81,14 @@
  * @property {object} accounting
  * @property {object} construction
  * @property {number} [currentYear]
+ * @property {number} [currentTurn] House group only — the day it is, for those who are about to come.
+ * @property {ReadonlyArray<import('../../../contexts/housing/infrastructure/dexie/DexieHouseHistoryRepository.js').HouseMove>} [houseMoves] House group only — who came and who left, the latest first.
+ * @property {object} [housingDesk] House group only — who owns its walls, its works and its loan (housingDesk.js).
  * @property {'hub' | null} [hubKind]
  * @property {object | null} [hubView]
  * @property {((monthsAhead: number) => object) | null} [hubTimeContextAhead] Calendar from now (Supply time context per month), to date the hub's next harvest
  * @property {Record<string, number> | null} [servedFlags] House group only — see HouseLevelPolicy.describeRelevantServiceCoverage.
- * @property {number | null} [periodKey] House group only — current month index, paired with servedFlags.
+ * @property {number | null} [periodKey] House group only — number of the current month (`monthNumberOf`), paired with servedFlags.
  * @property {Record<string, object | null>} [outcomes] House group only — the latest record of each need the house consumes, by its outcomeField (water, energy, goods).
  * @property {boolean} [activityAccess] House group only — a warehouse is within reach of the house's business.
  * @property {ReadonlyArray<{ status: string, workplaceType: string | null }> | null} [residents] House group only — who works where (accounting.getHouseResidents); null when it could not be read.
@@ -137,7 +142,8 @@ export function createBuildingInfoViewModel(params) {
     roadAccess,
     supplyView,
     stocks,
-    houseLevel: Number.isFinite(buildingRow?.level) && buildingRow.level >= 1 ? Math.floor(buildingRow.level) : 1,
+    // A house with no level is refused (houseLevelOf throws), never shown as one of level 1.
+    houseLevel: buildingRow ? levelOfRow(buildingRow) : undefined,
     lastConsumption: buildingRow?.lastConsumption ?? null,
     employment,
     employmentSummary,

@@ -9,16 +9,17 @@ import { depositKindsOf } from '../../src/shared/building-catalog/depositQueries
 import { getMaxStockForBuilding } from '../../src/contexts/supply/domain/policies/ResourceRolePolicy.js';
 import { TRADE_CATALOG } from '../../src/shared/trade-catalog/TradeCatalog.js';
 import { MONTH_IDS } from '../../src/shared/time/TimeCalendar.js';
-import { TimeManager } from '../../src/shared/time/TimeManager.js';
+import { BUILDING_KIND_HOUSE, resolveBuildingKind } from '../../src/shared/building-identity/BuildingKind.js';
+import { useDaysPerMonthForTests } from '../../src/config/events.js';
 
 /**
  * Whole supply turns of a drawn city played by the JS, with buildings demolished and placed between them, for the Rust core to play again
- * (`anoria-rs/anoria-core/tests/turn.rs`). TURN_OUT=<file> writes it. What the rest of the game tells (prices, money, climate, open deals) is
+ * (`urbanicompta-rs/urbanicompta-core/tests/turn.rs`). TURN_OUT=<file> writes it. What the rest of the game tells (prices, money, climate, open deals) is
  * drawn from a hash both sides compute.
  */
 const file = process.env.TURN_OUT;
 
-const TURNS = 200;
+const TURNS = 300;
 const DAYS = 5;
 const SEASONS = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter'];
 
@@ -37,9 +38,10 @@ const hash = (text) => [...text].reduce((value, char) => (value * 31 + char.char
 
 (file ? describe : describe.skip)('a whole turn of supply', () => {
   test('writes what drawn turns do', async () => {
+    useDaysPerMonthForTests(DAYS);
     const warned = jest.spyOn(console, 'warn').mockImplementation(() => {});
     const failed = jest.spyOn(console, 'error');
-    const below = seeded(2);
+    const below = seeded(5);
     const rows = new Map();
     const taken = new Set();
     let next = 0;
@@ -53,7 +55,7 @@ const hash = (text) => [...text].reduce((value, char) => (value * 31 + char.char
         y = below(18);
       } while (taken.has(`${x} ${y}`));
       taken.add(`${x} ${y}`);
-      const row = { id, type, x, y, roadCount: below(12) === 0 ? 0 : 1, worker: below(12) === 0 ? 0 : 1 + below(2), workerNeed: 2, stocks: {}, pop: below(9), ...rest };
+      const row = { id, type, x, y, roadCount: below(12) === 0 ? 0 : 1, worker: below(12) === 0 ? 0 : 1 + below(2), workerNeed: 2, firstHarvestYear: null, harvestWork: null, stocks: {}, pop: below(9), ...(resolveBuildingKind(type) === BUILDING_KIND_HOUSE ? { level: x % 9 === 4 ? 0 : 1 } : {}), ...rest };
       const max = getMaxStockForBuilding(type);
       if (Number.isFinite(max) && max > 0) row.maxStock = max;
       const goods = getResourceRoles(type).filter((entry) => entry.role === 'hub').flatMap((entry) => entry.categories);
@@ -84,7 +86,7 @@ const hash = (text) => [...text].reduce((value, char) => (value * 31 + char.char
       isServiceCutOff: async ({ houseId, service }) => hash(`c ${service} ${houseId} ${now}`) % 6 === 0,
     };
     const priceBook = { ensure: async () => {}, sellingPrice: (source, category) => price(category, source.id) };
-    const purchasingPower = async ({ buyerId }) => (hash(`b ${buyerId} ${now}`) % 4 === 0 ? (hash(`m ${buyerId} ${now}`) % 500) / 100 : 100000);
+    const purchasingPower = async ({ buyerId }) => (hash(`b ${buyerId} ${now}`) % 4 === 0 ? (hash(`m ${buyerId} ${now}`) % 150) / 100 : 100000);
     const serviceQueue = { order: async (rule, asked) => [...asked].sort((a, b) => b.pop - a.pop || (a.id < b.id ? -1 : 1)) };
     let events = [];
     const centimes = (transfers) => transfers.map((t) => ({ ...t, unitPrice: t.unitPrice === undefined || t.unitPrice === null ? null : Math.round(t.unitPrice * 100) }));
@@ -163,28 +165,29 @@ const hash = (text) => [...text].reduce((value, char) => (value * 31 + char.char
         }
       }
 
-      const month = Math.floor((turn - 1) / DAYS);
-      const period = { turn, year: Math.floor(month / 12) + 1, monthIndex: month % 12, dayInMonth: ((turn - 1) % DAYS) + 1, month: MONTH_IDS[month % 12], season: SEASONS[month % 12] };
+      const month = Math.floor(turn / DAYS);
+      const period = { turn, year: Math.floor(month / 12) + 1, monthIndex: month % 12, dayInMonth: (turn % DAYS) + 1, month: MONTH_IDS[month % 12], season: SEASONS[month % 12] };
       events = [];
       await supply.run(period);
       events.forEach((event) => seen.add(event.type));
       for (const row of rows.values()) {
         if (row.transferRefusal) seen.add('refusal');
         if (row.lastFailedSale) seen.add('failedSale');
-        for (const { state } of row.hubTransfers ?? []) if (state === 'blocked') seen.add('transferBlocked');
+        for (const { state } of row.hubTransfers ?? []) if (state !== 'moving') seen.add(state === 'blocked' ? 'transferBlocked' : 'transferUnpaid');
         Object.values(row.hubEmptying ?? {}).forEach((state) => seen.add(state));
       }
       steps.push({ kind: 'turn', period, events, ...changes() });
     }
     expect(failed).not.toHaveBeenCalled();
-    expect([...seen]).toEqual(expect.arrayContaining(['spoiled', 'input', 'collected', 'restocked', 'delivered', 'consumed', 'refusal', 'failedSale', 'moving', 'transferBlocked', 'cascade', 'deals']));
+    const awaited = ['spoiled', 'input', 'collected', 'restocked', 'delivered', 'consumed', 'refusal', 'failedSale', 'moving', 'transferBlocked', 'transferUnpaid', 'hubSale', 'cascade', 'deals'];
+    expect(awaited.filter((what) => !seen.has(what))).toEqual([]);
     warned.mockRestore();
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(
       file,
       JSON.stringify({
         start,
-        daysPerMonth: TimeManager.DAYS_PER_MONTH,
+        daysPerMonth: DAYS,
         reachCategories: getSuppliedCategories(),
         needs: needs.map((need) => need.categories),
         externalClients: Object.fromEntries(

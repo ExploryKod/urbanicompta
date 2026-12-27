@@ -134,7 +134,7 @@ and a loss. The ratios and the break-even tell the player why. (Later: the bankr
      their skill level; keep `wageSplitLines` to split it among the houses the workers come from.
    - **Calibrate** the grid against a household's needs (a house must be able to buy its food, water and energy from its wages) and against what
      the buildings earn today: every company's balance changes here, so this step is tuned together with step 3.
-   - Fix the prefab (`src/shared/prefabs/anoria-tour-116/`): its stored wage lines and company balances were produced by the old rule; fix the JSON
+   - Fix the prefab (`src/shared/prefabs/urbanicompta-tour-116/`): its stored wage lines and company balances were produced by the old rule; fix the JSON
      directly, no runtime migration.
    - Tests: payroll follows staffing and not sales (core rule); a staffed building with no sale pays its payroll.
 2. **Contributions and the social-security account.**

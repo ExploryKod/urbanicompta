@@ -7,6 +7,24 @@ import { createModalFocusSession, getFocusableElements } from '../shell/modalFoc
 import { initScrollStripArrows } from '../shell/scrollStripArrows.js';
 import { keepTableSemantics } from '../info/views/stackableTable.js';
 
+/** @type {((sectionId: string) => void) | null} set once the panel is there */
+let openOnSection = null;
+
+/** Opens the panel on one of its sections. @param {string} sectionId */
+export function openAdministratorSection(sectionId) {
+  if (!openOnSection) throw new Error('[admin] the administrator panel is not ready: no section can be opened');
+  openOnSection(sectionId);
+}
+
+/** @type {((sectionId: string) => void) | null} set once the panel is there */
+let showInOpenPanel = null;
+
+/** Goes from one section to another, the panel being open already. @param {string} sectionId */
+export function showAdministratorSection(sectionId) {
+  if (!showInOpenPanel) throw new Error('[admin] the administrator panel is not ready: no section can be shown');
+  showInOpenPanel(sectionId);
+}
+
 /** A main-thread block shorter than this is not reported (measurement only). */
 const LONG_TASK_REPORT_MS = 150;
 
@@ -162,16 +180,17 @@ export function initAdministratorPanel(deps = {}) {
     showSection(sectionId, { focusTab: true });
   }
 
-  function openPanel() {
+  /** @param {string} [sectionId] the section it opens on */
+  function openPanel(sectionId = 'report') {
     administratorPanel.classList.add('active');
     popupManager?.forceOpenPopup('administrator-panel');
-    showSection('finances');
+    showSection(sectionId);
     focusSession?.release({ restoreFocus: false });
     focusSession = createModalFocusSession({
       panel: administratorPanel,
       onEscape: closePanel,
       // Land on the category tablist so arrows switch sections; Tab enters the panel (e.g. Carte).
-      initialFocus: '#admin-nav-finances',
+      initialFocus: `#admin-nav-${sectionId}`,
     });
   }
 
@@ -252,13 +271,13 @@ export function initAdministratorPanel(deps = {}) {
       section.setAttribute('aria-hidden', 'true');
     }
   });
-  showSection('finances');
+  showSection('report');
+  openOnSection = openPanel;
+  showInOpenPanel = (sectionId) => showSection(sectionId, { focusTab: true });
 
-  registerAppFunction?.('openAdministratorPanel', openPanel);
+  registerAppFunction?.('openAdministratorPanel', () => openPanel());
   registerAppFunction?.('closeAdministratorPanel', closePanel);
-  registerAppFunction?.('showAdministratorSection', (sectionId) => {
-    showSection(sectionId, { focusTab: true });
-  });
+  registerAppFunction?.('showAdministratorSection', showInOpenPanel);
 
   document.getElementById('administrator-btn')?.addEventListener('click', (e) => {
     e.stopPropagation();

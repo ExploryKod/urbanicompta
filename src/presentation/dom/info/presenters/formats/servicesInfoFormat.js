@@ -19,7 +19,17 @@ import {
   getCycleRecipeEntries,
   getSuppliedCategories,
 } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
+import { formatEuro } from '../../../../../contexts/accounting/presentation/formatMoney.js';
+import { nextRentalValueOf, rentalValueOf } from '../../../../../shared/population/rentalValue.js';
+import { monthNumberOf } from '../../../../../shared/time/TimeCalendar.js';
 import { goodIcon, goodLabel, namesOfBuildings } from '../../../shell/CatalogVocabulary.js';
+
+/** What the evolution changes for the residents: the rental value, so the rent and the housing tax (docs/gameplay/RENTAL_VALUE_AND_HOUSING_TAX.md). */
+function rentalValueNote({ buildingType, houseLevel }) {
+  const next = nextRentalValueOf(buildingType, houseLevel);
+  const later = next === null ? '' : `, ${formatEuro(next)} au niveau ${houseLevel + 1}`;
+  return `Valeur locative : ${formatEuro(rentalValueOf(buildingType, houseLevel))} par an${later}. Le loyer et la taxe d’habitation la suivent.`;
+}
 
 function isResidentialHouse(buildingType) {
   return typeof buildingType === 'string' && buildingType.includes('House');
@@ -39,6 +49,7 @@ function evolutionRequirementDisplay(requirement) {
     return getServiceCategoryDisplay(requirement.category);
   }
   if (requirement.kind === 'roadAccess') return { emoji: '🛣️', label: 'Route' };
+  if (requirement.kind === 'realHouse') return { emoji: '🏠', label: 'Une vraie maison' };
   if (requirement.kind === 'population') return { emoji: '👥', label: 'Population' };
   if (requirement.kind === 'demandMet') return { emoji: goodIcon('food'), label: goodLabel('food') };
   if (requirement.kind === 'goodsVariety') return { emoji: goodIcon('goods'), label: goodLabel('goods') };
@@ -56,7 +67,7 @@ function evolutionRequirementItem(requirement, vm) {
   if (requirement.kind === 'serviceCoverage' || requirement.kind === 'serviceDemandMet') {
     // A service the house could not pay for this month is cut off, not absent: the chip says which it is.
     const cutOff = vm.buildingRow?.serviceCutOff;
-    const insolvable = !requirement.met && vm.periodKey != null && cutOff?.monthIndex === vm.periodKey && cutOff?.categories?.includes(requirement.category);
+    const insolvable = !requirement.met && vm.periodKey != null && cutOff && monthNumberOf(cutOff) === vm.periodKey && cutOff.categories.includes(requirement.category);
     const reason = insolvable ? 'insolvable' : 'inexistant';
     return {
       emoji,
@@ -94,6 +105,7 @@ export function formatServicesModel(vm) {
   const items = [];
 
   const evolutionRequirements = [];
+  let note = null;
 
   if (isResidentialHouse(vm.buildingType)) {
     const hasMarket = vm.supplyView?.marketTooFar !== true;
@@ -129,6 +141,7 @@ export function formatServicesModel(vm) {
     // HouseLevelPolicy.relevantServiceCoverageRequirements) — a tier-1 house shows its food, its water and its
     // dispensary; once it reaches tier 2, goods, fire, a warehouse and energy join them, and so on.
     const residentialGroup = residentialGroupForType(vm.buildingType);
+    note = rentalValueNote(vm);
     const coverage = describeRelevantServiceCoverage({
       level: vm.houseLevel,
       residentialGroup,
@@ -144,5 +157,5 @@ export function formatServicesModel(vm) {
     }
   }
 
-  return { items, evolutionRequirements };
+  return { items, evolutionRequirements, note };
 }

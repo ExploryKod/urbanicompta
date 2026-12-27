@@ -29,11 +29,10 @@ const TARGETS = Object.freeze({
   history: '#tutorial-history-btn',
   // The button that stops the clock.
   pause: '#pause-btn',
-  // The pills of the build bar: each opens the carousel of its category (the houses; the fields; the market and the granary).
-  houses: '.mobile-build-bar__pill[data-category="houses"]',
+  // The pills of the build bar: each lists the tools of its category (the artisans' house and the fields; the merchants' house, the market and the granary).
   artisans: '.mobile-build-bar__pill[data-category="artisans"]',
-  // The merchants' pill of the build bar: it opens their carousel (the market, the granary).
   merchants: '.mobile-build-bar__pill[data-category="merchants"]',
+  scholars: '.mobile-build-bar__pill[data-category="scholars"]',
 });
 
 /** Whether the button of a target is on screen now. */

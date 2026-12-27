@@ -158,7 +158,7 @@ Habitants (tâche 1) et le compteur de chômeurs du HUD comparé aux foyers (tâ
     admin jamais câblée à l'UI, 2 fonctions formatage mortes) supprimé en bloc. Les lignes `salary`/`public_wage`
     déjà écrites dans une partie en cours restent lisibles (le journal n'est jamais réécrit — voir « No saved games
     to migrate ») ; plus aucune nouvelle ligne de ce type ne sera produite. Conséquence observée sur le préfab
-    `anoria-tour-116` : son chômage mesuré passe de ≤1 à 4 (les ex-fonctionnaires sans poste réel deviennent
+    `urbanicompta-tour-116` : son chômage mesuré passe de ≤1 à 4 (les ex-fonctionnaires sans poste réel deviennent
     chômeurs) — moins cher pour la ville par personne (70 % du salaire de référence contre 100 %), mais une raison
     de plus de garder des postes disponibles en face de la population. Tests :
     `tests/contexts/accounting/householdPublicPay.regression.test.js`,

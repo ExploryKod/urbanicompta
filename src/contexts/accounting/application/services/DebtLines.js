@@ -29,6 +29,7 @@ export const LINE_LABELS = Object.freeze({
   subsidy_housing_received: 'Subvention entretien des maisons reçue',
   subsidy_companies: 'Subvention entretien entreprise',
   subsidy_housing: 'Subvention entretien habitation',
+  housing_aid: 'Aide au logement',
   corporate_tax: 'Impôt sur les sociétés',
   corporate_tax_revenue: 'Impôt sur les sociétés perçu',
   service_sales: 'Ventes de services',
@@ -36,6 +37,7 @@ export const LINE_LABELS = Object.freeze({
   service_subsidy: 'Subvention versée',
   service_subsidy_received: 'Subvention reçue',
   subsidy_companies_received: 'Subvention entretien reçue',
+  operating_aid: 'Aide mensuelle aux entreprises',
   vat: 'TVA sur les services',
   income_tax: 'Impôt sur le revenu retenu',
   payroll_tax: 'Impôt sur le revenu perçu',
@@ -92,6 +94,7 @@ export async function recordLine(deps, line, { time, key, description, buildingI
     transactionId: line.flow ? `${timeInfo.year}:${timeInfo.monthIndex}:${line.flow}` : null,
     // A line of a loan names its loan: the portfolio reads the principal and the schedule from it.
     ...(line.loanId ? { loanId: line.loanId } : {}),
+    ...(line.shares ? { shares: line.shares } : {}),
   });
   if (!result.recorded && result.reason === 'treasury_insufficient') {
     if (stateMayBeShort) return false;
