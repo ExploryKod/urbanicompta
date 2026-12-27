@@ -183,11 +183,14 @@ function shareCells(amounts, cellSize, count) {
 /**
  * @typedef {object} HubStockPlan
  * @property {number} total
- * @property {number} capacity
+ * @property {number} capacity the places open
+ * @property {number} free
+ * @property {number} closed the places closed for lack of workers (`roomByStaff`), but those still taken
+ * @property {number} missingHands the workers who would open them
  * @property {number} cellSize how many places a cell stands for
  * @property {number} columns how many cells a row has on a phone (twice as many on a wide panel): the rows are whole
  * @property {number} kept the free places kept for the ranked goods
- * @property {ReadonlyArray<{ kind: 'good' | 'kept', flowId: string | null, icon: string, title: string, color: string, edge: string, reserved: boolean, leaving: boolean, dimmed: boolean } | { kind: 'free' }>} cells
+ * @property {ReadonlyArray<{ kind: 'good' | 'kept', flowId: string | null, icon: string, title: string, color: string, edge: string, reserved: boolean, leaving: boolean, dimmed: boolean } | { kind: 'free' | 'closed' }>} cells
  *   `reserved`: a place an import deal keeps for a good that is not there yet; `leaving`: a good in a place the player's orders give to another; `kept`: a free place that
  *   waits for a ranked good; `dimmed`: of a flow that is not the one picked
  * @property {ReadonlyArray<{ id: string | null, title: string | null, note: string | null, total: number, held: StockSection['held'] }>} groups what the picked flow holds, or every flow
@@ -207,8 +210,10 @@ function shareCells(amounts, cellSize, count) {
 export function hubStockPlan(view, flowId, lines, planned = false) {
   const flows = view.storageViews.length > 0 ? view.storageViews : [{ id: null, label: null, note: null, lines: view.lines, total: view.currentTotal }];
   if (flowId !== null && !flows.some((flow) => flow.id === flowId)) throw new Error(`[stock grid] the hub "${view.buildingType}" has no flow "${flowId}"`);
-  const cellSize = cellSizeOf(view.totalCapacity, HUB_MAX_CELLS);
-  const count = view.totalCapacity / cellSize;
+  // The whole building is drawn, so a place that closes stays on the picture.
+  const built = view.totalCapacity + view.closedCapacity;
+  const cellSize = cellSizeOf(built, HUB_MAX_CELLS);
+  const count = built / cellSize;
   let columns = Math.min(count, HUB_MAX_COLUMNS);
   while (count % columns !== 0) columns -= 1;
 
@@ -253,16 +258,22 @@ export function hubStockPlan(view, flowId, lines, planned = false) {
       })),
       ...view.plan.lines.map(keptCell),
     ]).filter(({ amount }) => amount > 0);
-  const free = view.totalCapacity - taken.reduce((sum, { amount }) => sum + amount, 0);
+  const used = taken.reduce((sum, { amount }) => sum + amount, 0);
+  const free = Math.max(0, view.totalCapacity - used);
+  const closed = built - used - free;
   if (free > 0) taken.push({ amount: free, cell: { kind: 'free' } });
+  if (closed > 0) taken.push({ amount: closed, cell: { kind: 'closed' } });
   const shares = shareCells(taken.map(({ amount }) => amount), cellSize, count);
   const cells = taken.flatMap(({ cell }, index) => Array(shares[index]).fill(cell));
 
   const shown = flows.filter((flow) => flowId === null || flow.id === flowId);
   const goodsOf = (flow) => flow.lines.map((line) => ({ category: line.productId, amount: line.amount, overMax: line.overMax, origins: originTexts(line.origins) }));
   return {
-    total: view.totalCapacity - free - kept,
+    total: used - kept,
     kept,
+    free,
+    closed,
+    missingHands: view.missingHands,
     capacity: view.totalCapacity,
     cellSize,
     columns,

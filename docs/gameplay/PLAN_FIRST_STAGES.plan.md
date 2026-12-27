@@ -19,7 +19,7 @@ Ce qui existe déjà : une tente ouvre les métiers de bâtisseur, fermier, eau,
 ## 1. Bâtir d'avance
 
 - **[décidé]** Les fondateurs peuvent bâtir la citerne, le grenier, le marché et les champs, en plus du dépôt et des tentes.
-- **[proposé]** Seulement le **premier** de chaque, et deux champs : au-delà, c'est le travail du dépôt. Sinon les dépôts n'ont pas de clients et ferment.
+- **[décidé]** Tout le **niveau 0**, sans nombre maximum : un fondateur qui perçoit les impôts ne bâtit pas, donc la main-d'œuvre gratuite se tarit d'elle-même et le dépôt prend le relais.
 - Temps : 7 journées de bâtisseur pour chacun de ces bâtiments, 10 pour un dépôt, 4 pour une tente (3,5 jours, 5 jours et 2 jours à deux bâtisseurs).
 
 ## 2. L'embauche partagée

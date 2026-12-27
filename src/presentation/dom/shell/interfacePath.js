@@ -14,6 +14,7 @@ const PATH_BUTTONS = Object.freeze({
   centralBank: '#admin-nav-centralBank',
   services: '#admin-nav-services',
   housing: '#admin-nav-housing',
+  cityBuildings: '#admin-nav-cityBuildings',
 });
 
 /** @param {string} key @returns {HTMLLIElement} */

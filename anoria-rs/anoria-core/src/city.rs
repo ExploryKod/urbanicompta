@@ -62,6 +62,7 @@ pub fn world_from_export(export: &Value, catalog: &PriceCatalog) -> Result<World
         let ceiling = catalog.max_stock(kind).map_err(|error| format!("{error:?}"))?;
         // Without a finite ceiling in the catalog, a building has none.
         row["maxStock"] = ceiling.filter(|ceiling| ceiling.is_finite() && *ceiling > 0.0).map(|ceiling| ceiling as i64).into();
+        row["roomPosts"] = catalog.room_posts(kind).map_err(|error| format!("{error:?}"))?.into();
         row["workerNeed"] = employees["worker_need"].clone();
         row["workerSources"] = employees["workerSources"].clone();
         row["absentSources"] = employees["absentSources"].clone();

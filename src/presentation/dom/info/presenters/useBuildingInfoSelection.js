@@ -27,7 +27,12 @@ import { resolveBuildingInfoTabHandler } from '../buildingInfoSharedTabs.js';
 import { BUILDING_INFO_TAB_AWAITED, BUILDING_INFO_TAB_IDS } from '../buildingInfoTabCatalog.js';
 import { clearLoading, setLoading } from '../../shell/loadingState.js';
 import { buildingName } from '../../shell/CatalogVocabulary.js';
+import { getDaysPerMonth } from '../../../../config/events.js';
+import { instanceIdFromHouseRow } from '../../../../shared/building-identity/BuildingRecord.js';
+import { formatLeaving } from './formats/houseMovesFormat.js';
 import {
+  activateBuildingInfoTab,
+  activeBuildingInfoTab,
   appendStatusMessage,
   applyInfoPanelLayoutOptions,
   closeBuildingInfoOverlay,
@@ -36,6 +41,7 @@ import {
   resetBuildingInfoLayout,
   setBuildingInfoGroupAccent,
   setBuildingInfoMeta,
+  setBuildingInfoSiblings,
   setBuildingInfoTitle,
   syncBuildingInfoTabs,
 } from '../layout/buildingInfoLayout.js';
@@ -135,6 +141,7 @@ async function enrichBuildingInfoViewModel(groupId, vm, housing, construction) {
       extra.houseHealth = null;
     }
     extra.currentTurn = getSessionGameTime();
+    extra.leaving = formatLeaving({ ...vm, daysPerMonth: getDaysPerMonth() });
     extra.houseMoves = await housing.listHouseMoves(vm.uniqueId);
     extra.housingDesk = construction.housingDesk;
     extra.houseMeals = await vm.supply.describeHouseMeals(vm.uniqueId);
@@ -190,8 +197,9 @@ async function enrichBuildingInfoViewModel(groupId, vm, housing, construction) {
 /**
  * @param {import('../buildingInfoTypes.js').BuildingInfoGroupDefinition} groupDef
  * @param {import('../buildingInfoTypes.js').BuildingInfoViewModel} vm
+ * @param {string | null} keptTab the tab the player was reading on the building before this one (the first when this building has no such tab)
  */
-async function renderGroupTabs(groupDef, vm) {
+async function renderGroupTabs(groupDef, vm, keptTab) {
   const allTabs = groupDef.tabs ?? [];
   // A tab whose handler opts in with `isVisible` (e.g. Clients: only a producer has clients of its
   // own) is dropped from the tab strip itself when it says no — not shown selectable with nothing
@@ -201,6 +209,7 @@ async function renderGroupTabs(groupDef, vm) {
     return handler?.isVisible ? handler.isVisible(vm) : true;
   });
   syncBuildingInfoTabs(tabs);
+  if (keptTab) activateBuildingInfoTab(keptTab);
 
   // The first tab opens the Travail screen (nobody works at a road or a tree).
   const workTab = vm.uniqueId ? vm.employment.getStaffingTab(vm.buildingType) : null;
@@ -227,11 +236,42 @@ async function renderGroupTabs(groupDef, vm) {
   }
 }
 
+/** A sheet is being read after a press on an arrow: another press waits for nothing and does nothing. */
+let stepping = false;
+
+/**
+ * The header's arrows for a building: the others of its type in the hamlet, in the order they were built, round and round.
+ * @param {object} buildingRow
+ * @param {object} ctx
+ */
+async function showSiblings(buildingRow, ctx) {
+  const alike = (await ctx.construction.listAllBuildingRows()).filter((row) => row.type === buildingRow.type);
+  if (alike.length < 2) {
+    setBuildingInfoSiblings(null);
+    return;
+  }
+  const own = instanceIdFromHouseRow(buildingRow);
+  const index = alike.findIndex((row) => instanceIdFromHouseRow(row) === own);
+  if (index < 0) throw new Error(`[BuildingInfo] the building ${own} is not among those of its type "${buildingRow.type}"`);
+  setBuildingInfoSiblings({
+    position: index + 1,
+    total: alike.length,
+    step: (direction) => {
+      if (stepping) return;
+      stepping = true;
+      const { type, x, y, ...row } = alike[(index + direction + alike.length) % alike.length];
+      void presentBuildingInfoSelection({ userData: { id: type, instanceId: instanceIdFromHouseRow(row), x, y } }, ctx, { keptTab: activeBuildingInfoTab() })
+        .finally(() => { stepping = false; });
+    },
+  });
+}
+
 /**
  * @param {{ userData: object }} selectedObject
  * @param {object} ctx
+ * @param {{ keptTab?: string | null }} [options] `keptTab`: the sheet is already open and goes from a building to another, on this tab
  */
-export async function useBuildingInfoSelection(selectedObject, ctx) {
+export async function useBuildingInfoSelection(selectedObject, ctx, { keptTab = null } = {}) {
   const {
     city, parcels, supply, scene, game, time, runScenePresentationPass,
     construction, employment, accounting, housing,
@@ -245,13 +285,15 @@ export async function useBuildingInfoSelection(selectedObject, ctx) {
 
   resetBuildingInfoLayout();
 
-  if (shouldOpenInfo) {
+  if (keptTab === null) setBuildingInfoSiblings(null);
+
+  if (shouldOpenInfo && keptTab === null) {
     playDoorOpenSound();
     openBuildingInfoOverlay(infoObjectOverlay);
     const canvas = document.querySelector('canvas');
     if (canvas) canvas.classList.add('pointer-events-disabled');
     if (scene.controls) scene.controls.enabled = false;
-  } else {
+  } else if (!shouldOpenInfo) {
     closeBuildingInfoOverlay(infoObjectOverlay);
     const canvas = document.querySelector('canvas');
     if (canvas) canvas.classList.remove('pointer-events-disabled');
@@ -337,6 +379,9 @@ export async function useBuildingInfoSelection(selectedObject, ctx) {
     }
     vm = await enrichBuildingInfoViewModel(groupId, vm, housing, construction);
 
+    // A tree or a rock is one among hundreds: no arrows.
+    if (buildingRow && groupId !== BUILDING_INFO_GROUPS.nature) await showSiblings(buildingRow, ctx);
+
     const groupDef = getBuildingInfoGroupDef(groupId);
     const layoutHeader = groupDef.formatLayoutHeader(vm);
     const layoutOptions = groupDef.formatLayoutOptions(vm);
@@ -350,7 +395,7 @@ export async function useBuildingInfoSelection(selectedObject, ctx) {
     if (layoutHeader?.meta) setBuildingInfoMeta(layoutHeader.meta);
     setBuildingInfoGroupAccent(layoutHeader?.accent ?? null);
 
-    await renderGroupTabs(groupDef, vm);
+    await renderGroupTabs(groupDef, vm, keptTab);
   }
 
   if (infoObjectOverlay.classList.contains('active')) {
@@ -367,9 +412,9 @@ export async function useBuildingInfoSelection(selectedObject, ctx) {
 }
 
 /** L'appel depuis game.js : un échec ne laisse pas le panneau annoncer une attente sans fin. */
-export async function presentBuildingInfoSelection(selectedObject, ctx) {
+export async function presentBuildingInfoSelection(selectedObject, ctx, options) {
   try {
-    await useBuildingInfoSelection(selectedObject, ctx);
+    await useBuildingInfoSelection(selectedObject, ctx, options);
   } catch (error) {
     const foyer = getBuildingInfoTabPanel(BUILDING_INFO_TAB_IDS.foyer);
     if (foyer) {

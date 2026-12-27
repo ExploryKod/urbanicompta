@@ -255,6 +255,36 @@ const MILESTONE_DRAFTS = {
     ],
     teaser: 'Les paniers rentrent à moitié vides…',
   }),
+  // The granary's sales pay less than half of what it costs (CompanyCoveragePolicy.js): who pays the rest, for how long, and what ends it. The months are null when the Treasury does not go down.
+  'granary-carried': ({ granaryType, marketType, marketStands, cityPercent, missingLabel, cashMonths, treasuryMonths, people, peopleNeeded, tents }) => {
+    const granary = getBuildingDefinition(granaryType).displayName;
+    return {
+      ...housingNews({
+        title: `« ${granary} » vit aux frais de la ville`,
+        body: [
+          `**${cityPercent} %** de ses charges reposent sur l’**argent de la ville**, soit environ **${missingLabel}** par mois. ${cityPercent < 100 ? 'Ses ventes ne paient que le reste' : 'Ses ventes n’en paient rien'} : la ville n’a que **${people} habitant${people > 1 ? 's' : ''}** à nourrir.`,
+          'Cela garde vos commerçants au début, mais **ne peut pas durer** : le renflouer sans fin mènerait la ville à la **faillite**.',
+          [
+            '## Combien de temps ?',
+            cashMonths > 0 ? `- 📦 Sa caisse tient encore environ **${cashMonths} mois**` : '- 📦 Sa caisse est **presque vide** : ses salaires ne sont plus sûrs',
+            ...(treasuryMonths === null ? [] : [`- 🏛️ Le trésor de la ville, au rythme actuel : **${treasuryMonths} mois**`]),
+          ].join('\n'),
+          [
+            '## Que faire ?',
+            ...(marketStands ? [] : [`- 🛒 Bâtir « **${getBuildingDefinition(marketType).displayName}** » : sans lui, les habitants ne peuvent rien lui acheter`]),
+            `- 🏠 **Faire grandir la ville** : ${peopleNeeded === null ? 'chaque habitant de plus le fait vivre' : `il lui faudrait environ **${peopleNeeded} habitants**`}`,
+            ...(tents ? ['- 🔨 Remplacer les **tentes** par de vraies maisons : elles ouvrent de nouveaux métiers'] : []),
+            '- 👷 Lui laisser **moins de postes**, si ses commerçants ont du travail ailleurs',
+          ].join('\n'),
+          WAY_TO_WORK,
+          '- 🪙 En attendant, lui fixer une **aide mensuelle** : elle ne paie que ce qui lui manque, jusqu’au plafond choisi\n> administrator > cityBuildings',
+        ],
+        teaser: 'Un grenier plein d’employés, une caisse qui se vide…',
+      }),
+      quietAfterFirst: true,
+      ...(marketStands ? {} : { action: { kind: 'buildTool', toolId: marketType } }),
+    };
+  },
   'homes-without-wage': () => housingNews({
     title: 'Ils envient leurs voisins',
     body: [

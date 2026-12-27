@@ -305,6 +305,7 @@ export const TUTORIAL_DISPATCHES = Object.freeze([
       body: `Un bâtiment du commerce attend ses travailleurs. « {building:Market-Stall-Red} » demande des habitants ayant la compétence `
         + `{skillicon:vente-alimentaire} « {skill:vente-alimentaire} », « {building:Windmill-001} » la compétence {skillicon:stockage-alimentaire} `
         + `« {skill:stockage-alimentaire} » : seuls les « {building:House-Blue} » les ont.\n\n`
+        + `Une maison entière peut travailler dans « {building:Windmill-001} » : **chaque employé y ouvre des places de stockage**.\n\n`
         + `**Il vous faut plus de commerçants.**`,
       teaser: 'Les étals restent vides…',
       blocking: false,

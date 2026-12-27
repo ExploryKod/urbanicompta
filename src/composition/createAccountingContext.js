@@ -144,6 +144,10 @@ import { depositBalancesAt } from '../contexts/accounting/domain/policies/Deposi
 import { stateBalanceSheetOf } from '../contexts/accounting/domain/policies/StateBalanceSheetPolicy.js';
 import { stateArrearsOf } from '../contexts/accounting/domain/policies/StateArrearsPolicy.js';
 import { cityAidBoardOf } from '../contexts/accounting/domain/policies/CityAidBoardPolicy.js';
+import { cityDealingsOf, dealingLabelOf, firstYearKept } from '../contexts/accounting/domain/policies/CityBuildingDealingsPolicy.js';
+import { SettleOperatingAid } from '../contexts/accounting/application/services/SettleOperatingAid.js';
+import { COVERAGE_MONTHS, OPERATING_AID_BOUNDS } from '../contexts/accounting/domain/catalogs/CompanyAidCatalog.js';
+import { companyCoverageOf, operatingAidOf } from '../contexts/accounting/domain/policies/CompanyCoveragePolicy.js';
 import { AFFORDABILITY_MONTHS, housingAffordabilityOf } from '../contexts/accounting/domain/policies/HousingAidPolicy.js';
 import { STATE_ARREARS_KINDS } from '../shared/accounting-catalog/StateArrearsCatalog.js';
 import { BenefactorGift } from '../contexts/accounting/application/services/BenefactorGift.js';
@@ -1091,6 +1095,38 @@ export function createAccountingContext(deps = {}) {
     getCompanyAidPolicy: async () => (await hamletFiscalRates.getCompanyAid()).policy,
     recordLedgerEntry: (params) => recordLedgerEntryCommand.execute({ ...params }),
   });
+  // The monthly aid to the companies the player chose, before their charges (SettleOperatingAid.js).
+  const listStandingCompanies = async () =>
+    (await dexieDb.houses.toArray())
+      .filter((row) => isActiveHamletRow(row) && isLucrativeBuilding(row.type))
+      .map((row) => ({ buildingId: row.id, name: buildingNameOf(row.type, row) }));
+  const settleOperatingAid = new SettleOperatingAid({
+    requireActiveHamletId,
+    getTimeInfo: (turn) => gameTimePort.getTimeInfo(turn),
+    getDaysPerMonth,
+    listCompanies: listStandingCompanies,
+    getJournalEntries: () => journalRepository.getJournalEntries(),
+    getOperatingAids: () => hamletFiscalRates.getOperatingAids(),
+    recordLedgerEntry: (params) => recordLedgerEntryCommand.execute({ ...params }),
+  });
+  /** What a building is for the city. @returns {'house' | 'company' | 'service' | 'public'} `service`: a company that sells services; `public`: it has no account of its own */
+  const cityKindOf = (type) => {
+    if (resolveBuildingKind(type) === BUILDING_KIND_HOUSE) return 'house';
+    if (!isLucrativeBuilding(type)) return 'public';
+    return salesNatureOf(type) === 'services' ? 'service' : 'company';
+  };
+  /** The buildings the city deals with (neither the roads nor the nature), and what passed between them. */
+  const readCityBuildings = async () => {
+    const turn = gameTimePort.currentTurn();
+    const rows = (await dexieDb.houses.toArray()).filter((row) => isActiveHamletRow(row) && !['road', 'nature'].includes(resolveBuildingKind(row.type)));
+    const entries = await journalRepository.getJournalEntries();
+    const dealings = cityDealingsOf({ entries, turn, days: getDaysPerMonth(), year: gameTimePort.getTimeInfo(turn).year });
+    const cardOf = (row) => ({
+      id: row.id, type: row.type, name: buildingNameOf(row.type, row), x: row.x, y: row.y, kind: cityKindOf(row.type),
+      monthly: [...(dealings.get(row.id)?.values() ?? [])].filter(({ investment }) => !investment).reduce((sum, { month }) => sum + month, 0) / 100,
+    });
+    return { rows, entries, dealings, cardOf, turn };
+  };
   // The player puts money into a company that already lives (a shareholder, a loan, a participation), whenever he wants.
   const injectCompanyAid = new InjectCompanyAid({
     requireActiveHamletId,
@@ -1231,6 +1267,7 @@ export function createAccountingContext(deps = {}) {
     },
     settleBankDepositInterest: (params) => settleBankDepositInterest.execute(params),
     settleStateArrears: (params) => settleStateArrears.execute(params),
+    settleOperatingAid: (params) => settleOperatingAid.execute(params),
     revalueMinimumWage: () => revalueMinimumWage.execute(),
     adjustWageRates: ({ time }) => {
       if (typeof deps.getLabourMarket !== 'function') throw new Error('[accounting] the labour market was not wired (deps.getLabourMarket): the wages could not be settled');
@@ -1730,6 +1767,20 @@ export function createAccountingContext(deps = {}) {
       return cityAidBoardOf({ entries: await journalRepository.getJournalEntries(), turn, days, treasury: (await stateCashOf(requireActiveHamletId())) / 100 });
     },
 
+    /**
+     * Whether the companies of a type live on their sales or on the city's money (CompanyCoveragePolicy.js), and the cash they hold together, in euros; null while there is nothing to judge.
+     * @param {string} type
+     */
+    async getCompanyCoverage(type) {
+      const ids = (await dexieDb.houses.toArray()).filter((row) => isActiveHamletRow(row) && row.type === type).map(({ instanceId }) => instanceId);
+      if (ids.length === 0) return null;
+      const coverage = companyCoverageOf({ entries: await journalRepository.getJournalEntries(), buildingIds: ids, turn: gameTimePort.currentTurn(), days: getDaysPerMonth() });
+      if (!coverage) return null;
+      let cash = 0;
+      for (const id of ids) cash += await getTreasurySnapshotQuery.cashOf({ accountBuildingId: id });
+      return { ...coverage, cash };
+    },
+
     getHouseMaintenanceSubsidyRate() {
       return hamletFiscalRates.getHouseMaintenanceSubsidyRate();
     },
@@ -1822,6 +1873,65 @@ export function createAccountingContext(deps = {}) {
     async getCompanyAid() {
       const { policy, committedUntilYear } = await hamletFiscalRates.getCompanyAid();
       return { policy, committedUntilYear, year: gameTimePort.getTimeInfo(gameTimePort.currentTurn()).year, defaults: DEFAULT_COMPANY_AID, bounds: COMPANY_AID_BOUNDS };
+    },
+
+    /** The monthly aids the player set, by building id. */
+    getOperatingAids() {
+      return hamletFiscalRates.getOperatingAids();
+    },
+
+    /** What an aid being chosen would pay in a month, in euros. @param {{ aidBase: number, percent: number, monthlyCap: number }} params `aidBase`: see describeCityBuilding */
+    quoteOperatingAid(params) {
+      return operatingAidOf(params) / 100;
+    },
+
+    /** Sets the monthly aid of a company. @param {{ buildingId: string, percent: number, monthlyCap: number }} params */
+    async setOperatingAid({ buildingId, percent, monthlyCap }) {
+      const standing = (await listStandingCompanies()).map((company) => company.buildingId);
+      await hamletFiscalRates.setOperatingAid(buildingId, { percent, monthlyCap }, standing);
+    },
+
+    /**
+     * Every building of the hamlet the city deals with, and what each brings it a month (below nothing: what it costs), its investments apart; the dearest first. Euros.
+     * @returns {Promise<Array<{ id: string, type: string, name: string, x: number, y: number, kind: 'house' | 'company' | 'service' | 'public', monthly: number }>>}
+     */
+    async listCityBuildings() {
+      const { rows, cardOf } = await readCityBuildings();
+      return rows.map(cardOf).sort((a, b) => a.monthly - b.monthly || a.name.localeCompare(b.name));
+    },
+
+    /**
+     * What passed between one building and the city, what they owe each other, and the monthly aid of a company. Euros, above nothing when the city is paid.
+     * @param {string} buildingId
+     */
+    async describeCityBuilding(buildingId) {
+      const { rows, entries, dealings, cardOf, turn } = await readCityBuildings();
+      const row = rows.find(({ id }) => id === buildingId);
+      if (!row) throw new Error(`[city-buildings] building ${buildingId} is not in the hamlet`);
+      const card = cardOf(row);
+      const hasAccount = card.kind === 'company' || card.kind === 'service';
+      const { claims } = await accountingApi.getOwnershipRegister();
+      const owed = (from, to) => claims.filter((claim) => from(claim.debtor) && to(claim.creditor)).map(({ label, amount }) => ({ label, amount }));
+      const isCity = ({ kind }) => kind === 'city';
+      const isIt = ({ kind, id }) => kind === 'building' && id === buildingId;
+      const coverage = hasAccount ? companyCoverageOf({ entries, buildingIds: [buildingId], turn, days: getDaysPerMonth() }) : null;
+      return {
+        ...card,
+        hasAccount,
+        sinceYear: firstYearKept(entries),
+        dealings: [...(dealings.get(buildingId)?.values() ?? [])].map(({ type, investment, month, year, total }) => ({ type, label: dealingLabelOf(type), investment, month: month / 100, year: year / 100, total: total / 100 })),
+        owesTheCity: owed(isIt, isCity),
+        owedByTheCity: owed(isCity, isIt),
+        aid: hasAccount
+          ? {
+              ...((await hamletFiscalRates.getOperatingAids())[buildingId] ?? { percent: 0, monthlyCap: 0 }),
+              bounds: OPERATING_AID_BOUNDS,
+              // What its sales leave unpaid of a month's costs; null while it has not paid wages long enough to tell.
+              aidBase: coverage?.aidBase ?? null,
+              missing: coverage ? coverage.aidBase / COVERAGE_MONTHS / 100 : null,
+            }
+          : null,
+      };
     },
 
     /** Each company with what the city holds in it (capital, stake as a shareholder, loans owed): what the player chooses from to put money into one. */

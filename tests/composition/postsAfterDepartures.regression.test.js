@@ -18,6 +18,7 @@ const accounting = {
   getCityBorrowing: async () => ({ criteria: [], reviewed: false }),
   getBankSolvency: async () => null,
   getHousingAidRate: async () => 0,
+  getCompanyCoverage: async () => null,
 };
 from('createAccountingContext', accounting);
 from('createConstructionContext', { bindSceneBuildingGrid: () => {} });

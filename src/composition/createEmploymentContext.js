@@ -16,7 +16,7 @@ import { depotsAtWork } from '../contexts/employment/domain/policies/SiteWorkfor
 import { resolveGetTimeInfo } from './gameTimeBridge.js';
 import { SITE_WAITS } from '../shared/construction-catalog/ConstructionSiteCatalog.js';
 import { DexieConstructionSiteRepository } from '../contexts/construction/infrastructure/dexie/DexieConstructionSiteRepository.js';
-import { isSiteFinished, needsOfSite } from '../contexts/construction/domain/policies/SiteWorkPolicy.js';
+import { companyMayWork, isSiteFinished, needsOfSite, tradesOnSite } from '../contexts/construction/domain/policies/SiteWorkPolicy.js';
 import { getSessionGameTime } from './sessionRuntime.js';
 import { getDaysPerMonth } from '../config/events.js';
 import { awayFrom } from '../shared/population/ExpeditionPolicy.js';
@@ -91,10 +91,16 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
     employmentBuildingRepositoryImpl,
     { citizenProvidesSkillAtLevel, citizens },
   );
-  // A site kept from the companies opens no post at theirs
-  const openSites = async () => (await sitesOfHamlet())
-    .filter((site) => site.withCompany && !isSiteFinished(site) && site.waiting !== SITE_WAITS.goods)
-    .map(needsOfSite);
+  // A site left to those who build for nothing opens no post at the companies'; once nobody builds for nothing, it does, for them to be hired
+  const openSites = async () => {
+    const sites = (await sitesOfHamlet()).filter((site) => !isSiteFinished(site) && site.waiting !== SITE_WAITS.goods);
+    if (sites.length === 0) return [];
+    const buildings = await employmentBuildingRepositoryImpl.listAllSnapshots();
+    const freeBuilders = foundersAtWork(buildings).at[BUILDER_POST] + buildings.reduce((sum, { freeTime }) => sum + (freeTime?.build ?? 0), 0);
+    return sites
+      .filter((site) => companyMayWork(site, freeBuilders))
+      .map((site) => ({ skills: tradesOnSite(site, freeBuilders), maxBuilders: needsOfSite(site).maxBuilders }));
+  };
   const getCityEmploymentSummaryQuery = new GetCityEmploymentSummary(
     employmentBuildingRepositoryImpl,
     staffingPlan,

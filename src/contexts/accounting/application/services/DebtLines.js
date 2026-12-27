@@ -37,6 +37,7 @@ export const LINE_LABELS = Object.freeze({
   service_subsidy: 'Subvention versée',
   service_subsidy_received: 'Subvention reçue',
   subsidy_companies_received: 'Subvention entretien reçue',
+  operating_aid: 'Aide mensuelle aux entreprises',
   vat: 'TVA sur les services',
   income_tax: 'Impôt sur le revenu retenu',
   payroll_tax: 'Impôt sur le revenu perçu',

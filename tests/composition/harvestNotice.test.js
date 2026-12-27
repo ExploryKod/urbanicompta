@@ -18,6 +18,26 @@ describe('the hands a coming harvest will miss', () => {
     expect(missingHandsOf({ ...params, assignments: [{ buildingId: 'w1', workers: 3 }, { buildingId: 'w2', workers: 3 }] })).toEqual([]);
   });
 
+  // Regression: who no longer builds for nothing is hired by the construction company, which opened no post for a site the founders may build.
+  test('the company hires for a site of level 0 only once nobody builds for nothing', async () => {
+    const yard = createEmploymentBuildingSnapshot({
+      id: 'y1', type: 'BuildersYard', workerNeed: 2, worker: 1, sector: 1, roadCount: 1,
+      crews: [{ role: 'organiser', skill: 'construction-simple', posts: 2, sources: { h1: 1 }, absent: {} }], crewFloor: {},
+    });
+    const site = { id: 's1', type: 'WaterTank', replaces: null, width: 2, height: 2, workDone: 0, waiting: 'builders', withCompany: false, amateurs: true };
+    const hiredWith = async (build) => {
+      const house = createEmploymentBuildingSnapshot({ id: 'h1', type: 'House-Red', pop: 6, roadCount: 1, level: 1, freeTime: { forage: 0, build, explore: 0 } });
+      const employment = createEmploymentContext({
+        employmentBuildingRepository: { listLaborSources: async () => [house], listWorkplaces: async () => [yard], listAllSnapshots: async () => [house, yard] },
+        staffingRepository: { choices: () => ({}) }, citizenProvidesSkillAtLevel: () => true,
+        citizens: { byHouse: async () => new Map(), statusOf: () => 'fit', assign: async () => {} }, listSites: async () => [site],
+      });
+      return (await employment.forecastWorkers({ monthIndex: 1 })).assignments[0].workers;
+    };
+    const kept = await hiredWith(1);
+    expect(await hiredWith(0)).toBeGreaterThan(kept);
+  });
+
   test('the forecast opens the seasonal posts of that month and writes nothing', async () => {
     const field = createEmploymentBuildingSnapshot({ id: 'w1', type: 'Farm-Wheat', workerNeed: 1, worker: 1, sector: 1, roadCount: 1 });
     const house = createEmploymentBuildingSnapshot({ id: 'h1', type: 'House-Red', pop: 5, roadCount: 1, level: 1 });

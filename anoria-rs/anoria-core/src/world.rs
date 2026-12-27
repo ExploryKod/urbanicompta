@@ -65,8 +65,9 @@ pub struct Building {
     pub client_demand: BTreeMap<String, BTreeMap<String, Demand>>,
     /// The order a producer serves its clients in, by good.
     pub client_priorities: BTreeMap<String, ClientSetting>,
-    /// The most a hub holds.
+    /// The most a hub holds; where its workers open its room (`roomByStaff`), how many of them open all of it. Read `room()` for what is open.
     pub max_stock: Option<i64>,
+    pub room_posts: Option<i64>,
     /// What the player lets a hub take, by good; a good with no order is accepted up to the default share.
     pub storage_orders: BTreeMap<String, StorageOrder>,
     /// The lines the player ranked, the first first: each has its place kept.
@@ -226,6 +227,12 @@ impl ExplorerBag {
 }
 
 impl Building {
+    /// The room a hub has open with the workers present (`stockRoomOf`, resourceRoleQueries.js); none without a ceiling.
+    pub fn room(&self) -> Option<i64> {
+        let built = self.max_stock?;
+        Some(self.room_posts.map_or(built, |posts| built * self.workers.unwrap_or(0).clamp(0, posts) / posts))
+    }
+
     /// Its explorer's bag, new when it was never opened.
     pub fn bag(&self) -> ExplorerBag {
         self.explorer_bag.clone().unwrap_or(ExplorerBag { meals: 0, groups: 1, ordered: false, ready_on: None })
@@ -496,4 +503,16 @@ pub fn add(stock: &mut Stock, category: &str, amount: i64, categories: &[&str], 
     let total = stock[total_key];
     stock.insert(category.to_owned(), held + amount);
     stock.insert(total_key.to_owned(), total + amount);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_hub_opens_its_room_with_its_workers() {
+        let open = |workers, room_posts| Building { workers, max_stock: Some(2880), room_posts, ..Building::default() }.room();
+        assert_eq!([None, Some(1), Some(3), Some(6), Some(9)].map(|workers| open(workers, Some(6))), [0, 480, 1440, 2880, 2880].map(Some));
+        assert_eq!(open(None, None), Some(2880));
+    }
 }

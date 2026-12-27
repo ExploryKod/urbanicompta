@@ -72,7 +72,8 @@ export const SITE_KINDS = Object.freeze({
     monthlyRate: 14,
   }),
   simple: Object.freeze({ skills: Object.freeze(['construction-simple']), ...SIMPLE_WORKS }),
-  // What the first inhabitants live and work on: the same works, that the founders can do too for the first ones (AMATEUR_LIMITS).
+  // The workplaces of level 0, those the people of a tent can work in: the same works, that the founders can do too, as many as the player wants. Their time is the limit: a founder who
+  // collects the taxes builds nothing.
   vital: Object.freeze({ skills: Object.freeze([FIRST_HOUSES_SKILL, 'construction-simple']), ...SIMPLE_WORKS }),
   large: Object.freeze({
     skills: Object.freeze(['btp']),
@@ -88,7 +89,7 @@ export const SITE_KINDS = Object.freeze({
 /** The kind of site of a building, by the category of its catalog entry. `null`: it is put up at once, with no site (a road, a piece of decoration). */
 export const SITE_KIND_BY_CATEGORY = Object.freeze({
   houses: 'simple',
-  farms: 'simple',
+  farms: 'vital',
   markets: 'simple',
   industry: 'simple',
   public: 'simple',
@@ -113,12 +114,6 @@ export const SITE_KIND_BY_TYPE = Object.freeze({
   WaterTank: 'vital',
   'Windmill-001': 'vital',
   'Market-Stall-Red': 'vital',
-  'Farm-Wheat': 'vital',
-  'Farm-Carrot': 'vital',
-  'Farm-Cabbage': 'vital',
-  'Farm-Turnip': 'vital',
-  'Farm-Melon': 'vital',
-  'Farm-Pumpkin': 'vital',
   CoalPlant: 'large',
   PetrolPlant: 'large',
   NuclearPlant: 'large',
@@ -128,17 +123,6 @@ export const SITE_KIND_BY_TYPE = Object.freeze({
   CentralBank: 'large',
   TradeWarehouse: 'large',
 });
-
-/**
- * How many of these buildings a hamlet can hold, sites included, for those who build for nothing (the founders, the citizens of their free time) to put up one more. They build the first
- * ones ahead, so that whoever settles finds water and work; the next ones are the construction company's, or it would have no client. A type absent from here has no such limit.
- */
-export const AMATEUR_LIMITS = Object.freeze([
-  Object.freeze({ types: Object.freeze(['WaterTank']), most: 1 }),
-  Object.freeze({ types: Object.freeze(['Windmill-001']), most: 1 }),
-  Object.freeze({ types: Object.freeze(['Market-Stall-Red']), most: 1 }),
-  Object.freeze({ types: Object.freeze(['Farm-Wheat', 'Farm-Carrot', 'Farm-Cabbage', 'Farm-Turnip', 'Farm-Melon', 'Farm-Pumpkin']), most: 2 }),
-]);
 
 /** What filters the water. */
 export const FIRST_TANK = 'WaterTank';

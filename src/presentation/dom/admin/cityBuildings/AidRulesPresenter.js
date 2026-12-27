@@ -1,9 +1,9 @@
 /**
- * The Aide aux entreprises section: the policy the player sets for the working capital the city finances for its companies (see CompanyAidCatalog.js): how much of their stock,
+ * The rules of the aid, a tab of "Bâtiments et ville": the policy the player sets for the working capital the city finances for its companies (see CompanyAidCatalog.js): how much of their stock,
  * in which forms (participation, loan, State shareholder), the loan's interest and when it starts, the dividend of the State shareholder, and how many years the decision binds him.
  * The sliders only draft the policy; "S'engager" stores it, and from then on it cannot be changed until the end of the commitment.
  */
-export class CompanyAidSectionPresenter {
+export class AidRulesPresenter {
   /** @param {{ accounting: object }} deps */
   constructor({ accounting }) {
     this.accounting = accounting;
@@ -36,7 +36,7 @@ export class CompanyAidSectionPresenter {
     this.state = await this.accounting.getCompanyAid();
     this.draft = { ...this.state.policy };
     const locked = this.state.committedUntilYear !== null && this.state.year < this.state.committedUntilYear;
-    for (const control of CompanyAidSectionPresenter.CONTROLS) {
+    for (const control of AidRulesPresenter.CONTROLS) {
       const bounds = this.state.bounds[control.field];
       const slider = this.#element(`${control.id}-slider`);
       slider.min = String(Math.round(bounds.min * control.scale));
@@ -50,39 +50,6 @@ export class CompanyAidSectionPresenter {
     this.#showParticipation();
     this.#element('aid-commitment').textContent = this.#commitmentText();
     this.#showError('');
-    await this.#loadCompanies();
-  }
-
-  /** The companies the player can put money into, each with what the city holds in it. */
-  async #loadCompanies() {
-    this.companies = await this.accounting.describeAidCompanies();
-    const select = this.#element('aid-company');
-    const chosen = select.value;
-    select.replaceChildren(...this.companies.map((company) => new Option(`${company.name} (${company.x}, ${company.y})`, company.buildingId)));
-    if (this.companies.some((company) => company.buildingId === chosen)) select.value = chosen;
-    this.#showPreview();
-  }
-
-  /** What the city holds in the chosen company now, and the stake a contribution as a shareholder would make. */
-  #showPreview() {
-    const company = this.companies?.find((candidate) => candidate.buildingId === this.#element('aid-company').value);
-    const preview = this.#element('aid-preview');
-    if (!company) {
-      preview.textContent = 'Aucune entreprise.';
-      return;
-    }
-    const amount = Number(this.#element('aid-amount').value);
-    const percent = (share) => `${Math.round(share * 1000) / 10} %`;
-    const bought = Number.isFinite(amount) && amount > 0 ? amount / company.sharePrice : null;
-    const after = bought === null ? null : (company.shareholderShares + bought) / (company.shares + bought);
-    const held = `Valeur de l'entreprise : ${Math.round(company.equity)} € · prix d'une part : ${Math.round(company.sharePrice * 100) / 100} € · part de l'État : ${percent(company.stake)}${company.loanOutstanding > 0 ? ` · prêt dû : ${Math.round(company.loanOutstanding)} €` : ''}.`;
-    preview.textContent = this.#element('aid-form').value === 'shareholder' && after !== null ? `${held} Après ce versement : ${percent(after)}.` : held;
-  }
-
-  #showInjectError(message) {
-    const node = this.#element('aid-inject-error');
-    node.hidden = message === '';
-    node.textContent = message;
   }
 
   /** @returns {string} what binds the player now, or that nothing does yet */
@@ -112,7 +79,7 @@ export class CompanyAidSectionPresenter {
 
   /** Binds the sliders and the button once. */
   bind() {
-    for (const control of CompanyAidSectionPresenter.CONTROLS) {
+    for (const control of AidRulesPresenter.CONTROLS) {
       const slider = this.#element(`${control.id}-slider`);
       slider.addEventListener('input', () => {
         this.draft[control.field] = Number(slider.value) / control.scale;
@@ -120,16 +87,6 @@ export class CompanyAidSectionPresenter {
         this.#showParticipation();
       });
     }
-    for (const id of ['aid-company', 'aid-form', 'aid-amount']) this.#element(id).addEventListener('input', () => this.#showPreview());
-    this.#element('aid-inject-apply').addEventListener('click', async () => {
-      this.#showInjectError('');
-      try {
-        await this.accounting.injectCompanyAid({ buildingId: this.#element('aid-company').value, amount: Number(this.#element('aid-amount').value), form: this.#element('aid-form').value });
-        await this.#loadCompanies();
-      } catch (error) {
-        this.#showInjectError(error.message.replace(/^\[company-aid\]\s*/, ''));
-      }
-    });
     this.#element('aid-apply').addEventListener('click', async () => {
       this.#showError('');
       try {

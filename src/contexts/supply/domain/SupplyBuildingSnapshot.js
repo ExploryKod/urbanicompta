@@ -45,8 +45,8 @@ export function createSupplyBuildingSnapshot({
     y: typeof y === 'number' ? y : null,
     roadCount: Number.isInteger(roadCount) ? roadCount : 0,
     stocks: createSupplyStock(stocks),
-    // Unbounded unless the catalog declared a ceiling (see getMaxStockForBuilding).
-    maxStock: Number.isFinite(maxStock) && maxStock > 0 ? Math.floor(maxStock) : Infinity,
+    // Unbounded unless the catalog declared a ceiling (see stockRoomOf); nil for a hub whose room its workers open and that has none.
+    maxStock: Number.isFinite(maxStock) && maxStock >= 0 ? Math.floor(maxStock) : Infinity,
     worker: Number.isFinite(worker) ? worker : 0,
     workerNeed: Number.isFinite(workerNeed) ? workerNeed : 0,
     lastProductionYear:

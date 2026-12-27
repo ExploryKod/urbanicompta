@@ -21,6 +21,7 @@ use crate::month_closing::{ClosingCatalog, Month as ClosedMonth, close_month};
 use crate::month_end_inputs::{holdings, rentals, spoilage, stock_accounts};
 use crate::month_opening::{Opening, open_month};
 use crate::mortgages::{Books as MortgageBooks, house_owners, not_the_companys};
+use crate::operating_aid::{Coverage, OperatingAid, settle_operating_aid};
 use crate::pay::Bands;
 use crate::price::PriceCatalog;
 use crate::producer::{Building, Enterprise, Month as ProducerMonth, Nature, Rates, Settlement, settle_producer_charges};
@@ -44,6 +45,8 @@ pub struct MonthSettings {
     /// The share of every rent the city pays, a fraction.
     housing_aid_rate: f64,
     payout_rate: f64,
+    /// The monthly aids to the companies, by building.
+    operating_aids: BTreeMap<String, OperatingAid>,
     /// The rent control's ceiling of a year's rent, a fraction of the rental value, when it is on.
     rent_cap_rate: Option<f64>,
     policy_rate: f64,
@@ -101,6 +104,15 @@ impl MonthSettings {
             house_subsidy_rate: number(recorded, "houseSubsidyRate")?,
             housing_aid_rate: number(recorded, "housingAidRate")?,
             payout_rate: number(recorded, "payoutRate")?,
+            operating_aids: recorded["operatingAids"]
+                .as_object()
+                .ok_or("the month's settings give no operatingAids")?
+                .iter()
+                .map(|(building, aid)| {
+                    let whole = |name: &str| aid[name].as_i64().ok_or_else(|| format!("the monthly aid of {building} gives no {name}"));
+                    Ok((building.clone(), OperatingAid { percent: whole("percent")?, monthly_cap: whole("monthlyCap")? }))
+                })
+                .collect::<Result<_, String>>()?,
             rent_cap_rate: if flag(control, "enabled")? { Some(number(control, "capRate")?) } else { None },
             policy_rate: number(bank, "rate")?,
             reserve_ratio: number(bank, "reserveRatio")?,
@@ -280,6 +292,9 @@ pub fn play_month(
         deposit_rate: settings.deposit_rate,
     };
     let tax_uncollected = open_month(journal, &chart, &catalog, &arrears, world, &opening)?;
+    let coverage = Coverage::from_json(catalogs)?;
+    let aid_unpaid = settle_operating_aid(journal, &chart, &coverage, month.hamlet_id, date, month.month_name, month.days_per_month, &companies, &settings.operating_aids)
+        .map_err(ledger)?;
 
     let needs = pay.workplaces.iter().filter_map(|workplace| Some((workplace.id.clone(), workplace.monthly_need?))).collect();
     let buildings = pay
@@ -339,6 +354,9 @@ pub fn play_month(
     let mut settlement =
         settle_producer_charges(journal, &chart, &payables, &rates, month.hamlet_id, &producers, &mut treasurer).map_err(|error| format!("{error:?}"))?;
 
+    if aid_unpaid > 0 {
+        *settlement.state_unpaid.entry("operating_aid".to_owned()).or_default() += aid_unpaid;
+    }
     if let Some(rentals) = &owner_rentals {
         let last_day = i64::from(delivered.turn);
         let first_day = last_day - last_day % month.days_per_month;

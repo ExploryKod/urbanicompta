@@ -197,18 +197,31 @@ impl<'a> Figures<'a> {
                 *goods.entry(good).or_default() += times * units.as_i64().ok_or_else(|| wrong(format!("\"{good}\" is asked for in no whole number")))?;
             }
         }
-        let mut skills = skills_of(facts).ok_or_else(|| wrong(format!("the kind of site \"{kind}\" names no skills")))?;
-        let first = self.first_houses_skill()?;
-        skills.retain(|skill| if *skill == first { site.amateurs } else { site.with_company });
-        if skills.is_empty() {
-            return Err(wrong(format!("nobody may work on the site {} (\"{}\")", site.id, site.kind)));
-        }
+        let skills = skills_of(facts).ok_or_else(|| wrong(format!("the kind of site \"{kind}\" names no skills")))?;
         Ok(Needs {
             skills,
             max_builders: whole("maxBuilders")?,
             work: whole("work")? + whole("workPerTile")? * site.tiles,
             goods,
         })
+    }
+
+    /// Whether a construction company may work on a site and bill it: where the player called it in, and wherever nobody in the hamlet builds for nothing (`companyMayWork`).
+    fn company_may_work(&self, site: &Site, free_builders: i64) -> Result<bool, PriceError> {
+        let first = self.first_houses_skill()?;
+        Ok(site.with_company || (free_builders == 0 && self.needs(site)?.skills.iter().any(|skill| *skill != first)))
+    }
+
+    /// What a site asks for, with only the trades that may work on it as things stand (`tradesOnSite`).
+    fn needs_now(&self, site: &Site, free_builders: i64) -> Result<Needs<'a>, PriceError> {
+        let first = self.first_houses_skill()?;
+        let company = self.company_may_work(site, free_builders)?;
+        let mut needs = self.needs(site)?;
+        needs.skills.retain(|skill| if *skill == first { site.amateurs } else { company });
+        if needs.skills.is_empty() {
+            return Err(wrong(format!("nobody may work on the site {} (\"{}\")", site.id, site.kind)));
+        }
+        Ok(needs)
     }
 
     /// The trade of those who build for nothing.
@@ -599,6 +612,7 @@ pub fn work_sites<M: Market>(catalog: &PriceCatalog, world: &mut World, sites: &
     let figures = Figures::of(catalog)?;
     let first = figures.first_houses_skill()?;
     let (mut amateurs, amateurs_percent) = amateur_builders(catalog, world, day.founder_plan)?;
+    let free_builders = amateurs;
     let turn = i64::from(day.date.turn);
     let mut open = Vec::new();
     for (at, site) in sites.iter().enumerate() {
@@ -621,7 +635,8 @@ pub fn work_sites<M: Market>(catalog: &PriceCatalog, world: &mut World, sites: &
 
     for at in open {
         let site = &mut sites[at];
-        let needs = figures.needs(site)?;
+        let needs = figures.needs_now(site, free_builders)?;
+        let with_company = figures.company_may_work(site, free_builders)?;
         (site.worked_turn, site.builders) = (turn, 0);
         site.crews.clear();
         site.trips.clear();
@@ -734,7 +749,7 @@ pub fn work_sites<M: Market>(catalog: &PriceCatalog, world: &mut World, sites: &
             let found = materials.available(site, &missing(&needs, site), cash)?;
             let mut supplied = has_work(&needs, site, &found);
             for depot in &depots {
-                if supplied || !site.with_company {
+                if supplied || !with_company {
                     break;
                 }
                 let mut loaded = site.clone();
@@ -756,14 +771,15 @@ pub fn work_sites<M: Market>(catalog: &PriceCatalog, world: &mut World, sites: &
     Ok(lines)
 }
 
-/// What the sites not finished ask for: the companies open their posts from it (`depots.rs`).
-pub fn site_demands(catalog: &PriceCatalog, sites: &[Site]) -> Result<Vec<SiteDemand>, PriceError> {
+/// What the sites not finished ask for: the companies open their posts from it (`depots.rs`), so those who stop building for nothing are hired there.
+pub fn site_demands(catalog: &PriceCatalog, world: &World, founder_plan: &[StaffingRule], sites: &[Site]) -> Result<Vec<SiteDemand>, PriceError> {
     let figures = Figures::of(catalog)?;
+    let (free_builders, _) = amateur_builders(catalog, world, founder_plan)?;
     let mut demands = Vec::new();
     for site in sites {
-        let needs = figures.needs(site)?;
-        // A site kept from the companies, or that waits for goods nobody can bring, opens no post.
-        if site.with_company && site.work_done < needs.work && site.waiting.as_deref() != Some("goods") {
+        let needs = figures.needs_now(site, free_builders)?;
+        // A site left to those who build for nothing, or that waits for goods nobody can bring, opens no post.
+        if figures.company_may_work(site, free_builders)? && site.work_done < needs.work && site.waiting.as_deref() != Some("goods") {
             demands.push(SiteDemand { skills: needs.skills.iter().map(|skill| (*skill).to_owned()).collect(), max_builders: needs.max_builders });
         }
     }

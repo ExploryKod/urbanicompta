@@ -65,7 +65,8 @@ Règles strictes :
 `workerNeed` est le nombre de postes au plus. Un métier qui déclare `permanentPosts` n'ouvre que ceux-là toute l'année :
 
 - **un champ** : 1 fermier toute l'année, 3 le mois de sa récolte. La récolte dépend des bras présents **sur tout le mois** ;
-- **le grenier et le marché** : 1 poste, puis un de plus à chaque tranche d'habitants (`inhabitantsPerPost`) ;
+- **le marché** : 1 poste, puis un de plus à chaque tranche d'habitants (`inhabitantsPerPost`) ;
+- **le grenier** : ses 6 postes dès sa construction (une maison de commerçants), chacun ouvrant une part de ses places (`roomByStaff`, voir `docs/gameplay/FIRST_STAGES.md`) ;
 - **le dépôt de chantier** : 1 organisateur sans chantier, 2 avec, et autant de bâtisseurs que ses chantiers peuvent en occuper.
 
 Pourquoi : une ferme payait 3 ouvriers 12 mois sur 12 pour une seule vente par an, et n'y gagnait rien.

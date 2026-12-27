@@ -276,7 +276,7 @@ describe('Supply — GetHubStorageInfoView: report and autonomy of a hub', () =>
     employees: { worker: 4, worker_need: 4 },
     ...extra,
   });
-  const view = (row, options = {}) => new GetHubStorageInfoView().execute({ hubKind: 'hub', buildingRow: row, ...options });
+  const view = (row, options = {}) => new GetHubStorageInfoView().execute({ hubKind: 'hub', buildingRow: row, maxStock: 1920, ...options });
 
   test('exposes what is left from before the last harvest', () => {
     // 10 held before the harvest; the hub holds 1450 now, the harvest (1440) is not carry-over.

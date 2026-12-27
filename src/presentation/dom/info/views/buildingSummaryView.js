@@ -34,11 +34,27 @@ function cardElement(card) {
   return node;
 }
 
-/** The first line: all is well, or what is not. Messages alone are not a problem, but they are not silence either. */
-function verdictText({ problems, moreProblems, messages }) {
-  const count = problems.length + moreProblems;
-  if (count > 0) return `⚠️ ${count} problème${count > 1 ? 's' : ''}`;
-  return messages > 0 ? '💬 Aucun problème, mais un message à lire' : '✅ Tout va bien';
+/** The cards of a summary, on one grid. @param {ReadonlyArray<import('../presenters/formats/buildingSummaryFormat.js').SummaryCard>} cards */
+export function summaryCards(cards) {
+  const grid = el('div', 'building-summary__cards');
+  grid.append(...cards.map(cardElement));
+  return grid;
+}
+
+/** The verdict, and the first problems under it. @param {ReturnType<typeof import('../presenters/formats/buildingSummaryFormat.js').formatBuildingSummaryModel>} model */
+export function summaryVerdictSection(model) {
+  const verdict = el('section');
+  verdict.append(el('h3', 'building-summary__verdict', model.verdict));
+  if (model.problems.length > 0) {
+    const problems = el('div');
+    // The same lines as the Problèmes tab, without the headings of its groups.
+    renderProblemsView(problems, { groups: [{ title: null, lines: model.problems }] });
+    const more = el('button', 'building-summary__more', model.moreProblems > 0 ? `Voir les ${model.moreProblems} autres` : 'Voir le détail');
+    more.type = 'button';
+    more.addEventListener('click', () => openTab(BUILDING_INFO_TAB_IDS.problems));
+    verdict.append(problems, more);
+  }
+  return verdict;
 }
 
 /**
@@ -49,25 +65,8 @@ export function renderBuildingSummaryView(container, model) {
   container.replaceChildren();
   if (!model) return;
   const root = el('div', 'building-summary');
-
-  const verdict = el('section');
-  verdict.append(el('h3', 'building-summary__verdict', verdictText(model)));
-  if (model.problems.length > 0) {
-    const problems = el('div');
-    // The same lines as the Problèmes tab, without the headings of its groups.
-    renderProblemsView(problems, { groups: [{ title: null, lines: model.problems }] });
-    const more = el('button', 'building-summary__more', model.moreProblems > 0 ? `Voir les ${model.moreProblems} autres` : 'Voir le détail');
-    more.type = 'button';
-    more.addEventListener('click', () => openTab(BUILDING_INFO_TAB_IDS.problems));
-    verdict.append(problems, more);
-  }
-  root.append(verdict);
-
-  if (model.cards.length > 0) {
-    const cards = el('div', 'building-summary__cards');
-    cards.append(...model.cards.map(cardElement));
-    root.append(cards);
-  }
+  root.append(summaryVerdictSection(model));
+  if (model.cards.length > 0) root.append(summaryCards(model.cards));
   if (model.missing.length > 0) root.append(missingGoodsElement(model.missing, 'En rupture'));
   container.append(root);
 }

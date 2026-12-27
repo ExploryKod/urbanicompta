@@ -1401,6 +1401,47 @@ footer .footer-links a:hover {
     line-height: 1.25;
 }
 
+/* From a building to the next of its type: two arrows around "1 / 4", touch-sized. */
+.info-building__siblings {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.info-building__siblings[hidden] {
+    display: none;
+}
+
+.info-building__sibling {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    margin: -4px 0;
+    padding: 0;
+    border: none;
+    border-radius: var(--border-radius-small);
+    appearance: none;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+.info-building__sibling:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+.info-building__sibling:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9);
+}
+
 .info-building__meta {
     margin: 6px 0 0;
     font-size: 14px;
@@ -2870,20 +2911,6 @@ button.building-info-metric-card[aria-pressed="true"] {
     white-space: nowrap;
 }
 
-/* "Se financer" is not a reading of the account but a way to put money into it: its own colour, set apart from the readings. */
-.building-finance-pill-financing {
-    margin-left: 10px;
-    background: #e8f5e9;
-    border-color: #81c784;
-    color: #1b5e20;
-}
-
-.building-finance-pill-tab.building-finance-pill-financing.is-active {
-    background: #c8e6c9;
-    border-color: #2e7d32;
-    color: #1b5e20;
-}
-
 /* The Finances board of the administrator: its views (budget, compte de résultat, bilan, balance) are switched by pills; a hidden view takes no room. */
 #finances-board [data-finances-view][hidden] {
     display: none !important;
@@ -4030,6 +4057,7 @@ button.building-info-metric-card[aria-pressed="true"] {
     }
 
     .info-building__header {
+        gap: 6px;
         padding: 8px 14px 8px;
     }
 
@@ -4043,7 +4071,7 @@ button.building-info-metric-card[aria-pressed="true"] {
     }
 }
 
-/* The city's aid to a company, on its sheet's Finances tab: one field per line, touch-sized, full width on a phone */
+/* The capital the city puts into a company, on its sheet of "Bâtiments et ville": one field per line, touch-sized, full width on a phone */
 .company-aid {
     display: grid;
     gap: 8px;

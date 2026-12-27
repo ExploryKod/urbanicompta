@@ -7,7 +7,7 @@
 import { buildingName, goodAmount, goodLabel } from '../../../shell/CatalogVocabulary.js';
 import { getCollectionRefusalReason, isMoneyRefusal } from '../../../../../shared/resource-catalog/CollectionRefusalCatalog.js';
 import { formatSolidityModel } from './solidityFormat.js';
-import { getResourceRoles, isRoadNeedMet } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
+import { getMaxStockForBuilding, getResourceRoles, isRoadNeedMet } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
 import { TimeManager } from '../../../../../shared/time/TimeManager.js';
 import { staffFigureOf } from '../../../../../shared/building-catalog/staffingFigures.js';
 
@@ -80,7 +80,11 @@ function iconAlertGroups(vm) {
   if (Object.values(view?.activityShortfall ?? {}).some((short) => short === true)) add('Production', '📉', 'Une activité attend une matière qu\'elle n\'a pas pu obtenir');
   if (isThisMonth(view?.lastFailedSale, vm.turn)) add('Ventes', '🚫', 'Des produits sont restés invendus ce mois-ci');
   const totalKey = getResourceRoles(view?.type).find((entry) => entry.role === 'hub')?.totalKey;
-  if (Number.isFinite(view?.maxStock) && totalKey != null && (view.stocks?.[totalKey] ?? 0) >= view.maxStock) add('Stockage', '📦', 'Le stock est plein : plus de place pour de nouveaux produits');
+  // With nobody at work no place is open: the staff's own line says it.
+  if (Number.isFinite(view?.maxStock) && view.maxStock > 0 && totalKey != null && (view.stocks?.[totalKey] ?? 0) >= view.maxStock) {
+    const closed = view.maxStock < getMaxStockForBuilding(view.type);
+    add('Stockage', '📦', closed ? 'Toutes les places ouvertes sont prises : les autres sont fermées, faute de bras' : 'Le stock est plein : plus de place pour de nouveaux produits');
+  }
   return groups;
 }
 
@@ -91,6 +95,12 @@ function iconAlertGroups(vm) {
  */
 export function formatProblemsModel(vm) {
   const groups = [];
+
+  // People about to leave the house (the bars of its Habitants tab): what only hurries them is not a reason by itself.
+  const reasons = (vm.leaving?.reasons ?? []).filter(({ elapsed }) => elapsed !== null);
+  if (reasons.length > 0) {
+    groups.push({ title: 'Habitants', lines: [{ emoji: '🧳', text: `${vm.leaving.title} : ${reasons.map(({ label }) => label.toLowerCase()).join(', ')}`, kind: 'problem' }] });
+  }
 
   const infrastructure = [];
   if (vm.buildingRow && !isRoadNeedMet(vm.buildingRow.type, vm.buildingRow.roads)) {

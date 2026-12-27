@@ -6,6 +6,7 @@ import { buildingCatalog, getBuildingDefinition } from '../../../shared/building
 import { getSkillDisplay } from '../../../shared/population/skillCatalog.js';
 import { OWNER_SKILL } from '../../../shared/population/socialCategoryCatalog.js';
 import { skillToBuildRoad } from '../../../shared/building-catalog/roadQueries.js';
+import { FIRST_HOUSE_LEVEL, TENT_LEVEL } from '../../../shared/building-identity/houseLevel.js';
 import { groupGrantsSkill, lowestHouseTierForWorkers } from '../../../shared/population/workforceQueries.js';
 import { listClientTypes, producedCategories } from '../../../shared/building-catalog/clientQueries.js';
 import {
@@ -58,7 +59,9 @@ export function getBuildingDisplayName(buildingId) {
 export function howToHoldSkill(skill) {
   const houses = Object.keys(buildingCatalog).filter((type) => groupGrantsSkill(type, skill)).map((type) => buildingName(type)).join(', ');
   const level = lowestHouseTierForWorkers(skill, 1, false);
-  return level === 1 ? `il faut une maison « ${houses} » habitée` : `faites évoluer une maison « ${houses} » habitée au niveau ${level}`;
+  // Level 0 is a tent.
+  if (level === TENT_LEVEL) return `il faut une tente ou une maison « ${houses} » habitée`;
+  return level === FIRST_HOUSE_LEVEL ? `il faut une vraie maison « ${houses} » habitée, pas une tente` : `faites évoluer une maison « ${houses} » habitée au niveau ${level}`;
 }
 
 /**

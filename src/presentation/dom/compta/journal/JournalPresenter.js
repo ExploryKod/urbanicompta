@@ -259,6 +259,7 @@ function createJournalEntryHTML(entry, accounting, hamletNames) {
     entry.type === 'service_sales' ||
     entry.type === 'service_subsidy_received' ||
     entry.type === 'subsidy_companies_received' ||
+    entry.type === 'operating_aid_received' ||
     entry.type === 'subsidy_housing_received' ||
     entry.type === 'housing_aid_received' ||
     entry.type === 'social_contribution' ||
@@ -299,6 +300,7 @@ function createJournalEntryHTML(entry, accounting, hamletNames) {
     corporate_tax: 'Impôt sur les sociétés',
     corporate_tax_revenue: 'Impôt sur les sociétés perçu',
     subsidy_companies: 'Aide à l’entretien des entreprises',
+    operating_aid: 'Aide mensuelle à une entreprise',
     subsidy_housing: 'Aide à l’entretien des maisons',
     capital_funds: 'Capital de départ',
     construction: 'Construction',
@@ -334,6 +336,7 @@ function createJournalEntryHTML(entry, accounting, hamletNames) {
     service_purchase: 'Achats de services',
     service_subsidy_received: 'Subvention reçue',
     subsidy_companies_received: 'Subvention entretien reçue',
+    operating_aid_received: 'Aide mensuelle reçue de la ville',
     subsidy_housing_received: 'Subvention entretien des maisons reçue',
     employer_contribution: 'Cotisations patronales',
     housing_aid: 'Aide au logement versée',    housing_aid_received: 'Aide au logement reçue de la ville',

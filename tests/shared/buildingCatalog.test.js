@@ -96,7 +96,7 @@ describe('EmploymentSectorCatalog — derived employment facts', () => {
 
   test('static employee needs match catalog values', () => {
     expect(BUILDING_EMPLOYEE_NEEDS['Farm-Wheat']).toEqual({ worker_need: 3 });
-    expect(BUILDING_EMPLOYEE_NEEDS['Windmill-001']).toEqual({ worker_need: 4 });
+    expect(BUILDING_EMPLOYEE_NEEDS['Windmill-001']).toEqual({ worker_need: 6 });
     expect(BUILDING_EMPLOYEE_NEEDS['MacadamRoad-001']).toEqual({ worker_need: 0 });
   });
 });

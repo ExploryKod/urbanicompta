@@ -325,7 +325,7 @@ fn cause(catalog: &PriceCatalog, world: &World, producer: &Building, category: &
     let mut with_room = Vec::new();
     for hub in working {
         let (_, total_key) = collector_shape(catalog, &hub.kind)?;
-        if hub.max_stock.is_some_and(|max| amount_of(&hub.stocks, total_key) < max) {
+        if hub.room().is_some_and(|max| amount_of(&hub.stocks, total_key) < max) {
             with_room.push(hub);
         }
     }

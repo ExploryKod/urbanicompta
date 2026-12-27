@@ -63,9 +63,15 @@ describe('the construction sites', () => {
     }
   });
 
-  test('a site kept for the founders takes no company and costs nothing', async () => {
-    const kept = await playDay({ site: site('a', { type: 'House-Red', replaces: null, withCompany: false, amateurs: true }), depot: yardOf(), cityCash: 100000 });
-    expect([kept.bills, kept.site.builders, kept.site.companyWork]).toEqual([[], 0, 0]);
+  test('a site is free as long as somebody builds for nothing, then the company takes it over; a tent waits for the founders', async () => {
+    const tank = { type: 'WaterTank', goods: { wood: 4, rock: 4 }, replaces: null, withCompany: false, amateurs: true };
+    const free = await playDay({ site: site('a', tank), depot: yardOf(), cityCash: 100000, founders: 1 });
+    expect([free.bills, free.site.builders, free.site.companyWork]).toEqual([[], 1, 0]);
+    const taken = await playDay({ site: site('a', tank), depot: yardOf(), cityCash: 100000 });
+    expect(taken.site.companyWork).toBeGreaterThan(0);
+    expect(taken.bills).toHaveLength(1);
+    const tent = await playDay({ site: site('a', { ...tank, type: 'House-Red' }), depot: yardOf(), cityCash: 100000 });
+    expect([tent.bills, tent.site.builders, tent.site.waiting]).toEqual([[], 0, 'builders']);
   });
 
   test('a company opens builders\' posts only for the open sites and with an organiser at work, and keeps them until the month is paid', () => {

@@ -48,7 +48,7 @@ fn lines_of<'c>(catalog: &'c PriceCatalog, hub: &Building) -> Result<Vec<Line<'c
 
 /// The lines, the ranked ones first in their order, and the places the ranked ones wait for that others still take.
 pub(crate) fn plan<'c>(catalog: &'c PriceCatalog, hub: &Building, stocks: &Stock) -> Result<(Vec<Line<'c>>, i64), PriceError> {
-    let capacity = hub.max_stock.ok_or_else(|| PriceError::new(format!("a {} declares no maxStock", hub.kind)))?.max(0);
+    let capacity = hub.room().ok_or_else(|| PriceError::new(format!("a {} declares no maxStock", hub.kind)))?.max(0);
     let mut rest = lines_of(catalog, hub)?;
     let mut lines = Vec::new();
     for id in &hub.storage_priority {

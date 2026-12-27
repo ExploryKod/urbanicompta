@@ -283,6 +283,8 @@ const BY_TYPE = Object.freeze({
   loan_interest: entry(outflow('6611'), 'Intérêts des emprunts et dettes', 'financial', false, undefined, publicVariant(outflow('66111'), 'Intérêts réglés à l’échéance')),
   subsidy_housing: publicEntry(outflow('65741'), 'Subventions de fonctionnement aux ménages', 'subsidy-given', 'Aide à l’entretien des maisons'),
   subsidy_companies: publicEntry(outflow('65742'), 'Subventions de fonctionnement aux entreprises', 'subsidy-given', 'Aide aux entreprises'),
+  // The share the player chose of what a company's sales leave unpaid of its costs (SettleOperatingAid.js).
+  operating_aid: publicEntry(outflow('65742'), 'Subventions de fonctionnement aux entreprises', 'subsidy-given', 'Aide mensuelle à une entreprise'),
   // The share of the rents the city pays the owner in the households' place (SettleHouseRents.js).
   housing_aid: publicEntry(outflow('65741'), 'Subventions de fonctionnement aux ménages', 'subsidy-given', 'Aide au logement : part des loyers payée par la ville'),
   service_subsidy: publicEntry(outflow('65738'), 'Subventions de fonctionnement aux autres établissements publics', 'subsidy-given', 'Aide aux services publics'),
@@ -291,6 +293,7 @@ const BY_TYPE = Object.freeze({
   works_revenue: entry(inflow('704'), 'Travaux', 'sales', false, 'Travaux facturés à la ville'),
   service_sales: entry(inflow('706'), 'Prestations de services', 'sales'),
   subsidy_companies_received: entry(inflow('741'), 'Subventions d’exploitation', 'subsidy-received', false, 'Aide à l’entretien reçue de la ville'),
+  operating_aid_received: entry(inflow('741'), 'Subventions d’exploitation', 'subsidy-received', false, 'Aide mensuelle reçue de la ville'),
   // The share of the upkeep of the houses the hamlet pays their owner (the property company that bears it).
   subsidy_housing_received: entry(inflow('741'), 'Subventions d’exploitation', 'subsidy-received', false, 'Aide du hameau à l’entretien des maisons'),
   service_subsidy_received: entry(inflow('741'), 'Subventions d’exploitation', 'subsidy-received', false, 'Aide aux services publics reçue'),

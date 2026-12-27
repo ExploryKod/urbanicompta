@@ -119,7 +119,7 @@ export const HELP = Object.freeze({
     message: 'La ville a mis {amount} dans le **capital des entreprises** qu’elle a fondées (capital de départ, aides).\n\nCet argent **n’est plus en caisse** : il est devenu des **parts d’entreprises**.',
     figures: { amount: 'euro' },
     items: [
-      { label: 'Quand redevient-il de l’argent ?', text: 'Par les dividendes que les entreprises versent chaque janvier à leurs actionnaires, ou si la ville vend ses parts à la société immobilière (fiche de l’entreprise, « Aide de la ville »).' },
+      { label: 'Quand redevient-il de l’argent ?', text: 'Par les dividendes que les entreprises versent chaque janvier à leurs actionnaires, ou si la ville vend ses parts à la société immobilière (panneau administrateur, « Bâtiments et ville »).' },
       { label: 'Le risque', text: 'Si une entreprise est liquidée, la ville récupère ce qu’elle a prêté avant tout ; le capital restant est perdu.' },
     ],
   },
@@ -629,6 +629,16 @@ export const HELP = Object.freeze({
     items: [
       { label: 'Plusieurs profils', text: 'Un pour **chaque personne** qui joue sur cet ordinateur, par exemple.' },
       PROFILE_PAGE_HELP,
+    ],
+  },
+  'city.buildings.aid': {
+    about: 'l’aide mensuelle',
+    title: 'L’aide mensuelle',
+    message: 'Chaque mois, la ville paie une **part de ce qui manque** à l’entreprise pour couvrir ses frais, **avant** qu’elle verse ses salaires.\n\nQuand elle vend mieux, l’aide **baisse toute seule**.',
+    items: [
+      { label: 'Ce qui lui manque', text: 'Ses salaires, ses cotisations et son entretien, moins ce que ses ventes lui laissent. C’est une moyenne sur ses deux derniers mois.' },
+      { label: 'Ce que la ville ne rembourse pas', text: 'La marchandise qui s’abîme : l’aide ne dépasse jamais les frais de fonctionnement, ni le plafond choisi.' },
+      { label: 'Si le Trésor est vide', text: 'L’aide du mois n’est pas versée, et elle est perdue. Une dépêche le dit.' },
     ],
   },
   'city.ownership.shareholders': {

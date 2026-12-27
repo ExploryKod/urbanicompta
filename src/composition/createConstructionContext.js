@@ -12,8 +12,8 @@ import { DeliverFinishedSites } from '../contexts/construction/application/servi
 import { CancelConstructionSite } from '../contexts/construction/application/services/CancelConstructionSite.js';
 import { DexieConstructionSiteRepository } from '../contexts/construction/infrastructure/dexie/DexieConstructionSiteRepository.js';
 import { SITE_PRIORITY_BOXES } from '../shared/construction-catalog/ConstructionSiteCatalog.js';
-import { companyCanBuild, kindOfSite } from '../shared/construction-catalog/constructionSiteQueries.js';
-import { isSiteFinished, needsOfSite, siteOrder, stampSite } from '../contexts/construction/domain/policies/SiteWorkPolicy.js';
+import { companyCanBuild, companyStandsFor, kindOfSite } from '../shared/construction-catalog/constructionSiteQueries.js';
+import { companyMayWork, isSiteFinished, siteOrder, stampSite, tradesOnSite } from '../contexts/construction/domain/policies/SiteWorkPolicy.js';
 import { getDaysPerMonth } from '../config/events.js';
 import { crewFactsOf } from '../shared/building-catalog/siteCrewQueries.js';
 import { resolveFootprint } from '../shared/asset-footprint/resolveFootprint.js';
@@ -90,14 +90,21 @@ export function createConstructionContext({
   const sites = siteRepository ?? new DexieConstructionSiteRepository();
   // The other contexts are asked when a site needs them, never at creation: they are wired after this one.
   const siteCosts = () => getOrCreateAccountingContext().siteCosts;
-  const orderConstructionSite = new OrderConstructionSite({ sites, standingTypes: async () => (await repository.listAllRows()).map(({ type }) => type), cityCash: () => getOrCreateAccountingContext().stateCash(), daysPerMonth: getDaysPerMonth, activeHamletId: requireActiveHamletId });
+  const readWorkforce = async () => getOrCreateEmploymentContext().listSiteWorkforce({ rows: await repository.listAllRows() });
+  /** The sites a company works on and bills as things stand: those that only one can build, and those nobody builds for nothing once one stands. */
+  const readBilling = async () => {
+    const { builders } = (await readWorkforce()).amateurs;
+    const companies = (await repository.listAllRows()).map(({ type }) => type).filter((type) => crewFactsOf(type) !== null);
+    return (site) => site.withCompany || (companyMayWork(site, builders) && companyStandsFor(kindOfSite(site), companies));
+  };
+  const orderConstructionSite = new OrderConstructionSite({ sites, readBilling, cityCash: () => getOrCreateAccountingContext().stateCash(), daysPerMonth: getDaysPerMonth, activeHamletId: requireActiveHamletId });
   const priceOf = (buildingType) => {
     const price = catalog[buildingType]?.price;
     if (!Number.isFinite(price)) throw new Error(`[sites] the catalog gives no price for "${buildingType}"`);
     return price;
   };
   const housingWorks = createHousingWorks({
-    orderHouseWorks: new OrderHouseWorks({ sites, findBuilding: (id) => repository.findById(id), priceOf, daysPerMonth: getDaysPerMonth, activeHamletId: requireActiveHamletId }),
+    orderHouseWorks: new OrderHouseWorks({ sites, readBilling, findBuilding: (id) => repository.findById(id), priceOf, daysPerMonth: getDaysPerMonth, activeHamletId: requireActiveHamletId }),
     findBuilding: (id) => repository.findById(id),
     accounting: getOrCreateAccountingContext,
   });
@@ -119,9 +126,7 @@ export function createConstructionContext({
   });
   const workSites = (turn) => new WorkConstructionSites({
     sites,
-    listWorkforce: async () => {
-      return getOrCreateEmploymentContext().listSiteWorkforce({ rows: await repository.listAllRows() });
-    },
+    listWorkforce: readWorkforce,
     materials: getOrCreateSupplyContext().siteMaterials({
       cashOf: (buyerId) => (buyerId === null ? getOrCreateAccountingContext().stateCash() : getOrCreateAccountingContext().companyCash(buyerId)),
       onGathered: (params) => siteCosts().valueGathered({ turn, ...params }),
@@ -196,10 +201,16 @@ export function createConstructionContext({
     /** The construction sites of the active hamlet (SiteWorkPolicy.js). */
     listSites: () => sites.list(),
 
+    /** How many build for nothing in the hamlet: with none, the companies come by themselves (companyMayWork). */
+    countFreeBuilders: async () => (await readWorkforce()).amateurs.builders,
+
+    /** Whether a company bills a site as things stand. @param {object} site */
+    isSiteBilled: async (site) => (await readBilling())(site),
+
     /** Whether somebody can be sent to a site as things stand: people who build for nothing, or a construction company that has an organiser and does this kind of work. */
     async canWorkOnSite(site) {
-      const { skills } = needsOfSite(site);
-      const { amateurs, depots } = await getOrCreateEmploymentContext().listSiteWorkforce({ rows: await repository.listAllRows() });
+      const { amateurs, depots } = await readWorkforce();
+      const skills = tradesOnSite(site, amateurs.builders);
       if (amateurs.builders > 0 && skills.includes(FIRST_HOUSES_SKILL)) return true;
       return depots.some(({ type, level }) => crewFactsOf(type).levels.find((one) => one.level === level).builderSkills.some((skill) => skills.includes(skill)));
     },

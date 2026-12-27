@@ -1526,7 +1526,7 @@
       "footprintHeight": 2,
       "placementRotationStep": 0,
       "employees": {
-        "worker_need": 1,
+        "worker_need": 6,
         "worker": 1,
         "sector": 2,
         "salary": 40,

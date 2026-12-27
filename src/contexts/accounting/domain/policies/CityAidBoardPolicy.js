@@ -8,7 +8,7 @@ const AIDS = Object.freeze({
   housing: { label: 'Logement', types: ['housing_aid', 'od_state_arrears_housing_aid'] },
   houseUpkeep: { label: 'Entretien des maisons', types: ['subsidy_housing'] },
   services: { label: 'Services', types: ['service_subsidy', 'od_state_arrears_service_subsidy'] },
-  companies: { label: 'Entreprises (entretien, capital, prêts)', types: ['subsidy_companies', 'company_capital_paid', 'shareholder_capital_paid', 'aid_loan_paid'] },
+  companies: { label: 'Entreprises (entretien, aide mensuelle, capital, prêts)', types: ['subsidy_companies', 'operating_aid', 'company_capital_paid', 'shareholder_capital_paid', 'aid_loan_paid'] },
   unemployment: { label: 'Chômage', types: ['unemployment_benefit', 'od_state_arrears_unemployment_benefit'] },
 });
 

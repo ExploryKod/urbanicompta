@@ -8,6 +8,7 @@ import {
   getAllCategoriesForRole,
   getResourceStockShape,
   getMaxStockForBuilding,
+  stockRoomOf,
   getCategoriesForTotalKey,
   getTotalKeyForCategory,
 } from '../../../../shared/building-catalog/resourceRoleQueries.js';
@@ -22,7 +23,7 @@ import {
  * ceiling) live in shared/building-catalog/resourceRoleQueries.js and are
  * re-exported here so Supply keeps a single import point.
  */
-export { getResourceRoles, getAllCategoriesForRole, getResourceStockShape, getMaxStockForBuilding };
+export { getResourceRoles, getAllCategoriesForRole, getResourceStockShape, getMaxStockForBuilding, stockRoomOf };
 
 /**
  * The categories and aggregate a stock write about `category` must use, so that the right total stays in sync: the entry's own `totalKey` when it

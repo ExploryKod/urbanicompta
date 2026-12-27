@@ -49,11 +49,18 @@ function solidityCard(vm) {
   return { icon: '🧱', label: solidity.title, value: `${solidity.percent} %`, note: null, tone: SOLIDITY_TONES[solidity.status], fill: null, tabId: BUILDING_INFO_TAB_IDS.state };
 }
 
+/** The first line: all is well, or what is not. Messages alone are not a problem, but they are not silence either. */
+export function summaryVerdict({ problems, moreProblems, messages }) {
+  const count = problems.length + moreProblems;
+  if (count > 0) return `⚠️ ${count} problème${count > 1 ? 's' : ''}`;
+  return messages > 0 ? '💬 Aucun problème, mais un message à lire' : '✅ Tout va bien';
+}
+
 /**
  * @param {import('../../buildingInfoTypes.js').BuildingInfoViewModel} vm
  * @param {{ tabId: string, stocks: ReadonlyArray<{ title: string, total: number, capacity: number | null }>, missing: ReadonlyArray<{ category: string, icon: string, label: string }> } | null} stock
  *   what the building holds (null: it holds nothing), and the goods it should sell and has none of
- * @returns {{ problems: ReadonlyArray<object>, moreProblems: number, messages: number, cards: ReadonlyArray<SummaryCard>, missing: ReadonlyArray<object> }}
+ * @returns {{ verdict: string, problems: ReadonlyArray<object>, moreProblems: number, messages: number, cards: ReadonlyArray<SummaryCard>, missing: ReadonlyArray<object> }}
  */
 export function formatBuildingSummaryModel(vm, stock) {
   const problems = formatProblemsModel(vm).groups.flatMap((group) => group.lines).filter((line) => line.kind === 'problem');
@@ -66,5 +73,6 @@ export function formatBuildingSummaryModel(vm, stock) {
       ? { icon: '💬', label: messages > 1 ? 'Messages' : 'Message', value: String(messages), note: null, tone: 'warning', fill: null, tabId: BUILDING_INFO_TAB_IDS.messages }
       : null,
   ].filter((card) => card !== null);
-  return { problems: problems.slice(0, SHOWN_PROBLEMS), moreProblems: Math.max(0, problems.length - SHOWN_PROBLEMS), messages, cards, missing: stock?.missing ?? [] };
+  const said = { problems: problems.slice(0, SHOWN_PROBLEMS), moreProblems: Math.max(0, problems.length - SHOWN_PROBLEMS), messages };
+  return { ...said, verdict: summaryVerdict(said), cards, missing: stock?.missing ?? [] };
 }

@@ -75,7 +75,7 @@ export function formatHubOrders(view) {
         mode: line.mode,
         modeLabel: line.modeLabel,
         percent: line.maxPercent,
-        figures: line.rank !== null && isTaking(line) && line.held !== line.share ? `${line.held} → ${line.share}` : String(line.held),
+        figures: line.rank !== null && isTaking(line) && (line.held < line.share || line.surplus > 0) ? `${line.held} → ${line.share}` : String(line.held),
         bar: { held: part(line.held - line.surplus), leaving: part(line.surplus), share: part(isTaking(line) ? line.share : 0), color: getResourceCategoryColors(line.id).dark },
         state: stateOf(line, waits, line.deal ? view.lines.find((good) => good.productId === line.deal).amount : 0, going),
         surplus: line.move ? { units: line.move.units, possible: line.move.hubs.length > 0 } : null,

@@ -9,6 +9,8 @@
  * - `buildingInfoSharedTabs` : handlers communs (services / messages)
  */
 
+import { levelOfRow } from '../../../shared/building-identity/houseLevel.js';
+
 /**
  * @typedef {import('./resolveBuildingInfoGroup.js').BuildingInfoGroupId} BuildingInfoGroupId
  */
@@ -71,7 +73,7 @@
  * @property {object} roadAccess
  * @property {object | null} supplyView
  * @property {object | null} stocks
- * @property {number} houseLevel
+ * @property {number | undefined} houseLevel undefined for what is no house
  * @property {object | null} lastConsumption
  * @property {object} employment
  * @property {object | null} [employmentSummary] The city's employment, fetched only for an understaffed workplace: it says why the post stays empty.
@@ -140,7 +142,8 @@ export function createBuildingInfoViewModel(params) {
     roadAccess,
     supplyView,
     stocks,
-    houseLevel: Number.isFinite(buildingRow?.level) && buildingRow.level >= 0 ? Math.floor(buildingRow.level) : 1,
+    // A house with no level is refused (houseLevelOf throws), never shown as one of level 1.
+    houseLevel: buildingRow ? levelOfRow(buildingRow) : undefined,
     lastConsumption: buildingRow?.lastConsumption ?? null,
     employment,
     employmentSummary,

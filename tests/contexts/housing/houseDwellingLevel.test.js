@@ -2,7 +2,6 @@ import { describe, expect, test } from '@jest/globals';
 import {
   getHouseDwellingLevelAriaLabel,
   getHouseDwellingLevelLabel,
-  normalizeHouseDwellingLevel,
   resolveHouseDwellingStatusMessage,
 } from '../../../src/contexts/housing/domain/value-objects/HouseDwellingLevel.js';
 
@@ -10,8 +9,8 @@ describe('HouseDwellingLevel', () => {
   test('maps technical levels to player-facing labels', () => {
     expect(getHouseDwellingLevelLabel(1)).toBe('cabane');
     expect(getHouseDwellingLevelLabel(2)).toBe('masure');
-    expect(getHouseDwellingLevelLabel(99)).toBe('cabane');
-    expect(normalizeHouseDwellingLevel(undefined)).toBe(1);
+    expect(() => getHouseDwellingLevelLabel(99)).toThrow('99');
+    expect(() => getHouseDwellingLevelLabel(undefined)).toThrow('undefined');
   });
 
   test('aria label keeps technical level for assistive tech', () => {

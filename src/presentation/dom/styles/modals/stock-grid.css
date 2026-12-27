@@ -154,6 +154,27 @@
   background: #f1f4f5;
 }
 
+/* A place nobody is there to open: the sign of who looks for work, on a pale red. */
+.stock-place--closed,
+.stock-key__sample--closed {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fbe9e7;
+}
+
+.stock-place--closed img,
+.stock-key__sample--closed img {
+  display: block;
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+}
+
+.stock-place--closed img {
+  opacity: 0.55;
+}
+
 .stock-place.is-dimmed {
   opacity: 0.5;
 }
@@ -323,6 +344,17 @@
   margin: 0;
   font-size: 16px;
   font-weight: 600;
+}
+
+.building-summary__heading {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* The gaps of the summary space its parts: the list brings none of its own. */
+.building-summary .house-moves {
+  margin: 0;
 }
 
 .building-summary__more {

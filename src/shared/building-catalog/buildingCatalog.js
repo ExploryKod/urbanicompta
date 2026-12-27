@@ -96,6 +96,8 @@
  *   Only meaningful for 'hub'.
  * @property {Array<{ id: string, label: string, note?: string, categories: string[] }>} [storageViews] On a 'hub' role: the flows of goods it
  *   holds, read apart in its info panel (one chart each — e.g. a trade warehouse's exports and imports). Omitted: one chart.
+ * @property {boolean} [roomByStaff] On a 'hub': `maxStock` is its room with all its posts filled, and each worker at work opens an equal part of it
+ *   (resourceRoleQueries.stockRoomOf). What it already holds stays when a worker leaves; nothing more comes in.
  * @property {number} [maxStock] Max total units this building type can hold
  *   (a silo's storage, a market stall's shelves). Declared on the role
  *   entry that holds the stock. Omitted means UNBOUNDED — there is no

@@ -24,6 +24,14 @@ const MAX_ENLARGEMENT = 3;
  */
 const ASSET_CATALOG = { ...BUILDING_ASSETS, ...NATURE_ASSETS, ...TERRAIN_ASSETS };
 
+/** Reads how many build for nothing in the hamlet played, on which the price depends. @type {(() => Promise<number>) | null} */
+let readFreeBuilders = null;
+
+/** @param {() => Promise<number>} read */
+export function setFreeBuildersReader(read) {
+  readFreeBuilders = read;
+}
+
 /** @type {HTMLElement | null} */
 let overlayEl = null;
 
@@ -167,27 +175,10 @@ function showBuildToolHoverPreview(toolId, previewUrl) {
   applyPreviewProfile(toolId);
 
   const price = catalogPrice(toolId);
-  const onSite = price !== null && siteKindOf(toolId) !== null;
-  if (priceEl) {
-    if (price === null) {
-      priceEl.hidden = true;
-      priceEl.textContent = '';
-    } else {
-      priceEl.hidden = false;
-      priceEl.textContent = onSite ? priceLabelOf(toolId, price) : formatEuro(price);
-    }
-  }
-
-  const notes = [
-    firstHarvestLabel(toolId, TimeManager.getTimeInfo(getSessionGameTime()).monthIndex),
-    ...(onSite ? [freeWorkNote(toolId, price), capitalNote(toolId, siteKindOf(toolId))] : []),
-  ].filter((note) => note !== null);
-  noteEl.hidden = notes.length === 0;
-  noteEl.replaceChildren(...notes.map((note) => {
-    const line = document.createElement('p');
-    line.textContent = note;
-    return line;
-  }));
+  if (price !== null && siteKindOf(toolId) !== null) {
+    drawTexts(toolId, price, null);
+    drawSiteTexts(toolId, price).catch((error) => console.error(`[preview] the price of "${toolId}" could not be read:`, error));
+  } else drawTexts(toolId, price, null);
   if (visibleToolId !== toolId) {
     visibleToolId = toolId;
     imageEl.hidden = true;
@@ -197,6 +188,39 @@ function showBuildToolHoverPreview(toolId, previewUrl) {
   overlayEl.hidden = false;
   overlayEl.classList.add('build-tool-hover-preview--visible');
   overlayEl.setAttribute('aria-hidden', 'false');
+}
+
+/** What a site costs depends on who builds for nothing today: the card says it once it is read, if it still shows that tool. */
+async function drawSiteTexts(toolId, price) {
+  if (!readFreeBuilders) throw new Error('nobody told who builds for nothing (setFreeBuildersReader)');
+  const freeBuilders = await readFreeBuilders();
+  if (visibleToolId === toolId) drawTexts(toolId, price, freeBuilders);
+}
+
+/** @param {string} toolId @param {number | null} price @param {number | null} freeBuilders null while it is read: the price of a site then shows "…" */
+function drawTexts(toolId, price, freeBuilders) {
+  const onSite = price !== null && siteKindOf(toolId) !== null;
+  if (priceEl) {
+    if (price === null) {
+      priceEl.hidden = true;
+      priceEl.textContent = '';
+    } else {
+      priceEl.hidden = false;
+      if (!onSite) priceEl.textContent = formatEuro(price);
+      else priceEl.textContent = freeBuilders === null ? '…' : priceLabelOf(toolId, price, freeBuilders);
+    }
+  }
+
+  const notes = [
+    firstHarvestLabel(toolId, TimeManager.getTimeInfo(getSessionGameTime()).monthIndex),
+    ...(onSite ? [freeBuilders === null ? null : freeWorkNote(toolId, price, freeBuilders), capitalNote(toolId, siteKindOf(toolId))] : []),
+  ].filter((note) => note !== null);
+  noteEl.hidden = notes.length === 0;
+  noteEl.replaceChildren(...notes.map((note) => {
+    const line = document.createElement('p');
+    line.textContent = note;
+    return line;
+  }));
 }
 
 export function hideBuildToolHoverPreview() {

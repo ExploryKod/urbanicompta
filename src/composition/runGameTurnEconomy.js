@@ -22,6 +22,11 @@ import { getOrCreateSupplyContext } from './createSupplyContext.js';
 import { ANNOUNCED_PHASES } from '../shared/climate/ClimateCatalog.js';
 import { announceHarvestHands } from './harvestNotice.js';
 import { getCumulativeDeaths } from './gameplayMortalityState.js';
+import { FIRST_CHAIN } from '../shared/construction-catalog/ConstructionSiteCatalog.js';
+import { isTent } from '../shared/building-identity/houseLevel.js';
+import { houseIsOutsideHealth } from '../shared/population/workforceQueries.js';
+import { BUILDING_KIND_HOUSE, resolveBuildingKind } from '../shared/building-identity/index.js';
+import { breakEvenPeopleOf, COVERAGE_WARNING_PERCENT } from '../contexts/accounting/domain/policies/CompanyCoveragePolicy.js';
 
 /**
  * @param {object} params
@@ -71,6 +76,30 @@ async function inviteToLowerHousingAid({ time, timeInfo }) {
   await getOrCreateIntelligenceContext().announceMilestone({
     milestoneId: 'housing-aid-ready', turn: time, occurrence: timeInfo.year,
     params: { houses, able: houses - shortAt(0), percent: Math.round(rate * 100), shortAtHalf: shortAt(rate / 2), halfPercent: Math.round(rate * 50) },
+  });
+}
+
+/** The granary's staff costs far more than its sales pay: the player is told, once a year at most, that the city carries it, and what would let it stand on its own. */
+async function warnOfCarriedGranary({ time, timeInfo, people }) {
+  const accounting = getOrCreateAccountingContext();
+  const coverage = await accounting.getCompanyCoverage(FIRST_CHAIN.granary);
+  if (!coverage || coverage.cityPercent < COVERAGE_WARNING_PERCENT) return;
+  const rows = await getOrCreateConstructionContext().listAllBuildingRows();
+  const board = await accounting.getCityAidBoard();
+  await getOrCreateIntelligenceContext().announceMilestone({
+    milestoneId: 'granary-carried', turn: time, occurrence: timeInfo.year,
+    params: {
+      granaryType: FIRST_CHAIN.granary,
+      marketType: FIRST_CHAIN.market,
+      marketStands: rows.some(({ type }) => type === FIRST_CHAIN.market),
+      cityPercent: coverage.cityPercent,
+      missingLabel: formatEuro(coverage.missing),
+      cashMonths: Math.max(0, Math.floor(coverage.cash / coverage.missing)),
+      treasuryMonths: board?.monthsLeft ?? null,
+      people,
+      peopleNeeded: breakEvenPeopleOf(coverage, people),
+      tents: rows.some((row) => resolveBuildingKind(row.type) === BUILDING_KIND_HOUSE && !houseIsOutsideHealth(row.type) && isTent(row)),
+    },
   });
 }
 
@@ -151,6 +180,7 @@ export async function processGameTurnBudget({ city, buildings, time, totalPop, h
     if (departed > 0 || collapsed.length > 0) await getOrCreateEmploymentContext().distributeCityWorkers();
     await announceHarvestHands({ time, timeInfo });
     await inviteToLowerHousingAid({ time, timeInfo });
+    await warnOfCarriedGranary({ time, timeInfo, people: totalPop });
     // A bank whose losses ate its capital keeps running, and the player is told once a month what he can do (recapitalise it, or liquidate it).
     const solvency = await getOrCreateAccountingContext().getBankSolvency();
     // Before that, the supervisor: a bank thin on capital is warned, then has its lending frozen, once a month, so the player can act before it is insolvent.

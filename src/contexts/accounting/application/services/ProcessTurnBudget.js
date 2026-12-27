@@ -15,6 +15,7 @@ export class ProcessTurnBudget {
    * @param {({ time: number, deliveredTime: number }) => Promise<void>} [deps.settleBankDepositInterest] a bank's
    *   monthly interest to its depositors — run right before settleProducerCharges, same day, same month, so the
    *   expense it books already exists in the journal when the bank's own taxable profit is computed
+   * @param {({ time: number }) => Promise<{ stateUnpaid: Record<string, number> }>} [deps.settleOperatingAid] the monthly aid to the companies the player chose
    * @param {({ time: number }) => Promise<void>} [deps.settleBankRefinancing] the month's interest and repayment of the bank's refinancing by the central bank
    * @param {({ time: number }) => Promise<void>} [deps.settleBankCompanyCredit] the month's interest and repayment of the companies' credit from the bank
    * @param {({ time: number }) => Promise<void>} [deps.settleHouseholdSavings] what the households save at the bank, or draw from it, once their month is paid
@@ -87,6 +88,10 @@ export class ProcessTurnBudget {
         // The State pays what it owes from the months it could not pay (its arrears), before this month's own payments: the oldest debts come first.
         if (this.deps.settleStateArrears) await this.deps.settleStateArrears({ time });
         stepDone('stateArrears');
+        // The monthly aid of the city to the companies the player chose, before their charges: it helps pay the wages.
+        const operatingAid = await this.deps.settleOperatingAid?.({ time });
+        if (Object.keys(operatingAid?.stateUnpaid ?? {}).length > 0) result.stateUnpaid = { ...result.stateUnpaid, ...operatingAid.stateUnpaid };
+        stepDone('operatingAid');
         const producerMonth = await this.deps.settleProducerCharges({ time, deliveredTime: time - 1 });
         // What the State could not pay because its Treasury was empty (by kind of payment): the caller tells the player.
         if (producerMonth && Object.keys(producerMonth.stateUnpaid ?? {}).length > 0) result.stateUnpaid = { ...result.stateUnpaid, ...producerMonth.stateUnpaid };

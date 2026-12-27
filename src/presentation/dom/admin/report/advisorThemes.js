@@ -212,7 +212,7 @@ export const ADVISOR_THEMES = Object.freeze([
   serviceTheme({ id: 'security', label: 'Sécurité', mood: 'elle est mal protégée' }),
   serviceTheme({ id: 'leisure', label: 'Loisirs', mood: 'elle s’ennuie' }),
   {
-    id: 'companies', label: 'Entreprises', section: 'companyAid',
+    id: 'companies', label: 'Entreprises', section: 'cityBuildings',
     rules: [
       {
         state: 'problem', mood: 'sa banque vacille', section: 'centralBank', holds: (f) => ['frozen', 'insolvent'].includes(f.companies.bank?.capitalStatus),

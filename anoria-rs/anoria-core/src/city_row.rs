@@ -113,6 +113,14 @@ fn marks_of(row: &Value) -> Marks {
     }
 }
 
+/// The level of a house, 0 being a tent: one that says none is refused, never read as a tent. What is no house has no level, and nothing reads the 0 it holds.
+fn level_of(row: &Value) -> i64 {
+    row["level"].as_i64().unwrap_or_else(|| {
+        assert!(row["kind"] != "house", "the house {} has no valid level: {}", row["id"], row["level"]);
+        0
+    })
+}
+
 pub fn building_of(row: &Value) -> (String, Building) {
     let building = Building {
         kind: text(row, "type").to_owned(),
@@ -167,6 +175,7 @@ pub fn building_of(row: &Value) -> (String, Building) {
             only_client_type: saved["onlyClientType"].as_str().map(str::to_owned),
         }),
         max_stock: row["maxStock"].as_i64(),
+        room_posts: row["roomPosts"].as_i64(),
         storage_orders: map_of(&row["hubStorageOrders"], |order| StorageOrder {
             mode: text(order, "mode").to_owned(),
             max_percent: whole(&order["maxPercent"]),
@@ -231,7 +240,7 @@ pub fn building_of(row: &Value) -> (String, Building) {
             .collect(),
         marks: marks_of(row),
         planted: row["planted"] == true,
-        level: row["level"].as_i64().unwrap_or(0),
+        level: level_of(row),
         worker_sources: map_of(&row["workerSources"], whole),
         absent_sources: map_of(&row["absentSources"], whole),
         appointed_from: map_of(&row["appointedFrom"], whole),

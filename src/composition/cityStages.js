@@ -4,13 +4,13 @@
  */
 import { isTent } from '../shared/building-identity/houseLevel.js';
 import { skillsAskedBy } from '../shared/building-catalog/siteCrewQueries.js';
-import { AMATEUR_LIMITS, FIRST_CHAIN, FIRST_TANK, SITE_KIND_BY_TYPE } from '../shared/construction-catalog/ConstructionSiteCatalog.js';
+import { FIRST_CHAIN, FIRST_TANK, SITE_KIND_BY_TYPE } from '../shared/construction-catalog/ConstructionSiteCatalog.js';
 import { DEPARTURE_CAUSES } from '../shared/population/DepartureCauseCatalog.js';
 import { longestHunger } from '../shared/population/HouseMealPolicy.js';
 import { groupGrantsSkill, houseIsOutsideHealth } from '../shared/population/workforceQueries.js';
 
 /** The workplaces those who build for nothing can put up ahead of the people: the first yard, then the first of each vital building. */
-const FIRST_WORKPLACES = Object.freeze([...Object.keys(SITE_KIND_BY_TYPE).filter((type) => SITE_KIND_BY_TYPE[type] === 'yard'), ...AMATEUR_LIMITS.map(({ types }) => types[0])]);
+const FIRST_WORKPLACES = Object.freeze([...Object.keys(SITE_KIND_BY_TYPE).filter((type) => SITE_KIND_BY_TYPE[type] === 'yard'), FIRST_TANK, FIRST_CHAIN.granary, FIRST_CHAIN.market, FIRST_CHAIN.field]);
 
 const worksFor = (houseType) => (type) => skillsAskedBy(type).some((skill) => groupGrantsSkill(houseType, skill));
 

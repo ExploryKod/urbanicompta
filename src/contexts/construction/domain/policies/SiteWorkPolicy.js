@@ -1,5 +1,5 @@
 import { BUILDER_DAILY_WORK, HAUL_WORK_PER_UNIT, SITE_WAITS } from '../../../../shared/construction-catalog/ConstructionSiteCatalog.js';
-import { kindOfSite, pointsOfSite, siteNeedsOf } from '../../../../shared/construction-catalog/constructionSiteQueries.js';
+import { companyCanBuild, kindOfSite, pointsOfSite, siteNeedsOf } from '../../../../shared/construction-catalog/constructionSiteQueries.js';
 import { FIRST_HOUSES_SKILL } from '../../../../shared/population/socialCategoryCatalog.js';
 import { compareIds } from '../../../../shared/ordering/compareIds.js';
 
@@ -7,20 +7,34 @@ import { compareIds } from '../../../../shared/ordering/compareIds.js';
  * A construction site: a building ordered and not standing yet. It is never a building: the rest of the game sees it only once it is delivered.
  * `goods`: the units brought so far; `workDone`: the points of building; `effort`: the points given to a unit not brought yet; `builders`: how many worked on the
  * last day and `crews` how many of them each construction company sent (the others are founders); `price`: the building's in the catalog; `quote`: what a company asks for all of it
- * (siteQuoteOf), frozen when it is ordered; `withCompany`: whether the player lets a construction company work on it and bill it (always so for what the amateurs may not build); `amateurs`: whether those who build for nothing may work on it (amateursCanBuild, told when it is ordered); `companyWork`: the points companies gave it, which the city was billed for; `replaces`: the tent whose place it takes, null for a new building; `payer`: the account that pays the works, null for the city; `subsidyPercent`: the city's share of them, frozen when it is ordered; `trips`: where the goods brought that day came from, `by` the company that brought them (null: the founders), for the map to show; `priority`: its box, 1 is served first; `waiting`: why it did not move that day (SITE_WAITS), null when it did; `workedTurn`: the last day played on it (a day is never worked twice).
+ * (siteQuoteOf), frozen when it is ordered; `withCompany`: whether the player calls a construction company in beside those who build for nothing (always so for what the amateurs may not build; without anybody building for nothing it comes by itself: `companyMayWork`); `amateurs`: whether those who build for nothing may work on it (amateursCanBuild, told when it is ordered); `companyWork`: the points companies gave it, which the city was billed for; `replaces`: the tent whose place it takes, null for a new building; `payer`: the account that pays the works, null for the city; `subsidyPercent`: the city's share of them, frozen when it is ordered; `trips`: where the goods brought that day came from, `by` the company that brought them (null: the founders), for the map to show; `priority`: its box, 1 is served first; `waiting`: why it did not move that day (SITE_WAITS), null when it did; `workedTurn`: the last day played on it (a day is never worked twice).
  * @typedef {{ id: string, hamletId: string, type: string, x: number, y: number, rotationStep: number, width: number, height: number, price: number, quote: number, withCompany: boolean, amateurs: boolean, replaces: string | null, payer: { buildingId: string, accountKind: string | null } | null, subsidyPercent: number, orderedTurn: number, workedTurn: number,
  *   priority: number, goods: Record<string, number>, workDone: number, effort: number, companyWork: number, builders: number, crews: Record<string, number>, trips: ReadonlyArray<SiteTrip>, waiting: string | null }} ConstructionSite
  * @typedef {{ good: string, units: number, x: number, y: number, by: string | null }} SiteTrip
  */
 
-/** What a site asks for, and the trades that may work on it: the companies', those who build for nothing, or both. @param {ConstructionSite} site */
-export function needsOfSite(site) {
+/** What a site asks for; who may work on it is `tradesOnSite`. @param {ConstructionSite} site */
+export const needsOfSite = (site) => siteNeedsOf(kindOfSite(site), site.width * site.height);
+
+/**
+ * Whether a construction company may work on a site and bill it: always where the player called it in, and wherever nobody in the hamlet is put to build for nothing. The player decides it by the
+ * order of the work: as long as somebody builds for nothing the site is theirs, and once nobody does the company takes over, with the posts it opens for them.
+ * @param {ConstructionSite} site
+ * @param {number} freeBuilders how many build for nothing in the hamlet (amateurBuilders)
+ */
+export function companyMayWork(site, freeBuilders) {
   if (typeof site.withCompany !== 'boolean') throw new Error(`[sites] the site ${site.id} does not say whether a company may work on it (withCompany)`);
+  if (!Number.isInteger(freeBuilders)) throw new Error(`[sites] how many build for nothing is not told, got ${freeBuilders}`);
+  return site.withCompany || (freeBuilders === 0 && companyCanBuild(kindOfSite(site)));
+}
+
+/** The trades that may work on a site as things stand: the companies', those who build for nothing, or both. @param {ConstructionSite} site @param {number} freeBuilders */
+export function tradesOnSite(site, freeBuilders) {
   if (typeof site.amateurs !== 'boolean') throw new Error(`[sites] the site ${site.id} does not say whether those who build for nothing may work on it (amateurs)`);
-  const needs = siteNeedsOf(kindOfSite(site), site.width * site.height);
-  const skills = needs.skills.filter((skill) => (skill === FIRST_HOUSES_SKILL ? site.amateurs : site.withCompany));
+  const company = companyMayWork(site, freeBuilders);
+  const skills = needsOfSite(site).skills.filter((skill) => (skill === FIRST_HOUSES_SKILL ? site.amateurs : company));
   if (skills.length === 0) throw new Error(`[sites] nobody may work on the site ${site.id} ("${site.type}")`);
-  return { ...needs, skills };
+  return skills;
 }
 
 const totalOf = (goods) => Object.values(goods).reduce((sum, units) => sum + units, 0);

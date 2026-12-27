@@ -1,6 +1,6 @@
 /**
- * The city's aid to a company, on the Finances tab of its sheet: what the city holds in it (its capital, its stake as a shareholder, the price of a share, the loans it still
- * owes) and the form to put money into it, as a shareholder, a loan or a participation. The same contribution as the admin panel's, made from the building itself.
+ * The capital the city puts into a company, on its sheet of "Bâtiments et ville": what the city holds in it (its capital, its stake as a shareholder, the price of a share, the loans it still
+ * owes) and the form to put money into it, as a shareholder, a loan or a participation.
  * Nothing is shown for a building that is not a company (the list of the companies says which are).
  */
 
@@ -16,9 +16,10 @@ const euros = (amount) => `${Math.round(amount).toLocaleString('fr-FR')} €`;
 
 /**
  * @param {{ accounting: { describeAidCompanies: () => Promise<Array<object>>, injectCompanyAid: (params: object) => Promise<unknown> }, buildingId: string }} model
+ * @param {() => void} [changed] called once money has moved
  * @returns {Promise<HTMLElement | null>} the section, null when the building is not a company
  */
-export async function companyAidSection({ accounting, buildingId }) {
+export async function companyStakeView({ accounting, buildingId }, changed = () => {}) {
   const section = el('section', 'company-aid');
   const render = async () => {
     const company = (await accounting.describeAidCompanies()).find((candidate) => candidate.buildingId === buildingId);
@@ -60,6 +61,7 @@ export async function companyAidSection({ accounting, buildingId }) {
       try {
         await accounting.injectCompanyAid({ buildingId, amount: Number(amount.value), form: form.value });
         await render();
+        changed();
       } catch (failure) {
         error.textContent = failure.message.replace(/^\[company-aid\]\s*/, '');
         error.hidden = false;
@@ -102,8 +104,10 @@ export async function companyAidSection({ accounting, buildingId }) {
         saleError.hidden = true;
         try {
           const outcome = await accounting.sellCityStake({ buildingId, shares: Number(sold.value), buyerId: buyer.value });
-          if (outcome.sold) await render();
-          else {
+          if (outcome.sold) {
+            await render();
+            changed();
+          } else {
             saleError.textContent = refusals[outcome.reason];
             saleError.hidden = false;
           }
@@ -115,7 +119,7 @@ export async function companyAidSection({ accounting, buildingId }) {
       sale.push(el('p', 'building-finance-note', `L'État détient ${Math.round(company.shareholderShares * 100) / 100} parts de cette entreprise.`), buyer, sold, price, saleError, sell);
     }
 
-    section.replaceChildren(el('h4', 'company-aid-title', 'Aide de la ville'), held, form, amount, preview, error, apply, ...sale);
+    section.replaceChildren(el('h4', 'company-aid-title', 'Capital et prêts'), held, form, amount, preview, error, apply, ...sale);
     return true;
   };
   return (await render()) ? section : null;

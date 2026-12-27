@@ -1,7 +1,7 @@
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
 import { isRoadType } from '../../../../shared/building-catalog/roadQueries.js';
 import { harvestMonthOf } from '../../../../shared/building-catalog/openPosts.js';
-import { getAnnualSupplyEntry, getConsumerEntries, getPerCapitaDemand } from '../../../../shared/building-catalog/resourceRoleQueries.js';
+import { getAnnualSupplyEntry, getConsumerEntries, getPerCapitaDemand, isRoomByStaff } from '../../../../shared/building-catalog/resourceRoleQueries.js';
 import { getSkillDisplay } from '../../../../shared/population/skillCatalog.js';
 import { SOCIAL_CATEGORY } from '../../../../shared/population/socialCategoryCatalog.js';
 import { MONTHS, MONTHS_PER_YEAR, SEASONS } from '../../../../shared/time/TimeCalendar.js';
@@ -66,7 +66,8 @@ function validateCounted(kind) {
 
 const ofType = (facts, type) => facts.buildings.filter((building) => building.type === type);
 const roadsOf = (facts) => facts.buildings.filter((building) => isRoadType(building.type));
-const isStaffed = (building) => building.workerNeed > 0 && building.workers >= building.workerNeed;
+/** A building whose room its workers open one by one (the granary) is staffed from the first of them: it stores and sells. */
+const isStaffed = (building) => building.workerNeed > 0 && building.workers >= (isRoomByStaff(building.type) ? 1 : building.workerNeed);
 
 /**
  * What a house of that type eats over a year when it is full, in units of the catalog: its first tier's population (houses start there) times a
@@ -225,7 +226,7 @@ const CONDITION_KINDS = Object.freeze({
       return building.fed;
     }),
   }),
-  // At least one house of that type has reached that level (its stored `level`: 1 at the start, more as it evolves); with `every: true`, every house of that
+  // At least one house of that type has reached that level (its stored `level`: 0 for a tent, 1 for a new house, more as it evolves); with `every: true`, every house of that
   // type has (and at least one stands).
   leveled: Object.freeze({
     validate: (argument) => {

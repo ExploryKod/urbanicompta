@@ -15,6 +15,8 @@ import {
 } from '../../src/composition/supplyOps.js';
 import { makeHouseRecord } from '../fixtures/buildingRecord.js';
 
+const STAFF = { employees: { worker: 1, worker_need: 6 } };
+
 async function clearHousesTable() {
   await db.open();
   await db.houses.clear();
@@ -51,6 +53,7 @@ describe('ACL Supply UI queries', () => {
         y: 1,
         instanceId: windmillId,
         extra: {
+          ...STAFF,
           stocks: { wheat: 5, wood: 2 },
           isActive: false,
           commercializeEnabled: true,
@@ -74,19 +77,19 @@ describe('ACL Supply UI queries', () => {
         type: 'Windmill-001',
         x: 1,
         y: 1,
-        extra: { isActive: true, commercializeEnabled: true },
+        extra: { ...STAFF, isActive: true, commercializeEnabled: true },
       }),
       makeHouseRecord({
         type: 'Windmill-001',
         x: 2,
         y: 2,
-        extra: { isActive: false, commercializeEnabled: true },
+        extra: { ...STAFF, isActive: false, commercializeEnabled: true },
       }),
       makeHouseRecord({
         type: 'Windmill-001',
         x: 3,
         y: 3,
-        extra: { isActive: true, commercializeEnabled: false },
+        extra: { ...STAFF, isActive: true, commercializeEnabled: false },
       }),
     ]);
 
@@ -97,8 +100,8 @@ describe('ACL Supply UI queries', () => {
 
   test('listSupplyMapBuildings classifies farms for commerce production estimate', async () => {
     await db.houses.bulkAdd([
-      makeHouseRecord({ type: 'Farm-Wheat', x: 1, y: 1 }),
-      makeHouseRecord({ type: 'Farm-Carrot', x: 2, y: 2 }),
+      makeHouseRecord({ type: 'Farm-Wheat', x: 1, y: 1, extra: STAFF }),
+      makeHouseRecord({ type: 'Farm-Carrot', x: 2, y: 2, extra: STAFF }),
       makeHouseRecord({ type: 'House-Blue', x: 3, y: 3, extra: { pop: 4 } }),
     ]);
 

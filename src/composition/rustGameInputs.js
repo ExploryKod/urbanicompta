@@ -91,6 +91,8 @@ export async function readSettings() {
       frozen: ['frozen', 'insolvent'].includes((await accounting.getBankSolvency())?.capitalStatus),
     },
     payoutRate: (await accounting.getCompanyAid()).policy.dividendPayoutRate,
+    // The monthly aids to the companies, by building id.
+    operatingAids: await accounting.getOperatingAids(),
     rentControl: await accounting.getRentControl(),
     houseSubsidyRate: await accounting.getHouseMaintenanceSubsidyRate(),
     housingAidRate: await accounting.getHousingAidRate(),

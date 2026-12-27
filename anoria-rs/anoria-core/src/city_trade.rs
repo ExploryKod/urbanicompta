@@ -897,7 +897,7 @@ impl<M: Market + Sellers> Trading<'_, M> {
     fn hub_room(&self, world: &World, hub_id: &str, good: &str) -> Result<i64, PriceError> {
         let hub = &world.buildings[hub_id];
         let (_, total_key) = self.hub_store(hub)?;
-        let max = hub.max_stock.ok_or_else(|| error(format!("{hub_id} declares no maxStock")))?;
+        let max = hub.room().ok_or_else(|| error(format!("{hub_id} declares no maxStock")))?;
         let held = hub.stocks.get(total_key).copied().unwrap_or(0);
 
         let mut to_come = 0.0;

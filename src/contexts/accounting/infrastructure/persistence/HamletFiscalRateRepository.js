@@ -3,6 +3,7 @@ import { requireActiveHamletId } from '../../../../core/persistence/hamlet/hamle
 import { getServiceCategories } from '../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
 import { getVatCategories, getVatCategoryOf, getVatItems } from '../../../../shared/resource-catalog/VatCategoryCatalog.js';
 import { assertCompanyAidPolicy } from '../../domain/policies/CompanyAidPolicy.js';
+import { assertOperatingAid } from '../../domain/policies/CompanyCoveragePolicy.js';
 import { readDifficultyPreset } from './readDifficultyPreset.js';
 import { SICKNESS_COVERS, assertSicknessCover } from '../../../../shared/accounting-catalog/SicknessCoverCatalog.js';
 import {
@@ -316,6 +317,26 @@ export class HamletFiscalRateRepository {
     return written;
   }
 
+  /** @returns {Promise<Record<string, { percent: number, monthlyCap: number }>>} the monthly aids the player set, by building id: a company that is not there receives none */
+  async getOperatingAids() {
+    const hamletId = requireActiveHamletId();
+    const aids = (await this.db.hamlets.get(hamletId))?.operatingAids;
+    if (!aids) throw new Error(`[operating-aid] hamlet ${hamletId} has no monthly aids: they are written when the hamlet is created`);
+    return aids;
+  }
+
+  /**
+   * @param {string} buildingId
+   * @param {{ percent: number, monthlyCap: number }} aid
+   * @param {ReadonlyArray<string>} standing the companies that stand: the aid of one that is gone is dropped
+   */
+  async setOperatingAid(buildingId, aid, standing) {
+    const { percent, monthlyCap } = assertOperatingAid(aid);
+    if (!standing.includes(buildingId)) throw new Error(`[operating-aid] building ${buildingId} is not a company of the hamlet`);
+    const kept = Object.entries(await this.getOperatingAids()).filter(([id]) => standing.includes(id));
+    await this.db.hamlets.update(requireActiveHamletId(), { operatingAids: { ...Object.fromEntries(kept), [buildingId]: { percent, monthlyCap } } });
+  }
+
   /**
    * Writes the default rates on a hamlet that has none yet: done once, when the hamlet is created.
    * @param {string} hamletId
@@ -332,6 +353,7 @@ export class HamletFiscalRateRepository {
     if (!row.sicknessCover) defaults.sicknessCover = preset.sicknessCover;
     if (typeof row.insuranceMandatory !== 'boolean') defaults.insuranceMandatory = preset.insuranceMandatory;
     if (!row.companyAid) defaults.companyAid = { policy: { ...preset.companyAid }, committedUntilYear: null };
+    if (!row.operatingAids) defaults.operatingAids = {};
     if (typeof row.rentControlEnabled !== 'boolean') defaults.rentControlEnabled = preset.rentControlEnabled;
     if (!row.serviceSubsidy) {
       defaults.serviceSubsidy = Object.fromEntries(getServiceCategories().map((service) => [service, preset.serviceSubsidyPercent]));

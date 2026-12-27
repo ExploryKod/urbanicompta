@@ -44,7 +44,7 @@ export class OrderHouseWorks {
   /** What the sites already ordered will still cost, in centimes. @param {{ buildingId: string } | null} payer null for the city, its shares of the others' works included */
   async stillToPay(payer) {
     const all = await this.deps.sites.list();
-    if (payer === null) return all.filter((site) => site.withCompany).reduce((sum, site) => sum + cityCostLeft(site), 0);
+    if (payer === null) return all.filter(await this.deps.readBilling()).reduce((sum, site) => sum + cityCostLeft(site), 0);
     return all.filter((site) => site.payer?.buildingId === payer.buildingId && site.payer.accountKind === payer.accountKind).reduce((sum, site) => sum + payerCostLeft(site), 0);
   }
 

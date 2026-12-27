@@ -18,14 +18,33 @@ d'abord, et les fondateurs ne savaient bâtir que des tentes et un dépôt.
 | 4. La première chaîne | Champ, grenier, marché, puis les commerçants | Les ventes font vivre des entreprises |
 | 5. Les cotisations | Un percepteur et des salariés : les allocations deviennent possibles | La ville peut réduire ses aides |
 
-## Bâtir d'avance (`AMATEUR_LIMITS`, `ConstructionSiteCatalog.js`)
+## Bâtir d'avance (`SITE_KINDS`, `ConstructionSiteCatalog.js`)
 
-Les fondateurs, et les habitants à leur temps libre, bâtissent la **première** citerne, le premier grenier, le premier marché et **deux** champs, en plus des tentes et du dépôt. Au-delà, c'est le dépôt : sinon il
-n'aurait pas de clients.
+Les fondateurs, et les habitants à leur temps libre, bâtissent les tentes et tous les bâtiments de **niveau 0** (ceux où travaillent les habitants d'une tente) : dépôt, citerne, grenier, marché, fermes. Il n'y a pas de
+nombre maximum : c'est leur temps qui limite. Un fondateur tient un seul poste, et celui qui perçoit les impôts ne bâtit pas. Quand la ville a besoin de percepteurs, les bras gratuits manquent et le dépôt prend le relais.
+
+Le relais est automatique : dès que plus personne n'est affecté à bâtir gratuitement, l'entreprise vient sur ces chantiers et le dépôt embauche ([CONSTRUCTION_SITES.md](CONSTRUCTION_SITES.md)). Le joueur le règle donc par
+l'ordre des priorités de l'écran Travail, sans choisir chantier par chantier.
 
 ## L'embauche partagée (`WorkerAllocationPolicy.js`)
 
 À niveau égal, les maisons donnent **un travailleur chacune à leur tour**. Chaque foyer garde ainsi des salariés et des cueilleurs. Le niveau le plus bas reste servi d'abord.
+
+## Le grenier : une maison entière y travaille (`roomByStaff`)
+
+Le grenier ouvre **6 postes** dès sa construction, soit une maison de commerçants : ils ne partent plus faute d'emploi en attendant le marché, qui demande un grenier pour être bâti. Chaque employé présent ouvre une
+part égale des places (`stockRoomOf`, `resourceRoleQueries.js` ; côté serveur, `Building::room`) : 480 places chacun, 2 880 à six. Un malade n'en ouvre pas.
+
+- **Rien n'est perdu quand un employé part** : le grenier garde ce qu'il contient, mais n'accepte plus rien tant qu'il dépasse ses places ouvertes. Ce qu'il garde ainsi n'est jamais dit « en trop ».
+- Les plafonds par denrée (en %) se calculent sur les places ouvertes : une seule denrée ne remplit pas un petit grenier.
+- L'onglet Stockage dessine tout le bâtiment : les places fermées ont leur couleur, le signe des sans-emploi, et la légende dit combien d'employés manquent.
+- Le joueur libère des bras pour le marché par les priorités et les limites de l'écran Travail. À priorité égale, le marché et le grenier embauchent à tour de rôle : le marché a donc son vendeur.
+- **Ce que cela coûte** : à six, le grenier paie 64 € par mois (salaires de départ, cotisations, entretien) pour une marge de 0,30 à 0,36 € par panier. Il lui faut environ 200 habitants à nourrir pour s'équilibrer, contre
+  environ 45 avec un seul employé. Sous ce nombre il vit de son capital, puis de crédit, puis doit ses salaires. L'ancienne règle (un poste, les autres à mesure que la ville grandit) évitait cela ; elle a été
+  retirée pour garder les commerçants. À surveiller en jouant.
+- **Le joueur est prévenu** (dépêche `granary-carried`, `CompanyCoveragePolicy.js`) : au début d'un mois, quand la ville porte au moins la moitié des charges du grenier sur les deux derniers mois, une fois par an au plus.
+  Elle donne ce pourcentage, ce que tiennent encore la caisse du grenier et le trésor, le nombre d'habitants qu'il faudrait, et invite à bâtir le marché s'il manque et à faire grandir la ville. Rien n'est financé
+  d'office : le grenier vit de son capital de départ, et de l'aide mensuelle si le joueur lui en fixe une (`CITY_BUILDINGS.md`).
 
 ## Les causes de départ s'ajoutent (`DepartureCauseCatalog.js`, `DeparturePacePolicy.js`)
 

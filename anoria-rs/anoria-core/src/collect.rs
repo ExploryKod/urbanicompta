@@ -156,9 +156,9 @@ pub fn collect(
         value => value.as_i64().ok_or_else(|| PriceError::new(format!("a range must be a whole number, got {value}")))?,
     };
 
-    let max_stock = hub.max_stock.ok_or_else(|| PriceError::new(format!("{hub_id} declares no maxStock")))?;
+    let max_stock = hub.room().ok_or_else(|| PriceError::new(format!("{hub_id} declares no maxStock")))?;
     let held = amount_of(&hub.stocks, total_key).max(0);
-    let mut capacity = if max_stock > 0 { (max_stock - held).max(0) } else { i64::MAX };
+    let mut capacity = (max_stock - held).max(0);
     if capacity <= 0 {
         return Ok(Collection::nothing("hub_full"));
     }

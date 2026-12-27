@@ -1,6 +1,7 @@
 import { getBuildingDefinition } from '../building-catalog/buildingCatalog.js';
+import { siteCompanyTypes } from '../building-catalog/siteCrewQueries.js';
 import { FIRST_HOUSES_SKILL } from '../population/socialCategoryCatalog.js';
-import { AMATEUR_LIMITS, BUILDER_DAILY_WORK, HAUL_WORK_PER_UNIT, HOUSE_SITE_KIND, SITE_KINDS, SITE_KIND_BY_CATEGORY, SITE_KIND_BY_TYPE } from './ConstructionSiteCatalog.js';
+import { BUILDER_DAILY_WORK, HAUL_WORK_PER_UNIT, HOUSE_SITE_KIND, SITE_KINDS, SITE_KIND_BY_CATEGORY, SITE_KIND_BY_TYPE } from './ConstructionSiteCatalog.js';
 
 /** @param {string} buildingType @returns {string | null} the kind of site it is built on, null when it is put up at once */
 export function siteKindOf(buildingType) {
@@ -61,17 +62,14 @@ export function siteQuoteOf(kind, { tiles, price, daysPerMonth }) {
 /** The trades that can work on a kind of site, one of them is enough. @param {string} kind @returns {ReadonlyArray<string>} */
 export const skillsToBuild = (kind) => factsOf(kind).skills;
 
-/**
- * Whether those who build for nothing can put up one more of a building.
- * @param {string} buildingType
- * @param {ReadonlyArray<string>} placedTypes the type of every building of the hamlet, the open sites included (a type once for each)
- */
-export function amateursCanBuild(buildingType, placedTypes) {
+/** Whether those who build for nothing (the founders, the citizens of their free time) can put up a building: the tents and what is of level 0. @param {string} buildingType */
+export function amateursCanBuild(buildingType) {
   const kind = siteKindOf(buildingType);
-  if (kind === null || !skillsToBuild(kind).includes(FIRST_HOUSES_SKILL)) return false;
-  const limit = AMATEUR_LIMITS.find(({ types }) => types.includes(buildingType));
-  return !limit || placedTypes.filter((type) => limit.types.includes(type)).length < limit.most;
+  return kind !== null && skillsToBuild(kind).includes(FIRST_HOUSES_SKILL);
 }
+
+/** Whether one of the construction companies that stand does this kind of work. @param {string} kind @param {ReadonlyArray<string>} standing their types */
+export const companyStandsFor = (kind, standing) => skillsToBuild(kind).flatMap(siteCompanyTypes).some((type) => standing.includes(type));
 
 /** Whether a construction company does this kind of work. @param {string} kind */
 export const companyCanBuild = (kind) => skillsToBuild(kind).some((skill) => skill !== FIRST_HOUSES_SKILL);

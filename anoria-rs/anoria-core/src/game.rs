@@ -402,8 +402,8 @@ impl Game {
             let found = evolve_health(&prices.catalog, &mut world, &mut citizens, &judged, &mut || Ok(chance.borrow_mut().draw())).map_err(failed)?;
             (health_deaths, suicides) = (found.deaths, found.suicides);
         }
-        let demands = site_demands(&prices.catalog, &sites).map_err(failed)?;
         let share_out = |world: &mut World, citizens: &mut Citizens| {
+            let demands = site_demands(&prices.catalog, world, founder_plan, &sites).map_err(failed)?;
             let distribution = distribute_workers(&prices.catalog, world, citizens, &month.staffing, free_time, &demands, &date.month, day.day_in_month == 1).map_err(failed)?;
             // The supply counts the workers who are there: the sick stay at home.
             for building in world.buildings.values_mut() {

@@ -15,7 +15,7 @@ import { levelOfRow } from '../../../../shared/building-identity/houseLevel.js';
 import {
   hasResourceRole,
   getAllCategoriesForRole,
-  getMaxStockForBuilding,
+  stockRoomOf,
 } from '../../domain/policies/ResourceRolePolicy.js';
 
 /** Supply port adapter — accès direct Dexie (table `houses`). */
@@ -132,8 +132,8 @@ export class DexieSupplyBuildingRepository {
       y: house.y ?? null,
       roadCount: house.roads ?? 0,
       stocks: house.stocks || {},
-      // The catalog is the only source of a stock ceiling — a stored row value never overrides it.
-      maxStock: getMaxStockForBuilding(type),
+      // The room open now: the catalog's ceiling and the workers present are its only sources, a stored row value never overrides it.
+      maxStock: stockRoomOf(type, staffFigureOf(house, 'worker') - absent),
       worker: staffFigureOf(house, 'worker') - absent,
       // Of the workers assigned, those who are sick: the info panel says so (the snapshot's `worker` is already without them).
       absentWorkers: absent,
@@ -156,8 +156,8 @@ export class DexieSupplyBuildingRepository {
       y: house.y ?? null,
       roadCount: house.roads ?? 0,
       stocks: house.stocks || {},
-      // The catalog is the only source of a stock ceiling — a stored row value never overrides it.
-      maxStock: getMaxStockForBuilding(type),
+      // As in the snapshot above.
+      maxStock: stockRoomOf(type, staffFigureOf(house, 'worker') - this.#absentOf(house)),
       pop: residentsCountOf(house),
       isBuying: house.isBuying === true,
       noSourcesNearby: house.noSourcesNearby === true,

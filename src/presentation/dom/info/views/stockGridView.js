@@ -3,6 +3,7 @@
  */
 
 import '../../styles/modals/stock-grid.css';
+import { LABOUR_SIGNS, signElement } from '../../shell/SignCatalog.js';
 
 /** @typedef {import('../presenters/formats/stockGridFormat.js').StockSection} StockSection */
 
@@ -60,6 +61,10 @@ function heldGoodsElement(held) {
 function placeElement(cell) {
   const node = el('span', `stock-place stock-place--${cell.kind}`);
   if (cell.kind === 'free') return node;
+  if (cell.kind === 'closed') {
+    node.append(signElement(LABOUR_SIGNS.unemployed));
+    return node;
+  }
   node.classList.toggle('is-reserved', cell.reserved);
   node.classList.toggle('is-leaving', cell.leaving);
   node.classList.toggle('is-dimmed', cell.dimmed);
@@ -77,9 +82,8 @@ function placeElement(cell) {
  */
 export function hubStockPlanElement(plan) {
   const root = el('section', 'stock-section');
-  const free = plan.capacity - plan.total - plan.kept;
   const plural = (count) => (count > 1 ? 's' : '');
-  const parts = [[free, 'libre'], [plan.kept, 'gardée']].filter(([count]) => count > 0);
+  const parts = [[plan.free, 'libre'], [plan.kept, 'gardée']].filter(([count]) => count > 0);
   const room = parts.length === 0 ? 'Plein' : parts.map(([count, word], index) => `${count}${index === 0 ? ` place${plural(count)}` : ''} ${word}${plural(count)}`).join(' · ');
   const head = el('div', 'stock-section__head');
   head.append(el('h3', 'stock-section__title', room), el('strong', 'stock-section__total', fillText(plan)));
@@ -95,7 +99,11 @@ export function hubStockPlanElement(plan) {
   const key = el('ul', 'stock-key');
   const entry = (look, text) => {
     const item = el('li', 'stock-key__entry');
-    if (look) item.append(el('span', `stock-key__sample stock-key__sample--${look}`));
+    if (look) {
+      const sample = el('span', `stock-key__sample stock-key__sample--${look}`);
+      if (look === 'closed') sample.append(signElement(LABOUR_SIGNS.unemployed));
+      item.append(sample);
+    }
     item.append(text);
     key.append(item);
   };
@@ -104,6 +112,7 @@ export function hubStockPlanElement(plan) {
   if (plan.cells.some((cell) => cell.leaving)) entry('leaving', 'En trop : à libérer');
   if (plan.kept > 0) entry('kept', 'Place gardée');
   entry('free', 'Libre');
+  if (plan.closed > 0) entry('closed', `Fermée, faute de bras : il manque ${plan.missingHands} employé${plural(plan.missingHands)}`);
   entry(null, `Une case ≈ ${plan.cellSize} places`);
   root.append(key);
 

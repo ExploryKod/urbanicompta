@@ -248,9 +248,9 @@ describe('Employment — DistributeCityWorkers', () => {
 
       expect(result.availableWorkers).toBe(15);
       expect(repo.get('Farm-Wheat-a').worker).toBe(3);
-      // A small town: the market and the granary open one post each, the others come with the inhabitants.
+      // The market opens one post in a small town; the granary opens all of its own, and takes the rest of the merchants' house.
       expect(repo.get('Market-Stall-b').worker).toBe(1);
-      expect(repo.get('Windmill-c').worker).toBe(1);
+      expect(repo.get('Windmill-c').worker).toBe(5);
       // The water tank is staffed by the savants' own tier-1 skill, so the first level can already run it.
       expect(repo.get('WaterTank-d').worker).toBe(2);
     });

@@ -246,6 +246,15 @@ impl PriceCatalog {
         Ok(self.roles(building_type)?.iter().filter_map(|role| role["maxStock"].as_f64()).find(|ceiling| *ceiling > 0.0))
     }
 
+    /// How many workers open all the room of a hub whose workers open it one by one (`roomByStaff`); none for the others.
+    pub fn room_posts(&self, building_type: &str) -> Result<Option<i64>, PriceError> {
+        if !self.roles(building_type)?.iter().any(|entry| entry["role"] == "hub" && entry["roomByStaff"] == true) {
+            return Ok(None);
+        }
+        let posts = self.definition(building_type)?["employment"]["workerNeed"].as_i64().filter(|posts| *posts > 0);
+        posts.map(Some).ok_or_else(|| PriceError::new(format!("\"{building_type}\" opens its room with workers and declares none")))
+    }
+
     /// Whether a building type is, or carries, a deposit of a resource.
     pub fn holds_deposit(&self, building_type: &str, resource: &str) -> Result<bool, PriceError> {
         let definition = self.definition(building_type)?;
