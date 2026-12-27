@@ -27,11 +27,11 @@ const BASKET = Object.freeze({ one: 'panier', many: 'paniers' });
 const unitOf = (one, many) => Object.freeze({ one, many });
 export const RESOURCE_CATEGORY_PRESENTATION = Object.freeze({
   wheat:  Object.freeze({ vatCategory: 'essential', emoji: '🌾', label: 'Blé',     unit: BASKET, baseValue: 0.8, marketPrice: 1.5, climateSensitivity: 1, transportWeight: 2,  colors: Object.freeze({ dark: '#F9A825', pale: '#FFF59D' }) }),
-  cabbage: Object.freeze({ vatCategory: 'essential', emoji: '🥬', label: 'Chou',   unit: BASKET, baseValue: 0.5, marketPrice: 1.5, climateSensitivity: 0.5, transportWeight: 2,  colors: Object.freeze({ dark: '#388E3C', pale: '#A5D6A7' }) }),
-  carrot: Object.freeze({ vatCategory: 'essential', emoji: '🥕', label: 'Carotte', unit: BASKET, baseValue: 0.6, marketPrice: 1.5, climateSensitivity: 0.6, transportWeight: 2,  colors: Object.freeze({ dark: '#EF6C00', pale: '#FFCC80' }) }),
-  turnip: Object.freeze({ vatCategory: 'essential', emoji: '🌱', label: 'Navet', unit: BASKET, baseValue: 0.6, marketPrice: 1.5, climateSensitivity: 0.5, transportWeight: 2, colors: Object.freeze({ dark: '#8E5B9E', pale: '#E1C8E8' }) }),
-  melon: Object.freeze({ vatCategory: 'essential', emoji: '🍈', label: 'Melon', unit: BASKET, baseValue: 0.6, marketPrice: 1.5, climateSensitivity: 0.8, transportWeight: 2, colors: Object.freeze({ dark: '#7CB342', pale: '#DCEDC8' }) }),
-  pumpkin: Object.freeze({ vatCategory: 'essential', emoji: '🎃', label: 'Courge', unit: BASKET, baseValue: 0.6, marketPrice: 1.5, climateSensitivity: 0.6, transportWeight: 2, colors: Object.freeze({ dark: '#D84315', pale: '#FFAB91' }) }),
+  cabbage: Object.freeze({ vatCategory: 'essential', emoji: '🥬', label: 'Chou',   unit: BASKET, baseValue: 0.5, marketPrice: 1.5, climateSensitivity: 0.5, transportWeight: 2, juicePercent: 30,  colors: Object.freeze({ dark: '#388E3C', pale: '#A5D6A7' }) }),
+  carrot: Object.freeze({ vatCategory: 'essential', emoji: '🥕', label: 'Carotte', unit: BASKET, baseValue: 0.6, marketPrice: 1.5, climateSensitivity: 0.6, transportWeight: 2, juicePercent: 20,  colors: Object.freeze({ dark: '#EF6C00', pale: '#FFCC80' }) }),
+  turnip: Object.freeze({ vatCategory: 'essential', emoji: '🌱', label: 'Navet', unit: BASKET, baseValue: 0.6, marketPrice: 1.5, climateSensitivity: 0.5, transportWeight: 2, juicePercent: 20, colors: Object.freeze({ dark: '#8E5B9E', pale: '#E1C8E8' }) }),
+  melon: Object.freeze({ vatCategory: 'essential', emoji: '🍈', label: 'Melon', unit: BASKET, baseValue: 0.6, marketPrice: 1.5, climateSensitivity: 0.8, transportWeight: 2, juicePercent: 60, colors: Object.freeze({ dark: '#7CB342', pale: '#DCEDC8' }) }),
+  pumpkin: Object.freeze({ vatCategory: 'essential', emoji: '🎃', label: 'Courge', unit: BASKET, baseValue: 0.6, marketPrice: 1.5, climateSensitivity: 0.6, transportWeight: 2, juicePercent: 30, colors: Object.freeze({ dark: '#D84315', pale: '#FFAB91' }) }),
   egg: Object.freeze({ vatCategory: 'essential', emoji: '🥚', label: 'Œufs', unit: BASKET, baseValue: 1.4, marketPrice: 2.8, transportWeight: 2, colors: Object.freeze({ dark: '#C9A66B', pale: '#F6E7CB' }) }),
   milk: Object.freeze({ vatCategory: 'essential', emoji: '🥛', label: 'Lait', unit: BASKET, baseValue: 1.3, marketPrice: 2.5, transportWeight: 2, colors: Object.freeze({ dark: '#78909C', pale: '#ECEFF1' }) }),
   // Imported goods: bought from a trade city (see TradeCatalog `offers`), never made here.
@@ -45,6 +45,10 @@ export const RESOURCE_CATEGORY_PRESENTATION = Object.freeze({
   game: Object.freeze({ emoji: '🦌', label: 'Gibier', unit: BASKET }),
   berries: Object.freeze({ emoji: '🫐', label: 'Baies', unit: BASKET }),
   fruit: Object.freeze({ emoji: '🍎', label: 'Fruits', unit: BASKET }),
+  wildGreens: Object.freeze({ emoji: '🌿', label: 'Pousses sauvages', unit: BASKET }),
+  wildEggs: Object.freeze({ emoji: '🥚', label: 'Œufs sauvages', unit: BASKET }),
+  honey: Object.freeze({ emoji: '🍯', label: 'Miel sauvage', unit: BASKET }),
+  pricklyPear: Object.freeze({ emoji: '🌵', label: 'Figues de Barbarie', unit: BASKET }),
   fish: Object.freeze({ emoji: '🐟', label: 'Poissons', unit: BASKET }),
   food: Object.freeze({ emoji: '🍽️', label: 'Nourriture', unit: BASKET }),
   heat: Object.freeze({ emoji: '🔥', label: 'Chauffage', unit: unitOf('unité', 'unités') }),

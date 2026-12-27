@@ -1,0 +1,128 @@
+/* The founders' house, first tab: their gathering, then the explorers (explorersPanel.js) */
+.explorers {
+  margin: 0 0 20px;
+  font-size: 14px;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.explorers p {
+  margin: 0;
+}
+
+.explorers__title {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.explorers__gathering {
+  margin: 0 0 20px;
+}
+
+.explorers__list {
+  display: grid;
+  gap: 12px;
+}
+
+.explorer-card {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 8px;
+  background: #f5f7f9;
+}
+
+.explorer-card__name {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.explorer-card__state.is-ready {
+  color: #1b7a35;
+  font-weight: 700;
+}
+
+.explorers .explorer-card__note {
+  color: #5b6470;
+  font-size: 13px;
+}
+
+.explorer-card__bag {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.explorer-card__bar {
+  grid-column: 1 / -1;
+  height: 12px;
+  border-radius: 6px;
+  background: rgba(29, 34, 40, 0.1);
+  overflow: hidden;
+}
+
+.explorer-card__bar span {
+  display: block;
+  height: 100%;
+  background: var(--success);
+}
+
+.explorer-card__goals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 8px;
+}
+
+.explorer-card__goal,
+.explorer-card__order {
+  min-height: 44px;
+  padding: 6px 10px;
+  border: none;
+  appearance: none;
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.explorer-card__goal {
+  display: grid;
+  text-align: left;
+}
+
+.explorer-card__goal span {
+  font-size: 12px;
+}
+
+.explorer-card__goal.is-chosen {
+  background: #fff3e0;
+  color: #a33600;
+}
+
+.explorer-card__order {
+  background: #a33600;
+  color: #fff;
+  font-weight: 700;
+}
+
+.explorer-card__order.is-quiet {
+  background: #fff3e0;
+  color: #a33600;
+}
+
+.explorer-card__goal:focus-visible,
+.explorer-card__order:focus-visible {
+  outline: 2px solid var(--cta);
+  outline-offset: 2px;
+}
+
+@media (min-width: 640px) {
+  .explorer-card__order {
+    justify-self: start;
+    min-width: 200px;
+  }
+}

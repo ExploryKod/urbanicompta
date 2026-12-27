@@ -115,10 +115,10 @@ describe('getDefaultEmployees', () => {
     });
 
     describe('Moulins - Besoins importants', () => {
-        test('Windmill-001 nécessite 4 travailleurs', () => {
+        test('Windmill-001 nécessite 6 travailleurs', () => {
             const employees = getDefaultEmployees('Windmill-001');
             
-            expect(employees.worker_need).toBe(4);
+            expect(employees.worker_need).toBe(6);
             expect(employees.sector).toBe(2);
         });
     });

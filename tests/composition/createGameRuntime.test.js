@@ -42,6 +42,7 @@ function fakeHousing() {
   return {
     growthCalls: () => growthCalls,
     evolutionCalls: () => evolutionCalls,
+    runOutbreaks: async () => ({ deaths: 0 }),
     moveHouseGroups: async () => {
       growthCalls += 1;
       return { housesProcessed: 0, housesChanged: 0, changes: [] };
@@ -117,6 +118,7 @@ describe('createGameRuntime', () => {
       'parcels.roadAccess',
       'supply.monthlyResourceCycle',
       'supply.meals',
+      'housing.outbreaks',
       'construction.sites',
       'housing.moves',
       'housing.evolution',

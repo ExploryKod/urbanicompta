@@ -408,43 +408,6 @@
     }
 }
 
-/* Aide aux entreprises: the form that puts money into a company, one field per line, full width on a phone */
-.aid-inject {
-    display: grid;
-    /* One column that may shrink: left to `auto` it takes the width of the widest field (a select with a long option) and runs out of a phone's panel */
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
-    margin: 16px 0;
-    padding-top: 16px;
-    border-top: 1px solid rgba(0, 0, 0, 0.12);
-}
-
-.aid-inject-title {
-    margin: 0;
-    font-size: 1rem;
-    font-weight: 500;
-}
-
-.aid-field {
-    display: grid;
-    gap: 4px;
-    font-size: 0.85rem;
-    color: rgba(0, 0, 0, 0.6);
-}
-
-.aid-field select,
-.aid-field input {
-    width: 100%;
-    min-width: 0;
-    box-sizing: border-box;
-    min-height: 44px;
-    padding: 0 12px;
-    border: 1px solid rgba(0, 0, 0, 0.23);
-    border-radius: 8px;
-    font-size: 1rem;
-    background: white;
-}
-
 /* Patrimoine: who owns what. Lists with one fact per line, the subject first and the fact under it on a phone, side by side when there is room. */
 .ownership-board .ownership-title {
     margin: 12px 0 0;

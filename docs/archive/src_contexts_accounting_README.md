@@ -25,7 +25,7 @@ Journal  →  Grand livre  →  Balance  →  Compte de résultat + Bilan
 (chrono)    (par compte)     (soldes)     (états annuels PCG)
 ```
 
-| Étape PCG | Rôle | Anoria aujourd’hui | Code / données |
+| Étape PCG | Rôle | Urbanicompta aujourd’hui | Code / données |
 |---|---|---|---|
 | **Journal** | Enregistre **tous** les mouvements dans l’ordre chronologique (date, libellé, montant, type) | ✅ | `db.journal`, export `docs/ledgers/journal-*.json`, UI `#journal-panel` |
 | **Grand livre** | Reprend les écritures du journal **classées par compte PCG** (601, 512, 701…) avec débit/crédit et solde par compte | ❌ **absent** | Pas de table/compte PCG ; agrégats par `type` métier (`citizen_tax`, `salary`…) |
@@ -140,7 +140,7 @@ contexts/accounting/
         session/
           SessionJournalRepository.js   # lecture buffer
           SessionJournalWriteAdapter.js # écriture buffer
-      shared/                      # autres modules Anoria (même repo, autre contexte)
+      shared/                      # autres modules Urbanicompta (même repo, autre contexte)
         CityAssetsValuationAdapter.js   # → src/shared/city-assets/
       legacy/                      # temporaire Phase 1–2 — wraps stores actuels
         LegacyJournalRepository.js      # → stores/JournalManager
@@ -165,11 +165,11 @@ Pourquoi **pas** `adapters/city-assets/` à la racine ?
 
 - Ça mélange avec `dexie/` alors que ce n'est **pas** de la persistance Accounting.
 - `city-assets` n'est pas un service externe (navigateur, API) — c'est du **cross-context in-repo**.
-- `shared/` (ou `cross-context/`) le dit explicitement : « j'appelle un autre module Anoria via son composition root ».
+- `shared/` (ou `cross-context/`) le dit explicitement : « j'appelle un autre module Urbanicompta via son composition root ».
 
 Alternative acceptée si tu préfères le vocabulaire DDD : `adapters/cross-context/city-assets/`. On retient **`shared/`** car le code cible est déjà dans `src/shared/city-assets/`.
 
-**Quizzam** nomme par techno (`adapters/mongo/`) parce que tout est persistance swappable. **Anoria Accounting** a en plus des dépendances **inter-modules** — d'où la split `persistence/` vs `shared/`.
+**Quizzam** nomme par techno (`adapters/mongo/`) parce que tout est persistance swappable. **Urbanicompta Accounting** a en plus des dépendances **inter-modules** — d'où la split `persistence/` vs `shared/`.
 
 Phase 1 : `legacy/` wrappe les stores existants ; Phase 2 : bascule vers `persistence/dexie/` ; `shared/` dès le bilan (`GetBalanceSheet`).
 

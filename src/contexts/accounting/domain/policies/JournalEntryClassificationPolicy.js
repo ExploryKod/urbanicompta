@@ -39,6 +39,7 @@ export function isJournalEntryIncomeForMonthlySummary(entry, allEntries, getTime
     entry.type === 'service_sales' ||
     entry.type === 'service_subsidy_received' ||
     entry.type === 'subsidy_companies_received' ||
+    entry.type === 'operating_aid_received' ||
     entry.type === 'subsidy_housing_received' ||
     entry.type === 'social_contribution' ||
     entry.type === 'household_participation' ||

@@ -11,7 +11,7 @@ import { TimeManager } from '../../src/shared/time/TimeManager.js';
 
 /**
  * The price book, the freshness of a unit, the ages of a stock and the scarcity, computed by the JS for the Rust core to find again
- * (`anoria-rs/anoria-core/tests/book.rs`): every seller of the catalog and every good it handles. BOOK_OUT=<file> writes them, in under a second.
+ * (`urbanicompta-rs/urbanicompta-core/tests/book.rs`): every seller of the catalog and every good it handles. BOOK_OUT=<file> writes them, in under a second.
  */
 const file = process.env.BOOK_OUT;
 

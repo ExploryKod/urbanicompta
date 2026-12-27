@@ -6,6 +6,7 @@ import { buildingCatalog, getBuildingDefinition } from '../../../shared/building
 import { getSkillDisplay } from '../../../shared/population/skillCatalog.js';
 import { OWNER_SKILL } from '../../../shared/population/socialCategoryCatalog.js';
 import { skillToBuildRoad } from '../../../shared/building-catalog/roadQueries.js';
+import { FIRST_HOUSE_LEVEL, TENT_LEVEL } from '../../../shared/building-identity/houseLevel.js';
 import { groupGrantsSkill, lowestHouseTierForWorkers } from '../../../shared/population/workforceQueries.js';
 import { listClientTypes, producedCategories } from '../../../shared/building-catalog/clientQueries.js';
 import {
@@ -26,6 +27,8 @@ import {
   unresolvedTerm,
 } from './CatalogVocabulary.js';
 import { confirmModal } from './ConfirmModal.js';
+import { EXPLORER_WORDS } from '../../../shared/population/ImmigrationCatalog.js';
+import { getFoundingCamp } from '../../../shared/gameplay/foundingCamp.js';
 import { showFlashToast } from './flashToast.js';
 import { originOf } from '../info/presenters/formats/houseMovesFormat.js';
 import { formatEuro } from '../../../contexts/accounting/presentation/formatMoney.js';
@@ -56,7 +59,9 @@ export function getBuildingDisplayName(buildingId) {
 export function howToHoldSkill(skill) {
   const houses = Object.keys(buildingCatalog).filter((type) => groupGrantsSkill(type, skill)).map((type) => buildingName(type)).join(', ');
   const level = lowestHouseTierForWorkers(skill, 1, false);
-  return level === 1 ? `il faut une maison « ${houses} » habitée` : `faites évoluer une maison « ${houses} » habitée au niveau ${level}`;
+  // Level 0 is a tent.
+  if (level === TENT_LEVEL) return `il faut une tente ou une maison « ${houses} » habitée`;
+  return level === FIRST_HOUSE_LEVEL ? `il faut une vraie maison « ${houses} » habitée, pas une tente` : `faites évoluer une maison « ${houses} » habitée au niveau ${level}`;
 }
 
 /**
@@ -419,6 +424,12 @@ export function showPopulationArrivalNotification({ count }) {
 export function showPlaceBookedNotification({ count, houseType, cityId }) {
   const { emoji, words } = originOf({ by: 'explorer', cityId });
   showInfoToast(`${emoji} ${count} habitants, ${words}, réservent une maison « ${buildingName(houseType)} »`, { timeout: 5000 });
+}
+
+/** The bag of an explorer is full: he waits for the player's order. @param {{ count: number }} ready how many of them */
+export function showExplorerReadyNotification({ count }) {
+  const where = buildingName(getFoundingCamp().buildingType);
+  showInfoToast(`${EXPLORER_WORDS.emoji} ${count > 1 ? `${count} explorateurs sont prêts à partir` : 'Un explorateur est prêt à partir'} : décidez-en dans « ${where} »`, { timeout: 6000 });
 }
 
 /** @param {{ count: number, reason?: string, unmet?:Array<{ kind: string, category?: string }> }} departure */

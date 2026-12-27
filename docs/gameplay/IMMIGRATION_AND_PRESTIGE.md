@@ -16,14 +16,28 @@ régler en jouant.
 
 - C'est un **poste des fondateurs** (`FounderPostCatalog.js`, un seul au départ) et une **activité libre** des citoyens sans emploi, dans chaque catégorie sociale (`FreeActivityCatalog.js`, aucun tant que le joueur
   n'en demande pas).
-- Il part si trois conditions sont réunies, dans cet ordre : une maison a une place à proposer que personne d'autre ne cherche à remplir, sa maison a **2 repas** de provisions, et le Trésor peut lui payer
-  **10 €**. Sinon sa maison dit ce qui manque (`expeditionWait`). Les cueilleurs de sa maison ramassent de quoi remplir son sac.
+- **C'est le joueur qui décide de son départ**, depuis le premier onglet de la maison des fondateurs (`explorersPanel.js`), qui liste chaque explorateur du hameau. Il choisit d'avance pour combien de villes il se
+  prépare (1 à 3, donc 2, 4 ou 6 repas), et un message le prévient quand le sac est plein. Il l'envoie, ou augmente le nombre de villes et attend encore. Pourquoi : quand il partait tout seul dès 2 repas,
+  le joueur ne pouvait ni choisir ni comprendre ce qu'il attendait.
+- **Son sac** (`explorerBag` sur la ligne de sa maison : repas, villes visées, ordre donné, prêt depuis quel jour) se remplit chaque jour de ce qui reste **une fois tout le monde nourri**. Ce qui est dedans ne
+  s'abîme plus. Un sac par maison : il reste là quand le poste est fermé.
+- L'ordre donné, il part le lendemain si une maison a une place à proposer que personne d'autre ne cherche à remplir, et si le Trésor peut lui payer **10 €**. `expeditionWait` dit ce qui manque : `food` (sac pas
+  plein), `home`, `order` (il attend le joueur), `money`. S'il n'y a pas autant de places libres que de villes visées, il ne prend que les repas utiles et le reste demeure dans le sac.
 - **Un groupe = 2 repas = 2 jours.** Il va dans une ville, y convainc un groupe qui **réserve** une maison, puis passe à la ville suivante ou rentre. Avec 2 repas il cherche un groupe, avec 4 deux,
   avec 6 trois (le maximum), et jamais plus que les places libres. Le groupe arrive 3 jours après avoir réservé.
-- Il part dès 2 repas, quoi qu'il reste. Il n'en prend 4 ou 6 que si chacun de ceux qui restent garde encore un repas. Pourquoi : à 6 repas obligatoires, un seul départ affamait les autres fondateurs.
 - Son salaire est le même quel que soit le nombre de groupes : un long voyage coûte moins cher au Trésor.
 - Pendant le voyage il ne mange pas chez lui, ne tient aucun poste, et sa maison n'est pas comptée sans emploi. Un seul voyage à la fois par maison.
 - La paie va à son foyer, sans impôt ni cotisation. Elle est écrite au départ : une ligne de l'État (`exploration_pay`), une ligne du foyer (`household_exploration_pay`).
+
+## Ce que la nature donne
+
+- Chaque saison a sa nourriture sauvage (`WildFoodCatalog.js`), et **un arbre seul en donne toute l'année** : pousses et œufs au printemps, miel en été, gibier en automne et en hiver. S'y ajoutent les pousses des
+  fleurs et des herbes, les figues de Barbarie des cactus (été, automne), les baies, les fruits et les poissons. Pourquoi : les deux cartes du jeu n'ont ni eau ni buisson, il n'y avait donc rien à manger de mars
+  à août et six fondateurs y mouraient de faim, quel que soit le nombre de cueilleurs. La chasse reste une affaire d'automne et d'hiver.
+- Cela suffit à une douzaine d'habitants. Au-delà, il faut des fermes.
+- Un cueilleur rapporte au mieux 1,5 repas par jour, et cette nourriture se garde 2 à 4 jours : on ne fait pas de grande réserve. Il faut **4 cueilleurs pour 6 habitants**. Le sac d'un explorateur prend un repas par jour sur la table, quitte à donner une petite faim ([FIRST_STAGES.md](FIRST_STAGES.md)).
+- L'état de la cueillette (`GatheringPolicy.js` : personne, plus rien à portée, pas assez nombreux, assez) se lit sur la maison des fondateurs, sur leur carte de l'écran Travail et sous la barre de nourriture de
+  l'économie.
 
 ## Le prestige
 
@@ -84,15 +98,15 @@ Sur la carte, une pierre tombale est affichée au-dessus d'une maison en deuil (
 - Sur la maison : qui a réservé, d'où il vient et quand il arrive ; l'explorateur absent, sa destination et son retour ; ce qui retient celui qui est prêt. En bas du panneau du prestige, tous les explorateurs, maison par maison.
 - Le bouton **Historique** sur l'accueil de la maison : qui est arrivé, qui est parti, à quelle date et pourquoi. Il est tenu dans le navigateur (table `houseMoves`, écrite par `composition/houseMoves.js` après chaque jour,
   qu'il soit calculé par le JS ou par le serveur). Les décès y sont aussi, avec leur cause (maladie, suicide, accident). La fiche d'accueil d'une maison vide ne montre que le dernier départ.
-- Un message quand une place est réservée, une dépêche quand il faut un explorateur, quand un groupe part et quand le prestige change.
+- Un message quand un explorateur est prêt, un autre quand une place est réservée, une dépêche quand il faut un explorateur, quand un groupe part et quand le prestige change.
 - Le panneau Prestige du HUD montre ses facteurs, qui va arriver et qui attend une maison. Le rapport du conseiller principal n'en parle pas : ce sont deux fonctions séparées. Il dit seulement, au thème du
   logement, quand des places restent libres faute d'explorateur.
 - Sur la carte, l'explorateur s'en va avec ses provisions et revient.
 
 ## Le serveur
 
-`anoria-rs/anoria-core/src/immigration.rs` suit les mêmes règles, et trois scénarios comparent les deux côtés : `tests/parity/town.test.js` (arrivées, prestige, files d'attente, voyages), `founders.test.js` (repas
-et provisions), `ledger.test.js` (paie, argent emporté, premier loyer).
+`urbanicompta-rs/urbanicompta-core/src/immigration.rs` suit les mêmes règles, et trois scénarios comparent les deux côtés : `tests/parity/town.test.js` (arrivées, prestige, files d'attente, voyages), `founders.test.js` (repas
+et sac), `ledger.test.js` (paie, argent emporté, premier loyer).
 
 ## Limites connues
 

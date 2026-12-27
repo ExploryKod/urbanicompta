@@ -1,6 +1,6 @@
 ## Crédits
 
-> **Page site :** [/credits](https://anoria.vercel.app/credits) — contact : amauryproject.slum874@passinbox.com
+> **Page site :** [/credits](https://www.urbanicompta.fr/credits) — contact : amauryproject.slum874@passinbox.com
 
 
 ### Modèles 3D utilisés aujourd'hui — packs Kenney
@@ -60,7 +60,7 @@ Licence : [ISC](https://lucide.dev/license)
 > Sell food sprite (vente) : <a href="https://www.freepik.com/icon/market-segment_12769591#fromView=search&page=4&position=15&uuid=0425991a-77eb-443f-9ad5-ddda08c1ecce">Icon by Uniconlabs</a> 
 
 > Icone de lucide.dev : sous la licence de [ISC License consultable ici](https://lucide.dev/license)
-Contributeurs des icones de lucide.dev présente sur Anoria
+Contributeurs des icones de lucide.dev présente sur Urbanicompta
 - Lapin : Daniel Bayley [consulter son site ici](https://github.com/danielbayley)
 - Escargot : Daniel Bayley (voir ci-dessus) et Karsa [site de karsa](https://github.com/karsa-mistmere)
 

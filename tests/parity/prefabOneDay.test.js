@@ -15,7 +15,7 @@ import { startPrefabBench } from '../helpers/prefabBench.js';
  *   - BENCH_REPLAY=<file>: plays the same days again from the tape of a reference and checks the journal is the same. It runs in its own process (the contexts are singletons
  *     of a process, a game starts once in it). Without this agreement the tape could not stand for the game's randomness.
  */
-/** What the JS fold reads from the reference's lines, account by account: the figures the Rust fold must find too (`anoria-rs/anoria-core/tests/reference.rs`). */
+/** What the JS fold reads from the reference's lines, account by account: the figures the Rust fold must find too (`urbanicompta-rs/urbanicompta-core/tests/reference.rs`). */
 function balancesOf(lines) {
   const fold = new LegsFold();
   const scopes = new Map();
@@ -40,7 +40,7 @@ const asked = Boolean(process.env.BENCH_DAYS || replayFile);
 
 (asked ? describe : describe.skip)('the reference bench: the prefab runs headless', () => {
   (replayFile ? test.skip : test)('the prefab plays days and the journal grows', async () => {
-    const bench = await startPrefabBench('anoria-tour-107');
+    const bench = await startPrefabBench('urbanicompta-tour-107');
     try {
       const before = await db.journal.count();
       const days = Number(process.env.BENCH_DAYS);

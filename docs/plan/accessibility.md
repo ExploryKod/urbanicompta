@@ -1,6 +1,6 @@
 # Accessibilité clavier (jeu)
 
-Référence des comportements clavier / focus pour Anoria (écran de jeu `game.html`). Objectifs : navigation Tab sans « fantômes », modales piégées, jeu figé derrière les overlays, construction autonome au clavier.
+Référence des comportements clavier / focus pour Urbanicompta (écran de jeu `game.html`). Objectifs : navigation Tab sans « fantômes », modales piégées, jeu figé derrière les overlays, construction autonome au clavier.
 
 Références utiles : [RGAA 4](https://accessibilite.numerique.gouv.fr/) (critères 12.x focus / modales), [WAI-ARIA APG](https://www.w3.org/WAI/ARIA/apg/) (Dialog, Tabs), WCAG 2.4.3 / 2.4.7.
 

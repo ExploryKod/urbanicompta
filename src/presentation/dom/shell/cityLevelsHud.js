@@ -1,7 +1,7 @@
 /**
  * The city's levels, always on screen: prestige, economy, health (CityLevelCatalog.js), one figure each in the top bar. Under the mouse, or on a press (which keeps it open), a panel
  * unfolds with every factor of the level.
- * They follow the funds, as the budget's dot does: read again each time those are drawn (`anoria:funds-shown`), so once a day and after what the player builds.
+ * They follow the funds, as the budget's dot does: read again each time those are drawn (`urbanicompta:funds-shown`), so once a day and after what the player builds.
  */
 import { readCityLevels } from '../../../composition/cityLevels.js';
 import { CITY_LEVELS } from '../../../shared/population/CityLevelCatalog.js';

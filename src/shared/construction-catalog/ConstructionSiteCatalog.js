@@ -2,7 +2,7 @@ import { FIRST_HOUSES_SKILL } from '../population/socialCategoryCatalog.js';
 
 /**
  * The construction sites: who builds what, how long it takes and with which goods. Data only, first values to tune by playing; every delay and amount of a site is
- * here and nowhere else. The rule is SiteWorkPolicy.js, and the server's (anoria-rs/anoria-core/src/sites.rs) reads the same figures from the exported catalogs.
+ * here and nowhere else. The rule is SiteWorkPolicy.js, and the server's (urbanicompta-rs/urbanicompta-core/src/sites.rs) reads the same figures from the exported catalogs.
  *
  * Work is counted in points, whole numbers, so that both sides find the same figures.
  */
@@ -22,6 +22,16 @@ export const SITE_GATHERING_RANGE = 12;
 
 /** What a unit taken from the map is worth in the city's books, in euros (it costs no money): the value it brings to the building. */
 export const SITE_GOOD_VALUES = Object.freeze({ wood: 1, rock: 1 });
+
+/** The works anybody of the trade can do. */
+const SIMPLE_WORKS = Object.freeze({
+  maxBuilders: 4,
+  work: 400,
+  workPerTile: 100,
+  goods: Object.freeze({}),
+  goodsPerTile: Object.freeze({ wood: 1, rock: 1 }),
+  monthlyRate: 14,
+});
 
 /**
  * The kinds of site. `skills`: a builder must hold one of them (each belongs to one social category), and those who hold different ones work together. `maxBuilders`: the most that can work there on a day. `work`: the points of
@@ -61,15 +71,10 @@ export const SITE_KINDS = Object.freeze({
     goodsPerTile: Object.freeze({}),
     monthlyRate: 14,
   }),
-  simple: Object.freeze({
-    skills: Object.freeze(['construction-simple']),
-    maxBuilders: 4,
-    work: 400,
-    workPerTile: 100,
-    goods: Object.freeze({}),
-    goodsPerTile: Object.freeze({ wood: 1, rock: 1 }),
-    monthlyRate: 14,
-  }),
+  simple: Object.freeze({ skills: Object.freeze(['construction-simple']), ...SIMPLE_WORKS }),
+  // The workplaces of level 0, those the people of a tent can work in: the same works, that the founders can do too, as many as the player wants. Their time is the limit: a founder who
+  // collects the taxes builds nothing.
+  vital: Object.freeze({ skills: Object.freeze([FIRST_HOUSES_SKILL, 'construction-simple']), ...SIMPLE_WORKS }),
   large: Object.freeze({
     skills: Object.freeze(['btp']),
     maxBuilders: 8,
@@ -84,7 +89,7 @@ export const SITE_KINDS = Object.freeze({
 /** The kind of site of a building, by the category of its catalog entry. `null`: it is put up at once, with no site (a road, a piece of decoration). */
 export const SITE_KIND_BY_CATEGORY = Object.freeze({
   houses: 'simple',
-  farms: 'simple',
+  farms: 'vital',
   markets: 'simple',
   industry: 'simple',
   public: 'simple',
@@ -106,6 +111,9 @@ export const SITE_KIND_BY_TYPE = Object.freeze({
   'House-Blue': 'tent',
   'House-Purple': 'tent',
   BuildersYard: 'yard',
+  WaterTank: 'vital',
+  'Windmill-001': 'vital',
+  'Market-Stall-Red': 'vital',
   CoalPlant: 'large',
   PetrolPlant: 'large',
   NuclearPlant: 'large',
@@ -115,6 +123,12 @@ export const SITE_KIND_BY_TYPE = Object.freeze({
   CentralBank: 'large',
   TradeWarehouse: 'large',
 });
+
+/** What filters the water. */
+export const FIRST_TANK = 'WaterTank';
+
+/** The first food a city produces, keeps and sells, in the order it is built: the field, the granary, the market. */
+export const FIRST_CHAIN = Object.freeze({ field: 'Farm-Wheat', granary: 'Windmill-001', market: 'Market-Stall-Red' });
 
 /** Why a site did not move on the last day played. */
 export const SITE_WAITS = Object.freeze({

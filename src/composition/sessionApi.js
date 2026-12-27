@@ -51,6 +51,8 @@ export function createConstructionSessionApi(construction) {
     /** The real houses in the place of the tents, the property company and the loans (housingDesk.js). */
     housingDesk: construction.housingDesk,
     canWorkOnSite: (site) => construction.canWorkOnSite(site),
+    countFreeBuilders: () => construction.countFreeBuilders(),
+    isSiteBilled: (site) => construction.isSiteBilled(site),
     stampSites: (city) => construction.stampSites(city),
     cancelSite: (params) => construction.cancelSite(params),
     listOpenSites: () => construction.listOpenSites(),
@@ -106,6 +108,10 @@ export function createAccountingSessionApi(accounting, cityAssets = null) {
     setHouseMaintenanceSubsidyRate: (rate) => accounting.setHouseMaintenanceSubsidyRate(rate),
     getCompanyAid: () => accounting.getCompanyAid(),
     setCompanyAid: (policy) => accounting.setCompanyAid(policy),
+    listCityBuildings: () => accounting.listCityBuildings(),
+    describeCityBuilding: (buildingId) => accounting.describeCityBuilding(buildingId),
+    quoteOperatingAid: (params) => accounting.quoteOperatingAid(params),
+    setOperatingAid: (params) => accounting.setOperatingAid(params),
     describeAidCompanies: () => accounting.describeAidCompanies(),
     injectCompanyAid: (params) => accounting.injectCompanyAid(params),
     listStakeBuyers: () => accounting.listStakeBuyers(),
@@ -265,6 +271,8 @@ export function createSupplySessionApi(supply) {
       supply.getAllSupplyTraceabilityTransactions(hamletId),
     recordBuildingEvent: (params) => supply.recordBuildingEvent(params),
     describeSupplyBalance: () => supply.describeSupplyBalance(),
+    /** What the last seasons gave, from nature and from the fields, and when each field is harvested. */
+    describeFoodCycles: () => supply.describeFoodCycles(),
     getHubStorageInfoView: (hubKind, buildingRow, options = {}) =>
       supply.getHubStorageInfoView(hubKind, buildingRow, options),
     cycleHubOrderMode: (buildingId, lineId) => supply.cycleHubOrderMode(buildingId, lineId),
@@ -319,10 +327,10 @@ export function createHousingSessionApi(housing) {
     describePrestige: (params) => housing.describePrestige(params),
     /** Every citizen of the active hamlet, house by house in their stable order (what a city export carries). */
     listCitizens: async () => [...(await getOrCreateCitizenRegistry().forHamlet(requireActiveHamletId())).values()].flat(),
-    /** How many inhabitants of the active hamlet go hungry, for which of the two causes (disette: they cannot pay; pénurie: nothing to buy), and their last day of meals. */
+    /** How many inhabitants of the active hamlet go hungry, for which of the two causes (disette: they cannot pay; pénurie: nothing to buy), how many are at each stage of hunger, and their last day of meals. */
     getHunger: async () => {
       const snapshot = await getHudPopulationScopeSnapshot('active');
-      return { famished: snapshot.famishedPopulation, disette: snapshot.disettePopulation, penurie: snapshot.penuriePopulation, atRisk: snapshot.hungerRisk, meals: snapshot.meals };
+      return { famished: snapshot.famishedPopulation, disette: snapshot.disettePopulation, penurie: snapshot.penuriePopulation, atRisk: snapshot.hungerRisk, stages: snapshot.hungerStages, meals: snapshot.meals };
     },
   });
 }

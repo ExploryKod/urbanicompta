@@ -41,7 +41,7 @@ Réserves : mode dev de Vite, DevTools ouverts, relais de console. Les proportio
 
 ## 2 bis. Mesures sur une partie réelle (2026-10-25, 144 jours)
 
-Source : `logs/dev-diagnostics.log` de la partie qui avait produit l'ancien prefab (tour 144, remplacé depuis par `anoria-tour-107`) (mode dev, DevTools ouverts, 57 bâtiments à
+Source : `logs/dev-diagnostics.log` de la partie qui avait produit l'ancien prefab (tour 144, remplacé depuis par `urbanicompta-tour-107`) (mode dev, DevTools ouverts, 57 bâtiments à
 la fin). Tag `[tick-perf]`.
 
 **Coût d'un jour, moyenne par tranche de 24 jours (ms)**
@@ -141,7 +141,7 @@ Premier run sans gel du règlement : 107 jours sur 107 mesurés, les 21 fins de 
 
 ## 2 quinquies. Premier gain : la fin de mois ne relit plus toute la traçabilité (2026-10-25)
 
-**Cause trouvée** (banc de test sur le vrai prefab `anoria-tour-107`, journal de 4 172 lignes, 9 137 lignes de traçabilité) : `recordEconomyMovement` vérifiait, pour **chaque mouvement écrit**,
+**Cause trouvée** (banc de test sur le vrai prefab `urbanicompta-tour-107`, journal de 4 172 lignes, 9 137 lignes de traçabilité) : `recordEconomyMovement` vérifiait, pour **chaque mouvement écrit**,
 qu'il n'existait pas déjà, en lisant toutes les lignes de son type de transaction avec un filtre JavaScript. Une fin de mois écrit plusieurs centaines de mouvements, et la table
 grossit avec l'âge de la partie : un coût quadratique, qui explique le ×30 de `producerCharges` (47 ms à 1 418 ms) pour une ville ×5. Les lectures mensuelles du règlement
 (`sumServiceFlows`, `sumGoodsFlowsByPair`, `sumUnitsSoldBySeller`, `sumSpoilageByBuilding`) passaient aussi par un balayage de toutes les lignes de leur type.
@@ -173,11 +173,11 @@ lecture du dépôt écrit d'abord ce qui attend, donc elle voit les lignes du cy
 (9 614 lignes, même ordre, 70 bâtiments identiques). Temps : sans rien 1 424 ms, avec les bâtiments seuls 598 ms, **avec la traçabilité 518 ms**. Le nombre de lignes ne baisse pas : réduire la
 maille à un enregistrement par mois pour `distributor_to_consumer` (5 289 lignes sur 107 jours) toucherait le journal daté et le filtre en jours du panneau `SupplyTraceabilityPanel` ; non fait.
 
-**Vérification** : sur le prefab `anoria-tour-107`, 3 jours de cycle depuis le tour 111 donnent **exactement le même état final** (les 70 bâtiments et les 9 614 lignes de traçabilité, comparés champ
+**Vérification** : sur le prefab `urbanicompta-tour-107`, 3 jours de cycle depuis le tour 111 donnent **exactement le même état final** (les 70 bâtiments et les 9 614 lignes de traçabilité, comparés champ
 par champ) avec et sans l'unité de travail ; le cycle est déterministe, la comparaison est donc valable. **Temps du banc (`fake-indexeddb`) : 1 400 ms → 590 ms pour 3 jours** (rapport seulement).
 Test de non-régression : `tests/contexts/supply/supplyUnitOfWork.regression.test.js`.
 
-**Confirmé dans le navigateur** (prefab `anoria-tour-107`, jours 107 à 138, 34 jours mesurés) : `supply.monthlyResourceCycle` **177 ms en moyenne** (min 114, max 282) contre 325 à 357 ms avant, soit environ **−45 %**.
+**Confirmé dans le navigateur** (prefab `urbanicompta-tour-107`, jours 107 à 138, 34 jours mesurés) : `supply.monthlyResourceCycle` **177 ms en moyenne** (min 114, max 282) contre 325 à 357 ms avant, soit environ **−45 %**.
 `producerCharges` en fin de mois : 185 à 533 ms (jours 110 à 135) contre 1 418 ms avant, soit **−63 % au pire (jour 120, 533 ms), −87 % au mieux**. Un jour entier : 1 716 ms en moyenne sur 32 jours (la ville grandit
 pendant la partie). Aucune erreur de jour dans le log. Ce qui pèse maintenant par jour : `sceneBefore` ~400-590 ms, `ecs` ~400-550 ms, `sceneAfter` ~350-440 ms, `hud` ~255 ms ; en fin de mois, `budget` ~460 ms.
 

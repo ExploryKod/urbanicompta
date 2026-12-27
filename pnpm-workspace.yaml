@@ -3,6 +3,8 @@ packages:
 
 allowBuilds:
   '@parcel/watcher': true
+  core-js: false
+  electron: true
   esbuild: true
   sharp: true
   unrs-resolver: true

@@ -1,12 +1,21 @@
 import { goodIcon, goodLabel } from './CatalogVocabulary.js';
 import { html, raw } from './safeHtml.js';
-import { CITY_MEAL_WORDS } from '../../../shared/population/MealCatalog.js';
+import { CITY_MEAL_WORDS, HUNGER_STAGES, HUNGER_WINDOW_DAYS } from '../../../shared/population/MealCatalog.js';
 
 /** The rows of the city's last day of meals, above its stocks: what is needed, where the meals come from, what is missing. @param {string} root @returns {Record<string, Element>} the figure of each, by key */
-export function renderHudMealRows(root) {
-  const group = document.querySelector(`${root} .pop-detail-meals .pop-detail-groups`);
+export const renderHudMealRows = (root) => renderFigureRows(`${root} .pop-detail-meals .pop-detail-groups`, Object.entries(CITY_MEAL_WORDS));
+
+/** The rows of the degrees of hunger, from a slight one to the famine. @param {string} root @returns {Record<string, Element>} the figure of each, by stage id */
+export const renderHudHungerRows = (root) => renderFigureRows(
+  `${root} .pop-detail-famine .pop-detail-groups`,
+  HUNGER_STAGES.filter(({ workPercent }) => workPercent < 100).map(({ id, emoji, label, fromMissed }) => [id, { emoji, label: `${label} : ${fromMissed} repas manqués ou plus en ${HUNGER_WINDOW_DAYS} jours` }]),
+);
+
+/** One row per figure, in a group of the rail. @param {string} selector @param {ReadonlyArray<[string, { emoji: string, label: string }]>} figures @returns {Record<string, Element>} */
+function renderFigureRows(selector, figures) {
+  const group = document.querySelector(selector);
   if (!group) return {};
-  return Object.fromEntries(Object.entries(CITY_MEAL_WORDS).map(([key, { emoji, label }]) => {
+  return Object.fromEntries(figures.map(([key, { emoji, label }]) => {
     const row = document.createElement('div');
     row.className = 'pop-detail-metric pop-group-row';
     row.title = label;

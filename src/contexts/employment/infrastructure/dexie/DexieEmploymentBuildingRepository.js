@@ -36,6 +36,8 @@ export class DexieEmploymentBuildingRepository {
       appointedFrom: employees.appointedFrom ?? {},
       freeTime: house.freeTime ?? null,
       expedition: house.expedition ?? null,
+      outbreak: house.outbreak ?? null,
+      mealTable: house.mealTable ?? null,
       wealthy: house.wealthy === true,
       ...(crewFactsOf(house.type) ? { crews: crewsOfRow(house), crewFloor: employees.crewFloor } : {}),
     });
@@ -98,7 +100,7 @@ export class DexieEmploymentBuildingRepository {
       if (!(employees.worker_need > 0)) continue;
 
       await this.#putFields(instanceIdFromHouseRow(house), {
-        employees: { ...employees, worker: 0, workerSources: {}, absentSources: {}, appointedFrom: {} },
+        employees: { ...employees, worker: 0, workerSources: {}, absentSources: {}, weakened: 0, appointedFrom: {} },
       });
     }
   }
@@ -125,14 +127,16 @@ export class DexieEmploymentBuildingRepository {
    * @param {string} buildingId
    * @param {Record<string, number>} sources
    * @param {Record<string, number>} absentSources of those workers, how many are sick (so do not work), by house: `{ houseId: absent }`
+   * @param {number} weakened how many of the others are missing today, too weak from hunger or thirst: they keep their wage, so no house is named
    */
-  async saveWorkerSources(buildingId, sources, absentSources) {
+  async saveWorkerSources(buildingId, sources, absentSources, weakened) {
     if (!buildingId) return;
     if (!absentSources || typeof absentSources !== 'object') throw new Error(`[employment] ${buildingId}: the absent workers must be told, got ${absentSources}`);
+    if (!Number.isInteger(weakened)) throw new Error(`[employment] ${buildingId}: the workers missing from hunger must be told, got ${weakened}`);
     const row = await db.houses.get(buildingId);
     if (!row) return;
     await this.#putFields(buildingId, {
-      employees: { ...this.#employeesOf(row), workerSources: sources, absentSources },
+      employees: { ...this.#employeesOf(row), workerSources: sources, absentSources, weakened },
     });
   }
 

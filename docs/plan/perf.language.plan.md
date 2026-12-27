@@ -9,20 +9,20 @@ concernée. Rust est installé (`rustc` et `cargo` 1.100.1, cible `wasm32-unknow
 ### Prochaines étapes
 
 **Décision du joueur (2026-12-20)** : **toute partie** est calculée par Rust, et se sauvegarde dans les deux modes. **Fait** : le serveur ouvre la partie que le jeu lui envoie
-(commande `open`, `src/composition/rustGameInputs.js`) et **renvoie tout ce qu’un jour change** (`anoria-server/src/export.rs`), que le jeu écrit dans sa base
+(commande `open`, `src/composition/rustGameInputs.js`) et **renvoie tout ce qu’un jour change** (`urbanicompta-server/src/export.rs`), que le jeu écrit dans sa base
 (`src/composition/applyServerDay.js`) : la partie du navigateur reste entière et se sauvegarde. Les gestes du joueur restent en JS ; quand la base change (ou quand un mois
 s’ouvre), la partie est renvoyée au serveur. Rien n’est refusé ni perdu : ce que le mois laisse au jeu (usure, dépêches « État impayé » et « impôt non perçu »,
 capital des nouvelles entreprises, compaction, revalorisation de janvier, purge des vieilles années) est rendu par le serveur ou fait par le jeu
 (`processHostedTurn`) ; les assureurs et les parties purgées sont joués. Restent en JS, par choix, les gestes et ce qu’ils déclenchent (accès aux routes,
 événements, insolvabilité, dépêches, terrains, échéances des emprunts). Les paragraphes ci-dessous décrivent l’état d’avant la commande `open`.
 
-**Où l'on en est** : `cargo ville` (depuis `anoria-rs/`) sert la ville de départ sur `http://127.0.0.1:3000/` ; « Jouer un jour » ouvre ses mois lui-même, fins d'année comprises, avec
+**Où l'on en est** : `cargo ville` (depuis `urbanicompta-rs/`) sert la ville de départ sur `http://127.0.0.1:3000/` ; « Jouer un jour » ouvre ses mois lui-même, fins d'année comprises, avec
 `prefab-month.json` (`PREFAB_MONTH_OUT=$PWD/tests/parity/reference/prefab-month.json pnpm test tests/parity/prefabMonth`, à régénérer depuis que le climat y figure).
 Branche `perf/rust`, dernier commit `27e72230`. Avant de lancer : `pnpm catalog:export` et, si `tests/parity/reference/prefab-day.json` manque,
 `PREFAB_DAY_OUT=$PWD/tests/parity/reference/prefab-day.json pnpm test tests/parity/prefabSupplyDay` (depuis la racine). Façon de travailler : une tranche à la fois, proposée puis validée
 par « go » ; rester simple.
 
-**Protocole tranché (2026-12-20) : WebSocket** (§5.2). **Fait** : la crate `anoria-server` (`anoria-core` est sans réseau), les messages (`protocol.rs` : la commande
+**Protocole tranché (2026-12-20) : WebSocket** (§5.2). **Fait** : la crate `urbanicompta-server` (`urbanicompta-core` est sans réseau), les messages (`protocol.rs` : la commande
 `advance`, son diff, les refus, l'instantané envoyé à l'ouverture ; `tests/protocol.rs`) et la route `GET /ws`. **Manquent** : le diff n'est envoyé qu'au client qui a
 demandé ; l'origine d'une connexion n'est pas vérifiée (à faire avant les comptes).
 Avant de choisir entre affichage et serveur, mesurer un jour de jeu actuel dans le navigateur (simulation, base, scène, HUD) : les mesures du §1.1 peuvent être périmées.
@@ -127,13 +127,13 @@ faire lui-même (`rules.rs` a le climat et les cours).
 
 ### Ce qui est fait
 
-**P2, premier morceau**. Fait : le workspace `anoria-rs/`, la crate `anoria-core` (seule dépendance : `serde_json`, pour lire la référence), l'écriture en partie double (`entry.rs`, refusée si elle ne s'équilibre pas) et le pli du
-journal (`fold.rs`), testés (`cargo test` dans `anoria-rs/`). **Fait aussi** : la parité avec le JS sur la référence de 30 jours, au centime, soldes et flux de trésorerie
+**P2, premier morceau**. Fait : le workspace `urbanicompta-rs/`, la crate `urbanicompta-core` (seule dépendance : `serde_json`, pour lire la référence), l'écriture en partie double (`entry.rs`, refusée si elle ne s'équilibre pas) et le pli du
+journal (`fold.rs`), testés (`cargo test` dans `urbanicompta-rs/`). **Fait aussi** : la parité avec le JS sur la référence de 30 jours, au centime, soldes et flux de trésorerie
 (`cargo test -- --ignored`, `tests/reference.rs` ; la référence porte les soldes calculés par le JS).
 
 **Fait aussi (2026-12-19)** : le refus d'une clé d'idempotence déjà passée (`journal.rs`), la purge et ses à-nouveaux (`closing.rs`). La purge de la référence (année 1) donne les mêmes
 à-nouveaux que celle du JS (jambes dans le même ordre, flux de trésorerie, résumé de l'année) et ne déplace aucun solde. Les types qu'une purge garde sont exportés avec les catalogues
-(`KEPT_BY_PURGE_TYPES`). Pour rejouer la parité : `pnpm catalog:export`, puis `PURGE_REFERENCE=$PWD/tests/parity/reference/anoria-tour-107-30d.json pnpm test tests/parity/purge`, puis
+(`KEPT_BY_PURGE_TYPES`). Pour rejouer la parité : `pnpm catalog:export`, puis `PURGE_REFERENCE=$PWD/tests/parity/reference/urbanicompta-tour-107-30d.json pnpm test tests/parity/purge`, puis
 `cargo test -- --ignored`.
 
 **Fait aussi** : les écritures de fin de mois (`month_closing.rs` : part chômage des cotisations, variation de stock, entrées et sorties d'immobilisations, amortissement). Le noyau ne connaît
@@ -143,7 +143,7 @@ pas encore les bâtiments : la valeur des stocks et la liste des constructions l
 
 **Mesuré (2026-12-19)**, calcul seul sur la référence de 30 jours (2 635 lignes, 32 comptes), moyenne de 200 passages : pli du journal 2,3 ms en JS contre 0,65 ms en Rust ; lecture des soldes
 0,12 ms contre 0,03 ms. Rust va 3 à 4 fois plus vite, mais un jour n'ajoute qu'environ 90 lignes, soit moins de 0,1 ms de pli en JS pour un jour de jeu d'environ 1,7 s : **le gain de P2 est
-imperceptible**. La mesure ne compte ni la base ni l'affichage. Refaire : `node scripts/perf/measureAccounting.mjs tests/parity/reference/anoria-tour-107-30d.json` et, depuis `anoria-rs/`,
+imperceptible**. La mesure ne compte ni la base ni l'affichage. Refaire : `node scripts/perf/measureAccounting.mjs tests/parity/reference/urbanicompta-tour-107-30d.json` et, depuis `urbanicompta-rs/`,
 `cargo run --release --example measure`. **Tranché par le joueur (2026-12-19) : la migration vers Rust se fait de toute façon**, pour d'autres raisons aussi que la vitesse ; la décision 8 (§10, s'arrêter faute de gain) ne s'applique plus.
 
 **P3 commencée** par la chaîne des prix : `money.rs` (arithmétique de `fixedPoint.js`) et `price.rs` (prix à chaque étage, prix sur coût, livraison d'import), catalogue lu strictement depuis
@@ -201,8 +201,8 @@ l'identifiant d'un flux est le tour et la place de sa première ligne (le JS en 
 livres tirés : `LIQUIDATION_OUT=$PWD/tests/parity/reference/liquidation.json pnpm test tests/parity/liquidation`. Les bâtiments, la valeur des stocks et les prêts de la ville à la banque sont fournis au
 noyau. Un bug du JS corrigé au passage : la garantie des salaires et celle des dépôts d'une même maison portaient la même clé, et une telle banque ne pouvait pas être démolie.
 
-**P4 commencée** : un premier serveur (`main.rs`, dans `anoria-core` pour l'instant ; `import.rs` lit les lignes du journal JS) charge la ville et son journal en mémoire et répond sur `/tresorerie`.
-Lancement : `pnpm catalog:export`, puis `cargo ville` depuis `anoria-rs/` (`.cargo/config.toml` : la ville de départ à son premier tour). `/batiments` donne ce qui est debout et l'argent de chaque foyer,
+**P4 commencée** : un premier serveur (`main.rs`, dans `urbanicompta-core` pour l'instant ; `import.rs` lit les lignes du journal JS) charge la ville et son journal en mémoire et répond sur `/tresorerie`.
+Lancement : `pnpm catalog:export`, puis `cargo ville` depuis `urbanicompta-rs/` (`.cargo/config.toml` : la ville de départ à son premier tour). `/batiments` donne ce qui est debout et l'argent de chaque foyer,
 `/prix` ce que demande chaque vendeur (`city_prices.rs`, égal au jeu au centime : `tests/parity/prefabPrices.test.js`, réglages et salaires par défaut).
 `city_economy.rs` répond au tour (`Economy`) : argent, pouvoir d'achat, coupures, ordre de service, prix des lots, égaux au jeu au tour de départ. L'indice mondial et les droits de douane lui sont donnés par l'hôte
 (le serveur ne les a pas encore : l'indice est tiré au hasard par le jeu).
@@ -215,24 +215,24 @@ Un bug du JS corrigé au passage : la liste des prix ne prenait que la première
 
 La suite est en tête de cette section. L'échelle par habitant (`scale`), qu'aucun bâtiment n'emploie, n'est pas portée (le noyau la refuse).
 
-P1 est **validée sur 30 jours** (2026-12-19) : référence régénérée et rejeu vert (`tests/parity/reference/anoria-tour-107-30d.json`, journal 4 495 → 7 130 lignes, 2 309 tirages, environ
+P1 est **validée sur 30 jours** (2026-12-19) : référence régénérée et rejeu vert (`tests/parity/reference/urbanicompta-tour-107-30d.json`, journal 4 495 → 7 130 lignes, 2 309 tirages, environ
 10 minutes par passage). Les 100 jours sont gardés pour la validation finale du noyau (§9). La référence et `catalogs/` sont ignorés par git : ils se régénèrent
-(`BENCH_DAYS=30 BENCH_OUT=$PWD/tests/parity/reference/anoria-tour-107-30d.json pnpm test tests/parity`, `pnpm catalog:export`). Le repli de `OperationalGatePolicy.js` est strict ;
+(`BENCH_DAYS=30 BENCH_OUT=$PWD/tests/parity/reference/urbanicompta-tour-107-30d.json pnpm test tests/parity`, `pnpm catalog:export`). Le repli de `OperationalGatePolicy.js` est strict ;
 le rejeu fait après ce changement est vert (le journal ne bouge pas).
 
 Le reste de cette section est écrit pour la session suivante, qui ne garde aucune mémoire de celle-ci. Lire aussi `CLAUDE.md` (règles du projet : jamais de commit sans demande explicite, pas de
 repli silencieux, pas de `sed -i`, un seul plan par sujet) et la fin du §7 (inventaire des arrondis, règles de P1, hasard).
 
-**Branche** : `perf/rust` (commits en tête de section). Dernière suite JS complète : 331 suites, 2 131 tests verts ; tests Rust : `cargo test --manifest-path anoria-rs/Cargo.toml --offline --
+**Branche** : `perf/rust` (commits en tête de section). Dernière suite JS complète : 331 suites, 2 131 tests verts ; tests Rust : `cargo test --manifest-path urbanicompta-rs/Cargo.toml --offline --
 --include-ignored`.
 
-**Le banc de référence** (`tests/helpers/prefabBench.js`, `tests/parity/prefabOneDay.test.js`) joue le prefab `anoria-tour-107` jour par jour avec la vraie simulation, sans écran, comme le
+**Le banc de référence** (`tests/helpers/prefabBench.js`, `tests/parity/prefabOneDay.test.js`) joue le prefab `urbanicompta-tour-107` jour par jour avec la vraie simulation, sans écran, comme le
 démarrage du jeu (`GameSessionBootstrap`) : calendrier, hameaux, droits de douane, politique monétaire de la fédération, taux fiscaux, priorités d'emploi, puis par jour l'horloge
 (`useGameTurnForTests` et `writeGameClock`), `runtime.runSimulation`, `processGameTurnBudget`. Il enregistre le journal écrit (date, type, clés, jambes en centimes ; les `transactionId`
 qui sont des UUID deviennent `link#n`) et la **bande** de tous les tirages de `Math.random`. Il s'arrête le jour même où le jeu journalise une erreur (le jeu les attrape et continue : une
 référence jouée à travers une erreur ne vaut rien) et dit le jour. Environ 25 s par jour (donc 100 jours ≈ 40 minutes) ; le prefab a 5 jours par mois.
 - Référence (à lancer **depuis la racine du dépôt**, en **arrière-plan**, un seul passage à la fois, avec la sortie dans un fichier) :
-  `BENCH_DAYS=100 BENCH_OUT=$PWD/tests/parity/reference/anoria-tour-107-100d.json node --experimental-vm-modules node_modules/jest/bin/jest.js tests/parity > $TMPDIR/bench100.log 2>&1`
+  `BENCH_DAYS=100 BENCH_OUT=$PWD/tests/parity/reference/urbanicompta-tour-107-100d.json node --experimental-vm-modules node_modules/jest/bin/jest.js tests/parity > $TMPDIR/bench100.log 2>&1`
   Avec l'outil Bash : `run_in_background: true` (on est prévenu à la fin ; ne pas sonder le fichier de sortie). Le processus **s'arrête avec la session** : ne pas fermer la session avant
   la fin (≈ 40 minutes), ou le lancer dans un terminal du joueur. Pendant qu'il tourne, **ne modifier aucun fichier du dépôt** (le code lu par le banc changerait en cours de route). À la fin,
   lire `$TMPDIR/bench100.log` : une ligne `[bench] 100 days …` en cas de succès, sinon le jour et le message de l'arrêt (`[bench] day N (turn T) stopped: …`). Le fichier n'est écrit qu'au succès.
@@ -246,7 +246,7 @@ référence jouée à travers une erreur ne vaut rien) et dit le jour. Environ 2
 
 **Ordre des tâches de P1 qui restent** (chacune se termine par un test de parité ou une vérification, puis un commit si le joueur le demande) :
 1. Fait : banc, rejeu et référence de 30 jours.
-2. Fait (2026-12-18) : `pnpm catalog:export` écrit `catalogs/anoria-catalogs.json` (`scripts/catalog/`), comparé au catalogue chargé par `tests/parity/catalogExport.test.js`.
+2. Fait (2026-12-18) : `pnpm catalog:export` écrit `catalogs/urbanicompta-catalogs.json` (`scripts/catalog/`), comparé au catalogue chargé par `tests/parity/catalogExport.test.js`.
    Les montants et taux y sont tels que déclarés : le noyau Rust les convertit avec la même règle que `fixedPoint.js`.
 3. Fait. Passer les montants en centimes entiers et les taux en dix-millièmes dans le JS de référence (§7, règles de P1) : les arrondis au centime
    en ligne de la simulation passent par `src/shared/money/roundToCentime.js` (fait le 2026-12-18, même expression, aucun montant changé) ; la chaîne des prix, les droits et la marge d'import et la TVA calculent sur
@@ -255,7 +255,7 @@ référence jouée à travers une erreur ne vaut rien) et dit le jour. Environ 2
    tiers reversé au chômage, parts achetées et cédées) sont des fractions exactes d'entiers (tranché le 2026-12-18). Le prix mondial (arrondi une
    fois, après la quantité) et les rendements (climat, effectif) aussi. L'indice
    mondial et le facteur climatique sont déjà gardés au millième dans les réglages (à écrire en entiers), et Rust les lit (pas de `exp`/`ln` côté Rust).
-4. Seulement ensuite P2 : le noyau Rust de la comptabilité (`anoria-core`, workspace Cargo), parité contre la référence.
+4. Seulement ensuite P2 : le noyau Rust de la comptabilité (`urbanicompta-core`, workspace Cargo), parité contre la référence.
 
 **Pièges déjà rencontrés** : les contextes sont des singletons de processus (un seul démarrage de jeu par processus de test) ; la comptabilité lit l'horloge en direct par
 `getSessionGameTime` (réglée par `useGameTurnForTests` dans le banc) ; les contextes gardent le `Math.random` qu'on leur donne à la construction (la bande remplace `Math.random` **avant**
@@ -276,7 +276,7 @@ Sources : `plan/upgrade_perf_oct25.md` (mesures), `architecture/RUST_WASM_ET_MOD
 
 ### 1.1 Le constat qui commande tout le plan
 
-Un jour de jeu coûte ~1,7 s sur le prefab `anoria-tour-107` et **double en une centaine de jours** (`upgrade_perf_oct25.md` §2 quater). Mais :
+Un jour de jeu coûte ~1,7 s sur le prefab `urbanicompta-tour-107` et **double en une centaine de jours** (`upgrade_perf_oct25.md` §2 quater). Mais :
 
 - **Le calcul pur est petit.** `DistributeCityWorkers` : 0,2 ms de calcul pour ~50 ms de lectures et d'écritures. Avant correctif, le cycle d'approvisionnement
   faisait ~700 opérations IndexedDB par jour.
@@ -321,11 +321,11 @@ parties, écarté à l'époque, ne revient pas : le solo ne coûte rien au serve
 Un workspace Cargo, un noyau pur, des enveloppes :
 
 ```
-anoria-rs/
-  anoria-core/    simulation pure : aucune I/O, aucune horloge système, aucun aléa non gradué
-  anoria-server/  tokio, WebSocket, persistance, ordonnancement des hameaux
-  anoria-cli/     rejeu d'un journal, banc de mesure, test de parité avec le JS
-  anoria-wasm/    (option, §6 P7) le même noyau compilé pour un Web Worker
+urbanicompta-rs/
+  urbanicompta-core/    simulation pure : aucune I/O, aucune horloge système, aucun aléa non gradué
+  urbanicompta-server/  tokio, WebSocket, persistance, ordonnancement des hameaux
+  urbanicompta-cli/     rejeu d'un journal, banc de mesure, test de parité avec le JS
+  urbanicompta-wasm/    (option, §6 P7) le même noyau compilé pour un Web Worker
 ```
 
 Règles du noyau :
@@ -362,7 +362,7 @@ Deux copies écrites à la main dans deux langages divergeraient.
   en JSON versionné que le noyau Rust charge au démarrage. Le noyau refuse un catalogue incomplet en nommant la clé manquante.
 - **Tranché le 2026-12-17 : les catalogues restent écrits en JS et sont exportés en JSON** (pas de JSON source). Votre façon de concevoir ne change pas. Le risque, un
   écart entre le JS et l'export, est couvert par un test qui compare l'export au catalogue chargé.
-- **Le prefab** `src/shared/prefabs/anoria-tour-107/` est lu par les deux côtés et sert de référence de parité (§7) ; toute modification de champ stocké se corrige dans le
+- **Le prefab** `src/shared/prefabs/urbanicompta-tour-107/` est lu par les deux côtés et sert de référence de parité (§7) ; toute modification de champ stocké se corrige dans le
   JSON du prefab directement (règle du projet).
 
 ## 5. Persistance, protocole, vues dérivées

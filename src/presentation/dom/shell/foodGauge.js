@@ -19,6 +19,14 @@ function sentenceOf({ status, missing, toFeed, held, gathered, days }) {
   return `De quoi tenir ${many(days, 'jour', 'jours')}.`;
 }
 
+/** What the gatherers do, so that a bar that empties says why; null when there are none and the city does without. */
+function gatheringOf({ gathering: { foragers, idle }, gathered, status }) {
+  if (foragers === 0) return status === 'short' ? 'Personne ne cueille ni ne chasse.' : null;
+  if (idle === foragers) return 'Cueillette et chasse à l’arrêt : plus rien à portée en cette saison.';
+  const meals = gathered.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+  return `${many(foragers, 'chasseur-cueilleur a rapporté', 'chasseurs-cueilleurs ont rapporté')} ${meals} repas hier${idle > 0 ? `, ${many(idle, 'ne trouve plus rien', 'ne trouvent plus rien')}` : ''}.`;
+}
+
 /**
  * The food there is now against the inhabitants to feed, as one wide bar: full when everyone eats tomorrow; the dark part is what is held, the light one what a day of gathering adds. Where the food is stands behind its "?".
  * @param {Awaited<ReturnType<import('../../../contexts/supply/application/queries/DescribeFoodAtHand.js').DescribeFoodAtHand['execute']>>} food
@@ -44,5 +52,7 @@ export function foodGauge(food) {
   wild.style.width = `${share(held + gathered) - share(held)}%`;
   bar.append(stock, wild);
   box.append(head, bar, el('p', 'food-gauge__sentence', sentenceOf(food)));
+  const gatherers = gatheringOf(food);
+  if (gatherers) box.append(el('p', 'food-gauge__gatherers', `${CITY_MEAL_WORDS.wild.emoji} ${gatherers}`));
   return box;
 }

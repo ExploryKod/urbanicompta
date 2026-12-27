@@ -1,6 +1,6 @@
-# Le serveur d'Anoria
+# Le serveur d'Urbanicompta
 
-Le serveur est écrit en Rust (`anoria-rs/`). Il garde les comptes et les parties sauvegardées dans un fichier SQLite, et calcule les jours de la partie ouverte.
+Le serveur est écrit en Rust (`urbanicompta-rs/`). Il garde les comptes et les parties sauvegardées dans un fichier SQLite, et calcule les jours de la partie ouverte.
 
 - [Les commandes de tous les jours](#les-commandes-de-tous-les-jours)
 - [Changer de mode](#changer-de-mode)
@@ -19,16 +19,16 @@ Toutes se lancent depuis la racine du dépôt, sauf mention contraire.
 | Pour | Commande |
 |---|---|
 | Exporter les catalogues (avant le serveur, et après chaque changement de catalogue) | `pnpm catalog:export` |
-| Lancer le serveur, optimisé (pour jouer) | `cargo play` (depuis `anoria-rs/`) |
-| Lancer le serveur, pour déboguer | `cargo ville` (depuis `anoria-rs/`) |
+| Lancer le serveur, optimisé (pour jouer) | `cargo play` (depuis `urbanicompta-rs/`) |
+| Lancer le serveur, pour déboguer | `cargo ville` (depuis `urbanicompta-rs/`) |
 | Lancer le jeu | `pnpm dev`, puis ouvrir `http://localhost:5173` |
-| Tester le serveur | `cargo test --manifest-path anoria-rs/Cargo.toml -p anoria-server` |
+| Tester le serveur | `cargo test --manifest-path urbanicompta-rs/Cargo.toml -p urbanicompta-server` |
 
 Si le terminal ne trouve pas `cargo` : `source "$HOME/.cargo/env"`.
 
-En local, les sauvegardes sont dans `saves/anoria.db`.
+En local, les sauvegardes sont dans `saves/urbanicompta.db`.
 
-Le serveur n'accepte que les pages dont l'adresse lui est donnée (`--origin`). `cargo play` et `cargo ville` autorisent `http://localhost:5173` (`anoria-rs/.cargo/config.toml`). Pour jouer depuis un téléphone sur le même réseau, lancer `pnpm dev --host` (seulement sur un réseau de confiance, avec Vite à jour : [pourquoi](../security/dependencies.md#les-choix-et-leurs-raisons)) et ajouter l'adresse du PC :
+Le serveur n'accepte que les pages dont l'adresse lui est donnée (`--origin`). `cargo play` et `cargo ville` autorisent `http://localhost:5173` (`urbanicompta-rs/.cargo/config.toml`). Pour jouer depuis un téléphone sur le même réseau, lancer `pnpm dev --host` (seulement sur un réseau de confiance, avec Vite à jour : [pourquoi](../security/dependencies.md#les-choix-et-leurs-raisons)) et ajouter l'adresse du PC :
 
 ```bash
 cargo play --origin http://192.168.1.20:5173
@@ -107,8 +107,8 @@ Téléphone / PC (navigateur)
         ▼
       nginx (certificat Certbot)
         ├── /              → fichiers du jeu (/var/www/anoria/current)
-        ├── /anoria-api/   → 127.0.0.1:3000   (REST : connexion, sauvegardes)
-        └── /anoria-ws     → 127.0.0.1:3000   (WebSocket : calcul des jours)
+        ├── /urbanicompta-api/   → 127.0.0.1:3000   (REST : connexion, sauvegardes)
+        └── /urbanicompta-ws     → 127.0.0.1:3000   (WebSocket : calcul des jours)
                                    │
                            anoria-server (Rust)
                                    │
@@ -196,6 +196,7 @@ Avant de commencer, regarder la place libre du VPS (`df -h`) : les sauvegardes p
 |---|---|
 | le jeu (`src/`, les pages) | `bash deploy/front.sh` |
 | le serveur, les règles, un catalogue, `anoria-server.service` | `bash deploy/deploy.sh` |
+| l'application de bureau à télécharger | `bash deploy/desktop.sh` (ou `--withdraw` pour tout retirer), une fois les [deux paquets fabriqués](../DESKTOP_APP.md#mettre-en-ligne) |
 | un fichier de `deploy/nginx/` (une nouvelle page, un en-tête, une limite) | `bash deploy/nginx.sh` |
 
 `nginx.sh` envoie les fichiers, les contrôle (`nginx -t`) et recharge nginx ; s'ils sont refusés, il remet les anciens. Il est à part parce qu'il demande le mot de passe `sudo`. `front.sh` prévient quand les routes du VPS ne sont plus celles du dépôt. Les versions d'avant restent sur le VPS dans `/var/backups/anoria-nginx/`.
@@ -211,6 +212,7 @@ Pour un autre nom de domaine, changer les `--origin` dans `deploy/anoria-server.
 | `deploy/deploy.sh` | met tout en ligne : `server.sh`, puis `front.sh` |
 | `deploy/front.sh` | construit et publie le jeu |
 | `deploy/server.sh` | compile, envoie et redémarre le serveur |
+| `deploy/desktop.sh` | signe et envoie l'application de bureau que propose la page `/download` |
 | `deploy/anoria-server.service` | le service systemd |
 | `deploy/account.sh` | crée un compte sur le VPS |
 | `deploy/nginx.sh` | envoie les fichiers nginx et recharge nginx |
@@ -221,17 +223,19 @@ Pour un autre nom de domaine, changer les `--origin` dans `deploy/anoria-server.
 | `deploy/nginx/anoria-server.conf` | le relais vers le serveur |
 | `deploy/nginx/anoria-limits.conf` | les limites par visiteur |
 
+**Les noms `anoria` du VPS.** Le jeu s'appelait Anoria. Sur le VPS, les dossiers, le service, les fichiers nginx, la base et les alias `ssh` ont gardé ce nom : personne ne les voit, et les renommer couperait le site et toucherait aux comptes. Tout le reste s'appelle Urbanicompta, adresses comprises.
+
 Sur le VPS, tout le serveur tient dans `~/anoria-server/` : le binaire, `catalogs/` et `saves/anoria.db`.
 
 ### En cas de problème
 
 | Symptôme | Cause probable |
 |---|---|
-| « connexion perdue, reconnexion… » qui dure | serveur arrêté (voir son état et ses journaux), ou bloc `/anoria-ws` absent de nginx |
+| « connexion perdue, reconnexion… » qui dure | serveur arrêté (voir son état et ses journaux), ou bloc `/urbanicompta-ws` absent de nginx |
 | Connexion refusée en WebSocket (403) | l'adresse de la page n'est pas dans les `--origin` |
-| « Le serveur de sauvegarde est injoignable » | serveur arrêté, ou blocs `/anoria-api` absents |
+| « Le serveur de sauvegarde est injoignable » | serveur arrêté, ou blocs `/urbanicompta-api` absents |
 | Le serveur ne démarre pas | catalogues absents, ou aucun `--origin` : lire les journaux |
-| « the proxy gives no X-Real-IP, the login is refused » | la ligne `proxy_set_header X-Real-IP $remote_addr;` manque dans le bloc `/anoria-api/session` de nginx |
+| « the proxy gives no X-Real-IP, the login is refused » | la ligne `proxy_set_header X-Real-IP $remote_addr;` manque dans le bloc `/urbanicompta-api/session` de nginx |
 
 ## La connexion et sa sécurité
 

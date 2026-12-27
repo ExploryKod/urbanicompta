@@ -16,13 +16,15 @@ Un bâtiment posé n'est pas debout : c'est un **chantier** qui avance chaque jo
 
 | Qui | Bâtiment | Ce qu'il bâtit | Payé par |
 |---|---|---|---|
-| Bâtisseurs-amateurs (fondateurs) | aucun | les **tentes** des trois catégories, les dépôts de chantier | personne |
+| Bâtisseurs-amateurs (fondateurs) | aucun | les **tentes** des trois catégories, et les bâtiments de niveau 0 : dépôt, citerne, grenier, marché, fermes, sans nombre maximum ([FIRST_STAGES.md](FIRST_STAGES.md)) | personne |
 | Bâtisseurs artisans | dépôt, niveau 1 (un enclos) | les mêmes, et tout ce qui est simple | le dépôt |
 | Bâtisseurs du BTP | dépôt, niveau 2 (un atelier) | les gros chantiers | le dépôt, plus cher |
 
 - Les fondateurs prennent les places d'abord, et leur part n'est jamais facturée. Ils peuvent bâtir un dépôt parce que, sans cela, personne ne pourrait bâtir le premier.
-- **Le joueur choisit qui vient** (`withCompany`, sur la fiche du chantier) : ce que les fondateurs savent bâtir leur est réservé au départ, donc gratuit. S'il fait venir l'entreprise, elle prend les places
-  qu'ils laissent et facture sa part : c'est plus rapide. Un chantier réservé aux fondateurs n'ouvre aucun poste au dépôt. Sans ce choix, un chantier commencé gratuitement devenait payant tout seul.
+- **La répartition du travail décide qui vient** (`companyMayWork`, `SiteWorkPolicy.js`), pour ce que les amateurs savent bâtir :
+  - tant que quelqu'un est affecté à bâtir gratuitement, le chantier est à eux et ne coûte rien. Le dépôt n'ouvre aucun poste pour lui ;
+  - quand plus personne ne l'est, l'entreprise vient d'elle-même et facture. Le dépôt ouvre alors ses postes, dès le jour suivant, et embauche ceux que cela a libérés.
+- **Aller plus vite** (`withCompany`, sur la fiche du chantier) : tant que des bras gratuits bâtissent, le joueur peut aussi faire venir l'entreprise. Elle prend les places qu'ils laissent et facture sa part.
 - **Le niveau n'est pas acheté** : le dépôt est au niveau le plus haut dont on trouve les organisateurs dans la ville. Il redescend s'ils partent.
 
 Une **vraie maison** prend la place d'une tente : c'est un chantier de professionnels, payé par la SCI ou par ses habitants ([TENTS_AND_HOUSES.md](TENTS_AND_HOUSES.md)).

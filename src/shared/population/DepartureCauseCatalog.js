@@ -6,7 +6,9 @@ import { WEALTHY_HOME_LEVEL } from './ImmigrationCatalog.js';
  * - `signal`: the name of what is measured for a house, a count of days or months in a row of distress (0 = fine).
  * - `unit`: `day` or `month`, what the counts of the cause are in, and how often it is judged.
  * - `warnFrom`: from this many the house voices a warning (no one has left yet).
- * - `threshold`: from this many a group leaves, each time it is judged while it lasts.
+ * - `threshold`: from this many a group leaves, each time it is judged while it lasts, for a distress that comes alone in an ordinary game. `null`: nobody leaves for it alone, it only
+ *   wears the patience of those who have another reason to.
+ * - `accumulates`: it counts among the distresses that come together. The more there are, the faster the causes counted in days run (DISTRESS_SPEEDS, DeparturePacePolicy.js).
  * - `wholeHouse`: everyone leaves at once, instead of a group (they lose the house itself).
  * - `repopulationDelay`: once the distress is over, nobody moves into a house that lost people to it for this long (a penalty).
  * - Words, as the Messages tab shows them: `icon` and `label` (the warning, short), `warning` (its tooltip; `{left}` = what is left before the first departure, with its unit),
@@ -18,6 +20,7 @@ export const DEPARTURE_CAUSES = Object.freeze({
   rentUnpaid: Object.freeze({
     signal: 'rentUnpaid',
     unit: 'month',
+    accumulates: true,
     warnFrom: 1,
     threshold: 2,
     repopulationDelay: 2,
@@ -32,6 +35,7 @@ export const DEPARTURE_CAUSES = Object.freeze({
   mortgageUnpaid: Object.freeze({
     signal: 'mortgageUnpaid',
     unit: 'month',
+    accumulates: false,
     warnFrom: 1,
     threshold: 3,
     wholeHouse: true,
@@ -47,6 +51,7 @@ export const DEPARTURE_CAUSES = Object.freeze({
   disappointed: Object.freeze({
     signal: 'disappointed',
     unit: 'month',
+    accumulates: false,
     warnFrom: 3,
     threshold: 6,
     wholeHouse: true,
@@ -62,8 +67,9 @@ export const DEPARTURE_CAUSES = Object.freeze({
   jobless: Object.freeze({
     signal: 'jobless',
     unit: 'day',
+    accumulates: true,
     warnFrom: 5,
-    threshold: 15,
+    threshold: 30,
     repopulationDelay: 15,
     icon: '💼',
     label: 'Aucun emploi',
@@ -73,9 +79,51 @@ export const DEPARTURE_CAUSES = Object.freeze({
     penaltyDetail: 'Personne ne veut s’installer ici avant {left} : les anciens habitants n’ont pas trouvé d’emploi',
     advice: 'Un seul **emploi payé** par maison suffit à la garder. Cueillir ou bâtir en amateur n’en est pas un : ouvrez des **postes** pour leur métier.',
   }),
+  noIncome: Object.freeze({
+    signal: 'noIncome',
+    unit: 'day',
+    accumulates: true,
+    warnFrom: 5,
+    threshold: 30,
+    repopulationDelay: 15,
+    icon: '👛',
+    label: 'Aucun revenu',
+    warning: 'Plus aucun argent n’entre dans la maison : un groupe d’habitants partira dans {left}',
+    reason: 'aucun argent n’entrait plus dans la maison',
+    penalty: 'Repeuplement bloqué',
+    penaltyDetail: 'Personne ne veut s’installer ici avant {left} : les anciens habitants n’avaient aucun revenu',
+    advice: 'Un **salaire**, une **allocation** ou un **explorateur** payé par la ville suffit à toute la maison.',
+  }),
+  thirsty: Object.freeze({
+    signal: 'thirsty',
+    unit: 'day',
+    accumulates: true,
+    warnFrom: 4,
+    threshold: 10,
+    repopulationDelay: 15,
+    icon: '💧',
+    label: 'Aucune eau',
+    warning: 'Nous n’avons plus rien à boire : un groupe d’habitants partira dans {left}',
+    reason: 'ils n’avaient plus rien à boire',
+    penalty: 'Repeuplement bloqué',
+    penaltyDetail: 'Personne ne veut s’installer ici avant {left} : les anciens habitants y ont eu soif',
+    advice: 'Gardez quelqu’un à la **cueillette** près d’un point d’eau, ou donnez-leur l’eau d’une **citerne** : elle ne rend pas malade.',
+  }),
+  sick: Object.freeze({
+    signal: 'sick',
+    unit: 'day',
+    accumulates: true,
+    warnFrom: 1,
+    threshold: null,
+    icon: '🤒',
+    label: 'Des malades',
+    warning: 'La maison a des malades : si une autre raison nous pousse à partir, nous partirons plus vite',
+    reason: 'la maison avait des malades',
+  }),
   hungry: Object.freeze({
     signal: 'hungry',
     unit: 'day',
+    accumulates: true,
     warnFrom: 4,
     threshold: 10,
     repopulationDelay: 15,
@@ -88,6 +136,18 @@ export const DEPARTURE_CAUSES = Object.freeze({
     advice: 'Mettez plus d’habitants à **cueillir**, ou approvisionnez le **marché** qui les sert.',
   }),
 });
+
+/** How fast the causes counted in days run, in percent, by how many distresses a house is in at once: one, two, three, four or more. */
+export const DISTRESS_SPEEDS = Object.freeze([100, 150, 200, 250]);
+
+/** What an unemployment benefit can spare at most of the wait of those without a job, in percent: they never wait for ever. It spares its own rate. */
+export const MAX_RELIEF_PERCENT = 80;
+
+/** How long people stay in distress, in percent of the causes' `threshold`, by the difficulty of the game (difficulty.js). */
+export const PATIENCE_BY_DIFFICULTY = Object.freeze({ easy: 150, medium: 100, hard: 75, extreme: 50 });
+
+/** Whether a house is in a distress that makes people leave: nobody moves in then. @param {Record<string, object> | null | undefined} crises `house.departures` */
+export const drivesPeopleAway = (crises) => Object.keys(crises ?? {}).some((causeId) => DEPARTURE_CAUSES[causeId].threshold !== null);
 
 /** @returns {ReadonlyArray<[string, typeof DEPARTURE_CAUSES[keyof typeof DEPARTURE_CAUSES]]>} every cause with its id, in the order of the ids: the server judges them in the same one */
 export function departureCauses() {

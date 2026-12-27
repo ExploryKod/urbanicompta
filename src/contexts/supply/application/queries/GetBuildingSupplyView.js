@@ -66,6 +66,8 @@ export class GetBuildingSupplyView {
       maxStock: view.maxStock,
       // Workers assigned but sick, so not working (`employees.absentSources`, counted by the worker distribution).
       absentWorkers: snapshot ? snapshot.absentWorkers : null,
+      // Workers assigned and not sick, but missing today: too weak from hunger or thirst.
+      weakenedWorkers: snapshot ? snapshot.weakenedWorkers : null,
       // The step of its production cycle a producer is on (its `cycle` in the catalog), for the graphics.
       cycleStep: currentCycleStep(view),
       // When goods last really moved through it: the activity icons follow this, not a schedule.

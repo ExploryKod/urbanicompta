@@ -52,6 +52,9 @@ import { SupplyTraceability } from '../contexts/supply/infrastructure/presentati
 import { GetBuildingSupplyView } from '../contexts/supply/application/queries/GetBuildingSupplyView.js';
 import { DescribeActivitySupplyAccess } from '../contexts/supply/application/queries/DescribeActivitySupplyAccess.js';
 import { DescribeFoodAtHand } from '../contexts/supply/application/queries/DescribeFoodAtHand.js';
+import { DescribeFoodCycles } from '../contexts/supply/application/queries/DescribeFoodCycles.js';
+import { RecordFoodDay } from '../contexts/supply/application/commands/RecordFoodDay.js';
+import { DexieFoodSeasonRepository } from '../contexts/supply/infrastructure/dexie/DexieFoodSeasonRepository.js';
 import { DescribeFoodForecast } from '../contexts/supply/application/queries/DescribeFoodForecast.js';
 import { DescribeSupplyBalance } from '../contexts/supply/application/queries/DescribeSupplyBalance.js';
 import { purchasesOfDeliveries } from '../contexts/supply/domain/policies/DeliveryPurchasePolicy.js';
@@ -180,6 +183,8 @@ export function createSupplyContext({
   // Every seller's price is built on what its stock cost (see PriceBook): the traceability logs the transfers at it, the houses pay it.
   // The climate of the years (YearClimate.js): a crop yields what its year lets it.
   const yearClimate = new YearClimate({ repository: new ClimateRepository('climate'), random: Math.random });
+  /** What the weather of a year leaves of a crop's yield. */
+  const climateYieldOf = async (year, category) => cropHarvestFactor({ category, yearFactor: (await yearClimate.of(year)).harvestFactor });
   // The world's own climate, apart from the city's: it sets the world price of the crops (WorldMarket.js).
   const worldClimate = new YearClimate({ repository: new ClimateRepository('worldClimate'), random: Math.random });
   /**
@@ -287,7 +292,7 @@ export function createSupplyContext({
     removeBuilding: (params) => syncRemovedBuilding(params),
     // A crop yields what the year lets it: the climate of the year, as much as the crop feels it (ClimatePolicy.js).
     yieldFactors: {
-      climate: async ({ category, period }) => cropHarvestFactor({ category, yearFactor: (await yearClimate.of(period?.year ?? 0)).harvestFactor }),
+      climate: ({ category, period }) => climateYieldOf(period?.year ?? 0, category),
     },
   });
   const runProducerCommand = new RunResourceCommandForRole(supplyBuildingRepositoryImpl, produceResource);
@@ -415,6 +420,9 @@ export function createSupplyContext({
     explorersByHouse: (rows) => getOrCreateEmploymentContext().explorersByHouse(rows),
     foundersCanDie: isLoseMode,
   });
+  const foodSeasons = new DexieFoodSeasonRepository();
+  const recordFoodDay = new RecordFoodDay({ seasons: foodSeasons, buildings: supplyBuildingRepositoryImpl, feedHouses });
+  const describeFoodCyclesQuery = new DescribeFoodCycles({ seasons: foodSeasons, buildings: supplyBuildingRepositoryImpl, yieldOf: climateYieldOf });
   const describeSupplyBalanceQuery = new DescribeSupplyBalance(supplyBuildingRepositoryImpl, {
     readChainFlows: (range) => supplyTraceabilityRepositoryImpl.sumChainFlows(range),
     readWildMeals: async () => mealsOfHouses(await supplyBuildingRepositoryImpl.listAllBuildingRows()).wild,
@@ -692,14 +700,26 @@ export function createSupplyContext({
       }
     },
 
-    /** For how many groups an explorer can take provisions, and what the row of his house becomes then; null when it holds too little. @param {{ houseId: string, turn: number, groups: number, staying: number }} params */
-    async packExplorerProvisions({ houseId, turn, groups, staying }) {
-      return FeedHouses.provisionsOf({ house: await supplyBuildingRepositoryImpl.findRowById(houseId), turn, daysPerMonth: TimeManager.DAYS_PER_MONTH, groups, staying });
+    /** The meals a house can put in its explorer's bag, up to `meals`, and what its row becomes then; null when nothing is left. @param {{ houseId: string, turn: number, meals: number }} params */
+    async packExplorerProvisions({ houseId, turn, meals }) {
+      return FeedHouses.provisionsOf({ house: await supplyBuildingRepositoryImpl.findRowById(houseId), turn, daysPerMonth: TimeManager.DAYS_PER_MONTH, meals });
     },
 
     /** What a house keeps to eat, the hunger of its people, how many of them gather and the wild food around it. @param {string} houseId */
     async describeHouseMeals(houseId) {
       return feedHouses.describe({ houseId, season: SEASON_IDS[TimeManager.getTimeInfo(getSessionGameTime()).seasonIndex] });
+    },
+
+    /** Adds the day that has been played, whoever computed it, to what the season gave. @param {number} turn */
+    async recordFoodDay(turn) {
+      const { year, monthIndex, dayInMonth, seasonIndex } = TimeManager.getTimeInfo(turn);
+      await recordFoodDay.execute({ hamletId: requireActiveHamletId(), turn, year, monthIndex, dayInMonth, season: SEASON_IDS[seasonIndex], daysPerMonth: TimeManager.DAYS_PER_MONTH });
+    },
+
+    /** What the last seasons gave, from nature and from the fields — see DescribeFoodCycles.js. */
+    async describeFoodCycles() {
+      const { year, monthIndex } = TimeManager.getTimeInfo(getSessionGameTime());
+      return describeFoodCyclesQuery.execute({ hamletId: requireActiveHamletId(), year, monthIndex });
     },
 
     /** Where the people of each house gather today, the nearest first. */
@@ -709,7 +729,11 @@ export function createSupplyContext({
 
     /** What the farms can expect in a year against the citizens' meals and the granaries' room — see DescribeFoodForecast.js. */
     async describeFoodAtHand() {
-      return new DescribeFoodAtHand(supplyBuildingRepositoryImpl).execute({ daysPerMonth: TimeManager.DAYS_PER_MONTH });
+      const [food, gathering] = await Promise.all([
+        new DescribeFoodAtHand(supplyBuildingRepositoryImpl).execute({ daysPerMonth: TimeManager.DAYS_PER_MONTH }),
+        feedHouses.describeGathering({ season: SEASON_IDS[TimeManager.getTimeInfo(getSessionGameTime()).seasonIndex] }),
+      ]);
+      return { ...food, gathering };
     },
 
     async describeFoodForecast() {

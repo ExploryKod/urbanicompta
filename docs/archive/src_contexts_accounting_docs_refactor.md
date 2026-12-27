@@ -127,9 +127,9 @@ Journal (chrono)  →  Grand livre (par compte PCG)  →  Balance (soldes, débi
                                               Compte de résultat + Bilan (annuels)
 ```
 
-### État Anoria vs PCG
+### État Urbanicompta vs PCG
 
-| Document PCG | Rôle | Anoria aujourd’hui | Statut |
+| Document PCG | Rôle | Urbanicompta aujourd’hui | Statut |
 |---|---|---|---|
 | **Journal** | Tous les mouvements, ordre chronologique | `db.journal`, export `docs/ledgers/`, UI `#journal-panel` | ✅ |
 | **Grand livre** | Écritures **classées par compte** (512, 641, 701…) | ❌ absent | Phase 5 |

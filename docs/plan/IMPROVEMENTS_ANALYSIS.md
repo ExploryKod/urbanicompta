@@ -1,8 +1,8 @@
-# SimCity ThreeJS Clone - Improvements Analysis for Anoria
+# SimCity ThreeJS Clone - Improvements Analysis for Urbanicompta
 
 ## Executive Summary
 
-After analyzing simcity-threejs-clone, here are **key architectural patterns, performance optimizations, and functional improvements** that could benefit Anoria:
+After analyzing simcity-threejs-clone, here are **key architectural patterns, performance optimizations, and functional improvements** that could benefit Urbanicompta:
 
 ---
 
@@ -20,7 +20,7 @@ After analyzing simcity-threejs-clone, here are **key architectural patterns, pe
 - Cleaner code (no scattered mesh disposal logic)
 - Built-in selection/focus highlighting via `setSelected()` / `setFocused()`
 
-**Apply to Anoria:**
+**Apply to Urbanicompta:**
 ```javascript
 // Instead of scattered disposal, have base class:
 class GameObject extends THREE.Object3D {
@@ -51,7 +51,7 @@ class GameObject extends THREE.Object3D {
 - Testable (modules can be tested independently)
 - Reusable (same module across different building types)
 
-**Apply to Anoria (état actuel) :**
+**Apply to Urbanicompta (état actuel) :**
 - Accès routier / voisinage : **BC Parcels** (use cases + ports), plus `RoadAccessModule` legacy (supprimé)
 - Food / emploi : encore legacy / futurs BC — ne pas réintroduire des modules Three.js couplés
 ```javascript
@@ -76,7 +76,7 @@ parcels.syncRemovedBuilding({ buildingId })
 - Easy to add new services without changing building code
 - Efficient (processes whole city at once, not per-building)
 
-**Apply to Anoria:**
+**Apply to Urbanicompta:**
 ```javascript
 // Instead of processing in building loops:
 class City extends THREE.Group {
@@ -106,7 +106,7 @@ class City extends THREE.Group {
 - Easy to move/transform entire city
 - Debug meshes don't interfere with raycasting
 
-**Apply to Anoria:**
+**Apply to Urbanicompta:**
 Consider making `City` a `THREE.Group` instead of just a data structure.
 
 ---
@@ -151,7 +151,7 @@ getTile(x, y) {
 ```
 Always bounds-checks before array access (prevents undefined errors).
 
-**Apply to Anoria:**
+**Apply to Urbanicompta:**
 Ensure all tile access uses safe getter methods.
 
 ---
@@ -270,7 +270,7 @@ Simple, fast distance calculation (no `Math.sqrt()` needed).
 - Efficient pathfinding (pre-computed graph)
 - Visual debugging of road network
 
-**Note:** Anoria might not need this yet, but good pattern for future traffic/citizens walking.
+**Note:** Urbanicompta might not need this yet, but good pattern for future traffic/citizens walking.
 
 ---
 
@@ -318,7 +318,7 @@ All magic numbers extracted as named constants.
 
 ---
 
-## 📊 **PRIORITY RECOMMENDATIONS FOR ANORIA**
+## 📊 **PRIORITY RECOMMENDATIONS FOR URBANICOMPTA**
 
 ### **High Priority (Big Impact, Medium Effort):**
 
@@ -360,5 +360,5 @@ All magic numbers extracted as named constants.
 4. **Performance optimizations** are targeted (raycasting, pathfinding)
 5. **Type safety** via JSDoc improves maintainability
 
-These patterns would significantly improve Anoria's codebase organization and make future features easier to add!
+These patterns would significantly improve Urbanicompta's codebase organization and make future features easier to add!
 

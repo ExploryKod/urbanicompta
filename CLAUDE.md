@@ -1,4 +1,4 @@
-# Instructions for Claude Code — Anoria
+# Instructions for Claude Code — Urbanicompta
 
 ## No silent fallbacks
 
@@ -102,7 +102,7 @@ does not run. Say in the report that the rendering was not looked at.
 
 ## A catalog or default change that moves a building's stored fields updates the prefab too
 
-`src/shared/prefabs/anoria-tour-107/` is a real city exported at a turn, bundled as the game's starter prefab.
+`src/shared/prefabs/urbanicompta-tour-107/` is a real city exported at a turn, bundled as the game's starter prefab.
 When a change to the catalog or to a building's default fields (`employment.workerNeed`, a default `employees`
 shape, a stat derived from the catalog, ...) means an existing building's *stored* data no longer matches what
 the game would now compute for it, check whether the prefab's `city-*.json` holds that building type and fix its
@@ -118,14 +118,15 @@ and part of the people inside die under the cause `accident`. Plan and figures: 
 
 ## Settlers live on what they find, then on their work
 
-Every resident eats a meal a day (`HouseMealPolicy`): what the house gathered first, then the market's baskets. Hunger slows the work and never kills outside the founders' house: people leave, by groups of 6 as they
-come (`HouseMovesCatalog`, `DepartureCauseCatalog`). Whoever has no paid job gathers or builds, in the order the player sets per social category (`FreeTimePolicy`). Contributions and unemployment benefits exist only
-while a founder collects the taxes. The city pays a share of every rent, the **housing aid** (`housingAidRate`, 100 % at first, `SettleHouseRents`): the house owes the rest only, and an empty Treasury makes the city
+Every resident eats a meal a day (`HouseMealPolicy`): what the house gathered first, then the market's baskets. A plain tree gives a wild food in every season (`WildFoodCatalog`, guarded by its test): a map may have neither water nor bushes. Hunger has degrees, read from the meals missed over the last 10 days (`HUNGER_STAGES`: slight hunger, hunger, great hunger, famine), and each is stable: it slows everybody's work, down to nothing but gathering in a famine; a paid worker misses days in proportion (`handsLost`, `employees.weakened`) and keeps the wage, unlike the sick (`absentSources`). It never kills outside the founders' house: people leave, by groups of 6 as they
+come (`HouseMovesCatalog`, `DepartureCauseCatalog`). Whoever has no paid job gathers or builds, in the order the player sets per social category (`FreeTimePolicy`). The causes of departure counted in days (no job, no income in the household, hunger, thirst, illness) add up and
+hurry each other (`DeparturePacePolicy`; the difficulty sets the patience). Gatherers bring raw water back too, which can make people ill (`OutbreakCatalog`); a tank filters it. Contributions and unemployment benefits exist only
+while a founder collects the taxes **and** somebody earns a wage. The founders build the tents and every workplace of level 0 (yard, tank, granary, market, farms), with no maximum: a founder holds one post, so who collects the taxes builds nothing. As long as somebody is put to build for nothing those sites are free; once nobody is, the construction company takes them over by itself, bills them and hires (`companyMayWork`). The granary has 6 posts from the start and each worker present opens a sixth of its room (`roomByStaff`, `stockRoomOf`; it keeps what it holds when one leaves). Doc: `docs/gameplay/FIRST_STAGES.md`. The city pays a share of every rent, the **housing aid** (`housingAidRate`, 100 % at first, `SettleHouseRents`): the house owes the rest only, and an empty Treasury makes the city
 the debtor, never the house. Design and reasons: `docs/gameplay/PLAN_SETTLERS.plan.md`.
 
 ## Nobody comes to a city nobody knows, and who leaves takes the money along
 
-A group settles only once it has heard of the city: an **explorer** (a founders' post, or a free activity of the citizens without a job) goes and tells it, with provisions and a pay from the city (`SendExplorers`), or
+A group settles only once it has heard of the city: an **explorer** (a founders' post, or a free activity of the citizens without a job) goes and tells it, with provisions and a pay from the city (`SendExplorers`), **when the player says so** (`OrderExplorer`: his bag, `explorerBag`, takes a meal a day off his house's table, as long as everybody there eats enough), or
 the city's **prestige** does (`PrestigePolicy`: levels 0 to 6, always derived and never stored, all of it can fall; each level is a threshold per factor, all to be met, the inhabitants being one factor among others; from level 4 groups wait for a house to be built). A group first *books* a house
 (`booking`), then arrives. A house that lost somebody mourns (`MourningPolicy`, read from `lastDeaths`, never stored): nobody books it nor moves in for `MOURNING_DAYS`. Those who leave take their share of their household's account and savings out of the city (`SettleEmigration`): an empty house keeps only its walls and its business's capital, and a household's
 first rent is for the first whole month it lives there (`livedInSince`, on every inhabited house). Figures: `ImmigrationCatalog`; server: `immigration.rs`. Doc: `docs/gameplay/IMMIGRATION_AND_PRESTIGE.md`.
@@ -156,7 +157,7 @@ shelf); every traded good has a world price index (`WorldMarket`) that multiplie
 
 Leaving a game deletes all of it, and a new game started without loading one is the first day. So everything a game holds or the player changes **inside** a game (a rate, a duty, a
 counter, a flag) is erased with it and held by its named saves, wherever it is stored. The storage is not the point, forgetting to empty it is: what is in the game's database
-(`anoriaDb`) goes and is saved by itself, so it is the natural place; anything of a game kept elsewhere (`localStorage`, `sessionStorage`, memory, the server) must be erased on leaving
+(`urbanicomptaDb`) goes and is saved by itself, so it is the natural place; anything of a game kept elsewhere (`localStorage`, `sessionStorage`, memory, the server) must be erased on leaving
 **and** when a new game starts (a tab closed on a game never went through leaving), and added to the save. Preferences of the device (display, speed, the choices made before a game
 on the settings page, the server login) stay. The server keeps a game only when the player saves it under a name.
 
@@ -221,12 +222,12 @@ the same as an écriture against the debt it owes (the charge debited, the debt 
 oldest first, when it has the money (`PayableCatalog`, `DebtPolicy`). The debt is derived from those lines, never stored. A company starts with a founding capital the city pays it
 once (`FOUNDING_CAPITAL_MONTHS` months of its charges at full staffing, `FundNewCompanies`): the company's equity (101) against the
 city's holding in it (261), never repaid, an investment of the city rather than a running expense. A company that carries a stock also
-gets a working capital, the share of its full stock the player's aid policy sets (`CompanyAidCatalog`, the admin panel's "Aide aux entreprises"), in three
+gets a working capital, the share of its full stock the player's aid policy sets (`CompanyAidCatalog`, the "Règles des aides" tab of the admin panel's "Bâtiments et ville"), in three
 forms the player splits: **participation** (capital with no return, as the founding capital), **loan** (274 for the city, 164 for the company; interest from a
 date the player sets, repaid out of the month's profit by `SettleCompanyAid`; its terms stamped on the line when granted), **State shareholder** (capital that
 gives a stake, so a January dividend: stake × payout rate × distributable result). The policy binds the player for 2 to 8 years he chooses; the stake is
 computed (the shares it holds over all the shares), never set: capital put in later as a shareholder buys shares at the price of a share then (the company's book equity over its shares, `CompanyAidCatalog`), so a company that has grown costs more to enter, and a participation buys none. A liquidated company repays its loan from its cash before the capital goes back; the rest is abandoned
-and lost by the city. The policy is global to the hamlet (one for all the companies); an aid to one company is a one-off contribution (`InjectCompanyAid`), made from the company's own sheet (Finances tab, "Aide de la ville") or from the admin panel's list. A policy per company or per sector is a limit still to lift. Whether a company is funded is read from the journal. A company already in a starter prefab carries its capital lines in the prefab's journal. An account below
+and lost by the city. The policy is global to the hamlet (one for all the companies); an aid to one company is a one-off contribution (`InjectCompanyAid`), made from the company's card in "Bâtiments et ville". There too, per company, the **monthly aid** (`SettleOperatingAid`, `operating_aid.rs`): a share of what its sales leave unpaid of its running costs, under a cap, paid before its wages, lost when the Treasury is empty. Doc: `docs/gameplay/CITY_BUILDINGS.md`. Whether a company is funded is read from the journal. A company already in a starter prefab carries its capital lines in the prefab's journal. An account below
 nothing shows on the balance sheet as an overdraft (519), a debt.
 
 Each hamlet is a State of one federation with one currency (`docs/gameplay/PLAN_BANK_MONEY.md`): the policy rate and the reserve ratio are the federation's, one
@@ -313,6 +314,12 @@ Every skill is granted by the houses and asked by the workplaces at level 1, nev
 specialised crafts `artisanat-specialise`), granted by the house tier that opens it. Why: the "level" the player reads is the house level a skill comes with, the same number a workplace
 shows on its card (`houseSkillTier`, `lowestHouseTierForWorkers`); a second scale (the skill's own level 1, 2...) said "niv. 1" on the house for a fire-fighting that the fire station
 shows "niv. 2". A more advanced trade that pays more says so in `START_WAGE_BY_SKILL` (LabourMarketCatalog.js). Guarded by `tests/shared/population/socialCategoryCatalog.test.js`.
+
+## The desktop application is the same build, at `app://urbanicompta/`
+
+`pnpm desktop:build` packs the site's build, an Electron window (`desktop/`) and `urbanicompta-local` (the Rust program, no port) into a `.deb`. The page knows where it runs by its address (`isDesktopApp`), never by a build setting.
+There, nothing speaks of a server, an account or cookies: mark such markup `data-web-only`, and nothing is loaded from an outside site. A new page is one entry in `desktop/siteRoutes.mjs` **and** one in
+`deploy/nginx/anoria-site.conf`; a new kind of file in `public/` is one entry in `desktop/siteFiles.mjs`. What the server answers about saves and days lives in `account.rs` and `protocol.rs`, shared by both programs. Doc: `docs/DESKTOP_APP.md`.
 
 ## UI: think mobile every time
 

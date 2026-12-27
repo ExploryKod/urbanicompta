@@ -1,4 +1,4 @@
-# Plan : mettre Anoria en ligne sur un VPS OVHcloud
+# Plan : mettre Urbanicompta en ligne sur un VPS OVHcloud
 
 But : tester le jeu sur Internet (aujourd'hui seulement `localhost`), sur un VPS OVHcloud avec un nom de domaine OVHcloud et un certificat SSL Let's Encrypt (certbot, gratuit).
 
@@ -9,7 +9,7 @@ But : tester le jeu sur Internet (aujourd'hui seulement `localhost`), sur un VPS
 - **Le jeu est un site statique.** Le build Vite (`pnpm run build`, dossier `dist`) pèse environ 48 Mo, surtout des modèles, textures et images. Il n'a besoin d'aucun serveur applicatif aujourd'hui.
 - **Les sauvegardes de partie sont dans le navigateur (IndexedDB, Dexie).** Elles sont propres à chaque navigateur et à chaque nom de domaine : sur le nouveau domaine, les parties de `localhost` ne suivent pas, et effacer les données du site efface la partie. À dire aux testeurs.
 - **Un serveur de salles existe** (`server/` : WebSocket, Docker, `nginx-websocket.conf`, PM2, Traefik). Un VPS peut l'héberger plus tard.
-- **Le jeu était configuré pour Vercel** (`vercel.json`, hébergement désormais désactivé) : réécritures d'URL (`/game/:hamletId` vers `game.html`, `/missions`, `/settings`, `/privacy`, `/terms`, `/legal`, `/credits`, `/assets`), en-têtes de sécurité, en-têtes de cache, et une politique CSP qui cite `anoria.vercel.app` et une adresse IP.
+- **Le jeu était configuré pour Vercel** (`vercel.json`, hébergement désormais désactivé) : réécritures d'URL (`/game/:hamletId` vers `game.html`, `/missions`, `/settings`, `/privacy`, `/terms`, `/legal`, `/credits`, `/assets`), en-têtes de sécurité, en-têtes de cache, et une politique CSP qui cite `urbanicompta.vercel.app` et une adresse IP.
 
 ## 2. Pourquoi un VPS
 
@@ -36,7 +36,7 @@ Sources : digitiz.fr (hausse des prix VPS 2026), vpsbenchmarks.com (fiche VPS-2)
 
 0. **`vercel.json`** : devenu inutile (Vercel désactivé) ; le garder comme référence pour la configuration nginx, puis le retirer de la branche de release.
 1. **nginx** : refaire les réécritures d'URL et les en-têtes de `vercel.json` (sécurité, cache `immutable` des fichiers à empreinte, `noindex` pendant le test).
-2. **CSP** : remplacer `anoria.vercel.app` et l'adresse IP par le domaine ; le serveur de salles passe en `wss://` sur le domaine, derrière nginx.
+2. **CSP** : remplacer l'adresse de Vercel et l'adresse IP par le domaine ; le serveur de salles passe en `wss://` sur le domaine, derrière nginx.
 3. **HSTS** : ne pas mettre `preload` (ni `includeSubDomains` sans y penser) tant que le domaine n'est pas stable.
 4. **Compression** : brotli ou gzip, HTTP/2 ; le premier chargement de 48 Mo en dépend.
 5. **Service worker / PWA** (`pwabuilder-sw.js`, `pwa-assets.config.js`) : vérifier qu'ils ne servent pas une ancienne version après une mise en ligne.

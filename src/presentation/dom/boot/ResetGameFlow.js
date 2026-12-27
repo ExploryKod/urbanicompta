@@ -1,7 +1,7 @@
 import { deleteGameDatabase } from '../../../core/persistence/dexie/db.js';
 
 /** The game's own database: deleted by the game itself (through its own connection, which a raw deletion would wait on), so it is not deleted a second time here. */
-const GAME_DATABASE = 'anoriaDb';
+const GAME_DATABASE = 'urbanicomptaDb';
 
 /** Resolves once the database is gone; another open connection makes the deletion wait, it is not skipped. */
 function deleteIndexedDb(name) {

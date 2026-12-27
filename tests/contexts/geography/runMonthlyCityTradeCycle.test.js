@@ -289,7 +289,7 @@ describe('RunMonthlyCityTradeCycle — real calendar timeInfo (no turn field)', 
 });
 
 /**
- * Exports: our merchants are the exporters. Each house is credited the sale on its business account and pays Anoria's
+ * Exports: our merchants are the exporters. Each house is credited the sale on its business account and pays Urbanicompta's
  * export duty on it; the city receives the duty (its own line, never the import's); the warehouse is not paid by the
  * city any more (it was paid by the merchants for the goods they made the deals from). When the sale, duty taken off,
  * does not cover what the merchants paid for the goods, they cease to export that good, and only that flow.

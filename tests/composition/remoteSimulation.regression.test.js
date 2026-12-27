@@ -25,20 +25,17 @@ function fakeServer() {
 }
 
 describe('the days computed by the server', () => {
-  const realSocket = globalThis.WebSocket;
   afterEach(() => {
     jest.useRealTimers();
-    globalThis.WebSocket = realSocket;
   });
 
   it('reconnects after a lost connection, sends the game again and writes the day once', async () => {
     jest.useFakeTimers({ doNotFake: ['performance', 'queueMicrotask'] });
     const { FakeSocket, received } = fakeServer();
-    globalThis.WebSocket = FakeSocket;
     const applyDay = jest.fn();
     const onLost = jest.fn();
     const remote = createRemoteSimulation({
-      url: 'ws://test',
+      openConnection: () => new FakeSocket(),
       session: { load: () => ({ pseudo: 'demo' }) },
       readGame: async () => ({ hamletId: 'h' }),
       watch: { changed: () => false, reset: () => {}, applying: (work) => work() },

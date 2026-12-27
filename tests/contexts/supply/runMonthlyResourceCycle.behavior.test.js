@@ -151,7 +151,7 @@ describe('Supply — RunMonthlyResourceCycle', () => {
     await seedBuilding(
       rowFor(hubId, 'Windmill-001', 5, {
         stocks: { food: HUB_CAP, wheat: HUB_CAP, carrot: 0, cabbage: 0 },
-        employees: { worker: 4, worker_need: 4 },
+        employees: { worker: 6, worker_need: 6 },
       })
     );
 

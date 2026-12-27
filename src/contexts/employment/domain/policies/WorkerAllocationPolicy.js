@@ -6,11 +6,13 @@ import { PRIORITY_BOXES } from './StaffingPlanPolicy.js';
  * The boxes are served in order; inside a box the types take one worker each in turn, and a type fills its buildings one after the other. Each post takes
  * its worker from the LOWEST house that can fill it: a house holds the skills of its level and of all those below, so a farm hand comes from a level 1 house
  * while there is one, and the level 2 residents stay free for the workshops only they can run. Hiring in any other order leaves posts empty beside idle citizens.
+ * Among houses of the same level, the one that has given the fewest workers so far gives the next: one paid job keeps a household in the city (DepartureCauseCatalog.js), and the
+ * others of each house can still gather its food.
  *
  * A free activity (`rotates`) is served in its box like them, by whoever is left of its social category; it takes one person of each house in turn, since a house eats what its own
  * people gather.
  *
- * The Rust server does the same (`anoria-core/src/employment.rs`): the two are compared by tests/parity/town.test.js.
+ * The Rust server does the same (`urbanicompta-core/src/employment.rs`): the two are compared by tests/parity/town.test.js.
  *
  * @param {object} params
  * @param {ReadonlyArray<{ id: string, type: string, skill: string | null, open: number, rotates?: boolean }>} params.crews the posts of one trade in one workplace: a workplace has one such crew, a construction
@@ -24,6 +26,17 @@ import { PRIORITY_BOXES } from './StaffingPlanPolicy.js';
 export function allocateWorkers({ crews, plan, houses, available, canStaff }) {
   const drawn = new Map(crews.map(({ id }) => [id, {}]));
   const lowestFirst = [...houses].sort((a, b) => a.level - b.level);
+  const given = new Map(houses.map(({ id }) => [id, 0]));
+
+  /** The next house to give a worker, among those that still have one: the lowest, then the one that gave the fewest. */
+  const nextToGive = (able) => {
+    let next = null;
+    for (const house of able) {
+      if (next !== null && house.level > next.level) break;
+      if (available.get(house.id) > 0 && (next === null || given.get(house.id) < given.get(next.id))) next = house;
+    }
+    return next;
+  };
 
   const queueOf = ({ type }) => {
     const posts = crews.filter((crew) => crew.type === type && crew.open > 0).map((crew) => ({ ...crew, left: crew.open }));
@@ -37,7 +50,7 @@ export function allocateWorkers({ crews, plan, houses, available, canStaff }) {
     while (queue.posts.length > 0) {
       houses = queue.houses.get(queue.posts[0].skill);
       while (houses.length > 0 && available.get(houses[0].id) <= 0) houses.shift();
-      [house] = houses;
+      house = queue.posts[0].rotates ? houses[0] : nextToGive(houses);
       if (queue.posts[0].left > 0 && house) break;
       // Filled, or nobody is left who has the trade
       queue.posts.shift();
@@ -46,6 +59,7 @@ export function allocateWorkers({ crews, plan, houses, available, canStaff }) {
     const [post] = queue.posts;
     post.left -= 1;
     if (post.rotates) houses.push(houses.shift());
+    else given.set(house.id, given.get(house.id) + 1);
     available.set(house.id, available.get(house.id) - 1);
     const sources = drawn.get(post.id);
     sources[house.id] = (sources[house.id] ?? 0) + 1;

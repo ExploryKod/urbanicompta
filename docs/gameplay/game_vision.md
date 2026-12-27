@@ -1,8 +1,8 @@
-# Anoria — Manuel du joueur (état actuel)
+# Urbanicompta — Manuel du joueur (état actuel)
 
 Ce document décrit **ce qui existe aujourd’hui** dans le jeu : règles, boucle, bâtiments, économie. Ce n’est pas une feuille de route — les idées futures viendront ensuite.
 
-Anoria est un **city-builder web** (navigateur + Three.js) inspiré de César III / Pharaoh, mais à l’échelle d’un **village** : petite carte, peu de types de bâtiments, économie lisible. La particularité du jeu est la **comptabilité** : journal, trésorerie, impôts et paie sont au centre de l’expérience.
+Urbanicompta est un **city-builder web** (navigateur + Three.js) inspiré de César III / Pharaoh, mais à l’échelle d’un **village** : petite carte, peu de types de bâtiments, économie lisible. La particularité du jeu est la **comptabilité** : journal, trésorerie, impôts et paie sont au centre de l’expérience.
 
 ---
 
@@ -370,7 +370,7 @@ Pour éviter les fausses attentes :
 
 ## 16. Identité du jeu (constat, pas promesse)
 
-Aujourd’hui Anoria, c’est :
+Aujourd’hui Urbanicompta, c’est :
 
 - un **village** sur une **petite grille** ;
 - une **économie mensuelle** serrée (paie, chômage, maintenance) ;

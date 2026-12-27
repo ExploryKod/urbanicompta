@@ -83,7 +83,7 @@ Dans l'ordre, pour chaque compte :
 Le pop-up annonce tout cela. Une maison ou un bâtiment disparu par une catastrophe passe par le même chemin (`RemoveBuilding`). Le règlement mensuel écarte, en plus des flux d'un bâtiment
 disparu, les ouvriers qu'une entreprise tirait encore d'une maison détruite après l'étape d'emploi du jour.
 
-Vérifié sur le vrai prefab (`anoria-tour-107`) avec le câblage réel : une caserne endettée et une maison créancière liquidées (9 lignes équilibrées, aucune dette ouverte, seconde passe
+Vérifié sur le vrai prefab (`urbanicompta-tour-107`) avec le câblage réel : une caserne endettée et une maison créancière liquidées (9 lignes équilibrées, aucune dette ouverte, seconde passe
 sans écriture), puis le mois suivant réglé.
 
 ## Reste
@@ -111,4 +111,4 @@ sans écriture), puis le mois suivant réglé.
 
 Le prefab du tour 144 avait été exporté dans l'état gelé (14 mois sans règlement, et la dette orpheline du château d'eau envers la maison démolie). Une sauvegarde
 ne se répare pas au chargement (règle : pas de migration) : il a été **rejoué et ré-exporté** avec « Tout télécharger » après les correctifs. Le prefab actuel est
-`anoria-tour-107` : 107 jours, 21 fins de mois toutes réglées, aucune dette orpheline. Sa trésorerie est de −3 796,85 € (la ville s'endette régulièrement).
+`urbanicompta-tour-107` : 107 jours, 21 fins de mois toutes réglées, aucune dette orpheline. Sa trésorerie est de −3 796,85 € (la ville s'endette régulièrement).

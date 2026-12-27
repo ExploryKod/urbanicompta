@@ -7,7 +7,7 @@ import { billedOf, needsOfSite, pointsDone } from '../../../src/contexts/constru
 
 const site = (id, fields) => ({
   id, hamletId: 'h', type: 'House-Red', replaces: 'tent', payer: null, subsidyPercent: 0, x: 0, y: 0, rotationStep: 0, width: 2, height: 2, price: 10, orderedTurn: 1, workedTurn: 3, priority: 3,
-  goods: {}, workDone: 0, effort: 0, companyWork: 0, builders: 0, crews: {}, trips: [], waiting: null, quote: 30, withCompany: true, ...fields,
+  goods: {}, workDone: 0, effort: 0, companyWork: 0, builders: 0, crews: {}, trips: [], waiting: null, quote: 30, withCompany: true, amateurs: false, ...fields,
 });
 
 function books() {
@@ -63,16 +63,22 @@ describe('the construction sites', () => {
     }
   });
 
-  test('a site kept for the founders takes no company and costs nothing', async () => {
-    const kept = await playDay({ site: site('a', { type: 'House-Red', replaces: null, withCompany: false }), depot: yardOf(), cityCash: 100000 });
-    expect([kept.bills, kept.site.builders, kept.site.companyWork]).toEqual([[], 0, 0]);
+  test('a site is free as long as somebody builds for nothing, then the company takes it over; a tent waits for the founders', async () => {
+    const tank = { type: 'WaterTank', goods: { wood: 4, rock: 4 }, replaces: null, withCompany: false, amateurs: true };
+    const free = await playDay({ site: site('a', tank), depot: yardOf(), cityCash: 100000, founders: 1 });
+    expect([free.bills, free.site.builders, free.site.companyWork]).toEqual([[], 1, 0]);
+    const taken = await playDay({ site: site('a', tank), depot: yardOf(), cityCash: 100000 });
+    expect(taken.site.companyWork).toBeGreaterThan(0);
+    expect(taken.bills).toHaveLength(1);
+    const tent = await playDay({ site: site('a', { ...tank, type: 'House-Red' }), depot: yardOf(), cityCash: 100000 });
+    expect([tent.bills, tent.site.builders, tent.site.waiting]).toEqual([[], 0, 'builders']);
   });
 
   test('a company opens builders\' posts only for the open sites and with an organiser at work, and keeps them until the month is paid', () => {
     const plan = (depot, sites, monthOpens) => depotPlansOf({ depots: [{ id: 'yard', type: 'BuildersYard', crewFloor: {}, crews: [], ...depot }], sites, isHeld: () => false, monthOpens }).get('yard');
     const open = [{ skills: ['construction-simple'], maxBuilders: 4 }];
     const builders = ({ posts }) => posts.filter((post) => post.role === 'builder').reduce((sum, { need }) => sum + need, 0);
-    const organised = [{ role: 'organiser', skill: 'construction-simple', posts: 2, sources: { house: 1 }, absent: {} }];
+    const organised = [{ role: 'organiser', skill: 'construction-simple', posts: 2, sources: { house: 1 }, absent: {}, weakened: 0 }];
     expect(builders(plan({}, open, false))).toBe(0);
     const hiring = plan({ crews: organised }, open, false);
     expect(builders(hiring)).toBe(4);

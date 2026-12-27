@@ -271,7 +271,7 @@ class ParametersPanel {
                 return;
             }
             try {
-                localStorage.setItem('anoria.tileGridVisible', enabled ? '1' : '0');
+                localStorage.setItem('urbanicompta.tileGridVisible', enabled ? '1' : '0');
             } catch {
                 /* ignore */
             }

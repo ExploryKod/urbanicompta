@@ -12,11 +12,13 @@ const accounting = {
   processHostedTurn: async () => ({ monthSettled: true }),
   getRentArrearsMonths: async () => new Map(),
   getMortgageMissedMonths: async () => new Map(),
+  getHousesPaidOn: async () => new Set(),
   writeOffVacantRentDebts: async () => {},
   offerBenefactorGift: async () => null,
   getCityBorrowing: async () => ({ criteria: [], reviewed: false }),
   getBankSolvency: async () => null,
   getHousingAidRate: async () => 0,
+  getCompanyCoverage: async () => null,
 };
 from('createAccountingContext', accounting);
 from('createConstructionContext', { bindSceneBuildingGrid: () => {} });

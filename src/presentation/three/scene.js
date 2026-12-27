@@ -13,7 +13,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { AnimationMixer } from 'three';
 import {applyHoverColor, resetHoveredObject, resetObjectColor} from './meshs/meshUtils.js';
 import { instanceIdFromHouseRow } from '../../shared/building-identity/index.js';
-import { workPercentOf } from '../../shared/population/HouseMealPolicy.js';
+import { hungerStagesOf } from '../../shared/population/HouseMealPolicy.js';
 import { houseIsOutsideHealth } from '../../shared/population/workforceQueries.js';
 import { emptyHouseMeaning, mourningMeaning } from '../dom/info/presenters/formats/houseMovesFormat.js';
 import { solidityOf, solidityStatusOf } from '../../shared/solidity/SolidityPolicy.js';
@@ -364,7 +364,7 @@ export function createScene(_gameStore, assetManager, deps) {
     renderer.domElement.style.touchAction = 'none';
     renderer.domElement.style.pointerEvents = 'auto';
     
-    // ORIGINAL ANORIA RENDERER SHADOW SETUP (restored exactly)
+    // ORIGINAL URBANICOMPTA RENDERER SHADOW SETUP (restored exactly)
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // Rebuild the shadow map only when requested (placement / throttled), not every frame.
@@ -1542,7 +1542,7 @@ export function createScene(_gameStore, assetManager, deps) {
         const emptyHouses = new Map();
         const mourningHouses = new Map();
         for (const row of await listAllBuildingRows()) {
-            if (houseIsOutsideHealth(row.type) && workPercentOf(row.mealTable) < 100) hungryFoundersIds.add(instanceIdFromHouseRow(row));
+            if (houseIsOutsideHealth(row.type) && hungerStagesOf(row.mealTable).some(({ unfed }) => unfed)) hungryFoundersIds.add(instanceIdFromHouseRow(row));
             if (getBuildingDefinition(row.type)?.residentialGroup && row.pop === 0) emptyHouses.set(instanceIdFromHouseRow(row), emptyHouseMeaning(row));
             const mourning = row.lastDeaths ? mourningMeaning(row, getSessionGameTime()) : null;
             if (mourning) mourningHouses.set(instanceIdFromHouseRow(row), mourning);
@@ -1622,7 +1622,7 @@ export function createScene(_gameStore, assetManager, deps) {
                         assetManager.setStatusSprite(mesh, textures[name], name, icon.scale, icon.position, mapFilterOn('alerts'), meta.spriteColor, meta.backgroundColor);
                     }
                 };
-                // The founders' camp, while hunger weakens them.
+                // The founders' camp, while one of them does not eat enough (a slight hunger is told on their card only).
                 showAlert('founders-hungry', hungryFoundersIds.has(instanceId));
                 // A house nobody lives in, or one that mourns, once a road reaches it (without one, the road icon says why nobody comes).
                 mesh.userData.emptyMeaning = emptyHouses.get(instanceId) ?? null;

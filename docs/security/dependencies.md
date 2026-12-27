@@ -20,7 +20,7 @@ Comment traiter une alerte de sécurité sur un paquet, et pourquoi on s'y prend
 4. **Vérifier** : `pnpm test`, `pnpm lint:security`, `pnpm build`, puis `pnpm audit`.
 5. **Commiter ensemble** `package.json` et `pnpm-lock.yaml`, avec les paquets nommés dans le message. Git garde la trace des failles corrigées : elles ne sont pas listées ici.
 
-Les paquets du serveur Rust (`anoria-rs/Cargo.lock`) ne sont pas vus par `pnpm audit`.
+Les paquets du serveur Rust (`urbanicompta-rs/Cargo.lock`) ne sont pas vus par `pnpm audit`.
 
 ## Les choix et leurs raisons
 

@@ -9,7 +9,7 @@ const deferralKey = (houseId, year, monthIndex) => `info_mortgage_deferred:${hou
 
 /**
  * The loans of the city to the households that have their house built, and the titles of the houses, written in the journal (MortgagePolicy.js, HouseTitlePolicy.js). The player signs,
- * puts off and closes them here; the instalments of the month and what becomes of the loan of a household that left are played by the server too (anoria-rs/anoria-core/src/mortgages.rs).
+ * puts off and closes them here; the instalments of the month and what becomes of the loan of a household that left are played by the server too (urbanicompta-rs/urbanicompta-core/src/mortgages.rs).
  */
 export class MortgageBook {
   /**

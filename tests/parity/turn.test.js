@@ -14,7 +14,7 @@ import { useDaysPerMonthForTests } from '../../src/config/events.js';
 
 /**
  * Whole supply turns of a drawn city played by the JS, with buildings demolished and placed between them, for the Rust core to play again
- * (`anoria-rs/anoria-core/tests/turn.rs`). TURN_OUT=<file> writes it. What the rest of the game tells (prices, money, climate, open deals) is
+ * (`urbanicompta-rs/urbanicompta-core/tests/turn.rs`). TURN_OUT=<file> writes it. What the rest of the game tells (prices, money, climate, open deals) is
  * drawn from a hash both sides compute.
  */
 const file = process.env.TURN_OUT;
@@ -41,7 +41,7 @@ const hash = (text) => [...text].reduce((value, char) => (value * 31 + char.char
     useDaysPerMonthForTests(DAYS);
     const warned = jest.spyOn(console, 'warn').mockImplementation(() => {});
     const failed = jest.spyOn(console, 'error');
-    const below = seeded(4);
+    const below = seeded(5);
     const rows = new Map();
     const taken = new Set();
     let next = 0;

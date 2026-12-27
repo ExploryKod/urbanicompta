@@ -46,7 +46,7 @@ Chaque tour de simulation :
 
 **Inconvénients :** O(n) bâtiments à chaque tick, même si rien n'a changé.
 
-À l'échelle actuelle d'Anoria (grille 16×16, quelques centaines de bâtiments max), le coût est négligeable : la règle métier est une simple boucle sur les voisins.
+À l'échelle actuelle d'Urbanicompta (grille 16×16, quelques centaines de bâtiments max), le coût est négligeable : la règle métier est une simple boucle sur les voisins.
 
 ## Pistes d'optimisation
 

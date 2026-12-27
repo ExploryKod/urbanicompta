@@ -10,7 +10,7 @@ import { useDaysPerMonthForTests } from '../../src/config/events.js';
 import { MONTH_IDS } from '../../src/shared/time/TimeCalendar.js';
 
 /**
- * Some months of production played by the JS over every producer of the catalog, for the Rust core to play again (`anoria-rs/anoria-core/tests/harvest.rs`):
+ * Some months of production played by the JS over every producer of the catalog, for the Rust core to play again (`urbanicompta-rs/urbanicompta-core/tests/harvest.rs`):
  * staffing, roads, deposits that run out, reservoirs that fill, recipes fed by a hub. HARVEST_OUT=<file> writes it, in about a second.
  */
 const file = process.env.HARVEST_OUT;

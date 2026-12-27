@@ -8,7 +8,7 @@ import { entryLegsOf } from '../../src/contexts/accounting/domain/policies/Entry
 import { listResidentialTypes } from '../../src/shared/building-identity/index.js';
 
 /**
- * Drawn years of housing tax collected by the JS, for the Rust core to collect again (`anoria-rs/anoria-core/tests/housing_tax.rs`).
+ * Drawn years of housing tax collected by the JS, for the Rust core to collect again (`urbanicompta-rs/urbanicompta-core/tests/housing_tax.rs`).
  * TAX_OUT=<file> writes them.
  */
 const file = process.env.TAX_OUT;

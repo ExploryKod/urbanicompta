@@ -5,20 +5,20 @@
  * pénurie) from `housing.getHunger()`. Every word the catalog decides is read from it. The satisfaction history tab belongs to SupplyTraceabilityPanel.js.
  */
 
-import { buildingName, goodAmount, goodLabel, namesOfBuildings, scheduleLabel } from '../shell/CatalogVocabulary.js';
+import { buildingName, goodAmount, goodLabel, namesOfBuildings } from '../shell/CatalogVocabulary.js';
 import { getCollectionRefusalReason } from '../../../shared/resource-catalog/CollectionRefusalCatalog.js';
 import { createModalFocusSession } from '../shell/modalFocus.js';
 import { showActiveHamletLabel } from '../admin/supply-traceability/SupplyTraceabilityPanel.js';
 import { getResourceStockShape } from '../../../shared/building-catalog/resourceRoleQueries.js';
 import { HUNGER_CAUSES, HUNGER_RISK } from '../../../shared/population/HungerCauseCatalog.js';
-import { CITY_MEAL_WORDS, DAYS_A_MEAL_ERASES, FORAGER_DAILY_PORTIONS, HUNGER_STAGES, PORTIONS_PER_MEAL } from '../../../shared/population/MealCatalog.js';
+import { CITY_MEAL_WORDS, FORAGER_DAILY_PORTIONS, HUNGER_STAGES, HUNGER_WINDOW_DAYS, PORTIONS_PER_MEAL } from '../../../shared/population/MealCatalog.js';
 import { FREE_ACTIVITIES } from '../../../shared/population/FreeActivityCatalog.js';
-import { monthsToNextSale, monthsWithoutStock } from '../../../shared/resource-catalog/CropCalendarPolicy.js';
 import { getSessionGameTime } from '../../../composition/sessionRuntime.js';
 import { drawOnceRead } from '../shell/panelState.js';
 import { html } from '../shell/safeHtml.js';
+import { drawFoodCycles } from './FoodCyclesView.js';
 
-/** @type {{ supply: { describeSupplyBalance: () => Promise<Array<object>>, describePurchasingPower: () => Promise<object> }, housing: { getHunger: () => Promise<{ famished: number, disette: number, penurie: number, atRisk: { disette: number, penurie: number } }> }, popupManager?: object | null } | null} */
+/** @type {{ supply: { describeSupplyBalance: () => Promise<Array<object>>, describePurchasingPower: () => Promise<object>, describeFoodCycles: () => Promise<object> }, housing: { getHunger: () => Promise<{ famished: number, disette: number, penurie: number, atRisk: { disette: number, penurie: number } }> }, popupManager?: object | null } | null} */
 let deps = null;
 
 /** @type {ReturnType<typeof createModalFocusSession> | null} */
@@ -35,7 +35,7 @@ function figureHtml(label, value, tone = '') {
   return html`<div><dt>${label}</dt><dd${tone ? html` class="bal-tone-${tone}"` : ''}>${value}</dd></div>`;
 }
 
-/** One section of a card: a small title, its lines, and at most one muted note. `wide` spans the card (the calendar reads as sentences, not figures). */
+/** One section of a card: a small title, its lines, and at most one muted note. */
 function blockHtml(kind, title, figures, note = '') {
   return html`<section class="bal-section bal-section--${kind}">
     <h5>${title}</h5>
@@ -94,44 +94,17 @@ function goodAlertsHtml(balance) {
   return html`<ul class="bal-alerts">${alerts.map((alert) => html`<li>${alert}</li>`)}</ul>`;
 }
 
-/**
- * The calendar of each seasonal good of a need, as the catalog declares it (harvest, sale, how long it keeps), and what it means: a crop that goes bad before the next purchase is gone from
- * its store for some months, and the crops that keep the worst are the ones to watch. Not a defect: perishable crops are part of the game, and the player is told.
- * @param {object} balance
- * @returns {import('../shell/safeHtml.js').SafeHtml} the block, or nothing when no good of the need is seasonal
- */
-function calendarHtml(balance) {
-  const seasonal = balance.goods.filter((good) => good.calendar);
-  if (seasonal.length === 0) return html``;
-  const store = namesOfBuildings('hub', balance.categories).join(' / ');
-  const lines = seasonal.map((good) => {
-    const { harvest, sale, keepsMonths, keepsInStoreMonths } = good.calendar;
-    const parts = [`Récolte : ${scheduleLabel(harvest)}`];
-    if (sale) parts.push(`Vente : ${scheduleLabel(sale)}`);
-    if (keepsMonths) parts.push(`Se garde ${keepsMonths} mois (${keepsInStoreMonths} mois : ${store})`);
-    return figureHtml(goodLabel(good.category), parts.join(' · '));
-  });
-  const gaps = seasonal
-    .filter((good) => good.calendar.sale)
-    .map((good) => ({ good, gap: monthsWithoutStock({ keepsInStoreMonths: good.calendar.keepsInStoreMonths, monthsToNextSale: monthsToNextSale(good.calendar) }) }))
-    .filter(({ gap }) => gap > 0);
-  const keepers = seasonal.filter((good) => good.calendar.keepsInStoreMonths !== null).sort((a, b) => a.calendar.keepsInStoreMonths - b.calendar.keepsInStoreMonths);
-  const notes = gaps.map(({ good, gap }) => `${goodLabel(good.category)} : plus de stock au ${store} pendant ${gap} mois par an, avant l'achat suivant.`);
-  if (keepers.length > 1 && keepers[0].calendar.keepsInStoreMonths < keepers[keepers.length - 1].calendar.keepsInStoreMonths) {
-    notes.push(`Se gardent le moins bien : ${goodLabel(keepers[0].category)}. Se garde le mieux : ${goodLabel(keepers[keepers.length - 1].category)}. Beaucoup du premier pour peu du second : risque d'avarie.`);
-  }
-  return blockHtml('calendar', 'Calendrier et conservation', lines, notes.join(' '));
-}
-
-/** The hunger of the inhabitants, told by its two causes (the words are the catalog's: HungerCauseCatalog.js). It outlasts a meal: the note says why some who ate yesterday are still counted. */
+/** The hunger of the inhabitants: how strong it is (HUNGER_STAGES), then its two causes (HungerCauseCatalog.js). It outlasts a meal: the note says over how many days it is read. */
 function hungerHtml(hunger) {
-  const line = (cause, count) => figureHtml(`${HUNGER_CAUSES[cause].icon} ${HUNGER_CAUSES[cause].label}`, `${count} ${plural(count, 'habitant', 'habitants')}`);
+  const people = (count) => `${count} ${plural(count, 'habitant', 'habitants')}`;
+  const line = (cause, count) => figureHtml(`${HUNGER_CAUSES[cause].icon} ${HUNGER_CAUSES[cause].label}`, people(count));
+  const stages = HUNGER_STAGES.map(({ id, emoji, label, unfed }) => figureHtml(`${emoji} ${label}`, people(hunger.stages[id]), unfed && hunger.stages[id] > 0 ? 'warn' : ''));
   const atRisk = hunger.atRisk.disette + hunger.atRisk.penurie;
   return blockHtml(
     'hunger',
-    'Affaiblis par la faim',
-    [line('disette', hunger.disette), line('penurie', hunger.penurie), figureHtml(`${HUNGER_RISK.icon} ${HUNGER_RISK.label}`, `${atRisk} ${plural(atRisk, 'habitant', 'habitants')}`)],
-    `${HUNGER_CAUSES.disette.label} : ${HUNGER_CAUSES.disette.detail}. ${HUNGER_CAUSES.penurie.label} : ${HUNGER_CAUSES.penurie.detail}. On y compte ceux qui ont au moins ${HUNGER_STAGES.find(({ id }) => id === 'hungry').fromDays} jours de faim, même s'ils ont mangé hier : un repas n'en efface que ${DAYS_A_MEAL_ERASES}.`,
+    'La faim, du plus léger au plus grave',
+    [...stages, line('disette', hunger.disette), line('penurie', hunger.penurie), figureHtml(`${HUNGER_RISK.icon} ${HUNGER_RISK.label}`, people(atRisk))],
+    `${HUNGER_CAUSES.disette.label} : ${HUNGER_CAUSES.disette.detail}. ${HUNGER_CAUSES.penurie.label} : ${HUNGER_CAUSES.penurie.detail}. La faim se lit sur les repas manqués en ${HUNGER_WINDOW_DAYS} jours : on peut avoir mangé hier et rester affaibli.`,
   );
 }
 
@@ -196,7 +169,6 @@ function balanceCardHtml(balance, hunger) {
     ${sentence ? html`<p class="bal-verdict">${sentence}</p>` : ''}
     ${goodAlertsHtml(balance)}
     <div class="bal-sections">${sections}</div>
-    ${calendarHtml(balance)}
   </article>`;
 }
 
@@ -243,6 +215,13 @@ function purchasingPowerRowHtml(kind) {
   </div>`;
 }
 
+/** Renders what the last seasons gave into its tab. */
+export async function renderFoodCycles() {
+  const container = document.getElementById('supply-cycles-container');
+  if (!container) throw new Error('[supply-balance] the cycles container is not in the page');
+  await drawOnceRead(container, async () => drawFoodCycles(container, await deps.supply.describeFoodCycles()));
+}
+
 /** Renders the purchasing power of the houses into its tab: one table, one row per kind of house. */
 export async function renderPurchasingPower() {
   const container = document.getElementById('supply-power-container');
@@ -278,13 +257,13 @@ async function drawPurchasingPower(container) {
 }
 
 /**
- * Downloads what the panel shows, as one JSON file: the balance of every need, the hunger of the inhabitants and the purchasing power of the houses, as the queries return them,
+ * Downloads what the panel shows, as one JSON file: the balance of every need, the hunger of the inhabitants, the purchasing power of the houses and what the last seasons gave, as the queries return them,
  * with the turn they were read at. The real date only stamps the file name (the game's own dates are turns).
  */
 export async function exportSupplyBalanceToJSON() {
   if (!deps) throw new Error('[supply-balance] the panel is not initialised: its figures cannot be exported');
-  const [balances, hunger, purchasingPower] = await Promise.all([deps.supply.describeSupplyBalance(), deps.housing.getHunger(), deps.supply.describePurchasingPower()]);
-  const payload = { exportDate: new Date().toISOString(), turn: getSessionGameTime(), balances, hunger, purchasingPower };
+  const [balances, hunger, purchasingPower, cycles] = await Promise.all([deps.supply.describeSupplyBalance(), deps.housing.getHunger(), deps.supply.describePurchasingPower(), deps.supply.describeFoodCycles()]);
+  const payload = { exportDate: new Date().toISOString(), turn: getSessionGameTime(), balances, hunger, purchasingPower, cycles };
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -337,4 +316,5 @@ export function initSupplyBalancePopup(panelDeps) {
   panel.querySelector('.supply-balance-export-btn')?.addEventListener('click', () => exportSupplyBalanceToJSON().catch(report));
   balanceTab.addEventListener('click', () => renderSupplyBalance().catch(report));
   panel.querySelector('.supply-traceability-tab[data-tab="power"]')?.addEventListener('click', () => renderPurchasingPower().catch(report));
+  panel.querySelector('.supply-traceability-tab[data-tab="cycles"]')?.addEventListener('click', () => renderFoodCycles().catch(report));
 }

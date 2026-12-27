@@ -31,8 +31,8 @@ Règles (`FounderHungerPolicy.js`, `FeedFounders.js`, `founders.rs`), chiffres d
 - **D'abord la cueillette**, ensuite les paniers que le **marché** a livrés à leur maison (la livraison et le paiement sont ceux de toute maison ; seule la consommation est quotidienne).
 - Un chasseur-cueilleur bien nourri rapporte **4,4 repas par jour** : deux suffisent pour six. Il prend la nourriture sauvage **de saison**, à **12 cases** du campement au plus, la plus
   proche d'abord. La réserve s'arrête à **4 mois** de repas par fondateur, de quoi passer une saison qui ne donne rien (au printemps il n'y a que le poisson).
-- **Chaque fondateur a son compteur** de jours sans manger ; le plus affamé mange le premier ; un repas efface **3 jours**.
-- La faim **affaiblit sans arrêter** : 100 % du travail jusqu'à 2 jours, **50 %** dès 3 jours, **25 %** dès 15 jours. Cela vaut pour la cueillette et pour les impôts (seule cette part des
+- **Chaque fondateur a son compteur** de jours sans manger ; le plus affamé mange le premier ; un repas efface **2 jours** (3 jusqu'au 2026-12-27).
+- La faim **affaiblit par degrés**, de la petite faim à la famine, où l'on ne fait plus que cueillir : les chiffres sont dans [FIRST_STAGES.md](FIRST_STAGES.md). Cela vaut pour la cueillette et pour les impôts (seule cette part des
   taux est levée). C'est la moyenne des fondateurs qui compte, pas celle de chaque poste.
 - **30 jours** sans manger : il meurt, les autres perdent la foi et abandonnent la ville, **la partie est perdue**. Seulement si le réglage « On peut perdre la partie » est activé (page Paramètres, avant la partie, puis figé). Ils ne meurent de rien d'autre.
 - Pas de spirale sans issue : six cueilleurs à 25 % rapportent encore plus que six repas, tant qu'il reste de la nourriture sauvage à portée.

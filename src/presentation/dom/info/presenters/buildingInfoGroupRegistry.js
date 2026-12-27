@@ -74,6 +74,8 @@ import { renderHubStorageFoyerView, renderHubStorageOrdersView } from '../views/
 import { renderKvPanelView } from '../views/kvPanelView.js';
 import { renderShelfLifeTab } from '../views/shelfLifeTabView.js';
 import { renderBuildingFinanceTab } from '../views/buildingFinanceInfoView.js';
+import { formatHouseSummaryModel } from './formats/houseSummaryFormat.js';
+import { renderHouseSummaryView } from '../views/houseSummaryView.js';
 import { renderHouseResidentsTab } from '../views/houseResidentsInfoView.js';
 import { renderProblemsView } from '../views/problemsInfoView.js';
 import { formatProblemsModel } from './formats/problemsInfoFormat.js';
@@ -161,6 +163,7 @@ export const BUILDING_INFO_GROUP_DEFS = Object.freeze({
     formatLayoutOptions: formatHouseLayoutOptions,
     formatLayoutHeader: formatHouseLayoutHeader,
     tabs: [
+      { id: BUILDING_INFO_TAB_IDS.summary, format: formatHouseSummaryModel, render: (container, model) => renderHouseSummaryView(container, model) },
       {
         id: BUILDING_INFO_TAB_IDS.foyer,
         label: '🧠 Savoirs',
@@ -186,7 +189,7 @@ export const BUILDING_INFO_GROUP_DEFS = Object.freeze({
       },
       {
         id: BUILDING_INFO_TAB_IDS.residents,
-        format: (vm) => (vm.uniqueId ? { accounting: vm.accounting, buildingId: vm.uniqueId, buildingType: vm.buildingType, health: vm.houseHealth, meals: vm.houseMeals } : null),
+        format: (vm) => (vm.uniqueId ? { accounting: vm.accounting, buildingId: vm.uniqueId, buildingType: vm.buildingType, health: vm.houseHealth, meals: vm.houseMeals, leaving: vm.leaving } : null),
         render: (container, model) => renderHouseResidentsTab(container, model),
       },
       SOLIDITY_ONLY_STATE_TAB_SPEC,

@@ -10,7 +10,8 @@ export const EXPLORER_WORDS = Object.freeze({ label: 'Explorateur', plural: 'Exp
 
 /**
  * An explorer looks for one group after the other, a city for each. A group takes him this many days (turns, whatever the length of a month), so as many meals: he takes along one a day, and eats
- * nothing at home meanwhile. He leaves as soon as his house holds the meals of one group, and goes for more, up to the most below, when it can spare them (`FeedHouses.provisionsOf`).
+ * nothing at home meanwhile. The player says how many groups he prepares for, up to the most below: his bag takes a meal a day off his house's table (HouseMealPolicy.js), and he leaves when he is
+ * told to (ExpeditionPolicy.js).
  */
 export const EXPEDITION_MEALS_PER_GROUP = 2;
 export const EXPEDITION_MAX_GROUPS = 3;
@@ -61,9 +62,10 @@ export const BOOKING_ORIGINS = Object.freeze({
   wealth: Object.freeze({ emoji: '💎', words: 'déjà riches, attirés par le prestige de la ville : ils achètent leur maison' }),
 });
 
-/** Why an explorer who is ready does not leave. */
+/** Why an explorer at home does not leave. */
 export const EXPEDITION_WAITS = Object.freeze({
   home: 'aucune maison n’a de place à proposer',
-  food: `il lui faut ${EXPEDITION_MEALS_PER_GROUP} repas de provisions, pris chez lui`,
+  food: 'son sac n’est pas encore plein',
+  order: 'il attend votre ordre',
   money: 'le Trésor ne peut pas le payer',
 });

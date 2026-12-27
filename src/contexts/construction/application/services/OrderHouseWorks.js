@@ -44,7 +44,7 @@ export class OrderHouseWorks {
   /** What the sites already ordered will still cost, in centimes. @param {{ buildingId: string } | null} payer null for the city, its shares of the others' works included */
   async stillToPay(payer) {
     const all = await this.deps.sites.list();
-    if (payer === null) return all.filter((site) => site.withCompany).reduce((sum, site) => sum + cityCostLeft(site), 0);
+    if (payer === null) return all.filter(await this.deps.readBilling()).reduce((sum, site) => sum + cityCostLeft(site), 0);
     return all.filter((site) => site.payer?.buildingId === payer.buildingId && site.payer.accountKind === payer.accountKind).reduce((sum, site) => sum + payerCostLeft(site), 0);
   }
 
@@ -59,7 +59,7 @@ export class OrderHouseWorks {
     const { house, works } = await this.quote({ houseId, subsidyPercent });
     const site = {
       id: uuidv4(), hamletId: this.deps.activeHamletId(), type: house.type, x: house.x, y: house.y, rotationStep: house.placementRotationStep, width: house.footprintWidth, height: house.footprintHeight,
-      price: this.deps.priceOf(house.type), withCompany: true, replaces: houseId, payer, subsidyPercent, quote: works / 100,
+      price: this.deps.priceOf(house.type), withCompany: true, amateurs: false, replaces: houseId, payer, subsidyPercent, quote: works / 100,
       orderedTurn: turn, workedTurn: turn, priority: DEFAULT_SITE_PRIORITY, goods: {}, workDone: 0, effort: 0, companyWork: 0, builders: 0, crews: {}, trips: [], waiting: null,
     };
     await this.deps.sites.save(site);

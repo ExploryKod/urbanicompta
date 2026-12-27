@@ -116,7 +116,7 @@ deux sources.
 | **1** | Table `citizens` (v23), `CitizenRegistry`, cache par hameau, écriture groupée, invariant sur `pop` | Socle |
 | **2** | Façade `HousePopulationView` (implémentation qui lit `pop`) ; faire passer par elle les lectures brutes de `createAccountingContext.js` et `hudPopulationAggregates.js` | Aucun changement visible |
 | **3** | Les cinq écritures de `pop` appellent le registre ; tirage de l'identité à l'arrivée | |
-| **4** | Prefab : tableau `citizens` (72 lignes, uuid fixes) dans `anoria-tour-107/city-*.json` ; export et import des parties | JSON direct, sans migration |
+| **4** | Prefab : tableau `citizens` (72 lignes, uuid fixes) dans `urbanicompta-tour-107/city-*.json` ; export et import des parties | JSON direct, sans migration |
 | **5** | Santé : `HealthFactorCatalog`, équilibre mensuel, capacité de soin, histogramme, absentéisme (`health.plan.md` §2, §5, §6, §7) | La santé est un champ de `state` |
 | **6** | Projection en mémoire à la place de `pop` ; puis `workplaceId` et `workerSources` dérivé | Après mesure de `DistributeCityWorkers` |
 

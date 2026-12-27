@@ -142,7 +142,7 @@ body.map-page > .site-page {
   overflow: auto;
 }
 
-/* Side panel — light Anoria palette (world page, not in-game overlay) */
+/* Side panel — light Urbanicompta palette (world page, not in-game overlay) */
 .map-page .trade-map-panel {
   background: var(--site-surface-header);
   border-top: none;

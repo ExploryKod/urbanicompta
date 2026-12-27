@@ -7,7 +7,7 @@ export const WORLD_CITY_CATEGORIES = Object.freeze({
   far: 'far',
   neutral: 'neutral',
   enemy: 'enemy',
-  anoriaOwned: 'anoria-owned',
+  urbanicomptaOwned: 'urbanicompta-owned',
 });
 
 /** @type {Readonly<Record<string, string>>} */
@@ -16,14 +16,14 @@ export const WORLD_CITY_CATEGORY_LABELS = Object.freeze({
   [WORLD_CITY_CATEGORIES.far]: 'Ville lointaine',
   [WORLD_CITY_CATEGORIES.neutral]: 'Ville neutre',
   [WORLD_CITY_CATEGORIES.enemy]: 'Ville ennemie',
-  [WORLD_CITY_CATEGORIES.anoriaOwned]: 'Ville — propriété d\'Anoria',
+  [WORLD_CITY_CATEGORIES.urbanicomptaOwned]: 'Ville — propriété d\'Urbanicompta',
 });
 
 /** @type {ReadonlyArray<{ id: string, name: string, category: string, x: number, y: number, labelAnchor?: string, description?: string }>} */
 export const WORLD_CITIES = Object.freeze([
   {
-    id: 'anoria',
-    name: 'Anoria',
+    id: 'urbanicompta',
+    name: 'Urbanicompta',
     category: 'capital',
     x: 50,
     y: 50,
@@ -51,7 +51,7 @@ export const WORLD_CITIES = Object.freeze([
   {
     id: 'maris',
     name: 'Maris',
-    category: WORLD_CITY_CATEGORIES.anoriaOwned,
+    category: WORLD_CITY_CATEGORIES.urbanicomptaOwned,
     x: 58,
     y: 70,
     labelAnchor: 'right',
@@ -127,10 +127,10 @@ export const WORLD_CITIES = Object.freeze([
  * @type {ReadonlyArray<{ from: string, to: string, kind: 'inter-city' | 'hostile' }>}
  */
 export const WORLD_CITY_CONNECTIONS = Object.freeze([
-  { from: 'anoria', to: 'olivea', kind: 'inter-city' },
-  { from: 'anoria', to: 'silvania', kind: 'inter-city' },
-  { from: 'anoria', to: 'maris', kind: 'inter-city' },
-  { from: 'anoria', to: 'piceta', kind: 'inter-city' },
+  { from: 'urbanicompta', to: 'olivea', kind: 'inter-city' },
+  { from: 'urbanicompta', to: 'silvania', kind: 'inter-city' },
+  { from: 'urbanicompta', to: 'maris', kind: 'inter-city' },
+  { from: 'urbanicompta', to: 'piceta', kind: 'inter-city' },
   { from: 'olivea', to: 'silvania', kind: 'inter-city' },
 ]);
 

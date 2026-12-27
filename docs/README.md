@@ -24,6 +24,7 @@ Chaque document est décrit en une ligne. Un document ajouté, renommé ou suppr
 |---|---|
 | Comment joue-t-on ? | [Manuel du joueur](gameplay/game_vision.md) |
 | Comment lancer ou publier le serveur ? | [Le serveur](server/server.md#les-commandes-de-tous-les-jours) |
+| Comment fabriquer et installer l'application de bureau ? | [README, l'application de bureau](../README.md#lapplication-de-bureau) |
 | Pourquoi ce choix de sécurité ? | [Les choix et leurs raisons](server/server.md#les-choix-et-leurs-raisons) |
 | Que reste-t-il pour la mise en ligne ? | [Plan de mise en ligne](plan/server.plan.md) |
 | Où est écrite telle donnée ? | [Source de vérité](plan/SOURCE_OF_TRUTH.md) |
@@ -159,7 +160,8 @@ L'état vient de l'en-tête du document ou de ce que décrivent les [règles du 
 |---|---|
 | [Le serveur](server/server.md) | [Commandes](server/server.md#les-commandes-de-tous-les-jours) · [modes](server/server.md#changer-de-mode) · [différences avec un site classique](server/server.md#ce-qui-change-par-rapport-à-un-site-classique) · [installation sur un VPS](server/server.md#installer-le-serveur-sur-un-vps) · [sécurité](server/server.md#la-connexion-et-sa-sécurité) · [choix](server/server.md#les-choix-et-leurs-raisons) |
 | [Plan de mise en ligne](plan/server.plan.md) | Où on en est et ce qu'il reste à faire |
-| [Plan de l'application de bureau](plan/desktop.plan.md) | Jouer sans navigateur ni connexion : Linux, puis Windows et Steam. Rien de construit |
+| [L'application de bureau](DESKTOP_APP.md) | Fabriquer et installer le `.deb`, où sont les parties, comment ça marche et pourquoi |
+| [Plan de l'application de bureau](plan/desktop.plan.md) | Ce qui reste : le premier lancement, puis Windows et Steam |
 | [Plan de déploiement du jeu](deploy.plan.md) | La première mise en ligne sur un VPS OVHcloud, écrite avant le serveur |
 | [Politique de sécurité](../SECURITY.md) | Signaler une faille (en anglais) |
 | [Dépendances](security/dependencies.md) | Failles des paquets : marche à suivre, choix et failles acceptées |

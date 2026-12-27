@@ -12,7 +12,6 @@ import { getFoundingCamp } from '../../../../shared/gameplay/foundingCamp.js';
 import { MONTHS_PER_YEAR } from '../../../../shared/time/TimeCalendar.js';
 import {
   chainVerdictOf,
-  declaredCalendarOf,
   declaredYearlyYield,
   neverCollected,
   supplyBalanceOf,
@@ -92,7 +91,6 @@ export class DescribeSupplyBalance {
           neverCollected: neverCollected({ working: makersWorking.length, collected, months }),
           // What the buyers said of why they did not buy it (their own state, or the sellers'): { hubId, hubType, reason, units | null }
           refusals: hubs.flatMap((hub) => refusalsOfHub(hub, category)),
-          calendar: declaredCalendarOf(category),
         };
       });
 

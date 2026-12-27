@@ -9,7 +9,7 @@ Sources de mesure : `plan/upgrade_perf_oct25.md` (sections 2 bis à 2 octies), `
 
 ## 1. Le problème, en chiffres déjà mesurés
 
-Un jour de jeu coûte environ **1,7 s** sur la ville du prefab `anoria-tour-107` (mode dev, DevTools ouverts ; les proportions comptent plus que les
+Un jour de jeu coûte environ **1,7 s** sur la ville du prefab `urbanicompta-tour-107` (mode dev, DevTools ouverts ; les proportions comptent plus que les
 valeurs absolues) :
 
 | Poste | Coût typique par jour | Nature |
@@ -239,7 +239,7 @@ La complexité demandée au jeu (chaînes de production, informations) peut êtr
 
 L'outillage existe (`[tick-perf]`, `pnpm console:tag tick-perf --follow`, vider le journal : `: > logs/dev-diagnostics.log`). Protocole :
 
-1. Prefab `anoria-tour-107`, 100 jours consécutifs, **build de production** (`vite build` puis `preview`) en plus du mode dev (étape 2 de `upgrade_perf_oct25.md`
+1. Prefab `urbanicompta-tour-107`, 100 jours consécutifs, **build de production** (`vite build` puis `preview`) en plus du mode dev (étape 2 de `upgrade_perf_oct25.md`
    n'a pas été faite) : on sait ainsi ce qui vient de Vite et de DevTools.
 2. Relever par jour : `ecs` (par système), `sceneBefore`, `sceneAfter`, `hud`, `budget`, et le nombre d'opérations de base par poste (compter les appels est
    exact même sur le banc émulé ; le profil CPU de Node ne l'est pas).
@@ -257,7 +257,7 @@ L'outillage existe (`[tick-perf]`, `pnpm console:tag tick-perf --follow`, vider 
 - **Une horloge : le tour** ; aucune copie du temps sur un bâtiment.
 - **Le journal reste la seule trace de valeur** ; les clôtures mensuelles restent idempotentes par clé ; une fin de mois étalée change la clé (L4), donc
   se décide avant, jamais « en passant ».
-- **Le prefab suit** : si un levier change un champ stocké (marque « sale », cadence), vérifier `src/shared/prefabs/anoria-tour-107/` et corriger le JSON
+- **Le prefab suit** : si un levier change un champ stocké (marque « sale », cadence), vérifier `src/shared/prefabs/urbanicompta-tour-107/` et corriger le JSON
   directement (règle « catalogue ou défaut qui bouge un champ stocké »).
 - **Aucune migration** de parties anciennes.
 - **Peu de tests** : un test de parité par levier de simulation (L2, L3, L7) et un test de non-régression pour chaque bug corrigé ; pas de test par libellé.

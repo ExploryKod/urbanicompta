@@ -1,4 +1,5 @@
 import { wildFoodOf } from '../../../shared/resource-catalog/WildFoodCatalog.js';
+import { seasonItIsLostIn } from '../../../shared/resource-catalog/WildFoodPolicy.js';
 import { buildingCatalog, getBuildingDefinition } from '../../../shared/building-catalog/index.js';
 import { GROWTH_MONTHS, harvestMonthOf } from '../../../shared/building-catalog/openPosts.js';
 import { getResourceRoles, typesHoldingRole } from '../../../shared/building-catalog/resourceRoleQueries.js';
@@ -179,9 +180,10 @@ export function wildFoodCalendar(kind) {
   const food = wildFoodOf(kind);
   if (!food) return [];
   const seasons = (values) => scheduleLabel({ unit: 'season', values }).toLowerCase();
+  const lostIn = seasonItIsLostIn(kind);
   return [
     `Se récolte : ${seasons(food.gatheredIn)}.`,
-    `${food.renewalVerb} lentement : ${seasons(food.growsIn)}.${food.perishes ? ' Ce qui n\'est pas pris est perdu en hiver.' : ''}`,
+    `${food.renewalVerb} lentement : ${seasons(food.growsIn)}.${lostIn ? ` Ce qui n'est pas pris est perdu ensuite (${seasons([lostIn])}).` : ''}`,
   ];
 }
 

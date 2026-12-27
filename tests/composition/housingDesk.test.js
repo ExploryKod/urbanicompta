@@ -8,7 +8,7 @@ import { startPrefabBench } from '../helpers/prefabBench.js';
 
 // The whole chain on the starter city, where one house is put back under canvas: the property company pays with the city's capital, and the money kept aside to lend is spent on nothing else.
 test('the city gives the property company what a house costs, and keeps money aside to lend', async () => {
-  const bench = await startPrefabBench('anoria-tour-107');
+  const bench = await startPrefabBench('urbanicompta-tour-107');
   const shown = [];
   bindSessionRuntime({ gameUI: { updateFunds: (funds) => shown.push(funds) } });
   try {

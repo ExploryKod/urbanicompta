@@ -71,41 +71,66 @@ export const TUTORIAL_STEPS = Object.freeze([
     },
   },
   {
-    id: 'artisans',
-    delay: 0,
-    unlocks: ['House-Red'],
-    counter: { after: null, label: 'Maisons « {building:House-Red} »', items: [{ type: 'House-Red', atLeast: 3 }], highlight: ['constructionMode', 'construction', 'artisans', 'tool:House-Red'] },
-    done: [{ built: { type: 'House-Red', atLeast: 3 } }],
-    reminder: { after: 20, every: 30, duration: REMINDER_MS, text: `Il vous faut trois maisons « {building:House-Red} ». Cliquez sur un chantier bloqué.` },
-    news: {
-      title: 'Les bras de la terre',
-      body: `La maison « {building:House-Red} » abrite ceux qui savent travailler la terre : leur compétence « {skill:fermier} » fera tourner vos champs. `
-        + `Une seule maison ne donne pas assez de bras : **bâtissez-en trois**.\n\n`
-        + `## Vos fondateurs les bâtissent\nMettez des fondateurs au poste « **{skill:construction-amateur}** ».\n> administrator > work\n`
-        + `Ils vont chercher le bois et la pierre autour du chantier, puis bâtissent pendant **plusieurs jours**. Gardez assez de chasseurs-cueilleurs pour les nourrir.\n\n`
-        + `**Cliquez sur un chantier** pour voir où il en est.`,
-      teaser: 'Des exilés cherchent un toit…',
-      blocking: false,
-      action: { kind: 'buildTool', toolId: 'House-Red' },
-    },
-  },
-  {
-    // From here on everything is built by a construction company: the founders put up its first yard, as they did the houses.
+    // The work comes before the people (docs/gameplay/FIRST_STAGES.md): a tent whose people find no paid job loses them. The founders put up the first yard, the first tank, then the houses.
     id: 'yard',
     delay: 0,
     unlocks: ['BuildersYard'],
     counter: { after: null, label: '{building:BuildersYard}', items: [{ type: 'BuildersYard', atLeast: 1 }], highlight: ['constructionMode', 'construction', 'artisans', 'tool:BuildersYard'] },
     done: [{ built: 'BuildersYard' }],
-    reminder: { after: 20, every: 30, duration: REMINDER_MS, text: `Sans « {building:BuildersYard} », personne ne bâtira vos champs : posez-le au bord d'une route.` },
+    reminder: { after: 20, every: 30, duration: REMINDER_MS, text: `Posez « {building:BuildersYard} » au bord d'une route : vos artisans y auront un salaire.` },
     news: {
-      title: 'Une entreprise pour bâtir',
-      body: `Vos fondateurs ne savent bâtir que les maisons « {building:House-Red} » et un premier « {building:BuildersYard} ». **Tout le reste, c'est lui qui le bâtit** : posez-le **au bord d'une route**.\n\n`
-        + `## Une vraie entreprise\nElle emploie des habitants qui ont la compétence « {skill:construction-simple} » : quelques organisateurs à demeure, et des bâtisseurs selon les chantiers ouverts. `
-        + `La ville lui paie les travaux **au fur et à mesure**. Sans chantier, elle paie quand même ses organisateurs.\n\n`
-        + `**Cliquez dessus** pour voir son personnel, sa cour et ses comptes.`,
-      teaser: 'Qui bâtira les champs ?',
+      title: 'Le travail d’abord',
+      body: `N'appelez personne tout de suite. Des habitants **sans travail payé** repartent vite : préparez leurs emplois **avant** leurs maisons.\n\n`
+        + `## Un premier employeur\nPosez « **{building:BuildersYard}** » au bord d'une route. Cette entreprise bâtira la ville et paiera ceux qui ont la compétence « {skill:construction-simple} ».\n\n`
+        + `## Vos fondateurs la bâtissent\nMettez des fondateurs au poste « **{skill:construction-amateur}** ». Gardez assez de chasseurs-cueilleurs pour les nourrir.\n> administrator > work\n`
+        + `**Cliquez sur un chantier** pour voir où il en est.`,
+      teaser: 'Qui paiera les premiers habitants ?',
       blocking: false,
       action: { kind: 'buildTool', toolId: 'BuildersYard' },
+    },
+  },
+  {
+    // The picture is a screenshot of the build bar (public/tuto/construction-citerne.png): the scholars' pill selected, the water tank under it.
+    id: 'tank',
+    delay: 0,
+    unlocks: ['WaterTank'],
+    counter: { after: null, label: '{building:WaterTank}', items: [{ type: 'WaterTank', atLeast: 1 }], highlight: ['constructionMode', 'construction', 'scholars', 'tool:WaterTank'] },
+    done: [{ built: 'WaterTank' }],
+    reminder: { after: 20, every: 30, duration: REMINDER_MS, text: `Il manque « {building:WaterTank} » : l'eau des mares rend malade.` },
+    news: {
+      title: 'Une eau qui ne rend pas malade',
+      body: `Pour l'instant, on boit l'eau des **mares** et le jus des fruits. Cette eau n'est pas filtrée : tôt ou tard, elle rend **malade**.\n\n`
+        + `« **{building:WaterTank}** » donne une eau **propre**. Elle demande la compétence {skillicon:hydraulique} « {skill:hydraulique} », celle des habitants d'une maison « {building:House-Purple} » : `
+        + `ce sera leur premier salaire.\n\n`
+        + `Vos fondateurs savent bâtir **la première** de ces constructions. Les suivantes reviennent à « {building:BuildersYard} ».`,
+      teaser: 'On se plaint du ventre au campement…',
+      blocking: false,
+      image: { src: '/tuto/construction-citerne.png', alt: 'La barre de construction : la pastille des savants sélectionnée, et sous elle la citerne' },
+      action: { kind: 'buildTool', toolId: 'WaterTank' },
+    },
+  },
+  {
+    id: 'houses',
+    delay: 0,
+    unlocks: ['House-Red', 'House-Purple'],
+    counter: {
+      after: null,
+      label: 'Maisons « {building:House-Red} » et « {building:House-Purple} »',
+      items: [{ type: 'House-Red', atLeast: 2 }, { type: 'House-Purple', atLeast: 1 }],
+      highlight: ['constructionMode', 'construction', 'artisans', 'tool:House-Red'],
+    },
+    done: [{ built: { type: 'House-Red', atLeast: 2 } }, { built: 'House-Purple' }],
+    reminder: { after: 20, every: 30, duration: REMINDER_MS, text: `Il vous faut deux maisons « {building:House-Red} » et une maison « {building:House-Purple} ».` },
+    news: {
+      title: 'Appelez vos premiers habitants',
+      body: `Le travail les attend. Bâtissez :\n`
+        + `- 🔨 **Deux** maisons « {building:House-Red} », pour « {building:BuildersYard} » et bientôt les champs\n`
+        + `- 📚 **Une** maison « {building:House-Purple} », pour « {building:WaterTank} »\n\n`
+        + `## Qui travaille, qui cueille ?\nChaque maison garde des bras pour les deux : les postes payés sont **partagés entre les foyers**, et ceux qui n'en ont pas cherchent à manger et à boire.\n\n`
+        + `Un seul **salaire** suffit pour qu'un foyer ait un revenu.`,
+      teaser: 'Des exilés cherchent un toit…',
+      blocking: false,
+      action: { kind: 'buildTool', toolId: 'House-Red' },
     },
   },
   {
@@ -118,11 +143,12 @@ export const TUTORIAL_STEPS = Object.freeze([
     done: [{ built: 'Farm-Wheat' }, { foodCovered: 'built' }],
     reminder: { after: 20, every: 30, duration: REMINDER_MS, text: `Vos habitants ont besoin de champs : posez des « {building:Farm-Wheat} ».` },
     news: {
-      title: 'De quoi les nourrir',
-      body: `Vos habitants doivent manger : posez {farms:3*House-Red/Farm-Wheat} « {building:Farm-Wheat} » pour les nourrir. Un champ n'a pas besoin de `
+      title: 'La première chaîne',
+      body: `Plus vos habitants ont de **salaires**, moins ils ont de temps pour **chasser et cueillir**. Il faut une nourriture qui se produit, se garde et se vend : « {building:Farm-Wheat} », puis « {building:Windmill-001} », puis « {building:Market-Stall-Red} ».\n\n`
+        + `Commencez par la terre : posez {farms:3*House-Red/Farm-Wheat} « {building:Farm-Wheat} » pour les nourrir. Un champ n'a pas besoin de `
         + `route, mais il lui faut des travailleurs ayant la compétence « {skill:fermier} » : les habitants de vos maisons « {building:House-Red} » `
         + `les fourniront. Il ne donne sa récolte qu'une fois l'an.\n\n`
-        + `C'est votre « {building:BuildersYard} » qui les bâtit : gardez-lui des bras.`,
+        + `Vos fondateurs savent bâtir les **deux premiers** champs. « {building:BuildersYard} » bâtit les suivants.`,
       teaser: 'Les habitants ont faim…',
       blocking: false,
       action: { kind: 'buildTool', toolId: 'Farm-Wheat' },
@@ -217,17 +243,18 @@ export const TUTORIAL_DISPATCHES = Object.freeze([
     },
   },
   {
-    // Well before the harvest: what to place to sell it. No button: the player picks them in the build menu.
+    // Soon after the fields: what to place to keep and sell the harvest, before the merchants are called. No button: the player picks them in the build menu.
     id: 'trade-chain',
     step: 'trade',
-    delay: 30,
+    delay: 10,
     unlocks: ['Market-Stall-Red', 'Windmill-001'],
     news: {
       title: 'Préparer la vente',
       body: `La récolte doit être stockée puis vendue. Choisissez dans la barre de construction : « {building:Market-Stall-Red} » pour vendre `
         + `et « {building:Windmill-001} » pour garder la récolte.\n\n`
         + `**Les fermiers vous ont peut-être déjà alerté** des risques : restez attentif. Faites un clic droit sur un « {building:Farm-Wheat} », `
-        + `puis ouvrez l'onglet **« Messages »**.`,
+        + `puis ouvrez l'onglet **« Messages »**.\n\n`
+        + `N'appelez les « {building:House-Blue} » qu'**une fois ces deux bâtiments debout** : avant, ils n'auraient aucun travail.`,
       teaser: 'Les négociants se préparent à la moisson…',
       blocking: false,
       illustrations: ['Market-Stall-Red', 'Windmill-001'],
@@ -278,44 +305,11 @@ export const TUTORIAL_DISPATCHES = Object.freeze([
       body: `Un bâtiment du commerce attend ses travailleurs. « {building:Market-Stall-Red} » demande des habitants ayant la compétence `
         + `{skillicon:vente-alimentaire} « {skill:vente-alimentaire} », « {building:Windmill-001} » la compétence {skillicon:stockage-alimentaire} `
         + `« {skill:stockage-alimentaire} » : seuls les « {building:House-Blue} » les ont.\n\n`
+        + `Une maison entière peut travailler dans « {building:Windmill-001} » : **chaque employé y ouvre des places de stockage**.\n\n`
         + `**Il vous faut plus de commerçants.**`,
       teaser: 'Les étals restent vides…',
       blocking: false,
       action: { kind: 'buildTool', toolId: 'House-Blue' },
-    },
-  },
-  {
-    // Still waiting for the harvest, after the sale's buildings have been proposed: something useful to do meanwhile. The button puts the house in hand.
-    id: 'scholars-house',
-    step: 'trade',
-    delay: 15,
-    unless: [{ built: 'House-Purple' }],
-    unlocks: ['House-Purple'],
-    news: {
-      title: 'Des savants pour la cité',
-      body: `En attendant la moisson, appelez de nouveaux habitants : la maison « {building:House-Purple} » abrite les savants, qui font tourner les `
-        + `services publics. Bâtissez-en une.`,
-      teaser: 'Des lettrés cherchent une cité où s’établir…',
-      blocking: false,
-      action: { kind: 'buildTool', toolId: 'House-Purple' },
-    },
-  },
-  {
-    // The moment the scholars' house stands: what their skill is for, and the building it runs. The picture is a screenshot of the build bar
-    // (public/tuto/construction-citerne.png): the scholars' pill selected, their house then the water tank under it.
-    id: 'scholars-water',
-    when: [{ built: 'House-Purple' }],
-    delay: 0,
-    unlocks: ['WaterTank'],
-    news: {
-      title: 'L’eau de la cité',
-      body: `Les habitants de la maison « {building:House-Purple} » ont la compétence {skillicon:hydraulique} « {skill:hydraulique} » : ce sont eux qui feront `
-        + `tourner la « {building:WaterTank} », qui puise l'eau du sol et la distribue aux maisons. Sans eau, une maison ne peut pas évoluer. `
-        + `Cliquez sur la pastille « {building:House-Purple} » de la barre de construction (en orange ci-dessous), puis sur la « {building:WaterTank} ».`,
-      teaser: 'Les savants parlent d’eau…',
-      blocking: false,
-      image: { src: '/tuto/construction-citerne.png', alt: 'La barre de construction : la pastille des savants sélectionnée, et sous elle la citerne' },
-      action: { kind: 'buildTool', toolId: 'WaterTank' },
     },
   },
   {
@@ -354,7 +348,7 @@ export const TUTORIAL_DISPATCHES = Object.freeze([
     // houses still lack to evolve — the medical care — and the building that gives it. It is staffed by scholars (the skill is theirs from their first level).
     // It unlocks the doctor, whose button the dépêche offers: nothing before it can place one.
     id: 'doctor-needed',
-    // The houses have water too (the tank, introduced by 'scholars-water', serves the scholars' and the artisans' houses, as 'house-evolution' waits for), so
+    // The houses have water too (the tank, introduced by the step 'tank', serves the scholars' and the artisans' houses, as 'house-evolution' waits for), so
     // that dépêche comes before this one.
     when: [
       { newsRead: 'trade-chain' },
@@ -434,7 +428,7 @@ const TOAST_LONG_MS = 10000;
  *   congratulation, an arrival); always said. The screen shows only a few toasts at once: the higher priority shows first, the others wait their turn
  *   and are dropped if they wait as long as they would have stayed on screen (see `showTutorialToast`, game.js). A step's reminder is an instruction.
  * - `highlight`: 'construction' (the house-shaped button that opens the build bar), 'road' (the road button beside it) or 'history' (the button that
- *   opens the tutorial's dépêches again), 'pause' (the button that stops the clock), 'artisans' or 'merchants' (a pill of the build bar)
+ *   opens the tutorial's dépêches again), 'pause' (the button that stops the clock), 'artisans', 'merchants' or 'scholars' (a pill of the build bar)
  *   turns yellow and
  *   pulses until the player clicks it. A list points at several buttons one after the other (`['construction', 'merchants']`: the one that opens the build
  *   bar, then the pill).
@@ -456,14 +450,14 @@ export const TUTORIAL_TOASTS = Object.freeze([
     text: `Pour tracer une route, cliquez sur le bouton de route, à côté du bouton en forme de maison.`,
   },
   {
-    // The moment the first house (the mayor's does not count) stands: from now on every building is chosen from the build bar, opened by this button.
+    // From the first building on, everything is chosen from the build bar, opened by this button.
     id: 'houses-button',
     priority: TOAST_PRIORITIES.instruction,
     duration: TOAST_LONG_MS,
     kind: 'info',
-    when: [{ built: 'House-Red' }],
+    step: 'yard',
     delay: 0,
-    until: [{ built: 'Market-Stall-Red' }],
+    until: [{ built: 'BuildersYard' }],
     highlight: ['constructionMode', 'construction'],
     text: `Pour construire un bâtiment, cliquez sur le bouton en forme de maison de la barre du bas.`,
   },
@@ -481,14 +475,14 @@ export const TUTORIAL_TOASTS = Object.freeze([
     text: `« {building:Market-Stall-Red} » et « {building:Windmill-001} » sont sous la pastille « {building:House-Blue} ».`,
   },
   {
-    // A little before the dépêche of the sale ('trade-chain', 30 turns after the step is reached): the wait is a good time to stop the clock. It says only
+    // A little before the dépêche of the sale ('trade-chain', 10 turns after the step is reached): the wait is a good time to stop the clock. It says only
     // that the pause stops the game: building while paused is not possible yet.
     id: 'pause-hint',
     priority: TOAST_PRIORITIES.instruction,
     duration: TOAST_LONG_MS,
     kind: 'info',
     step: 'trade',
-    delay: 20,
+    delay: 5,
     highlight: 'pause',
     text: `Le temps file : le bouton pause, dans la barre du bas, arrête le jeu quand vous avez besoin de souffler.`,
   },
@@ -503,13 +497,13 @@ export const TUTORIAL_TOASTS = Object.freeze([
     text: `Le blé se récolte en {harvest:Farm-Wheat} et se vend le mois suivant. D'ici là, vos champs poussent.`,
   },
   {
-    // Due with the first dépêche of the tutorial (the artisans'); a toast waits for the dépêche to be closed, so it comes right after it is read.
+    // Due with the second dépêche of the tutorial (the yard's); a toast waits for the dépêche to be closed, so it comes right after it is read.
     id: 'history-button',
     priority: TOAST_PRIORITIES.instruction,
     delay: 0,
     duration: TOAST_LONG_MS,
     kind: 'info',
-    step: 'artisans',
+    step: 'yard',
     highlight: 'history',
     text: `Retrouvez toutes les dépêches du tutoriel en cliquant sur ce bouton.`,
   },
@@ -529,8 +523,8 @@ export const TUTORIAL_TOASTS = Object.freeze([
     delay: 0,
     duration: TOAST_MS,
     kind: 'success',
-    when: [{ built: { type: 'House-Red', atLeast: 3 } }],
-    text: `Bravo ! Vos trois maisons « {building:House-Red} » sont posées.`,
+    when: [{ built: { type: 'House-Red', atLeast: 2 } }, { built: 'House-Purple' }],
+    text: `Bravo ! Vos premières maisons sont debout.`,
   },
   {
     id: 'trade-reached',

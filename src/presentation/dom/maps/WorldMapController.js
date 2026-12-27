@@ -16,7 +16,7 @@ export class WorldMapController {
     this.root = root;
     this.mapApi = mapApi;
     this.view = null;
-    this.selectedCityId = 'anoria';
+    this.selectedCityId = 'urbanicompta';
     this.selectedHamletId = null;
     this.messageTimeout = null;
     /** @type {ReturnType<typeof mountWorldMap> | null} */
@@ -113,7 +113,7 @@ export class WorldMapController {
 
     const selection = this.getSelection();
     let tradeInfo = null;
-    if (selection.cityId && selection.cityId !== 'anoria') {
+    if (selection.cityId && selection.cityId !== 'urbanicompta') {
       tradeInfo = await this.mapApi.getCityTradeInfo(selection.cityId);
     }
     this.currentTradeInfo = tradeInfo;

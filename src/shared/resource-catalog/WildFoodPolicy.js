@@ -11,6 +11,13 @@ function isLostIn(food, season) {
   return food.perishes && !food.growsIn.includes(season) && !food.gatheredIn.includes(season);
 }
 
+/** The season in which what was not taken of a food is lost; null for one that stays all year. @param {string} kind @returns {string | null} */
+export function seasonItIsLostIn(kind) {
+  const food = wildFoodOf(kind);
+  if (!food) throw new Error(`[wild food] "${kind}" is no wild food`);
+  return SEASON_IDS.find((season, at) => isLostIn(food, season) && !isLostIn(food, SEASON_IDS.at(at - 1))) ?? null;
+}
+
 /**
  * What a piece of nature holds when the map is first played: all it can, but the food that does not stand in that season (no berries in winter).
  * @param {Readonly<Record<string, number>>} most what the piece holds at most, per deposit

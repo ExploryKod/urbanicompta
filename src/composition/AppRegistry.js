@@ -14,7 +14,7 @@ export function isAppRegistryMirrorEnabled() {
     return false;
   }
   try {
-    if (window.localStorage?.getItem('anoria.debugAppRegistry') === '1') {
+    if (window.localStorage?.getItem('urbanicompta.debugAppRegistry') === '1') {
       return true;
     }
   } catch {

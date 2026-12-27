@@ -458,11 +458,14 @@ export class ProduceResource {
         const year = period.year;
         const before = building.harvestWork?.year === year ? building.harvestWork.days : 0;
         const posts = getBuildingDefinition(building.type).employment.workerNeed;
-        const harvestWork = { year, days: before + Math.min(building.worker, posts) };
+        const daysPerMonth = getDaysPerMonth();
+        const over = (period.turn + 1) % daysPerMonth === 0;
+        const days = before + Math.min(building.worker, posts);
+        // `gave`: the baskets of the harvest, null until it is in; nobody came, nothing is
+        const harvestWork = { year, days, gave: over && days === 0 ? 0 : null };
         await this.supplyBuildingRepository.updateBuildingFields(buildingId, { harvestWork });
         building = { ...building, harvestWork };
-        const daysPerMonth = getDaysPerMonth();
-        if ((period.turn + 1) % daysPerMonth !== 0) {
+        if (!over) {
           firstFailure ??= 'harvest_in_progress';
           continue;
         }
@@ -522,6 +525,12 @@ export class ProduceResource {
           share *= room / amount;
           amount = room;
         }
+      }
+
+      if (handsShare) {
+        const harvestWork = { ...building.harvestWork, gave: amount };
+        await this.supplyBuildingRepository.updateBuildingFields(buildingId, { harvestWork });
+        building = { ...building, harvestWork };
       }
 
       // A transformation: this entry turns goods the building already holds

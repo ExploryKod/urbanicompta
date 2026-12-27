@@ -49,7 +49,7 @@ export function initConstructionMode({ onToggle }) {
     e.stopPropagation();
     onToggle();
   });
-  window.addEventListener('anoria:construction-pause-setting', () => {
+  window.addEventListener('urbanicompta:construction-pause-setting', () => {
     if (!isConstructionPauseEnabled()) exitConstructionMode();
     syncModeButtons();
   });

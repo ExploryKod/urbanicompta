@@ -1,4 +1,5 @@
 /** The server's light: green when it answers, a turning ring while it is asked, orange when it is switched on and does not answer, a barred circle when it is switched off. */
+import { isDesktopApp } from '../../../config/desktopApp.js';
 import '../styles/server-indicator.css';
 
 const LABELS = Object.freeze({
@@ -18,7 +19,7 @@ export function serverIndicator(state) {
   light.className = `server-light server-light--${state}`;
   light.setAttribute('aria-hidden', 'true');
   const words = document.createElement('span');
-  words.textContent = LABELS[state];
+  words.textContent = isDesktopApp() && state === 'offline' ? 'Calcul des jours interrompu' : LABELS[state];
   const indicator = document.createElement('span');
   indicator.className = 'server-indicator';
   indicator.setAttribute('role', 'status');

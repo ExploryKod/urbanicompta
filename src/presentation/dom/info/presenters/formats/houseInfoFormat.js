@@ -19,7 +19,11 @@ import {
   residentialGroupForType,
 } from '../../../shell/ResidentialGroupLabels.js';
 import { computeHouseCitizenComposition, splitUnfedByCause } from '../../../../../composition/housingCatalog.js';
+import { bedriddenOf } from '../../../../../shared/population/OutbreakCatalog.js';
+import { HEALTH_SICK_BELOW } from '../../../../../shared/population/HealthFactorCatalog.js';
 import { HUNGER_CAUSES } from '../../../../../shared/population/HungerCauseCatalog.js';
+import { HUNGER_STAGES } from '../../../../../shared/population/MealCatalog.js';
+import { hungerByStage } from '../../../../../shared/population/HouseMealPolicy.js';
 import { buildingIconHtml, buildingName, goodIcon, goodLabel, goodUnit } from '../../../shell/CatalogVocabulary.js';
 import {
   getConsumerEntries,
@@ -35,10 +39,6 @@ import { groupGrantsSkill, houseEnterprises, houseSeeksWork, houseSkillLevel,
 import { formatEuro } from '../../../../../contexts/accounting/presentation/formatMoney.js';
 import { formatHousePopulationPresentation } from '../../population/formatHousePopulationPresentation.js';
 import { describeActivitySupplyGap } from '../../../shell/BuildingNotifications.js';
-import { houseIsOutsideHealth } from '../../../../../shared/population/workforceQueries.js';
-import { TENT_LEVEL } from '../../../../../shared/building-identity/houseLevel.js';
-import { openHouseDeed } from '../../../housing/houseDeedModal.js';
-import { formatHouseHistory, formatHouseMoves } from './houseMovesFormat.js';
 import { getServiceCategoryDisplay } from './serviceCategoryPresentation.js';
 import { html, raw } from '../../../shell/safeHtml.js';
 import { LABOUR_SIGNS, UNEMPLOYED_SIGN_HTML } from '../../../shell/SignCatalog.js';
@@ -96,7 +96,8 @@ function employersOf({ residents, foundersByPost }) {
 
 /**
  * What goes wrong in a household, as blocks of icon, number and word: the residents without a job (with, under them, why: no skill or no post, once
- * the labour market has been read), then the hungry, the angry and the sick. The angry and the sick are not measured yet: a fixed 0 for now.
+ * the labour market has been read), then the hungry, the angry and the sick. The angry are not measured yet: a fixed 0 for now. The sick are those
+ * an illness of the raw water keeps in bed and those whose health is too low.
  * @param {import('../../buildingInfoTypes.js').BuildingInfoViewModel} vm
  * @returns {{
  *   unemployed: { emoji: string, count: number, label: string, ariaLabel: string, causes: Array<{ emoji: string, count: number, label: string, ariaLabel: string }> } | null,
@@ -130,7 +131,7 @@ function problemsOf(vm) {
     unemployed = { emoji: UNEMPLOYED_SIGN_HTML, count: withoutJob, label: 'sans emploi', ariaLabel: `${withoutJob} de cette maison sont sans emploi`, causes };
   }
   const hungry = Math.max(0, Math.floor(vm.lastConsumption?.totalUnfed) || 0);
-  // The hungry are told apart: could not pay the food on sale (disette) or nothing to buy (pénurie), see HungerCausePolicy.js.
+  // How hungry they are first, then why. The hungry are told apart: could not pay the food on sale (disette) or nothing to buy (pénurie), see HungerCausePolicy.js.
   const hunger = splitUnfedByCause({
     unfed: hungry,
     houseType: vm.buildingType,
@@ -143,13 +144,20 @@ function problemsOf(vm) {
     label: HUNGER_CAUSES[cause].label,
     ariaLabel: `${hunger[cause]} de cette maison ${HUNGER_CAUSES[cause].detail}`,
   });
+  const stages = hungerByStage([{ mealTable: vm.buildingRow?.mealTable }]);
+  const stageEntries = HUNGER_STAGES.filter(({ id, workPercent }) => workPercent < 100 && stages[id] > 0).map(({ id, emoji, label, workPercent }) => ({
+    emoji, count: stages[id], label, ariaLabel: `${label} : ${stages[id]} de cette maison, à ${workPercent} % de leur forme`,
+  }));
+  const inBed = bedriddenOf(vm.buildingRow ?? {});
+  const sick = (vm.residents ?? []).filter(({ id, health }) => inBed.includes(id) || health < HEALTH_SICK_BELOW).length;
   return {
     unemployed,
     others: [
+      ...stageEntries,
       hungerEntry('disette'),
       hungerEntry('penurie'),
       { emoji: '😠', count: 0, label: 'En colère', ariaLabel: '0 de cette maison sont en colère (pas encore mesuré)' },
-      { emoji: '🤒', count: 0, label: 'Malades', ariaLabel: '0 de cette maison sont malades (pas encore mesuré)' },
+      { emoji: '🤒', count: sick, label: 'Malades', ariaLabel: `${sick} de cette maison ${sick > 1 ? 'sont malades' : 'est malade'}` },
     ],
   };
 }
@@ -192,11 +200,6 @@ export function formatHouseSkillsModel(vm) {
   });
 
   return {
-    moves: formatHouseMoves(vm),
-    history: formatHouseHistory(vm),
-    deed: vm.uniqueId && vm.housingDesk && !houseIsOutsideHealth(vm.buildingType)
-      ? { ...(vm.houseLevel === TENT_LEVEL ? { icon: '🏠', label: 'Vraie maison', title: 'la faire bâtir à la place de la tente' } : { icon: '🔑', label: 'Propriété', title: 'à qui est la maison, et son prêt' }), open: () => openHouseDeed(vm.housingDesk, vm.uniqueId) }
-      : null,
     skills: heldSkills,
     upcomingSkills: upcoming,
     employers: employersOf(vm),
@@ -328,6 +331,7 @@ function flagServiceCard(category, vm) {
     icon: emoji,
     label,
     met,
+    percent: met ? 100 : 0,
     valueText: met ? '✓' : reason,
     ariaLabel: met ? `${label} servi ce mois-ci` : `${label} non servi : ${reason}`,
   };
@@ -393,6 +397,7 @@ function needOf(entry, last, pop, shortfall) {
           icon: emoji,
           label,
           met,
+          percent: need > 0 ? Math.min(100, Math.floor((100 * eaten) / need)) : null,
           valueText: `${eaten}/${need}`,
           ariaLabel: `${label} : ${eaten} sur ${need} nécessaires le mois dernier${met ? ', besoin couvert' : ', besoin non couvert'}`,
           keywords: met ? [] : unmetKeywords(shortfall, totalKey, last.month),
@@ -403,6 +408,7 @@ function needOf(entry, last, pop, shortfall) {
         icon: emoji,
         label,
         met: false,
+        percent: null,
         valueText: NO_MEAL_YET,
         ariaLabel: `${label} : pas encore de repas`,
       };

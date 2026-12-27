@@ -6,7 +6,7 @@ import db from '../core/persistence/dexie/db.js';
  * One source at each moment, like the days per month (`events.js`): `.env` (VITE_IS_LOSE_MODE) is the default, the player changes it on the settings page before a game,
  * and it is frozen in the game's database (`gameSettings`/`loseMode`) when the game is created, so its saves carry it.
  */
-const STORAGE_KEY = 'anoria.loseMode';
+const STORAGE_KEY = 'urbanicompta.loseMode';
 const SETTING_NAME = 'loseMode';
 
 /** @param {unknown} raw @param {string} source */

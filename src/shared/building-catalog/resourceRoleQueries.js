@@ -405,6 +405,26 @@ export function getMaxStockForBuilding(buildingType) {
   return entry?.maxStock;
 }
 
+/** Whether each worker of a hub opens a part of its room (`roomByStaff`). @param {string} buildingType */
+export function isRoomByStaff(buildingType) {
+  return getResourceRoles(buildingType).some((entry) => entry.role === 'hub' && entry.roomByStaff === true);
+}
+
+/**
+ * The room a building has open with the workers present: all of it, but where each worker opens an equal part of it (`roomByStaff`), measured on all the posts the
+ * catalog gives it and not on those the player leaves open. The server has the same rule (`Building::room`, urbanicompta-rs/urbanicompta-core/src/world.rs).
+ * @param {string} buildingType
+ * @param {number} workers those at work, the sick left out
+ * @returns {number | undefined} undefined without a ceiling
+ */
+export function stockRoomOf(buildingType, workers) {
+  const built = getMaxStockForBuilding(buildingType);
+  if (!isRoomByStaff(buildingType)) return built;
+  if (!Number.isInteger(workers) || workers < 0) throw new Error(`[stock] the room of a "${buildingType}" depends on its workers, got ${workers}`);
+  const posts = getBuildingDefinition(buildingType).employment.workerNeed;
+  return Math.floor((built * Math.min(workers, posts)) / posts);
+}
+
 /**
  * The aggregate a good is filed under (e.g. 'wheat' → 'food'), or the good
  * itself when the catalog files it under none — a single-category good is

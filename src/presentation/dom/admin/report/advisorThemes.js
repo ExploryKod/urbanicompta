@@ -3,6 +3,7 @@ import { DEPARTURE_CAUSES, departureDelay } from '../../../../shared/population/
 import { groupsToFind } from '../../../../shared/population/ExpeditionPolicy.js';
 import { ADVISED_SERVICES } from '../../../../shared/population/DevelopmentCatalog.js';
 import { HEALTH_SICK_BELOW } from '../../../../shared/population/HealthFactorCatalog.js';
+import { HUNGER_WINDOW_DAYS } from '../../../../shared/population/MealCatalog.js';
 import { HEALTH_MAX } from '../../../../shared/population/CitizenCatalog.js';
 import { skillNameInSentence } from '../../../../shared/population/skillCatalog.js';
 import { buildingName, goodLabel } from '../../shell/CatalogVocabulary.js';
@@ -64,6 +65,7 @@ const hungry = ({ hunger }) => {
   if (disette > 0 && penurie > 0) return `${people(hunger.famished)} ont faim : ${penurie} n’ont rien à acheter, ${disette} n’ont pas de quoi payer.`;
   return `${people(hunger.famished)} ${hunger.famished > 1 ? 'ont' : 'a'} faim : ${penurie > 0 ? 'il n’y a rien à acheter' : 'l’argent manque pour payer la nourriture'}.`;
 };
+const famished = ({ hunger }) => `${people(hunger.stages.famine)} ${hunger.stages.famine > 1 ? 'n’ont' : 'n’a'} rien mangé depuis ${HUNGER_WINDOW_DAYS} jours : ${hunger.stages.famine > 1 ? 'ils ne travaillent' : 'il ne travaille'} plus.`;
 /** Who will take the free places. */
 function whoComes({ bookings, explorers }) {
   if (bookings.length > 0) return `${many(bookings.length, 'groupe est attendu', 'groupes sont attendus')}`;
@@ -79,7 +81,7 @@ const closestLeaving = (houses) => {
   return [...houses.leaving].sort((a, b) => Number(a.left > 0) - Number(b.left > 0) || unitRank(a) - unitRank(b) || a.left - b.left)[0];
 };
 /** Where the cause of a departure is looked into. */
-const LEAVING_SECTIONS = Object.freeze({ rentUnpaid: 'services', mortgageUnpaid: 'work', disappointed: 'services', jobless: 'work', hungry: 'market' });
+const LEAVING_SECTIONS = Object.freeze({ rentUnpaid: 'services', mortgageUnpaid: 'work', disappointed: 'services', jobless: 'work', noIncome: 'work', hungry: 'market', thirsty: 'services' });
 const nextLeaving = ({ houses }) => {
   const crisis = closestLeaving(houses);
   const cause = DEPARTURE_CAUSES[crisis.causeId];
@@ -136,6 +138,7 @@ export const ADVISOR_THEMES = Object.freeze([
   {
     id: 'food', label: 'Alimentation', section: 'market',
     rules: [
+      { state: 'problem', mood: 'c’est la famine', holds: (f) => f.hunger.stages.famine > 0, says: famished },
       { state: 'problem', mood: 'elle a faim', holds: (f) => f.hunger.famished > 0, says: hungry },
       {
         state: 'watch', mood: 'la faim menace', holds: (f) => f.hunger.atRisk.disette + f.hunger.atRisk.penurie > 0,
@@ -212,7 +215,7 @@ export const ADVISOR_THEMES = Object.freeze([
   serviceTheme({ id: 'security', label: 'Sécurité', mood: 'elle est mal protégée' }),
   serviceTheme({ id: 'leisure', label: 'Loisirs', mood: 'elle s’ennuie' }),
   {
-    id: 'companies', label: 'Entreprises', section: 'companyAid',
+    id: 'companies', label: 'Entreprises', section: 'cityBuildings',
     rules: [
       {
         state: 'problem', mood: 'sa banque vacille', section: 'centralBank', holds: (f) => ['frozen', 'insolvent'].includes(f.companies.bank?.capitalStatus),

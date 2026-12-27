@@ -18,7 +18,7 @@ export const EXPLORER_POST = 'founder-explorer';
 
 export const FOUNDER_POSTS = Object.freeze({
   [FORAGER_POST]: Object.freeze({ label: SKILL_CATALOG[FORAGING_SKILL].label, plural: 'Chasseurs-cueilleurs', emoji: SKILL_CATALOG[FORAGING_SKILL].emoji, detail: 'Nourrit les fondateurs, avec la nourriture sauvage', priority: 1, limit: null }),
-  [BUILDER_POST]: Object.freeze({ label: SKILL_CATALOG[FIRST_HOUSES_SKILL].label, plural: 'Bâtisseurs-amateurs', emoji: SKILL_CATALOG[FIRST_HOUSES_SKILL].emoji, detail: 'Bâtit les premières maisons d’artisans', priority: 3, limit: null }),
+  [BUILDER_POST]: Object.freeze({ label: SKILL_CATALOG[FIRST_HOUSES_SKILL].label, plural: 'Bâtisseurs-amateurs', emoji: SKILL_CATALOG[FIRST_HOUSES_SKILL].emoji, detail: 'Bâtit gratuitement les tentes et le niveau 0 ; sans personne, l’entreprise s’en charge', priority: 3, limit: null }),
   [TAX_COLLECTOR_POST]: Object.freeze({ label: 'Percepteur', plural: 'Percepteurs', emoji: '🧾', detail: 'Sans lui, ni impôts, ni cotisations, ni allocations', priority: 3, limit: null }),
   [EXPLORER_POST]: Object.freeze({ ...EXPLORER_WORDS, detail: 'Part chercher de nouveaux habitants, payé par la ville', priority: 3, limit: 1 }),
 });

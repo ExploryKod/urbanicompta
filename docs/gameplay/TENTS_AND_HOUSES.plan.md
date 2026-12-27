@@ -142,7 +142,7 @@ Ces chiffres sont calculés, pas joués.
 - L'enveloppe est un réglage. Ce qui en est prêté se déduit du journal, et la ville ne peut pas dépenser ailleurs l'argent bloqué.
 - La cessation de paiement est une cause de départ de plus (`DepartureCauseCatalog`) : l'historique et l'icône des maisons la montrent sans code à part.
 - Même règle en JS et en Rust, comparée par les scénarios `sites`, `town` et `producer`.
-- La ville de départ (`anoria-tour-107`) garde ses maisons, à la SCI ; son journal reçoit les lignes qui le disent.
+- La ville de départ (`urbanicompta-tour-107`) garde ses maisons, à la SCI ; son journal reçoit les lignes qui le disent.
 
 ## 13. L'ordre du travail
 

@@ -6,6 +6,8 @@ import { asksPublicAid, PUBLIC_AID_REQUEST_EMOJI } from './problemsInfoFormat.js
 import { departureCauses, departureDelay } from '../../../../../shared/population/DepartureCauseCatalog.js';
 import { mourningDaysLeft } from '../../../../../shared/population/MourningPolicy.js';
 import { HUNGER_CAUSES } from '../../../../../shared/population/HungerCauseCatalog.js';
+import { HUNGER_STAGES, HUNGER_WINDOW_DAYS } from '../../../../../shared/population/MealCatalog.js';
+import { hungerByStage } from '../../../../../shared/population/HouseMealPolicy.js';
 import { splitUnfedByCause } from '../../../../../composition/housingCatalog.js';
 import { formatEuro } from '../../../../../contexts/accounting/presentation/formatMoney.js';
 /**
@@ -27,6 +29,15 @@ import { formatEuro } from '../../../../../contexts/accounting/presentation/form
  * market — so each complaint naturally applies to just the building kinds
  * it makes sense for.
  */
+
+/** How hungry the people of the house are: one complaint per stage of hunger, the worst first. @param {import('../../buildingInfoTypes.js').BuildingInfoViewModel} vm */
+function hungerStageComplaints(vm) {
+  const counts = hungerByStage([{ mealTable: vm.buildingRow?.mealTable }]);
+  return HUNGER_STAGES.filter(({ id, workPercent }) => workPercent < 100 && counts[id] > 0).reverse().map(({ id, emoji, label, workPercent, fromMissed }) => ({
+    text: `${emoji} ${counts[id]} ${label.toLowerCase()}`,
+    detail: `${counts[id]} d'entre nous : au moins ${fromMissed} repas manqués en ${HUNGER_WINDOW_DAYS} jours, ${workPercent === 0 ? 'plus la force de travailler' : `${workPercent} % de notre forme`}`,
+  }));
+}
 
 /**
  * The hungry of the house, told apart (see HungerCauseCatalog.js): one short complaint per way to go hungry ("<icon> <n> <label>"), the sentence in
@@ -157,7 +168,7 @@ function departureComplaints(vm) {
         detail: `${crisis.left} des ${crisis.of} habitants sont partis : ${cause.reason}`,
       });
     } else {
-      complaints.push({ text: `${cause.icon} ${cause.label}`, detail: cause.warning.replace('{left}', departureDelay(cause, Math.max(0, cause.threshold - crisis.count))) });
+      complaints.push({ text: `${cause.icon} ${cause.label}`, detail: cause.warning.replace('{left}', departureDelay(cause, crisis.remaining)) });
     }
   }
   return complaints;
@@ -185,7 +196,7 @@ function insolvencyComplaints(vm) {
 export function formatMessagesModel(vm) {
   const complaints = [];
 
-  complaints.push(...hungerComplaints(vm));
+  complaints.push(...hungerStageComplaints(vm), ...hungerComplaints(vm));
 
   const personnel = personnelComplaint(vm);
   if (personnel) complaints.push(personnel);

@@ -1,6 +1,6 @@
-# Caesar III / Augustus — comparaison avec Anoria et feuille de route
+# Caesar III / Augustus — comparaison avec Urbanicompta et feuille de route
 
-> Objectif : situer Anoria par rapport à [Augustus](https://github.com/Keriew/augustus)
+> Objectif : situer Urbanicompta par rapport à [Augustus](https://github.com/Keriew/augustus)
 > (fork de Julius, lui-même réécriture open source de Caesar III), dire ce qui vaut
 > mieux d'un côté ou de l'autre, lister ce qui manque, et proposer un chemin vers un jeu
 > très proche d'Augustus **sans 3D lourde**.
@@ -13,7 +13,7 @@
 
 ## 1. Principe directeur
 
-| | Caesar III / Augustus | Anoria |
+| | Caesar III / Augustus | Urbanicompta |
 |---|---|---|
 | Données | Codées en dur dans le moteur (tables de C) | **Catalogue déclaratif** (`buildingEconomy.js`, mesh catalog, catégories sociales) ; le code ne connaît que des rôles (producer, collector, hub, distributor, consumer) |
 | Temps | 1 mois = 15 jours ; simulation par tick fin | 1 tick = 1 jour ; le cycle « mensuel » tourne à chaque tick |
@@ -30,19 +30,19 @@ doit passer par un rôle générique.
 Légende : ✅ équivalent présent · 🟡 partiel · ❌ absent
 
 ### 2.1 Habitat et évolution
-| Augustus | Anoria | Statut |
+| Augustus | Urbanicompta | Statut |
 |---|---|---|
 | Lotissement (zone) qui évolue : tente → cabane → maison → villa → palais (≈ 20 niveaux) selon accès service/denrées/désirabilité | 3 types de maisons = 3 catégories sociales (Commerçants / Artisans-ouvriers / Savants), chacune avec paliers et exigences | 🟡 |
 | Évolution *et régression* automatiques selon ce que la maison reçoit | Départ d'habitants quand le standing change (message « manque de nourriture ») | 🟡 |
 | Capacité croissante avec le niveau | Capacité par type | 🟡 |
 
 **Avis** : Augustus l'emporte sur la granularité (ladder long, lisible : le joueur voit *pourquoi* la
-maison n'évolue pas). Anoria l'emporte sur l'identité (3 classes sociales avec un rôle économique
+maison n'évolue pas). Urbanicompta l'emporte sur l'identité (3 classes sociales avec un rôle économique
 distinct — employés, clientèle). **Recommandation** : garder les 3 classes comme *axes* et ajouter
 un ladder de paliers à l'intérieur de chaque classe (déjà prévu dans le plan « evolution ladder »).
 
 ### 2.2 Désirabilité / esthétique
-| Augustus | Anoria | Statut |
+| Augustus | Urbanicompta | Statut |
 |---|---|---|
 | Carte de désirabilité : jardins, statues, plazas (+), greniers, industries, entrepôts (−) ; calculée par rayon | Rien de tel ; arbres/rochers purement décoratifs | ❌ |
 | Overlay « désirabilité » | — | ❌ |
@@ -52,19 +52,19 @@ bruyante ?). À adopter : un champ `desirability: { value, range }` par bâtimen
 un moteur générique (même patron que `roadRange`), et les maisons lisent la somme sur leur emprise.
 
 ### 2.3 Services et couverture
-| Augustus | Anoria | Statut |
+| Augustus | Urbanicompta | Statut |
 |---|---|---|
 | Marcheurs de service (préfet, médecin, barbier, inspecteur, prêtre…) qui *passent* devant les maisons et leur accordent un compteur | Couverture par rayon/catégorie (`serviceCoverage`) : Chapelle, École, Bibliothèque, Cabinet, Hôpital, Bains, Théâtre, Cinéma, Taverne | 🟡 |
 | Le marcheur suit la route, jamais de rayon magique | Pas de marcheur : couverture par distance | 🟡 |
 
-**Avis** : le *rayon* d'Anoria est plus simple, plus performant et plus lisible ; le *marcheur*
+**Avis** : le *rayon* d'Urbanicompta est plus simple, plus performant et plus lisible ; le *marcheur*
 d'Augustus crée le jeu de layout (un carrefour mal placé = trou de couverture). Compromis
 recommandé : rayon **mesuré le long du réseau routier** (distance de chemin depuis le bâtiment,
 pas Manhattan brut), sans entité animée. Le rendu d'un marcheur simple (sprite qui se déplace)
 reste peu coûteux si on le veut plus tard, en pur cosmétique.
 
 ### 2.4 Eau
-| Augustus | Anoria | Statut |
+| Augustus | Urbanicompta | Statut |
 |---|---|---|
 | Fontaines, puits, réservoirs, aqueducs ; effets santé/évolution | Aucun | ❌ |
 
@@ -73,20 +73,20 @@ reste peu coûteux si on le veut plus tard, en pur cosmétique.
 connexion, pas de marcheur.
 
 ### 2.5 Alimentation
-| Augustus | Anoria | Statut |
+| Augustus | Urbanicompta | Statut |
 |---|---|---|
 | Fermes (blé, légumes, fruits, olives, vigne, porc), greniers, marchés avec acheteuses | Champs blé/carotte/chou, Moulin, Étals (distributor), Entrepôt-hub, saisonnalité `cycle`/`sale` | ✅ |
 | Marchés qui *achètent* aux greniers via marcheuse puis vendent aux maisons | `CollectResourceToHub` + distributor | ✅ |
 | Granary / Warehouse avec *ordres de stockage* (accepter, refuser, vider) | Entrepôt choisit ce qu'il accepte via le catalogue (nourriture / biens) | 🟡 |
 | Famine → départ | Départ d'habitants (demandMet) | ✅ |
 
-**Avis** : Anoria a **mieux** sur les cycles agricoles (semailles, `missed`, `wait`, fenêtre de
+**Avis** : Urbanicompta a **mieux** sur les cycles agricoles (semailles, `missed`, `wait`, fenêtre de
 vente) : Augustus n'a qu'un rendement mensuel continu. À garder. Manque : ordres de stockage
 modifiables **par le joueur** (le catalogue les fixe aujourd'hui) — à exposer comme réglage par
 instance qui surcharge la valeur du catalogue.
 
 ### 2.6 Industrie et biens
-| Augustus | Anoria | Statut |
+| Augustus | Urbanicompta | Statut |
 |---|---|---|
 | Chaînes : argile → poterie ; bois → meubles ; fer → armes ; huile ; vin | Bûcheron → meubles ; ateliers plats/pots/amphores ; proximité de ressource brute (`naturalResource`) | ✅ (moins de chaînes) |
 | Entrepôts + porteurs de chariot | Entrepôt-hub, collecteur | ✅ |
@@ -97,28 +97,28 @@ qu'Augustus (mines/argile en carrière fixes). Ajouter *fer, argile, marbre, hui
 **catalogue pur** — c'est la meilleure preuve de la thèse déclarative, à faire tôt.
 
 ### 2.7 Commerce et carte de l'empire
-| Augustus | Anoria | Statut |
+| Augustus | Urbanicompta | Statut |
 |---|---|---|
 | Carte de l'empire, routes terrestres/maritimes, villes commerçantes, quotas import/export, ports (quai), caravanes | Pages `world`/`hamlets` existent, mais pas de commerce entre villes | ❌ |
 | Prix d'achat/vente par bien | — | ❌ |
 
 **Avis** : c'est le plus gros chantier fonctionnel. Fait à 2D pur (une carte plate, des
-lignes de routes, pas de rendu 3D). Anoria a déjà le contexte `world-layout`/`geography` sur
+lignes de routes, pas de rendu 3D). Urbanicompta a déjà le contexte `world-layout`/`geography` sur
 lequel s'appuyer. Prévoir un contexte `trade` neuf.
 
 ### 2.8 Emploi et travailleurs
-| Augustus | Anoria | Statut |
+| Augustus | Urbanicompta | Statut |
 |---|---|---|
 | Pool d'emploi global : chaque bâtiment reçoit une proportion selon priorité ; « chômage » % | Contexte `employment` : besoins par bâtiment, ligne « Ouvriers · catégorie » ; secteurs | ✅ |
 | Priorités d'emploi modifiables (« labor advisor ») | Absentes | 🟡 |
 | Salaires nationaux | Contexte `accounting` complet (journal, bilan, prêts…) | ✅ (plus riche) |
 
-**Avis** : Anoria a une comptabilité **bien plus poussée** qu'Augustus (bilan, compte de
+**Avis** : Urbanicompta a une comptabilité **bien plus poussée** qu'Augustus (bilan, compte de
 résultat, prêts). C'est un atout de différenciation. Ajouter la *priorité d'emploi* par
 secteur (routage) — troisième phase du plan déjà en mémoire.
 
 ### 2.9 Finances
-| Augustus | Anoria | Statut |
+| Augustus | Urbanicompta | Statut |
 |---|---|---|
 | Impôts par collecteur (marcheur), pas de revenu si pas couvert | Impôts/loyers dans compta | 🟡 |
 | Salaires, dons à César, prêts, dette | Prêts, trésorerie, journal | ✅ |
@@ -127,7 +127,7 @@ secteur (routage) — troisième phase du plan déjà en mémoire.
 comme un service (§2.3) : rôle `collector` de bien « impôt ».
 
 ### 2.10 Ratings et objectifs
-| Augustus | Anoria | Statut |
+| Augustus | Urbanicompta | Statut |
 |---|---|---|
 | 4 ratings : Culture, Prospérité, Paix, Faveur ; objectifs de scénario ; promotion | `missions`, `scenarios` (pages) | 🟡 |
 | Demandes de César (ressources, argent) | — | ❌ |
@@ -138,7 +138,7 @@ déclare sa contribution) ; la victoire d'un scénario devient une conjonction d
 lisibles dans le catalogue du scénario.
 
 ### 2.11 Ordre public, feu, effondrement, peste
-| Augustus | Anoria | Statut |
+| Augustus | Urbanicompta | Statut |
 |---|---|---|
 | Préfets (feu), ingénieurs (effondrement), médecins (peste), prétoire (crime) ; risques par bâtiment | Santé (Cabinet, Hôpital) et panel `health` | 🟡 |
 | Incendie et effondrement aléatoires selon risque | Absents | ❌ |
@@ -148,27 +148,27 @@ mal réglées ; les implémenter comme un risque `hazard` déclaré + service d'
 Les rendre désactivables par scénario.
 
 ### 2.12 Militaire et murailles
-| Augustus | Anoria | Statut |
+| Augustus | Urbanicompta | Statut |
 |---|---|---|
 | Forts, casernes, légions, tours, murs, invasions, batailles | Aucun | ❌ |
 
 **Avis** : **à reporter en dernier**, voire à ne pas faire. C'est un jeu dans le jeu ;
-Anoria a une identité économique/comptable qui se suffit. Si fait : combat résolu
+Urbanicompta a une identité économique/comptable qui se suffit. Si fait : combat résolu
 statistiquement (pas de mêlée animée).
 
 ### 2.12b Religion, culture, divertissement
-| Augustus | Anoria | Statut |
+| Augustus | Urbanicompta | Statut |
 |---|---|---|
 | 5 dieux (Cérès, Neptune, Mercure, Mars, Vénus), temples, oracles, humeur des dieux | Chapelle (foi) | 🟡 |
 | Théâtre, amphithéâtre, colisée, hippodrome (écoles de gladiateurs, lions…) | Théâtre, Cinéma, Taverne | 🟡 |
 | Éducation : école, académie, bibliothèque | École, Bibliothèque | ✅ |
 
-**Avis** : le décor d'Anoria (Cinéma, Bains…) est plus moderne que Rome ; c'est un choix d'univers.
+**Avis** : le décor d'Urbanicompta (Cinéma, Bains…) est plus moderne que Rome ; c'est un choix d'univers.
 Ne pas copier les 5 dieux si l'univers n'est pas romain. Garder la structure : *n* catégories de
 service × paliers, déclarées dans `socialCategoryCatalog`.
 
 ### 2.13 Réseau routier
-| Augustus | Anoria | Statut |
+| Augustus | Urbanicompta | Statut |
 |---|---|---|
 | Routes, places (plazas), routes pavées, barrières (roadblocks), autoroutes/portes | StonePath (1 route), accès par distance Manhattan de l'emprise | 🟡 |
 | Marcheurs à sens aléatoire aux carrefours | — | ❌ |
@@ -177,7 +177,7 @@ service × paliers, déclarées dans `socialCategoryCatalog`.
 *barrière* (bloque le passage d'un type de service) reste du catalogue + une règle de graphe.
 
 ### 2.14 Interface, informations, conseillers
-| Augustus | Anoria | Statut |
+| Augustus | Urbanicompta | Statut |
 |---|---|---|
 | Overlays (eau, feu, crime, désirabilité, emploi, services…) | Sprites d'état au-dessus des bâtiments (no-road, no-work, no-resource, sale…) | 🟡 |
 | Conseillers (travail, militaire, imperial, ratings, commerce, population, santé, éducation, divertissement, religion, finances, chef) | Panneaux admin : work, storage, food-traceability, finances, report, health, archives | 🟡 |
@@ -254,7 +254,7 @@ d'action. Équivalent direct de ta ligne « Employés x/y ».
   (routes à portée) via la même valeur, sans nouvelle donnée. Les maisons dans la portée peuvent
   aussi être surlignées, ce qui répond à « ce bâtiment servira-t-il quelqu'un ? ».
 
-**Enseignements pour Anoria**
+**Enseignements pour Urbanicompta**
 0. **Prévisualiser la portée** au placement (routes à portée teintées, maisons couvertes
    surlignées) : c'est l'aide au placement la plus rentable, et elle réutilise les portées du catalogue.
 1. Le **conseiller en chef** (une phrase par domaine, rouge si problème) est le meilleur rapport
@@ -267,7 +267,7 @@ d'action. Équivalent direct de ta ligne « Employés x/y ».
    remplacerait avantageusement des panneaux à ouvrir.
 6. Les **overlays** utilisent la même donnée que les statuts : couleur de tuile selon une métrique.
 
-## 3. Ce qu'Anoria fait mieux
+## 3. Ce qu'Urbanicompta fait mieux
 
 1. **Catalogue déclaratif** : équilibrage, mods, variantes de monde sans recompiler.
 2. **Cycles de production réalistes** (`cycle`, `missed`, `wait`, `sale`) et saisonnalité.
@@ -278,7 +278,7 @@ d'action. Équivalent direct de ta ligne « Employés x/y ».
    demande d'ouvrir un overlay pour obtenir la même chose.
 7. **Multi-cartes / hameaux / scénarios** comme structure de campagne moderne.
 
-## 4. Ce qu'Augustus a et qu'Anoria n'a pas (classé par valeur de jeu)
+## 4. Ce qu'Augustus a et qu'Urbanicompta n'a pas (classé par valeur de jeu)
 
 | Rang | Manque | Effort | Rendu 3D requis |
 |---|---|---|---|

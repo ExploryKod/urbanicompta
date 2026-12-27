@@ -1,0 +1,117 @@
+# Les premiers stades de la ville
+
+Ce que la ville traverse avant de tenir debout, et pourquoi les règles sont ainsi. Construit le 2026-12-26, côté JS et côté serveur Rust. Les chiffres sont de premières valeurs, à régler en jouant : ils vivent
+dans les catalogues cités, jamais dans le code.
+
+## Le problème résolu
+
+Les artisans arrivaient avant leur travail, puisqu'ils devaient le bâtir eux-mêmes. Sans emploi payé, ils repartaient. Trois causes : les postes allaient tous à la même maison, le tutoriel appelait les habitants
+d'abord, et les fondateurs ne savaient bâtir que des tentes et un dépôt.
+
+## Les stades
+
+| Stade | Ce qui se passe | Ce qui pousse au suivant |
+|---|---|---|
+| 1. Le campement | On chasse, on cueille, on boit l'eau des mares. Personne n'a de salaire. | L'eau brute rend malade |
+| 2. Le travail d'avance | Les fondateurs bâtissent le dépôt, la citerne, puis les tentes | Personne ne connaît le hameau : il faut un explorateur |
+| 3. Les premiers salaires | Dépôt et citerne paient, presque entièrement avec le trésor | Le trésor ne se remplit pas, et il reste moins de cueilleurs |
+| 4. La première chaîne | Champ, grenier, marché, puis les commerçants | Les ventes font vivre des entreprises |
+| 5. Les cotisations | Un percepteur et des salariés : les allocations deviennent possibles | La ville peut réduire ses aides |
+
+## Bâtir d'avance (`SITE_KINDS`, `ConstructionSiteCatalog.js`)
+
+Les fondateurs, et les habitants à leur temps libre, bâtissent les tentes et tous les bâtiments de **niveau 0** (ceux où travaillent les habitants d'une tente) : dépôt, citerne, grenier, marché, fermes. Il n'y a pas de
+nombre maximum : c'est leur temps qui limite. Un fondateur tient un seul poste, et celui qui perçoit les impôts ne bâtit pas. Quand la ville a besoin de percepteurs, les bras gratuits manquent et le dépôt prend le relais.
+
+Le relais est automatique : dès que plus personne n'est affecté à bâtir gratuitement, l'entreprise vient sur ces chantiers et le dépôt embauche ([CONSTRUCTION_SITES.md](CONSTRUCTION_SITES.md)). Le joueur le règle donc par
+l'ordre des priorités de l'écran Travail, sans choisir chantier par chantier.
+
+## L'embauche partagée (`WorkerAllocationPolicy.js`)
+
+À niveau égal, les maisons donnent **un travailleur chacune à leur tour**. Chaque foyer garde ainsi des salariés et des cueilleurs. Le niveau le plus bas reste servi d'abord.
+
+## Le grenier : une maison entière y travaille (`roomByStaff`)
+
+Le grenier ouvre **6 postes** dès sa construction, soit une maison de commerçants : ils ne partent plus faute d'emploi en attendant le marché, qui demande un grenier pour être bâti. Chaque employé présent ouvre une
+part égale des places (`stockRoomOf`, `resourceRoleQueries.js` ; côté serveur, `Building::room`) : 480 places chacun, 2 880 à six. Un malade n'en ouvre pas.
+
+- **Rien n'est perdu quand un employé part** : le grenier garde ce qu'il contient, mais n'accepte plus rien tant qu'il dépasse ses places ouvertes. Ce qu'il garde ainsi n'est jamais dit « en trop ».
+- Les plafonds par denrée (en %) se calculent sur les places ouvertes : une seule denrée ne remplit pas un petit grenier.
+- L'onglet Stockage dessine tout le bâtiment : les places fermées ont leur couleur, le signe des sans-emploi, et la légende dit combien d'employés manquent.
+- Le joueur libère des bras pour le marché par les priorités et les limites de l'écran Travail. À priorité égale, le marché et le grenier embauchent à tour de rôle : le marché a donc son vendeur.
+- **Ce que cela coûte** : à six, le grenier paie 64 € par mois (salaires de départ, cotisations, entretien) pour une marge de 0,30 à 0,36 € par panier. Il lui faut environ 200 habitants à nourrir pour s'équilibrer, contre
+  environ 45 avec un seul employé. Sous ce nombre il vit de son capital, puis de crédit, puis doit ses salaires. L'ancienne règle (un poste, les autres à mesure que la ville grandit) évitait cela ; elle a été
+  retirée pour garder les commerçants. À surveiller en jouant.
+- **Le joueur est prévenu** (dépêche `granary-carried`, `CompanyCoveragePolicy.js`) : au début d'un mois, quand la ville porte au moins la moitié des charges du grenier sur les deux derniers mois, une fois par an au plus.
+  Elle donne ce pourcentage, ce que tiennent encore la caisse du grenier et le trésor, le nombre d'habitants qu'il faudrait, et invite à bâtir le marché s'il manque et à faire grandir la ville. Rien n'est financé
+  d'office : le grenier vit de son capital de départ, et de l'aide mensuelle si le joueur lui en fixe une (`CITY_BUILDINGS.md`).
+
+## Les causes de départ s'ajoutent (`DepartureCauseCatalog.js`, `DeparturePacePolicy.js`)
+
+- Chaque cause a sa durée quand elle est seule : aucun emploi 30 jours, aucun revenu au foyer 30 jours, aucun repas 10 jours, aucune eau 10 jours.
+- Quand il y en a plusieurs, **tous les comptes vont plus vite** : × 1,5 à deux, × 2 à trois, × 2,5 à quatre. Les durées seules ont été allongées pour que ce cumul garde un sens.
+- **Des malades** dans la maison comptent comme une cause de plus, mais ne font partir personne à eux seuls.
+- **Aucun revenu** se compte par foyer, pas par personne : un salaire, une allocation, une pension ou la paie d'un explorateur suffit (`HouseholdIncomeCatalog.js`). Un mois de grâce le précède, celui d'une paie.
+- La **difficulté** règle la patience : × 1,5 en Facile, × 1 en Moyen, × 0,75 en Difficile, × 0,5 en Extrême.
+
+La fiche d'une maison, onglet Habitants, montre une barre par raison : ce qui est écoulé et ce qui reste avant le départ.
+
+## Allocations et cotisations
+
+Pas d'allocation sans cotisations, et pas de cotisations sans **percepteur** ni **salarié** : l'une paie l'autre. Une allocation retient les gens (le compte « aucun emploi » avance d'autant moins vite que le taux est
+haut, sans jamais s'arrêter : `MAX_RELIEF_PERCENT`) et compte comme un revenu.
+
+## La faim, puis la famine (`HUNGER_STAGES`, `MealCatalog.js`)
+
+La faim se lit sur les **repas manqués pendant les 10 derniers jours**, personne par personne. Elle a des degrés, et chacun est stable : une maison reste au degré que ses repas permettent.
+
+| Degré | Repas manqués sur 10 | Forme au travail | Compte parmi ceux qui ne mangent pas assez | Fondateurs qui cueillent, pour six |
+|---|---|---|---|---|
+| 🟢 Bien nourri | 0 à 1 | 100 % | non | 4 |
+| 🟡 Petite faim | 2 à 4 | 90 % | non | 3 |
+| 🟠 Faim | 5 à 7 | 60 % | oui | 2 |
+| 🔴 Grande faim | 8 à 9 | 30 % | oui | 1 |
+| ⚫ Famine | 10 | 0 % | oui | 0 |
+
+- **Pourquoi** : avant, un repas effaçait trois jours de faim. Avec la moitié des repas, six personnes ne sentaient rien ; avec un peu moins, elles mouraient. Il n'y avait pas d'entre-deux, donc pas de tension.
+- **Le choix du joueur** : avec trois cueilleurs au lieu de quatre, trois fondateurs travaillent au lieu de deux, à 90 % de leur forme. Descendre plus bas ne rapporte presque rien. La petite faim est donc un choix, la famine une erreur.
+- **La cueillette garde au moins 75 %** de sa force, même en famine : c'est ce qui permet d'en sortir. Quatre cueilleurs relèvent un campement affamé.
+- **Partir ou mourir** se compte à part (`hunger`), en jours sans repas ; un repas en efface deux. Qui mange au moins un repas sur trois n'y arrive jamais.
+- **Le sac de l'explorateur** se remplit aussi avec quatre cueilleurs : un repas par jour lui est laissé, pris sur la table de la maison, tant que personne ne mange trop peu. Avant, quatre cueilleurs rapportaient
+  juste assez pour six, et le sac restait vide.
+- **Disette et pénurie** (`HungerCauseCatalog.js`) disent pourquoi on a faim (pas d'argent, rien à acheter), le degré dit à quel point. Les deux s'affichent ensemble.
+- **Tout le monde est concerné**, avec ou sans salaire. Le travail non payé (cueillir, bâtir) et l'impôt des fondateurs sont réduits du pourcentage du degré. Aux postes payés, on compte des personnes
+  entières : l'équipe perd des bras certains jours, juste assez pour que la part perdue soit la bonne au fil des jours (`handsLost`). Un employé seul à 60 % manque quatre jours sur dix ; en famine, personne ne vient. La soif compte de
+  même (`THIRST_STAGES`), et c'est le pire des deux qui pèse.
+- **Le salaire reste dû** à qui manque de force (`employees.weakened`), à la différence d'un malade (`absentSources`) : couper la paie d'un affamé l'empêcherait d'acheter à manger. C'est l'entreprise qui perd, en produisant moins.
+- **Le risque** : un marché ou un grenier dont les employés sont en famine s'arrête, et la famine s'aggrave. On en sort par la cueillette, qui garde 75 %, et par les départs.
+- **Exception** : les fondateurs nommés à la banque centrale y restent, comme pour la maladie.
+
+Vérifié par calcul sur les deux cartes, sur deux ans, quel que soit le mois de départ, avec des mois de 5, 10 et 30 jours : quatre cueilleurs nourrissent les six fondateurs en toute saison.
+
+## L'eau (`MealCatalog.js`, `HouseMealPolicy.js`)
+
+1. **Eau filtrée** : celle de la citerne, pour toute la maison.
+2. **Eau brute** : ceux qui cueillent la rapportent dans le même voyage, chacun pour six personnes, si un point d'eau est à portée. Une corvée à part aurait pris des bras qui manquent déjà.
+3. **Jus** : ce que donnent les fruits et les légumes mangés (`juicePercent` dans les catalogues des biens).
+
+Manquer d'eau agit comme la faim, avec ses propres degrés (`THIRST_STAGES`) : on travaille moins, puis on part. La soif ne tue pas. Une **mare** a été posée sur les deux cartes, au milieu de l'île ; elle donne aussi du poisson.
+
+## Les maladies de l'eau (`OutbreakCatalog.js`, `RunOutbreaks.js`)
+
+Un foyer qui boit de l'eau brute a, chaque mois, une chance sur quatre d'avoir une crise de dysenterie : deux malades au lit cinq jours, ni travail ni cueillette. Un mort au plus, une crise sur cinq. Les fondateurs
+tombent malades mais n'en meurent pas. L'eau filtrée arrête tout.
+
+## Ce que le joueur en lit
+
+- **Tutoriel** : routes, dépôt, citerne, deux maisons d'artisans et une de savants, champs, grenier et marché, puis les commerçants (`TutorialCatalog.js`).
+- **Dépêches des stades** (`src/composition/cityStages.js`) : premiers salaires, eau qui rend malade, première chaîne à lancer, foyers jaloux de leurs voisins, maison sans travail pour elle, salaires sans percepteur.
+  Sauf la maladie, elles ne parlent qu'à une ville qui a encore des tentes.
+- **Écran Approvisionnement, onglet Cycles** : une pastille par saison (ce qui a été chassé et cueilli, et pourquoi rien ne l'a été) et une par sorte de champ, grisée tant qu'il n'y en a pas, avec ses mois de pousse, de
+  récolte et de vente.
+
+## L'historique des saisons (`foodSeasons`, `FoodSeasonPolicy.js`)
+
+Une ligne par hameau et par saison, complétée une fois par jour côté joueur, après la journée, que ce soit le navigateur ou le serveur qui l'ait calculée. Un hiver à cheval sur deux années est une seule saison. Les
+causes d'une mauvaise saison sont comptées en jours : `nobody` (personne ne cueille), `nothing` (la nature n'a plus rien), `short` (trop peu de monde), `sick` (des malades). Une nouvelle cause (sécheresse, feu,
+maisons qui effraient le gibier) s'ajoute là, et ses mots dans `FoodCyclesView.js`. Ce que donne une récolte est écrit sur le champ par celui qui la calcule (`harvestWork.gave`).

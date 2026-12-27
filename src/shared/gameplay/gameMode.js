@@ -2,7 +2,7 @@
  * Map mode (solo / editor / mission / tutorial) — orthogonal to behavior mode (select / build / erase).
  *
  * ## Source of truth
- * `sessionStorage` key `anoria.gameMode` is the **only** runtime value. All gameplay code reads
+ * `sessionStorage` key `urbanicompta.gameMode` is the **only** runtime value. All gameplay code reads
  * `getGameMode()` / `isEditorMode()`.
  *
  * ## When gameMode is written
@@ -20,7 +20,7 @@
  * Refresh mid-session is allowed because `hasStoredGameMode()` is true.
  */
 
-const GAME_MODE_KEY = 'anoria.gameMode';
+const GAME_MODE_KEY = 'urbanicompta.gameMode';
 
 /** @typedef {'solo' | 'tutorial' | 'mission' | 'editor'} GameMode */
 

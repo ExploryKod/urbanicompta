@@ -8,7 +8,7 @@ const service = (over = {}) => ({ asked: 0, lacking: 0, losing: 0, buildings: 0,
 const camp = (over = {}) => ({
   budget: { status: 'steady', reason: 'Ni gain ni perte.', net: 0, months: 1, cash: 100000 },
   jobs: { unemployed: 0, unemploymentPercentage: 0, lack: 0, totalNeed: 0, totalAssigned: 0, bySkill: {}, causes: { unemployedNoPosts: 0, unemployedNoSkill: 0, unemployedNoRoad: 0 } },
-  hunger: { famished: 0, disette: 0, penurie: 0, atRisk: { disette: 0, penurie: 0 } },
+  hunger: { famished: 0, disette: 0, penurie: 0, atRisk: { disette: 0, penurie: 0 }, stages: { famine: 0 } },
   food: [],
   health: { average: null, citizens: 0, sick: 0 },
   arrivals: { cityKnown: false, bookings: [], explorers: [] },
@@ -33,7 +33,7 @@ describe('the chief advisor’s report', () => {
   test('the problems come first, each with its cause, and make the headline', () => {
     const services = camp().services;
     const report = advisorReportOf(camp({
-      hunger: { famished: 9, disette: 0, penurie: 9, atRisk: { disette: 0, penurie: 0 } },
+      hunger: { famished: 9, disette: 0, penurie: 9, atRisk: { disette: 0, penurie: 0 }, stages: { famine: 0 } },
       houses: { count: 2, inhabitants: 9, free: 3, calling: 0, banned: 0, mourning: 0, leaving: [{ causeId: 'rentUnpaid', houses: 1, left: 1 }, { causeId: 'jobless', houses: 2, left: 4 }] },
       services: { ...services, police: service({ asked: 30, lacking: 30 }) },
     }));
@@ -49,7 +49,7 @@ describe('the chief advisor’s report', () => {
     const troubled = camp({
       budget: { status: 'critical', reason: 'Le Trésor est vide.', net: -1200, months: 2, cash: 0 },
       jobs: { unemployed: 4, unemploymentPercentage: 40, lack: 3, totalNeed: 5, totalAssigned: 2, bySkill: { fermier: { need: 3 } }, causes: { unemployedNoPosts: 1, unemployedNoSkill: 3, unemployedNoRoad: 0 } },
-      hunger: { famished: 2, disette: 1, penurie: 1, atRisk: { disette: 1, penurie: 0 } },
+      hunger: { famished: 2, disette: 1, penurie: 1, atRisk: { disette: 1, penurie: 0 }, stages: { famine: 1 } },
       food: [{ coverMonths: 1.25, expectedMonths: 4 }],
       health: { average: 40, citizens: 10, sick: 3 },
       houses: { count: 1, inhabitants: 6, free: 0, calling: 0, banned: 1, mourning: 0, leaving: [{ causeId: 'hungry', houses: 1, left: 0 }] },

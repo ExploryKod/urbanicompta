@@ -4,12 +4,14 @@
  */
 import { departureCauses, departureDelay } from '../shared/population/DepartureCauseCatalog.js';
 import { deathCountOf } from '../shared/population/MourningPolicy.js';
-import { travellerOf } from '../shared/population/ExpeditionPolicy.js';
+import { bagOf, travellerOf } from '../shared/population/ExpeditionPolicy.js';
 import { houseIsOutsideHealth } from '../shared/population/workforceQueries.js';
 import { TimeManager } from '../shared/time/TimeManager.js';
 import { getSharedEventBus } from './sharedEventBus.js';
 import { getOrCreateConstructionContext } from './createConstructionContext.js';
 import { guideHousing } from './housingGuidance.js';
+import { guideFirstStages } from './cityStages.js';
+import { getOrCreateAccountingContext } from './createAccountingContext.js';
 import { getOrCreateHousingContext } from './createHousingContext.js';
 import { getOrCreateIntelligenceContext } from './createIntelligenceContext.js';
 
@@ -37,13 +39,17 @@ export async function followHouseMoves(time) {
     if (booking?.by === 'explorer' && booking.since === time) publish({ type: 'housing.placeBooked', count: booking.count, houseType: type, cityId: booking.cityId });
   }
 
+  const ready = houses.filter((house) => bagOf(house).readyOn === time).length;
+  if (ready > 0) publish({ type: 'housing.explorerReady', count: ready });
+
   for (const [causeId, cause] of departureCauses()) {
     const count = houses.filter(({ movedOut }) => movedOut?.turn === time && movedOut.cause === causeId).reduce((sum, { movedOut }) => sum + movedOut.count, 0);
     if (count > 0) publish({ type: 'housing.populationDeparted', count, reason: cause.reason });
 
     const warned = houses.map(({ departures }) => departures?.[causeId]).filter((crisis) => crisis?.left === 0);
-    if (warned.length === 0) continue;
-    const left = Math.max(0, cause.threshold - Math.max(...warned.map((crisis) => crisis.count)));
+    // An illness alone makes nobody leave: the dépêche of an outbreak tells it.
+    if (warned.length === 0 || cause.threshold === null) continue;
+    const left = Math.min(...warned.map((crisis) => crisis.remaining));
     await announce({
       milestoneId: 'group-leaving', occurrence: `${causeId}-${year}-${monthIndex}`,
       params: { houses: warned.length, label: cause.label, icon: cause.icon, delay: departureDelay(cause, left), advice: cause.advice },
@@ -52,6 +58,8 @@ export async function followHouseMoves(time) {
 
   const construction = getOrCreateConstructionContext();
   await guideHousing({ houses, time, monthStarts: dayInMonth === 1, announce, desk: construction.housingDesk, listRows: () => construction.listAllBuildingRows() });
+  const { housing: taxesCollected } = await getOrCreateAccountingContext().getTaxCollection();
+  await guideFirstStages({ houses, rows: await construction.listAllBuildingRows(), time, taxesCollected, announce });
 
   const settlers = houses.filter(({ type }) => !houseIsOutsideHealth(type));
   const nobodyKnows = settlers.length > 0 && settlers.every(({ pop, booking }) => pop === 0 && !booking) && houses.every((house) => travellerOf(house) === null);

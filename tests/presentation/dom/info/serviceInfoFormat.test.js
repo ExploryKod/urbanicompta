@@ -22,6 +22,7 @@ function vmFor(buildingType, { roads = 1, worker = 0, workerNeed = 2 } = {}) {
       employees: { worker, worker_need: workerNeed, sector: 6 },
     },
     employment: fakeEmployment,
+    supplyView: null,
     wagePerWorker: 24,
     employerContributionRate: 0.25,
   };

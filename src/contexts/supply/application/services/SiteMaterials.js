@@ -11,7 +11,7 @@ const nearestTo = (place) => (a, b) => manhattanDistance(place, a) - manhattanDi
 
 /**
  * Where the goods of a construction site come from: the trees and the rocks of the map around it first, which cost nothing, then the warehouses of the city, the nearest
- * first, which the construction company pays (the city, for the founders). The land a company planted is its own: nothing is taken there. The server does the same (anoria-rs/anoria-core/src/sites.rs).
+ * first, which the construction company pays (the city, for the founders). The land a company planted is its own: nothing is taken there. The server does the same (urbanicompta-rs/urbanicompta-core/src/sites.rs).
  */
 export class SiteMaterials {
   /**

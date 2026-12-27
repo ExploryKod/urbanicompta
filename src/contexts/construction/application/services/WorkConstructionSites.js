@@ -1,7 +1,7 @@
 import { FIRST_HOUSES_SKILL } from '../../../../shared/population/socialCategoryCatalog.js';
 import { crewFactsOf } from '../../../../shared/building-catalog/siteCrewQueries.js';
 import {
-  billOfDay, crewPower, goodsFromYard, hasWork, idleDay, isSiteFinished, missingGoods, needsOfSite, pointsDone, siteOrder, withGoods, workDay,
+  billOfDay, companyMayWork, crewPower, goodsFromYard, hasWork, idleDay, isSiteFinished, missingGoods, needsOfSite, pointsDone, siteOrder, tradesOnSite, withGoods, workDay,
 } from '../../domain/policies/SiteWorkPolicy.js';
 
 /** Why a site did not move, the most telling reason first: a crew that came and could not work says more than the lack of another. */
@@ -10,7 +10,7 @@ const REASONS = ['money', 'goods', 'builders'];
 /**
  * A day on the sites of the hamlet. The organisers of each construction company bring wood and stone to its yard; then, site after site, the amateurs (the founders at that post, the citizens of their free time) and the companies' builders who
  * have one of its trades come, up to the most it takes, fetch the goods it lacks and build. A company buys its goods and bills its work the same day; the amateurs work
- * for nothing. The Rust server plays the same day (anoria-rs/anoria-core/src/sites.rs).
+ * for nothing. A company comes on what the amateurs may build only when the player called it in or when nobody builds for nothing (companyMayWork). The Rust server plays the same day (urbanicompta-rs/urbanicompta-core/src/sites.rs).
  */
 export class WorkConstructionSites {
   /**
@@ -33,11 +33,11 @@ export class WorkConstructionSites {
     const open = (await sites.list()).filter((site) => site.workedTurn < turn && !isSiteFinished(site)).sort(siteOrder);
     const free = { ...amateurs };
     for (const site of open) {
-      const day = { site: { ...site, builders: 0, crews: {}, trips: [] }, reasons: ['builders'] };
+      const day = { site: { ...site, builders: 0, crews: {}, trips: [] }, trades: tradesOnSite(site, amateurs.builders), reasons: ['builders'] };
       await this.#sendAmateurs(day, free);
       for (const depot of depots) await this.#sendDepot(day, depot);
       // Nobody came: the goods may be missing too, and the companies hire no builder for a site they cannot supply.
-      if (day.site.builders === 0 && day.reasons.length === 1 && !(await this.#canBeSupplied(day.site, day.site.withCompany ? depots : []))) day.reasons.push('goods');
+      if (day.site.builders === 0 && day.reasons.length === 1 && !(await this.#canBeSupplied(day.site, companyMayWork(site, amateurs.builders) ? depots : []))) day.reasons.push('goods');
       const waiting = day.site.builders > 0 ? null : REASONS.find((reason) => day.reasons.includes(reason));
       await sites.save({ ...(waiting === null ? { ...day.site, waiting } : idleDay(day.site, waiting)), workedTurn: turn });
     }
@@ -68,8 +68,8 @@ export class WorkConstructionSites {
   }
 
   async #sendAmateurs(day, free) {
-    const { skills, maxBuilders } = needsOfSite(day.site);
-    const builders = skills.includes(FIRST_HOUSES_SKILL) ? Math.min(free.builders, maxBuilders) : 0;
+    const { maxBuilders } = needsOfSite(day.site);
+    const builders = day.trades.includes(FIRST_HOUSES_SKILL) ? Math.min(free.builders, maxBuilders) : 0;
     if (builders === 0) return;
     const { materials } = this.deps;
     const available = await materials.available(day.site, missingGoods(day.site), null);
@@ -84,11 +84,11 @@ export class WorkConstructionSites {
   }
 
   async #sendDepot(day, depot) {
-    const { skills, maxBuilders } = needsOfSite(day.site);
+    const { maxBuilders } = needsOfSite(day.site);
     const already = day.site.builders;
     const coming = {};
     let places = maxBuilders - already;
-    for (const skill of skills) {
+    for (const skill of day.trades) {
       const count = Math.min(depot.builders[skill] ?? 0, places);
       if (count > 0) coming[skill] = count;
       places -= count;

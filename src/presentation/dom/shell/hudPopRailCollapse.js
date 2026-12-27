@@ -4,7 +4,7 @@
 
 import { isScrolledToBottom, isScrolledToEnd, pageDownwards, pageSideways } from './hudFoldGroup.js';
 
-export const HUD_POP_RAIL_COLLAPSED_KEY = 'anoria.hudPopRailCollapsed';
+export const HUD_POP_RAIL_COLLAPSED_KEY = 'urbanicompta.hudPopRailCollapsed';
 
 /** A phone held in landscape: the rail opens as a bottom strip there (hud.css, "Pop rail as a bottom sheet") */
 const SHEET_QUERY = '(max-width: 1024px) and (orientation: landscape) and (max-height: 500px)';

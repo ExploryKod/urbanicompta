@@ -12,13 +12,13 @@ import { TimeManager } from '../../src/shared/time/TimeManager.js';
 
 /**
  * What the starter city's economy answers at its first turn, no day played, for the Rust server to find the same
- * (`anoria-rs/anoria-core/tests/prefab_prices.rs`): prices, money, purchasing power, service order, lot prices. PREFAB_PRICES_OUT=<file> writes them.
+ * (`urbanicompta-rs/urbanicompta-core/tests/prefab_prices.rs`): prices, money, purchasing power, service order, lot prices. PREFAB_PRICES_OUT=<file> writes them.
  */
 const file = process.env.PREFAB_PRICES_OUT;
 
 (file ? describe : describe.skip)('the economy of the starter city', () => {
   test('writes what it answers at the first turn', async () => {
-    const bench = await startPrefabBench('anoria-tour-107');
+    const bench = await startPrefabBench('urbanicompta-tour-107');
     try {
       const supply = getOrCreateSupplyContext();
       const accounting = getOrCreateAccountingContext();
@@ -49,7 +49,7 @@ const file = process.env.PREFAB_PRICES_OUT;
           for (const lotKey of Object.keys(byKey).filter(Boolean)) {
             if (lotKey.startsWith('city:')) {
               const offer = getTradeCatalogEntry(lotKey.slice('city:'.length).split('|')[0])?.offers.find((candidate) => candidate.good === category);
-              if (offer) importDuty[category] = await accounting.getCustomsDutyInForce('anoria', 'import', category, turn);
+              if (offer) importDuty[category] = await accounting.getCustomsDutyInForce('urbanicompta', 'import', category, turn);
             }
             lots.push({ lotKey, category, price: await supply.lotUnitPrice({ lotKey, category, turn }) });
           }

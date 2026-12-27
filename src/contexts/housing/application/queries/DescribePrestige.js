@@ -1,6 +1,7 @@
 import { SOCIAL_CATEGORY } from '../../../../shared/population/socialCategoryCatalog.js';
 import { prestigeOf, settlersReadingOf } from '../../../../shared/population/PrestigePolicy.js';
 import { foundersHouseOf, houseIsOutsideHealth } from '../../../../shared/population/workforceQueries.js';
+import { bagOf } from '../../../../shared/population/ExpeditionPolicy.js';
 import { isOnOffer } from '../../domain/policies/HouseCallPolicy.js';
 import { residentialGroupOfType } from '../../domain/policies/HouseCapacityPolicy.js';
 
@@ -39,9 +40,9 @@ export class DescribePrestige {
       onOffer: houses.filter((house) => isOnOffer(house, turn)).length,
       bookings: houses.filter(({ booking }) => booking).map(({ id, type, booking }) => ({ id, type, ...booking })),
       explorers: houses.filter(({ expedition }) => expedition).map(({ expedition }) => expedition),
-      // House by house: the one on his journey, those at home, and what keeps the next one from leaving.
-      explorersByHouse: houses.filter(({ id, expedition }) => expedition || ready.get(id) > 0).map(({ id, type, expedition, expeditionWait }) => ({
-        id, type, expedition: expedition ?? null, atHome: Math.max(0, ready.get(id) ?? 0), wait: expeditionWait ?? null,
+      // House by house: the one on his journey, those at home, the bag of the next one and what keeps him from leaving.
+      explorersByHouse: houses.filter(({ id, expedition }) => expedition || ready.get(id) > 0).map((house) => ({
+        id: house.id, type: house.type, expedition: house.expedition ?? null, atHome: Math.max(0, ready.get(house.id) ?? 0), wait: house.expeditionWait ?? null, bag: bagOf(house),
       })),
       applicants: foundersHouseOf(houses)?.applicants ?? {},
     };

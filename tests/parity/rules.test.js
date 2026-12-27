@@ -12,7 +12,7 @@ import { allWorkplaceEmploymentSkills } from '../../src/contexts/employment/doma
 
 /**
  * Drawn wages, climate years, world prices and collapses, as the JS does them, for the Rust core to play again
- * (`anoria-rs/anoria-core/tests/rules.rs`). RULES_OUT=<file> writes them. Floating figures are written as text: read back exactly.
+ * (`urbanicompta-rs/urbanicompta-core/tests/rules.rs`). RULES_OUT=<file> writes them. Floating figures are written as text: read back exactly.
  */
 const file = process.env.RULES_OUT;
 

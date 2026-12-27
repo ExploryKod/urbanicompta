@@ -31,11 +31,20 @@ async function playYear(most, stocks) {
 
 describe('wild food', () => {
   test('a hunted-out tree has all its game back within a year, not before; its wood does not move', async () => {
-    const months = await playYear(tree, { wood: 40, game: 0 });
+    const months = await playYear(tree, { ...tree, wood: 40, game: 0 });
     expect(months[2].game).toBe(0); // the winter brings nothing back
     expect(months[5].game).toBeGreaterThan(0);
     expect(months[5].game).toBeLessThan(tree.game);
-    expect(months[12]).toEqual({ wood: 40, game: tree.game });
+    expect(months[12]).toMatchObject({ wood: 40, game: tree.game });
+  });
+
+  // Both maps have trees and neither water nor bushes: six founders starved from March to August.
+  test('a tree gives something to eat in the first month of every season, year after year', async () => {
+    const months = await playYear(tree, stocksStandingIn(tree, 'winter'));
+    SEASON_IDS.forEach((season, at) => {
+      const opening = months[(2 + 3 * at) % 12];
+      expect({ season, some: Object.entries(WILD_FOODS).some(([kind, { gatheredIn }]) => gatheredIn.includes(season) && opening[kind] > 0) }).toEqual({ season, some: true });
+    });
   });
 
   test('berries: none in winter, all there at the end of the summer, lost again when the winter comes', async () => {
@@ -50,7 +59,7 @@ describe('wild food', () => {
   });
 
   test('every wild food names seasons of the calendar and lives on some piece of nature, whose type holds it', () => {
-    const pieces = ['nature-prop:tree_oak', 'nature-prop:tree_small', 'nature-prop:plant_bush', 'nature:ground_riverStraight'].map(propRecordSpec);
+    const pieces = ['nature-prop:tree_oak', 'nature-prop:tree_small', 'nature-prop:plant_bush', 'nature-prop:cactus_tall', 'nature:ground_riverStraight'].map(propRecordSpec);
     for (const [kind, food] of Object.entries(WILD_FOODS)) {
       for (const season of [...food.gatheredIn, ...food.growsIn]) expect(SEASON_IDS).toContain(season);
       const holder = pieces.find(({ stocks }) => stocks[kind] > 0);

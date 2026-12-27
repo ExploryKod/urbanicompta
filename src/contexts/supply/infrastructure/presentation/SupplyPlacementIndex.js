@@ -87,7 +87,7 @@ export function hamletHoldsSkill(skill) {
   });
 }
 
-/** The types of the construction companies that stand in the hamlet (they take the places the founders leave on a site). */
+/** The types of the construction companies that stand in the hamlet (they take the places the amateurs leave on a site). */
 export function getPlacedSiteCompanies() {
   return siteCompanies;
 }

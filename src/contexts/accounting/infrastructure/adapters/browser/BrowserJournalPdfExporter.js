@@ -5,36 +5,8 @@ import { journalEntryTypeLabel } from '../../../presentation/JournalExportViewMo
 import { TimeManager } from '../../../../../shared/time/TimeManager.js';
 import { formatEuro } from '../../../presentation/formatMoney.js';
 
-/**
- * Browser infrastructure — renders journal export PDF via jsPDF (CDN).
- */
+/** Browser infrastructure — renders journal export PDF via jsPDF, fetched only when a PDF is asked for. */
 export class BrowserJournalPdfExporter {
-  /** @returns {Promise<void>} */
-  async loadJSPDF() {
-    if (typeof window === 'undefined') {
-      throw new Error('BrowserJournalPdfExporter requires a browser environment');
-    }
-
-    return new Promise((resolve, reject) => {
-      if (typeof window.jsPDF !== 'undefined' || (window.jspdf && window.jspdf.jsPDF)) {
-        resolve();
-        return;
-      }
-
-      const script = document.createElement('script');
-      script.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
-      script.onload = () => {
-        if (typeof window.jsPDF !== 'undefined' || (window.jspdf && window.jspdf.jsPDF)) {
-          resolve();
-        } else {
-          reject(new Error('jsPDF failed to load'));
-        }
-      };
-      script.onerror = () => reject(new Error('Failed to load jsPDF from CDN'));
-      document.head.appendChild(script);
-    });
-  }
-
   /**
    * @param {object} params
    * @param {Array<object>} params.entries
@@ -42,19 +14,7 @@ export class BrowserJournalPdfExporter {
    * @returns {Promise<Blob>}
    */
   async export({ entries, yearlySummary }) {
-    if (typeof window === 'undefined') {
-      throw new Error('BrowserJournalPdfExporter requires a browser environment');
-    }
-
-    if (typeof window.jsPDF === 'undefined' && !(window.jspdf && window.jspdf.jsPDF)) {
-      await this.loadJSPDF();
-    }
-
-    const jsPDF = window.jsPDF || (window.jspdf && window.jspdf.jsPDF);
-    if (!jsPDF) {
-      throw new Error('jsPDF not available after loading');
-    }
-
+    const { jsPDF } = await import('jspdf');
     const doc = new jsPDF();
     doc.setFontSize(18);
     doc.text('Journal des Écritures Comptables', 14, 20);

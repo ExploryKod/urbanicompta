@@ -18,9 +18,9 @@
 
 export const STORY_MISSIONS = [
   {
-    id: 'anoria-prime',
+    id: 'urbanicompta-prime',
     category: 'story',
-    name: 'Anoria Prime',
+    name: 'Urbanicompta Prime',
     title: 'Une affaire citadine',
     land: 'Terre vaste',
     citySize: 18,

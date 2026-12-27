@@ -20,7 +20,7 @@ import { getBuildingDefinition } from '../../src/shared/building-catalog/buildin
 
 /**
  * Drawn books of a small town, on which the JS services pay the State's arrears, put money into a company, sell a stake, demolish a building and read a year's
- * statements, for the Rust core to do the same (`anoria-rs/anoria-core/tests/liquidation.rs`). LIQUIDATION_OUT=<file> writes them.
+ * statements, for the Rust core to do the same (`urbanicompta-rs/urbanicompta-core/tests/liquidation.rs`). LIQUIDATION_OUT=<file> writes them.
  */
 const file = process.env.LIQUIDATION_OUT;
 

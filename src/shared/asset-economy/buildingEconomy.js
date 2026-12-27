@@ -1056,8 +1056,8 @@ export const BUILDING_ECONOMY = {
   'Windmill-001': {
     displayName: 'Grenier',
     construction: { price: 50, category: 'industry' },
-    // One storekeeper opens it; the others come as the hamlet grows.
-    employment: { sector: 2, workerNeed: 4, permanentPosts: 1, inhabitantsPerPost: 50, requiredSkill: 'stockage-alimentaire' },
+    // A whole house of merchants from its first day: it is built before the market, and each of them opens a sixth of its room (`roomByStaff`).
+    employment: { sector: 2, workerNeed: 6, requiredSkill: 'stockage-alimentaire' },
     accounting: { maintenance: 4 },
     // No `range` on 'collector': today it collects city-wide (matches
     // RunHubSurplusCycle passing every source, unfiltered by distance).
@@ -1075,6 +1075,7 @@ export const BUILDING_ECONOMY = {
         totalKey: DIET_TOTAL_KEY,
         emptyRate: HUB_EMPTY_RATE,
         maxStock: HUB_MAX_STOCK,
+        roomByStaff: true,
         shelfLifeFactor: GRANARY_SHELF_LIFE_FACTOR,
         hubLink: { linksField: 'linkedDistributors', linkTargetIdField: 'distributorId', allocationField: 'allocatedStocks' },
       },

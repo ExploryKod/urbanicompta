@@ -46,6 +46,7 @@ import '../shell/EventBlocker.js';
 import { initParametersPanel } from '../parametres/ParametersPanel.js';
 import { initMapFiltersPanel } from '../filters/MapFiltersPanel.js';
 import { mountCookieConsent } from '../../pages/site/mountCookieBanner.js';
+import { dropWebOnly } from '../shell/webOnly.js';
 
 export async function initAppBoot() {
   const assetManager = new SceneAssetManager();
@@ -107,7 +108,7 @@ export async function initAppBoot() {
   initHudFoldGroup({
     rootSelector: '.hud-side-actions',
     toggleId: 'hud-side-actions-toggle',
-    storageKey: 'anoria.hudSideActionsCollapsed',
+    storageKey: 'urbanicompta.hudSideActionsCollapsed',
     foldedLabel: 'Ouvrir les outils',
     unfoldedLabel: 'Réduire les outils',
     foldedOnTouch: true,
@@ -116,7 +117,7 @@ export async function initAppBoot() {
   initHudFoldGroup({
     rootSelector: '.legend-btns-container--mobile',
     toggleId: 'hud-build-row-toggle',
-    storageKey: 'anoria.hudBuildRowCollapsed',
+    storageKey: 'urbanicompta.hudBuildRowCollapsed',
     foldedLabel: 'Ouvrir la barre de construction',
     unfoldedLabel: 'Réduire la barre de construction',
     foldedOnTouch: false,
@@ -128,7 +129,7 @@ export async function initAppBoot() {
   initHudFoldGroup({
     rootSelector: '.hud-actions',
     toggleId: 'hud-actions-toggle',
-    storageKey: 'anoria.hudActionsCollapsed',
+    storageKey: 'urbanicompta.hudActionsCollapsed',
     foldedLabel: 'Ouvrir la barre de commandes',
     unfoldedLabel: 'Réduire la barre de commandes',
     foldedOnTouch: false,
@@ -152,6 +153,7 @@ export async function initAppBoot() {
   });
   initMissingTooltips();
   observeMissingTooltips();
+  dropWebOnly();
   await mountCookieConsent();
   adoptHudFabDockChildren();
 }

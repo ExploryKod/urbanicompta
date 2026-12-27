@@ -15,7 +15,7 @@ import { html, raw } from '../../shell/safeHtml.js';
  *
  * @typedef {'workplaces' | 'founders' | 'sites'} BoardKind
  * @typedef {{ type: string, priority: number, buildingType: string, percent: number, builders: number, waiting: string | null }} SiteBlock `type`: the id of the site
- * @typedef {{ type: string, priority: number, limit: number | null, buildings: number | null, workerNeed: number, open: number, workers: number }} StaffingBlock
+ * @typedef {{ type: string, priority: number, limit: number | null, buildings: number | null, workerNeed: number, open: number, workers: number, state?: string }} StaffingBlock `state`: how the work of a founders' post goes, when somebody holds it
  */
 
 /** The tab of the construction sites: who builds them is shared out by their boxes, as the workers are by the workplaces'. */
@@ -63,7 +63,7 @@ function wordsOf(block, kind) {
   if (kind === 'founders') {
     const post = FOUNDER_POSTS[block.type];
     if (!post) throw new Error(`[staffing] ${block.type} is not a founders' post of the catalog`);
-    return { name: post.label, icon: html`${post.emoji}`, need: `${block.workerNeed} au plus`, detail: post.detail };
+    return { name: post.label, icon: html`${post.emoji}`, need: `${block.workerNeed} au plus`, detail: block.state ?? post.detail };
   }
   const activity = freeActivityOf(block.type);
   if (activity) return { name: activity.label, icon: html`${activity.emoji}`, need: 'sans salaire', detail: activity.detail };

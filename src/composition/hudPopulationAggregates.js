@@ -14,9 +14,9 @@ import { createHousingBuildingSnapshot } from '../contexts/housing/domain/Housin
 import { createEmploymentBuildingSnapshot } from '../contexts/employment/domain/EmploymentBuildingSnapshot.js';
 import { isResidentialHouseType, maxPopulationForLevel, residentialGroupOfType } from '../contexts/housing/domain/policies/HouseCapacityPolicy.js';
 import { relevantServiceCoverageRequirements } from '../contexts/housing/domain/policies/HouseLevelPolicy.js';
-import { departureCauses } from '../shared/population/DepartureCauseCatalog.js';
+import { departureCauses, drivesPeopleAway } from '../shared/population/DepartureCauseCatalog.js';
 import { isServedNow } from '../shared/population/DevelopmentIndexPolicy.js';
-import { mealsOfHouses } from '../shared/population/HouseMealPolicy.js';
+import { hungerByStage, mealsOfHouses } from '../shared/population/HouseMealPolicy.js';
 import { ARRIVAL_MIN_ROOM } from '../shared/population/HouseMovesCatalog.js';
 import { mourningDaysLeft } from '../shared/population/MourningPolicy.js';
 import { SOCIAL_CATEGORY } from '../shared/population/socialCategoryCatalog.js';
@@ -212,6 +212,7 @@ function rowMatchesScope(row, scope) {
  *   disettePopulation: number,
  *   penuriePopulation: number,
  *   hungerRisk: { disette: number, penurie: number },
+ *   hungerStages: Record<string, number>,
  *   meals: import('../shared/population/HouseMealPolicy.js').MealCount,
  *   employment: ReturnType<typeof computeCityEmploymentSummary>,
  * }>}
@@ -262,6 +263,7 @@ export async function getHudPopulationScopeSnapshot(scope = 'active') {
     disettePopulation,
     penuriePopulation,
     hungerRisk,
+    hungerStages: hungerByStage(residential),
     meals: mealsOfHouses(residential),
     employment,
     employmentCauses,
@@ -314,7 +316,7 @@ export async function getHousesReading({ periodKey, turn }) {
     const mourning = mourningDaysLeft({ type: row.type, pop, lastDeaths: row.lastDeaths }, turn) > 0;
     if (mourning) reading.mourning += 1;
     if (banned) reading.banned += 1;
-    else if (!mourning && room >= ARRIVAL_MIN_ROOM && Object.keys(row.departures ?? {}).length === 0) reading.calling += 1;
+    else if (!mourning && room >= ARRIVAL_MIN_ROOM && !drivesPeopleAway(row.departures)) reading.calling += 1;
 
     const holding = coverageOf(SOCIAL_CATEGORY[residentialGroup].tiers[level].requirements);
     const wanted = coverageOf(relevantServiceCoverageRequirements({ level, residentialGroup }));
@@ -326,10 +328,10 @@ export async function getHousesReading({ periodKey, turn }) {
       if (holding.includes(category)) services[category].losing += pop;
     }
   }
-  for (const [causeId, cause] of departureCauses()) {
+  for (const [causeId, { threshold }] of departureCauses()) {
     const crises = rows.map(({ departures }) => departures?.[causeId]).filter(Boolean);
-    if (crises.length === 0) continue;
-    reading.leaving.push({ causeId, houses: crises.length, left: Math.max(0, cause.threshold - Math.max(...crises.map(({ count }) => count))) });
+    if (crises.length === 0 || threshold === null) continue;
+    reading.leaving.push({ causeId, houses: crises.length, left: Math.min(...crises.map(({ remaining }) => remaining)) });
   }
   return reading;
 }

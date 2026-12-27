@@ -126,17 +126,18 @@ import {
   showDemolitionRefusedNotification,
   showClientPriorityNotification,
   showPlacementNeedsNotification,
+  showExplorerReadyNotification,
   showPlaceBookedNotification,
   showPopulationArrivalNotification,
   showPopulationDepartureNotification,
 } from '../dom/shell/BuildingNotifications.js';
 import { hideToast, showErrorToast, showInfoToast, showSuccessToast, showToast, showWarningToast } from '../dom/shell/ToastNotifier.js';
 import { showFlashToast } from '../dom/shell/flashToast.js';
+import { setFreeBuildersReader } from '../dom/tools/BuildToolHoverPreview.js';
 import { confirmSiteCancellation, howToFindBuilders, showConstructionSite } from '../dom/construction/constructionSiteModal.js';
 import { tilesOfSite } from '../../contexts/construction/application/queries/ReadConstructionSite.js';
 import { buildingName } from '../dom/shell/CatalogVocabulary.js';
 import { SITE_DELIVERED_EVENT } from '../../composition/createGameRuntime.js';
-import { foundersCanBuild, kindOfSite } from '../../shared/construction-catalog/constructionSiteQueries.js';
 import { presentBuildingInfoSelection } from '../dom/info/presenters/useBuildingInfoSelection.js';
 import { buildingPlacementCatalog } from '../../shared/building-catalog/index.js';
 import {
@@ -191,6 +192,7 @@ ensureGameRuntimeBootstrapped();
 let stopPopulationDepartureToasts = null;
 let stopPopulationArrivalToasts = null;
 let stopPlaceBookedToasts = null;
+let stopExplorerReadyToasts = null;
 let stopCompanyLiquidationToasts = null;
 let stopSiteDeliveries = null;
 let stopBuildingCollapseToasts = null;
@@ -611,6 +613,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
 
   /** The construction sites of the hamlet as they are now: on their tiles, and as the tint of their ground. */
   let shownSites = [];
+  setFreeBuildersReader(() => constructionApi.countFreeBuilders());
   async function showSites() {
     // A house built in the place of a tent shows nothing on the ground: the tent stands there until it is done.
     shownSites = (await constructionApi.stampSites(city)).filter((site) => site.replaces === null);
@@ -633,10 +636,10 @@ export function createGame(gameStore, assetManager, citySize = null) {
     await syncSessionHud({ housing, employment, gameUI });
     const [site] = ordered;
     const able = await constructionApi.canWorkOnSite(site);
-    if (able) showInfoToast(foundersCanBuild(kindOfSite(site))
-      ? 'Chantier ouvert.'
-      : `Chantier ouvert, devis de ${formatEuro(site.quote)}.`);
-    else showFlashToast('warning', 'Le chantier attend des bâtisseurs.', { title: 'Trouver des bâtisseurs', message: howToFindBuilders(site) });
+    if (able) showInfoToast(await constructionApi.isSiteBilled(site)
+      ? `Chantier ouvert, devis de ${formatEuro(site.quote)}.`
+      : 'Chantier ouvert.');
+    else showFlashToast('warning', 'Le chantier attend des bâtisseurs.', { title: 'Trouver des bâtisseurs', message: howToFindBuilders(site, await constructionApi.countFreeBuilders()) });
     if (game) game.play();
   }
 
@@ -644,7 +647,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
   async function openSite(id) {
     const site = (await constructionApi.listSites()).find((one) => one.id === id);
     if (!site) throw new Error(`[game] the tile names a construction site that is not in the hamlet: ${id}`);
-    const asked = await showConstructionSite(site);
+    const asked = await showConstructionSite(site, await constructionApi.countFreeBuilders());
     if (asked === 'first' && !(await constructionApi.setSitePriority({ id, priority: site.priority === 1 ? DEFAULT_SITE_PRIORITY : 1 }))) showInfoToast('Ce chantier vient de se terminer.');
     if (asked === 'company') {
       const withCompany = !site.withCompany;
@@ -724,6 +727,8 @@ export function createGame(gameStore, assetManager, citySize = null) {
   stopPopulationArrivalToasts = getSharedEventBus().subscribe('housing.populationArrived', showPopulationArrivalNotification);
   stopPlaceBookedToasts?.();
   stopPlaceBookedToasts = getSharedEventBus().subscribe('housing.placeBooked', showPlaceBookedNotification);
+  stopExplorerReadyToasts?.();
+  stopExplorerReadyToasts = getSharedEventBus().subscribe('housing.explorerReady', showExplorerReadyNotification);
   // A company liquidated for its debts: the map follows (see onCompanyLiquidated)
   stopCompanyLiquidationToasts?.();
   stopCompanyLiquidationToasts = getSharedEventBus().subscribe('gameplay.companyLiquidated', (event) => {

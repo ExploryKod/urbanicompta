@@ -1,13 +1,18 @@
 import { getResourceRoles } from '../../../../shared/building-catalog/resourceRoleQueries.js';
-import { FORAGING_RANGE, PORTIONS_PER_MEAL } from '../../../../shared/population/MealCatalog.js';
-import { EXPEDITION_MAX_GROUPS, EXPEDITION_MEALS_PER_GROUP } from '../../../../shared/population/ImmigrationCatalog.js';
-import { travellerOf } from '../../../../shared/population/ExpeditionPolicy.js';
-import { consumptionOfMeals, mealDay, packProvisions } from '../../../../shared/population/HouseMealPolicy.js';
+import { DRINKING, FORAGING_RANGE, PORTIONS_PER_MEAL, RAW_WATER_TYPE } from '../../../../shared/population/MealCatalog.js';
+import { awayFrom, bagOf, lackingIn, travellerOf } from '../../../../shared/population/ExpeditionPolicy.js';
+import { gatheringOf } from '../../../../shared/population/GatheringPolicy.js';
+import { bedriddenOf } from '../../../../shared/population/OutbreakCatalog.js';
+import { residentsCountOf } from '../../../../shared/population/residentsCount.js';
+import { consumptionOfMeals, mealDay, mealsOfHouses, packProvisions, portionsIn } from '../../../../shared/population/HouseMealPolicy.js';
 import { houseIsOutsideHealth } from '../../../../shared/population/workforceQueries.js';
 import { WILD_FOODS } from '../../../../shared/resource-catalog/WildFoodCatalog.js';
 import { compareIds } from '../../../../shared/ordering/compareIds.js';
 import { isWithinRange, manhattanDistance } from '../../domain/policies/ResourceRangePolicy.js';
 import { takeCategoryAmount } from '../../domain/value-objects/ResourceStock.js';
+
+/** What the row of a house says of the water its tank gives it (the `outcomeField` of that need). */
+const WATER_OUTCOME = 'lastWaterConsumption';
 
 const needOf = (type) => getResourceRoles(type).find((entry) => entry.mealByMeal === true) ?? null;
 
@@ -41,24 +46,27 @@ export class FeedHouses {
     const explorers = await this.explorersByHouse(rows);
     const people = await this.citizensByHouse();
     const nature = foragers.size > 0 ? await this.#natureInSeason(season) : [];
+    const waters = foragers.size > 0 ? await this.#rawWaters() : [];
     const touched = new Set();
     const fed = [];
     for (const { row, need } of houses) {
       const id = row.instanceId;
       const residents = (people.get(id) ?? []).map((citizen) => citizen.id).filter((citizenId) => citizenId !== travellerOf(row));
       if (residents.length === 0 && !row.mealTable) continue;
-      const gatherers = Math.min(foragers.get(id) ?? 0, residents.length);
+      const gatherers = Math.min(foragers.get(id) ?? 0, residents.length - bedriddenOf(row).filter((citizenId) => residents.includes(citizenId)).length);
       const sources = gatherers > 0 ? wildFoodInReach(row, nature) : [];
       const { table, gathered, opened } = mealDay({
         table: row.mealTable ?? null,
         people: residents,
         foragers: gatherers,
-        provisions: explorers.get(id) > 0 && travellerOf(row) === null ? EXPEDITION_MAX_GROUPS * EXPEDITION_MEALS_PER_GROUP * PORTIONS_PER_MEAL : 0,
+        provisions: explorers.get(id) > 0 && travellerOf(row) === null ? lackingIn(bagOf(row)) * PORTIONS_PER_MEAL : 0,
         wild: sources,
         market: need.categories.map((kind) => ({ kind, held: row.stocks[kind] ?? 0 })),
         mealsPerBasket: daysPerMonth,
         turn,
         canDie: houseIsOutsideHealth(row.type) && this.foundersCanDie(),
+        cleanWater: row[WATER_OUTCOME]?.month === monthNumber && row[WATER_OUTCOME].totalUnfed === 0,
+        rawWaterInReach: gatherers > 0 && hasWaterInReach(row, waters),
       });
 
       let left = gathered;
@@ -79,22 +87,40 @@ export class FeedHouses {
   }
 
   /**
-   * The meals an explorer would take along from his house, nothing written: for how many groups, and what the house's row becomes; null when it does not hold those of one group.
-   * He leaves with those of one group whatever is left; he takes those of more only if each of those who stay still has a meal.
-   * @param {{ house: { type: string, stocks: object, mealTable?: object }, turn: number, daysPerMonth: number, groups: number, staying: number }} params `groups`: the most he may look for
-   * @returns {{ groups: number, fields: { mealTable: object, stocks: object } } | null}
+   * What a house that has eaten can put in its explorer's bag, nothing written: how many meals, up to those the bag waits for, and what the house's row becomes; null when nothing is left.
+   * @param {{ house: { type: string, stocks: object, mealTable?: object }, turn: number, daysPerMonth: number, meals: number }} params
+   * @returns {{ meals: number, fields: { mealTable: object, stocks: object } } | null}
    */
-  static provisionsOf({ house, turn, daysPerMonth, groups, staying }) {
+  static provisionsOf({ house, turn, daysPerMonth, meals }) {
     const need = needOf(house.type);
     if (!need) throw new Error(`[meals] a "${house.type}" has no table: nobody can take provisions from it`);
     const market = need.categories.map((kind) => ({ kind, held: house.stocks[kind] ?? 0 }));
-    const pack = (meals) => packProvisions({ table: house.mealTable ?? null, meals, mealsPerBasket: daysPerMonth, turn, market });
-    for (let count = groups; count > 0; count -= 1) {
-      const meals = count * EXPEDITION_MEALS_PER_GROUP;
-      const packed = count === 1 || pack(meals + staying) !== null ? pack(meals) : null;
-      if (packed) return { groups: count, fields: { mealTable: packed.table, stocks: stocksAfter(house, need, packed.opened) } };
-    }
-    return null;
+    const packed = packProvisions({ table: house.mealTable ?? null, meals, mealsPerBasket: daysPerMonth, turn, market });
+    return packed && { meals: packed.meals, fields: { mealTable: packed.table, stocks: stocksAfter(house, need, packed.opened) } };
+  }
+
+  /** The hamlet's gatherers, and how many of them find nothing left to take in this season. @param {{ season: string }} params @returns {Promise<{ foragers: number, idle: number }>} */
+  async describeGathering({ season }) {
+    const { houses, foragers } = await this.#houses();
+    const nature = await this.#natureInSeason(season);
+    const gathering = houses.filter(({ row }) => foragers.has(row.instanceId)).map(({ row }) => ({
+      count: foragers.get(row.instanceId), idle: portionsIn(row.mealTable?.onTheWay ?? {}) === 0 && wildFoodInReach(row, nature).length === 0,
+    }));
+    const total = (some) => some.reduce((sum, { count }) => sum + count, 0);
+    return { foragers: total(gathering), idle: total(gathering.filter(({ idle }) => idle)) };
+  }
+
+  /**
+   * The gathering of the day that has been played, for the whole hamlet: what was brought back (in portions, by food), who gathered and how many of them have nothing left to take, the meals
+   * people went without, and how many are kept in bed by an illness.
+   * @param {{ season: string }} params
+   */
+  async gatheredToday({ season }) {
+    const { houses } = await this.#houses();
+    const brought = {};
+    for (const { row } of houses) for (const [kind, portions] of Object.entries(row.mealTable?.brought ?? {})) brought[kind] = (brought[kind] ?? 0) + portions;
+    const rows = houses.map(({ row }) => row);
+    return { brought, ...(await this.describeGathering({ season })), missing: mealsOfHouses(rows).missing, sick: rows.reduce((sum, row) => sum + bedriddenOf(row).length, 0) };
   }
 
   /** What a house's sheet shows of its table. @param {{ houseId: string, season: string }} params */
@@ -104,7 +130,9 @@ export class FeedHouses {
     if (!house) throw new Error(`[meals] ${houseId} is not a house of the hamlet: it has no table to show`);
     const inReach = {};
     for (const { kind, held } of wildFoodInReach(house.row, await this.#natureInSeason(season))) inReach[kind] = (inReach[kind] ?? 0) + held;
-    return { table: house.row.mealTable ?? null, foragers: foragers.get(houseId) ?? 0, inReach };
+    const table = house.row.mealTable ?? null;
+    const toFeed = residentsCountOf(house.row) - awayFrom(house.row);
+    return { table, outbreak: house.row.outbreak ?? null, foragers: foragers.get(houseId) ?? 0, inReach, rawWaterInReach: hasWaterInReach(house.row, await this.#rawWaters()), gathering: gatheringOf({ table, foragers: foragers.get(houseId) ?? 0, toFeed, inReach }) };
   }
 
   /**
@@ -131,6 +159,11 @@ export class FeedHouses {
     return { houses, foragers, rows };
   }
 
+  /** The water of the map. */
+  async #rawWaters() {
+    return (await this.buildings.listNatureItems()).filter(({ type }) => type === RAW_WATER_TYPE);
+  }
+
   /** The pieces of nature that can give a food in this season, with the foods they hold then. */
   async #natureInSeason(season) {
     const kinds = Object.keys(WILD_FOODS).filter((kind) => WILD_FOODS[kind].gatheredIn.includes(season));
@@ -139,6 +172,8 @@ export class FeedHouses {
       .filter((piece) => piece.kinds.length > 0);
   }
 }
+
+const hasWaterInReach = (house, waters) => waters.some((piece) => isWithinRange(house, piece, DRINKING.range));
 
 /** What is left of a house's stocks once it has opened these baskets. */
 const stocksAfter = ({ stocks }, need, opened) =>

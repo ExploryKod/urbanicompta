@@ -2,8 +2,9 @@ import { buildingCatalog, getBuildingDefinition } from './buildingCatalog.js';
 
 /**
  * The staff of a construction company (`employment.siteCrews`, BuildersYard): its workers are told crew by crew, each with its trade, because they are not paid the same.
- * A crew as the row keeps it (`employees.crews`): `sources`, the workers hired by house; `absent`, those of them who are sick.
- * @typedef {{ role: 'organiser' | 'builder', skill: string, posts: number, sources: Record<string, number>, absent: Record<string, number> }} Crew
+ * A crew as the row keeps it (`employees.crews`): `sources`, the workers hired by house; `absent`, those of them who are sick; `weakened`, how many of the
+ * others are missing today, too weak from hunger or thirst (they keep their wage).
+ * @typedef {{ role: 'organiser' | 'builder', skill: string, posts: number, sources: Record<string, number>, absent: Record<string, number>, weakened: number }} Crew
  */
 
 const sumOf = (byHouse) => Object.values(byHouse).reduce((sum, count) => sum + count, 0);
@@ -27,8 +28,14 @@ export function skillsAskedBy(buildingType) {
 /** The workers a crew hired, the sick included. @param {Crew} crew */
 export const hiredIn = (crew) => sumOf(crew.sources);
 
+/** The workers of a crew who are paid: the sick are not. @param {Crew} crew */
+export const paidIn = (crew) => sumOf(crew.sources) - sumOf(crew.absent);
+
 /** The workers of a crew who are at work. @param {Crew} crew */
-export const presentIn = (crew) => sumOf(crew.sources) - sumOf(crew.absent);
+export function presentIn(crew) {
+  if (!Number.isInteger(crew.weakened)) throw new Error(`[staffing] the crew "${crew.skill}" does not say how many are missing from hunger (weakened)`);
+  return paidIn(crew) - crew.weakened;
+}
 
 /** The crews of a construction company's row: a row without them is a defect. @param {{ instanceId?: string, id?: string, type: string, employees?: object }} row @returns {ReadonlyArray<Crew>} */
 export function crewsOfRow(row) {

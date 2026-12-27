@@ -3,7 +3,7 @@ import { casualtiesAmong, collapseChanceOf, kindHasSolidity, solidityAfterMonth,
 import { MAX_MONTHLY_COLLAPSE_CHANCE, MONTHLY_REPAIR, RISK_BELOW, WARNING_BELOW } from '../../src/shared/solidity/SolidityCatalog.js';
 import { loadPrefab } from '../../src/shared/prefabs/prefabCatalog.js';
 
-const prefab = await loadPrefab('anoria-tour-107');
+const prefab = await loadPrefab('urbanicompta-tour-107');
 
 // The solidity of a building (docs/gameplay/PLAN_COLLAPSE.md): paid upkeep keeps it, an unpaid one wears it, the risk comes only when it is low.
 describe('the solidity of a building', () => {

@@ -1,4 +1,5 @@
 import { initPWA } from '../../../pwa.js';
+import { dropWebOnly } from '../../dom/shell/webOnly.js';
 import { mountSiteLegalFooter } from './mountSiteLegalFooter.js';
 import { mountCookieConsent } from './mountCookieBanner.js';
 
@@ -14,6 +15,7 @@ import { mountCookieConsent } from './mountCookieBanner.js';
  * @param {{ cookieAutoOpen?: boolean, legalFooter?: boolean, beforeCookies?: Promise<void>, infoLines?: string[] }} [options]
  */
 export function bootSiteChrome({ cookieAutoOpen = false, legalFooter = true, beforeCookies = Promise.resolve(), infoLines } = {}) {
+  dropWebOnly();
   if (legalFooter) {
     mountSiteLegalFooter({ infoLines });
   }

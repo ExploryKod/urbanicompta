@@ -7,7 +7,7 @@ import { priceFromCost, unitPriceAtStage } from '../../src/shared/resource-catal
 import { TRADE_CATALOG } from '../../src/shared/trade-catalog/TradeCatalog.js';
 
 /**
- * Prices computed by the JS, for the Rust core to find again (`anoria-rs/anoria-core/tests/prices.rs`): every good at every stage, and imports from every
+ * Prices computed by the JS, for the Rust core to find again (`urbanicompta-rs/urbanicompta-core/tests/prices.rs`): every good at every stage, and imports from every
  * partner over several sizes, duties and world indexes. PRICES_OUT=<file> writes them, in under a second.
  */
 const file = process.env.PRICES_OUT;

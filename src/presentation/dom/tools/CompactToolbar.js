@@ -33,7 +33,7 @@ const NO_ROOM_FOR_BAR_QUERY = '(max-width: 1024px), (max-height: 500px)';
 const PAGE_SHARE = 0.75;
 /** How the buildings of a pill are ordered: by theme (`button.theme`), or by the level that staffs them. A preference of the device. */
 const SORTS = Object.freeze(['theme', 'level']);
-const SORT_KEY = 'anoria.buildBarSort';
+const SORT_KEY = 'urbanicompta.buildBarSort';
 /** Over the house of the class, in both orders. */
 const HOUSE_HEADING = 'Maison';
 /** The pill the bar opens on. */
@@ -70,7 +70,7 @@ let buildBarFocusSession = null;
  */
 function setBuildBarDocumentState(open) {
   document.documentElement.classList.toggle('mobile-build-bar-open', open);
-  window.dispatchEvent(new CustomEvent('anoria:mobile-build-bar-change', { detail: { open } }));
+  window.dispatchEvent(new CustomEvent('urbanicompta:mobile-build-bar-change', { detail: { open } }));
 }
 
 /**

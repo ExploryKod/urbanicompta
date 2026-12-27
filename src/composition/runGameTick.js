@@ -13,6 +13,7 @@ import { isLoseMode } from '../config/loseMode.js';
 import { isDeathGameOverReached } from './gameplayMortalityState.js';
 import { followFoundersHunger } from './foundersHunger.js';
 import { followHouseMoves } from './houseMoves.js';
+import { getOrCreateSupplyContext } from './createSupplyContext.js';
 import { tickPerfEnabled } from '../core/diagnostics/tickPerf.js';
 import { createCoalescedRefresh } from './coalescedRefresh.js';
 
@@ -128,6 +129,7 @@ export async function runGameTick({
   });
   lap('budget');
   await followHouseMoves(time);
+  await getOrCreateSupplyContext().recordFoodDay(time);
   const foundersEnd = await followFoundersHunger(time);
   if (shouldAbort()) {
     return;

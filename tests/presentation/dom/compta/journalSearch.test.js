@@ -9,9 +9,9 @@ import {
 // The search compares what is typed with text; it must never turn it into a pattern or run on without bound.
 describe('journal search', () => {
   test('a word matches whatever the accents and the case, several words all have to match', () => {
-    const entry = 'Impôt sur les sociétés — Anoria — 25€ — Tour 12';
+    const entry = 'Impôt sur les sociétés — Urbanicompta — 25€ — Tour 12';
     expect(matchesSearchWords(entry, searchWordsOf('impot'))).toBe(true);
-    expect(matchesSearchWords(entry, searchWordsOf('SOCIETES anoria'))).toBe(true);
+    expect(matchesSearchWords(entry, searchWordsOf('SOCIETES urbanicompta'))).toBe(true);
     expect(matchesSearchWords(entry, searchWordsOf('societes salaire'))).toBe(false);
     expect(matchesSearchWords(entry, searchWordsOf(''))).toBe(true);
   });

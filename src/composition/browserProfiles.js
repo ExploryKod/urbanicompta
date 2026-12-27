@@ -4,7 +4,7 @@
  */
 import { playerNameProblem, requirePlayerName } from '../shared/player-identity/PlayerNamePolicy.js';
 
-const KEY = 'anoria.browserProfiles';
+const KEY = 'urbanicompta.browserProfiles';
 export const FIRST_PROFILE = 'Alekso';
 
 function made() {

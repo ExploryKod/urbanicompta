@@ -32,7 +32,7 @@ describe('the rents the owner asks', () => {
     expect(rentQuoteOf({ upkeepToCover: 10, tenants: tenants.slice(0, 2).concat({ id: 'd', rentalValue: 600 }), margin: 0, yieldRate: 0, capRate: null }).rents.a).toBe(3.34);
   });
 
-  // The same city as in anoria-rs/anoria-core/tests/rents.rs.
+  // The same city as in urbanicompta-rs/urbanicompta-core/tests/rents.rs.
   test('the rents and their cap are those of the server', () => {
     const city = { yieldRate: 0, upkeepToCover: 18.6 * 0.5, tenants, margin: 0, yieldRate: 0 };
     expect(rentQuoteOf({ ...city, capRate: null }).rents).toEqual({ a: 2.33, b: 2.33, c: 4.65 });

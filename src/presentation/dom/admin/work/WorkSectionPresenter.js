@@ -6,6 +6,10 @@ import { openAdministratorSection } from '../AdministratorPanel.js';
 import { LABOUR_SIGNS, signElement } from '../../shell/SignCatalog.js';
 import { sitePercent } from '../../../../contexts/construction/application/queries/ReadConstructionSite.js';
 import { SITE_PRIORITY_BOXES } from '../../../../shared/construction-catalog/ConstructionSiteCatalog.js';
+import { EXPLORER_POST, FORAGER_POST } from '../../../../shared/population/FounderPostCatalog.js';
+import { foundersHouseOf } from '../../../../shared/population/workforceQueries.js';
+import { gatheringSentence } from '../../shell/gatheringWords.js';
+import { explorerWords } from '../../info/presenters/formats/houseMovesFormat.js';
 import { SITES_TAB, makeBlocksDraggable, renderStaffingBoard } from './staffingBoardView.js';
 
 /** The tab of the skills several groups hold: no social category, so no name in the catalog. */
@@ -46,9 +50,12 @@ export class WorkSectionPresenter {
   #drag;
 
   /**
-   * @param {{ employment: object, construction: object, refreshStatus: () => Promise<void> }} deps `refreshStatus` redraws the status bar and the map's icons
+   * @param {{ employment: object, construction: object, housing: object, supply: object, currentTurn: () => number, refreshStatus: () => Promise<void> }} deps `refreshStatus` redraws the status bar and the map's icons
    */
-  constructor({ employment, construction, refreshStatus }) {
+  constructor({ employment, construction, housing, supply, currentTurn, refreshStatus }) {
+    this.housing = housing;
+    this.supply = supply;
+    this.currentTurn = currentTurn;
     this.employment = employment;
     this.construction = construction;
     this.refreshStatus = refreshStatus;
@@ -76,8 +83,8 @@ export class WorkSectionPresenter {
 
   /** Reads the board and draws it. Nothing is drawn under a pressed pointer: the change it ends on, or the next day, loads again. */
   async load() {
-    const [board, summary, hamlets, sites] = await Promise.all([
-      this.employment.getStaffingBoard(), this.employment.getCityEmploymentSummary(), listHamlets(), this.construction.listOpenSites(),
+    const [board, summary, hamlets, sites, states] = await Promise.all([
+      this.employment.getStaffingBoard(), this.employment.getCityEmploymentSummary(), listHamlets(), this.construction.listOpenSites(), this.#foundersStates(),
     ]);
     if (this.#drag.held()) return;
     const hamlet = hamlets.find(({ id }) => id === requireActiveHamletId());
@@ -87,10 +94,21 @@ export class WorkSectionPresenter {
     required('work-lack').textContent = String(summary.lack);
     required('work-unemployed').textContent = `${summary.unemployed} (${summary.unemploymentPercentage} %)`;
 
-    this.#board = { ...board, tabs: [...board.tabs, sitesTab(sites)] };
+    const withStates = (tab) => (tab.founders ? { ...tab, blocks: tab.blocks.map((block) => (block.workers > 0 && states[block.type] ? { ...block, state: states[block.type] } : block)) } : tab);
+    this.#board = { ...board, tabs: [...board.tabs.map(withStates), sitesTab(sites)] };
     const { tabs } = this.#board;
     if (!tabs.some((tab) => tab.id === this.#tabId)) this.#tabId = (tabs.find((tab) => tab.blocks.length > 0) ?? tabs[0]).id;
     this.#render();
+  }
+
+  /** How the work goes at the founders' posts that can come to a stop. @returns {Promise<Record<string, string>>} by post */
+  async #foundersStates() {
+    const camp = foundersHouseOf(await this.construction.listAllBuildingRows());
+    if (!camp) return {};
+    const turn = this.currentTurn();
+    const [{ gathering }, { explorersByHouse }] = await Promise.all([this.supply.describeHouseMeals(camp.instanceId), this.housing.describePrestige({ turn })]);
+    const explorer = explorersByHouse.find(({ id }) => id === camp.instanceId);
+    return { [FORAGER_POST]: gatheringSentence(gathering), ...(explorer ? { [EXPLORER_POST]: explorerWords(explorer, turn) } : {}) };
   }
 
   #render() {

@@ -87,7 +87,7 @@ function renderTradeBlock({ relation, entry, sales, satisfaction, satisfactionTi
  */
 export function renderWorldMapShell(view, selection = {}) {
   const panelSelection = {
-    cityId: selection.hamletId ? null : (selection.cityId ?? 'anoria'),
+    cityId: selection.hamletId ? null : (selection.cityId ?? 'urbanicompta'),
     hamletId: selection.hamletId ?? null,
   };
 
@@ -158,10 +158,10 @@ export function renderWorldMapPanel(view, selection = {}, tradeInfo = null) {
     return renderWorldHamletPanel(view, selection.hamletId);
   }
 
-  const cityId = selection.cityId ?? 'anoria';
+  const cityId = selection.cityId ?? 'urbanicompta';
   const cityPanel = renderCityPanel(cityId, tradeInfo);
 
-  if (cityId !== 'anoria') {
+  if (cityId !== 'urbanicompta') {
     return cityPanel;
   }
 

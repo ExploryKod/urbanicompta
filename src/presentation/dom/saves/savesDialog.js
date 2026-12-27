@@ -40,8 +40,13 @@ export async function openSaves({ onLoad, capture, leaveAfter = false }) {
   const fill = element('span');
   const gauge = element('div', { className: 'saves-gauge', role: 'meter', ariaLabel: 'Place occupée sur le serveur' }, fill);
   const room = element('p', { className: 'saves-dialog__quota' });
-  /** The place taken on the server by the saved games of every account. */
+  /** The place taken on the server by the saved games of every account; on the player's own computer, what theirs take. */
   const showRoom = ({ used, total }) => {
+    gauge.hidden = total === null;
+    if (total === null) {
+      room.textContent = `${inMegabytes(used)} sur cet ordinateur.`;
+      return;
+    }
     const share = Math.min(used / total, 1);
     fill.style.width = `${share * 100}%`;
     gauge.dataset.level = share >= 0.9 ? 'full' : share >= 0.7 ? 'high' : 'low';
@@ -58,7 +63,7 @@ export async function openSaves({ onLoad, capture, leaveAfter = false }) {
     const { turn, data } = await capture();
     // Said here, before the game is sent for nothing.
     const size = new Blob([JSON.stringify({ name, turn, data })]).size;
-    if (size > limits.saveBytes) throw new Error(`Cette partie pèse ${inMegabytes(size)} : ce compte ne garde pas de sauvegarde de plus de ${inMegabytes(limits.saveBytes)}. Elle reste dans ce navigateur.`);
+    if (limits.saveBytes !== null && size > limits.saveBytes) throw new Error(`Cette partie pèse ${inMegabytes(size)} : ce compte ne garde pas de sauvegarde de plus de ${inMegabytes(limits.saveBytes)}. Elle reste dans ce navigateur.`);
     if (id) await overwriteSave(id, turn, data);
     else await createSave(name, turn, data);
     saved = true;
@@ -106,9 +111,11 @@ export async function openSaves({ onLoad, capture, leaveAfter = false }) {
     limits = await accountLimits();
     const { saves, storage } = await listSaves();
     showRoom(storage);
-    const full = saves.length >= limits.saves;
-    quota.textContent = `${saves.length} sauvegarde${saves.length > 1 ? 's' : ''} sur ${limits.saves}, de ${inMegabytes(limits.saveBytes)} au plus chacune.`
-      + (full && capture ? ' Limite atteinte : écrasez-en une ou supprimez-en une.' : '');
+    const full = limits.saves !== null && saves.length >= limits.saves;
+    const held = `${saves.length} sauvegarde${saves.length > 1 ? 's' : ''}`;
+    quota.textContent = limits.saves === null
+      ? `${held}.`
+      : `${held} sur ${limits.saves}, de ${inMegabytes(limits.saveBytes)} au plus chacune.${full && capture ? ' Limite atteinte : écrasez-en une ou supprimez-en une.' : ''}`;
     for (const control of newSave?.elements ?? []) control.disabled = full;
     list.replaceChildren(...(saves.length ? saves.map(rowOf) : [element('li', { textContent: 'Aucune sauvegarde.' })]));
   }

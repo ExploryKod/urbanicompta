@@ -111,7 +111,7 @@ Chaque barre est jouable, testable, mergeable. Pas de big bang.
 | **Reste** | miroir debug optionnel derrière un flag ; classes Panel |
 | **Travail** | `GameSessionBootstrap` / `initAppBoot` construit un `runtime` (game, gameUI, contexts, presenters) et le passe ; panels reçoivent des deps ou un `runtime` typé JSDoc |
 | **Sortie** | 0 lecture prod de `window.app.*` pour services ; accounting composition sans locator |
-| **Status** | ✅ Fait — `sessionRuntime` = SoT (typed + services map) ; `appRuntime` / getters lisent la session ; `AppRegistry` + `window.app` seulement si `NODE_ENV=test`, `import.meta.env.DEV`, ou `localStorage.anoria.debugAppRegistry=1` ; accounting/gameplay sans locator |
+| **Status** | ✅ Fait — `sessionRuntime` = SoT (typed + services map) ; `appRuntime` / getters lisent la session ; `AppRegistry` + `window.app` seulement si `NODE_ENV=test`, `import.meta.env.DEV`, ou `localStorage.urbanicompta.debugAppRegistry=1` ; accounting/gameplay sans locator |
 
 ---
 

@@ -43,7 +43,7 @@ Son commerce ne tourne que si quelqu'un y habite (`hasMakers`, `houseLevel.js`) 
 
 - L'apport de la ville est une **participation** (`company_capital_paid`, aucune part), pour ne garder qu'une forme simple à expliquer.
 - Elle garde la part de bénéfice que le joueur fixe (`ownerRetentionRate`), 0 % au départ.
-- « Chercher des locataires » : quelqu'un sans emploi part comme un explorateur, payé par elle (`tenant_search_pay`), pour **une** maison précise (`expedition.placeId`).
+- « Chercher des locataires » : quelqu'un sans emploi part comme un explorateur, payé par elle (`tenant_search_pay`), pour **une** maison précise (`expedition.placeId`), avec les repas du sac de sa maison d'abord. Il part aussitôt : c'est déjà un ordre du joueur.
 
 ## Les arrivants riches
 

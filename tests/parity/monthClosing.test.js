@@ -8,7 +8,7 @@ import { entryLegsOf } from '../../src/contexts/accounting/domain/policies/Entry
 import { buildYearClosingLine, isFoldedIntoClosing } from '../../src/contexts/accounting/domain/policies/YearClosingPolicy.js';
 
 /**
- * The closings of a few months, played by the JS service, for the Rust one to play again (`anoria-rs/anoria-core/tests/month_closing.rs`):
+ * The closings of a few months, played by the JS service, for the Rust one to play again (`urbanicompta-rs/urbanicompta-core/tests/month_closing.rs`):
  * stocks that grow and shrink, buildings that come and go, their depreciation, and a purge in the middle.
  * MONTH_CLOSING_OUT=<file> writes it.
  */

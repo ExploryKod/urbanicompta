@@ -75,6 +75,24 @@ export function setBuildingInfoGroupAccent(groupClass) {
   }
 }
 
+/** The tab shown now, null before any. @returns {string | null} */
+export function activeBuildingInfoTab() {
+  return getOverlay()?.querySelector('.info-building__tabs [role="tab"][aria-selected="true"]')?.dataset.tab ?? null;
+}
+
+/**
+ * The arrows of the header: from a building to the next of its type, without closing the sheet. Null hides them (nothing to go to).
+ * @param {{ position: number, total: number, step: (direction: -1 | 1) => void } | null} siblings `position`: from 1
+ */
+export function setBuildingInfoSiblings(siblings) {
+  const nav = getOverlay()?.querySelector('.info-building__siblings');
+  if (!nav) throw new Error('[BuildingInfo] the sheet has no .info-building__siblings (game.html)');
+  nav.hidden = siblings === null;
+  if (!siblings) return;
+  nav.querySelector('.info-building__siblings-count').textContent = `${siblings.position} / ${siblings.total}`;
+  for (const arrow of nav.querySelectorAll('.info-building__sibling')) arrow.onclick = () => siblings.step(Number(arrow.dataset.dir));
+}
+
 /** @param {string} tabId */
 export function activateBuildingInfoTab(tabId) {
   const overlay = getOverlay();

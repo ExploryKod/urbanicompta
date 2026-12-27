@@ -3,7 +3,7 @@ import { dealsToGiveUp, hubRoomFor, planHubStorage } from '../../../src/contexts
 import { formatHubOrders, surplusCells, surplusChoices } from '../../../src/presentation/dom/info/presenters/formats/hubOrdersFormat.js';
 import { hubStockPlan } from '../../../src/presentation/dom/info/presenters/formats/stockGridFormat.js';
 import { GetHubStorageInfoView } from '../../../src/contexts/supply/application/queries/GetHubStorageInfoView.js';
-import { createEmptyStocks } from '../../../src/shared/building-catalog/resourceRoleQueries.js';
+import { createEmptyStocks, stockRoomOf } from '../../../src/shared/building-catalog/resourceRoleQueries.js';
 
 const orders = (...ids) => Object.fromEntries(ids.map((id) => [id, { mode: 'accept', maxPercent: 40 }]));
 const hubOf = (type, ...ids) => ({ type, maxStock: 500, hubStorageOrders: orders(...ids), hubStoragePriority: ids });
@@ -45,6 +45,22 @@ describe('the priority of the goods of a hub', () => {
     const board = formatHubOrders(view);
     expect(board.ranked.map((row) => row.state.text)).toEqual(['Attend 150 places']);
     expect(board.blockers.length).toBeGreaterThan(0);
+  });
+
+  test('a granary opens its room with its workers, keeps what it holds when they leave, and shows the places closed', () => {
+    const type = 'Windmill-001';
+    expect([0, 1, 3, 6, 9].map((workers) => stockRoomOf(type, workers))).toEqual([0, 480, 1440, 2880, 2880]);
+    expect(() => stockRoomOf(type, undefined)).toThrow('depends on its workers');
+
+    const drawn = (maxStock, wheat) => {
+      const stocks = { ...createEmptyStocks(), wheat, food: wheat };
+      const view = new GetHubStorageInfoView().execute({ hubKind: 'hub', buildingRow: { type, stocks }, maxStock });
+      const { cells, cellSize, free, closed, missingHands, total } = hubStockPlan(view, null, []);
+      expect(cells.length * cellSize).toBe(2880);
+      return { free, closed, missingHands, total, leaving: cells.some((cell) => cell.leaving), room: hubRoomFor({ type, maxStock }, 'carrot', stocks) };
+    };
+    expect(drawn(960, 240)).toEqual({ free: 720, closed: 1920, missingHands: 4, total: 240, leaving: false, room: 288 });
+    expect(drawn(480, 600)).toEqual({ free: 0, closed: 2280, missingHands: 5, total: 600, leaving: false, room: 0 });
   });
 
   test('the cells ticked never carry more than the surplus', () => {

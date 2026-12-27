@@ -1,7 +1,7 @@
 /**
- * What the accounting's pure computing costs in JavaScript, to compare with `anoria-rs/anoria-core/examples/measure.rs` on the same reference
+ * What the accounting's pure computing costs in JavaScript, to compare with `urbanicompta-rs/urbanicompta-core/examples/measure.rs` on the same reference
  * (docs/perf.language.plan.md §9): the journal folded into its totals, then the balances of every account read back. A few seconds, no day is played.
- * `node scripts/perf/measureAccounting.mjs tests/parity/reference/anoria-tour-107-30d.json`
+ * `node scripts/perf/measureAccounting.mjs tests/parity/reference/urbanicompta-tour-107-30d.json`
  */
 import { readFileSync } from 'node:fs';
 import { LegsFold } from '../../src/contexts/accounting/domain/policies/LegsFold.js';

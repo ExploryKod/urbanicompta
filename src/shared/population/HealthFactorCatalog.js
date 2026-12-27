@@ -77,6 +77,8 @@ export const HEALTH_LABELS = Object.freeze({
   /** What a citizen below the sick threshold is, and how a count of them is called. */
   sick: 'Malade',
   sickCount: 'Malades',
+  /** What an illness has made of someone, now. */
+  state: 'État',
   /** Workers assigned to a workplace who are sick, so absent. */
   absentWorkers: 'Absents (malades)',
   /** A citizen's score, of the body and of the mind (the short form is for a small card). */
@@ -87,7 +89,7 @@ export const HEALTH_LABELS = Object.freeze({
   /** What the environment of the mind is called, under its histogram. */
   mentalEnvironment: 'Niveau de l\'environnement psychique',
   /** The founders stand outside health (see `outsideHealth`, socialCategoryCatalog.js): what their sheets say of it. */
-  outsideNote: 'Les fondateurs ne tombent pas malades et ne deviennent pas invalides : seule la faim les affaiblit.',
+  outsideNote: 'Les fondateurs n’ont pas de santé à suivre : seules la faim, la soif et l’eau non filtrée les affaiblissent.',
   /** A citizen who cannot work for good or for as long as he is gravely ill (see HEALTH_SEVERE_BELOW), and how a count of them is called. */
   invalid: 'Invalide',
   invalidCount: 'Invalides',

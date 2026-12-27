@@ -21,7 +21,7 @@ describe('buildWorldMapView', () => {
   test('counts the unlocked hamlets of the kingdom', async () => {
     const view = await buildWorldMapView({ listHamletsWithAccess, getActiveHamletId });
 
-    expect(view.kingdom.id).toBe('anoria');
+    expect(view.kingdom.id).toBe('urbanicompta');
     expect(view.kingdom.unlockedHamlets).toBe(1);
     expect(view.kingdom.totalHamlets).toBe(4);
     expect(view.cities.length).toBeGreaterThan(0);

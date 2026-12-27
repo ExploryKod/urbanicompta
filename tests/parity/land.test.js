@@ -10,7 +10,7 @@ import { propRecordSpec, PLANTATION_PROP_IDS } from '../../src/shared/editor-cat
 
 /**
  * Some years of land purchases and forest growth played by the JS, the trees being gathered from between the months, for the Rust core to play
- * again (`anoria-rs/anoria-core/tests/land.rs`). LAND_OUT=<file> writes it.
+ * again (`urbanicompta-rs/urbanicompta-core/tests/land.rs`). LAND_OUT=<file> writes it.
  */
 const file = process.env.LAND_OUT;
 

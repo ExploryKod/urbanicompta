@@ -25,7 +25,7 @@ export async function seedTestHamlet(database) {
   await database.hamlets.put({
     id: TEST_HAMLET_ID,
     slug: 'eraanurbs',
-    name: 'Anoria',
+    name: 'Urbanicompta',
     natureSeeded: true,
     unlocked: true,
     ...DEFAULT_HAMLET_FISCAL_RATES,

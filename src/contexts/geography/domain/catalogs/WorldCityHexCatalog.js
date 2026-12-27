@@ -4,7 +4,7 @@
 
 /** @type {Readonly<Record<string, { q: number, r: number, sprite: string }>>} */
 export const WORLD_CITY_HEX_SITES = Object.freeze({
-  anoria: { q: 0, r: 0, sprite: 'capital' },
+  urbanicompta: { q: 0, r: 0, sprite: 'capital' },
   olivea: { q: -4, r: 1, sprite: 'village' },
   silvania: { q: 5, r: -2, sprite: 'village' },
   maris: { q: 2, r: 3, sprite: 'port' },

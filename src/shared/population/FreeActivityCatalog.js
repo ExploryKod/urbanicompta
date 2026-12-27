@@ -12,7 +12,7 @@ import { EXPLORER_WORDS } from './ImmigrationCatalog.js';
  */
 export const FREE_ACTIVITIES = Object.freeze({
   forage: Object.freeze({ label: SKILL_CATALOG[FORAGING_SKILL].label, emoji: SKILL_CATALOG[FORAGING_SKILL].emoji, detail: 'Libre et sans salaire : nourrit sa maison', priority: 4, limit: null }),
-  build: Object.freeze({ label: SKILL_CATALOG[FIRST_HOUSES_SKILL].label, emoji: SKILL_CATALOG[FIRST_HOUSES_SKILL].emoji, detail: 'Libre et sans salaire : bâtit les maisons d’artisans', priority: 5, limit: null }),
+  build: Object.freeze({ label: SKILL_CATALOG[FIRST_HOUSES_SKILL].label, emoji: SKILL_CATALOG[FIRST_HOUSES_SKILL].emoji, detail: 'Libre et sans salaire : bâtit les tentes et le niveau 0 ; sans personne, l’entreprise s’en charge', priority: 5, limit: null }),
   explore: Object.freeze({ label: EXPLORER_WORDS.label, emoji: EXPLORER_WORDS.emoji, detail: 'Part chercher de nouveaux habitants, payé par la ville', priority: 3, limit: 0 }),
 });
 

@@ -17,7 +17,7 @@ import { startPrefabBench } from '../helpers/prefabBench.js';
 // Regression: these readings are wired in the composition only, which no test went through. One asked for the length of a year without the days of a month and stopped the day;
 // another was missing from the session's API and stopped the chief advisor's report.
 test('the city\'s levels and the chief advisor\'s report are read on the starter city', async () => {
-  const bench = await startPrefabBench('anoria-tour-107');
+  const bench = await startPrefabBench('urbanicompta-tour-107');
   try {
     // The contexts the bench has wired, behind the same API as the game's screens.
     const trade = getOrCreateTradeContext();

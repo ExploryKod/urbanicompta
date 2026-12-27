@@ -1401,6 +1401,47 @@ footer .footer-links a:hover {
     line-height: 1.25;
 }
 
+/* From a building to the next of its type: two arrows around "1 / 4", touch-sized. */
+.info-building__siblings {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.info-building__siblings[hidden] {
+    display: none;
+}
+
+.info-building__sibling {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    margin: -4px 0;
+    padding: 0;
+    border: none;
+    border-radius: var(--border-radius-small);
+    appearance: none;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+.info-building__sibling:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+.info-building__sibling:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9);
+}
+
 .info-building__meta {
     margin: 6px 0 0;
     font-size: 14px;
@@ -2491,6 +2532,62 @@ button.building-info-metric-card[aria-pressed="true"] {
  * The Habitants tab: small cards in a grid (the house first, then each citizen), phone first. Two to a row on a narrow screen, more as it widens, never a sideways
  * scroll. A card is a button as a whole (at least 72 px tall, a finger can hit it); pressing it opens the sheet of the house or of the citizen, with a way back.
  */
+/* When the people of a house will leave, and why: above their cards */
+.house-leaving {
+    margin: 0 0 12px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    background: rgba(46, 125, 50, 0.08);
+    text-align: left;
+}
+
+.house-leaving--soon { background: rgba(239, 108, 0, 0.1); }
+
+.house-leaving__title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    color: #424242;
+}
+
+.house-leaving__reasons {
+    display: grid;
+    gap: 12px;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.house-leaving__reasons li {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.house-leaving__bar {
+    grid-column: 1 / -1;
+    height: 10px;
+    border-radius: 5px;
+    background: #f8d3ad;
+    overflow: hidden;
+}
+
+.house-leaving__bar > span {
+    display: block;
+    height: 100%;
+    background: #bf5b04;
+}
+
+.house-leaving__reasons strong { font-weight: 600; text-align: right; }
+
+.house-leaving__text {
+    margin: 8px 0 0;
+    font-size: 0.9rem;
+    line-height: 1.45;
+    color: #616161;
+}
+
 .house-residents-grid {
     list-style: none;
     margin: 0;
@@ -2812,20 +2909,6 @@ button.building-info-metric-card[aria-pressed="true"] {
     flex: 0 0 auto;
     min-height: 32px;
     white-space: nowrap;
-}
-
-/* "Se financer" is not a reading of the account but a way to put money into it: its own colour, set apart from the readings. */
-.building-finance-pill-financing {
-    margin-left: 10px;
-    background: #e8f5e9;
-    border-color: #81c784;
-    color: #1b5e20;
-}
-
-.building-finance-pill-tab.building-finance-pill-financing.is-active {
-    background: #c8e6c9;
-    border-color: #2e7d32;
-    color: #1b5e20;
 }
 
 /* The Finances board of the administrator: its views (budget, compte de résultat, bilan, balance) are switched by pills; a hidden view takes no room. */
@@ -3755,7 +3838,7 @@ button.building-info-metric-card[aria-pressed="true"] {
     margin-top: 4px;
 }
 
-.anoria-text {
+.urbanicompta-text {
     text-align: left;
 }
 
@@ -3974,6 +4057,7 @@ button.building-info-metric-card[aria-pressed="true"] {
     }
 
     .info-building__header {
+        gap: 6px;
         padding: 8px 14px 8px;
     }
 
@@ -3987,7 +4071,7 @@ button.building-info-metric-card[aria-pressed="true"] {
     }
 }
 
-/* The city's aid to a company, on its sheet's Finances tab: one field per line, touch-sized, full width on a phone */
+/* The capital the city puts into a company, on its sheet of "Bâtiments et ville": one field per line, touch-sized, full width on a phone */
 .company-aid {
     display: grid;
     gap: 8px;

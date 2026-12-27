@@ -14,7 +14,7 @@ import { initLoansPopup, processLoanPayments } from '../../src/presentation/dom/
 
 /**
  * Drawn turns of loan installments paid by the JS, and drawn January revaluations of the minimum wage, for the Rust core to do again
- * (`anoria-rs/anoria-core/tests/city_loans.rs`). LOANS_OUT=<file> writes them.
+ * (`urbanicompta-rs/urbanicompta-core/tests/city_loans.rs`). LOANS_OUT=<file> writes them.
  */
 const file = process.env.LOANS_OUT;
 

@@ -1,4 +1,40 @@
-import { EXPEDITION_MEALS_PER_GROUP, EXPEDITION_REACH_DAYS, EXPLORER_DESTINATIONS } from './ImmigrationCatalog.js';
+import { EXPEDITION_MAX_GROUPS, EXPEDITION_MEALS_PER_GROUP, EXPEDITION_REACH_DAYS, EXPLORER_DESTINATIONS } from './ImmigrationCatalog.js';
+
+/**
+ * What the next explorer of a house takes along: `house.explorerBag = { meals, groups, ordered, readyOn }`. The meals in it no longer spoil and feed nobody at home.
+ * - `groups`: how many groups the player prepares him for, so the meals the bag waits for; `ordered`: the player told him to leave;
+ * - `readyOn`: since which day he only waits for that order, null when he waits for something else.
+ * A house whose bag was never opened has none.
+ * @typedef {{ meals: number, groups: number, ordered: boolean, readyOn: number | null }} ExplorerBag
+ */
+const NEW_BAG = Object.freeze({ meals: 0, groups: 1, ordered: false, readyOn: null });
+
+/** @param {{ explorerBag?: ExplorerBag | null }} house @returns {ExplorerBag} */
+export const bagOf = (house) => house.explorerBag ?? NEW_BAG;
+
+/** @param {number} groups @returns {number} the meals a journey to that many groups takes, and its days */
+export const mealsForGroups = (groups) => groups * EXPEDITION_MEALS_PER_GROUP;
+
+/** @param {ExplorerBag} bag @returns {number} the meals it still waits for */
+export const lackingIn = ({ meals, groups }) => Math.max(0, mealsForGroups(groups) - meals);
+
+/** The bag once the player prepares it for that many groups: an order already given was for another journey. @param {ExplorerBag} bag @param {number} groups @returns {ExplorerBag} */
+export function bagFor(bag, groups) {
+  if (!Number.isInteger(groups) || groups < 1 || groups > EXPEDITION_MAX_GROUPS) throw new Error(`[explorer] a journey is for 1 to ${EXPEDITION_MAX_GROUPS} groups, got ${groups}`);
+  return { ...bag, groups, ordered: false, readyOn: null };
+}
+
+/**
+ * Where the explorer of a house stands: `away` on his journey, `packing`, `ordered` to leave, `ready` for the order, or `home` when no house has a place to offer.
+ * @param {{ expedition: Expedition | null, wait: string | null, bag: ExplorerBag }} explorer `wait`: what the last day said (`EXPEDITION_WAITS`)
+ * @returns {'away' | 'packing' | 'ordered' | 'ready' | 'home'}
+ */
+export function explorerStage({ expedition, wait, bag }) {
+  if (expedition) return 'away';
+  if (lackingIn(bag) > 0) return 'packing';
+  if (bag.ordered) return 'ordered';
+  return wait === 'home' ? 'home' : 'ready';
+}
 
 /**
  * The explorers under way: `house.expedition = { citizenId, cityId, left, reaches, back, groups, visited, found, placeId? }`, one at most per house. `groups`: how many he took provisions for, so

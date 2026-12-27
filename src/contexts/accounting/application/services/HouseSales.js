@@ -5,7 +5,7 @@ const GROUND_ACCOUNT = '211';
 
 /**
  * Application service — a house that changes hands, its ground with it (docs/gameplay/TENTS_AND_HOUSES.md): the city sells one it took back, or the property company one of its own, to the
- * company or to a household that comes rich. The money, what leaves the seller's books and the title. The server plays the arrival of the rich too (anoria-rs/anoria-core/src/mortgages.rs).
+ * company or to a household that comes rich. The money, what leaves the seller's books and the title. The server plays the arrival of the rich too (urbanicompta-rs/urbanicompta-core/src/mortgages.rs).
  */
 export class HouseSales {
   /**

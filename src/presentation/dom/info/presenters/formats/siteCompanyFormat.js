@@ -1,8 +1,9 @@
 /**
  * A construction company's staff and yard — pure format (no DOM, no I/O). Its workers are told trade by trade: they are not paid the same.
  */
-import { crewFactsOf, crewsOfRow, hiredIn, presentIn } from '../../../../../shared/building-catalog/siteCrewQueries.js';
+import { crewFactsOf, crewsOfRow, hiredIn, paidIn, presentIn } from '../../../../../shared/building-catalog/siteCrewQueries.js';
 import { HEALTH_LABELS } from '../../../../../shared/population/HealthFactorCatalog.js';
+import { MEAL_LABELS } from '../../../../../shared/population/MealCatalog.js';
 import { getSkillDisplay } from '../../../../../shared/population/skillCatalog.js';
 import { formatEuro } from '../../../../../contexts/accounting/presentation/formatMoney.js';
 import { goodLabel } from '../../../shell/CatalogVocabulary.js';
@@ -24,8 +25,9 @@ export function formatSiteCompanyStaffModel(vm) {
   const crews = crewsOfRow(vm.buildingRow);
   const { sector } = vm.buildingRow.employees;
   const rule = vm.employment.getStaffingRule(vm.buildingType);
-  const absent = crews.reduce((sum, crew) => sum + hiredIn(crew) - presentIn(crew), 0);
-  const wages = crews.reduce((sum, crew) => sum + presentIn(crew) * wageOf(vm, crew.skill), 0);
+  const absent = crews.reduce((sum, crew) => sum + hiredIn(crew) - paidIn(crew), 0);
+  const weakened = crews.reduce((sum, crew) => sum + paidIn(crew) - presentIn(crew), 0);
+  const wages = crews.reduce((sum, crew) => sum + paidIn(crew) * wageOf(vm, crew.skill), 0);
   const statusLine = staffingStatusLine(vm);
   return {
     sections: [{
@@ -38,6 +40,7 @@ export function formatSiteCompanyStaffModel(vm) {
           value: `${hiredIn(crew)}/${crew.posts}, à ${formatEuro(wageOf(vm, crew.skill))} chacun par mois`,
         })),
         ...(absent > 0 ? [{ label: HEALTH_LABELS.absentWorkers, value: `${absent}` }] : []),
+        ...(weakened > 0 ? [{ label: MEAL_LABELS.weakenedWorkers, value: `${weakened} aujourd’hui` }] : []),
         ...(wages > 0
           ? [{ label: 'Coût des salariés', value: `${formatEuro(wages)} de salaires + ${formatEuro(wages * vm.employerContributionRate)} de cotisations patronales par mois, dus même sans chantier` }]
           : []),

@@ -17,16 +17,16 @@ describe('CustomsDutyRepository — customs duties per good', () => {
   });
 
   test('a duty is unknown until boot writes the catalog defaults', async () => {
-    await expect(repo.get('anoria', 'import', 'coal', 0)).rejects.toThrow(/not set/);
+    await expect(repo.get('urbanicompta', 'import', 'coal', 0)).rejects.toThrow(/not set/);
     await repo.ensure(listTradedGoods());
-    expect(await repo.get('anoria', 'import', 'coal', 0)).toBe(defaultCustomsDuty('import', 'coal'));
-    expect(await repo.get('anoria', 'export', 'wood', 0)).toBe(defaultCustomsDuty('export', 'wood'));
+    expect(await repo.get('urbanicompta', 'import', 'coal', 0)).toBe(defaultCustomsDuty('import', 'coal'));
+    expect(await repo.get('urbanicompta', 'export', 'wood', 0)).toBe(defaultCustomsDuty('export', 'wood'));
   });
 
-  test('only Anoria\'s customs exist: another authority throws, and so does a duty asked for no turn', async () => {
+  test('only Urbanicompta\'s customs exist: another authority throws, and so does a duty asked for no turn', async () => {
     await repo.ensure([{ good: 'coal', flows: ['import'] }]);
     await expect(repo.get('maris', 'import', 'coal', 0)).rejects.toThrow(/not modelled/);
-    await expect(repo.get('anoria', 'import', 'coal')).rejects.toThrow(/no turn/);
+    await expect(repo.get('urbanicompta', 'import', 'coal')).rejects.toThrow(/no turn/);
   });
 
   test('imports are taxed lightly and exports left free, but for the goods that stand apart', () => {
@@ -37,16 +37,16 @@ describe('CustomsDutyRepository — customs duties per good', () => {
 
   test('a good only has the flows the trade catalog gives it', async () => {
     await repo.ensure(listTradedGoods());
-    await expect(repo.get('anoria', 'export', 'coal', 0)).rejects.toThrow(/not a good this city trades/);
-    await expect(repo.get('anoria', 'import', 'gold', 0)).rejects.toThrow(/not a good this city trades/);
+    await expect(repo.get('urbanicompta', 'export', 'coal', 0)).rejects.toThrow(/not a good this city trades/);
+    await expect(repo.get('urbanicompta', 'import', 'gold', 0)).rejects.toThrow(/not a good this city trades/);
   });
 
   test('a duty the player set survives the next boot, a good the table lacked gets its default', async () => {
     await repo.ensure(listTradedGoods());
     await repo.set('import', 'coal', 0.45);
     await repo.ensure([...listTradedGoods(), { good: 'olive', flows: ['export'] }]);
-    expect(await repo.get('anoria', 'import', 'coal', 0)).toBe(0.45);
-    expect(await repo.get('anoria', 'export', 'olive', 0)).toBe(defaultCustomsDuty('export', 'olive'));
+    expect(await repo.get('urbanicompta', 'import', 'coal', 0)).toBe(0.45);
+    expect(await repo.get('urbanicompta', 'export', 'olive', 0)).toBe(defaultCustomsDuty('export', 'olive'));
   });
 
   test('refuses a duty out of its bounds or for an unknown flow', async () => {

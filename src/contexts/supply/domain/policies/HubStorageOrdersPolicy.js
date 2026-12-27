@@ -1,4 +1,5 @@
 import { RESOURCE_CATEGORY_PRESENTATION } from '../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
+import { getMaxStockForBuilding, isRoomByStaff } from '../../../../shared/building-catalog/resourceRoleQueries.js';
 import { getCategoriesForRole } from './ResourceRolePolicy.js';
 
 /** @typedef {'accept'|'refuse'|'fetch'|'empty'} HubStorageMode */
@@ -39,13 +40,15 @@ export const HUB_STORAGE_PERCENT_DEFAULT = 30;
  * @property {ReadonlyArray<string>} goods what the line holds
  * @property {HubStorageMode} mode
  * @property {number} maxPercent
- * @property {number} ceiling the most units its percentage gives it
+ * @property {number} ceiling the most units its percentage gives it, in the room open now
+ * @property {boolean} overCeiling whether it holds more than its percentage of the whole building
  * @property {number | null} rank 1 for the first; null when it is not ranked
  * @property {number} share the units it may hold: its kept share when ranked (0 when it takes none), its ceiling otherwise
  * @property {number} held
  * @property {number} missing what a ranked line still waits for, up to its share
  * @property {number} room what can come in now
- * @property {number} surplus what it holds beyond its place: over its share, or in the place of a ranked line
+ * @property {number} surplus what it holds beyond its place: over its share, or in the place of a ranked line. Judged on the whole building: a worker who leaves closes places to what
+ *   would come in, and puts nothing out
  */
 
 const units = (stocks, good) => Math.max(0, Math.floor(stocks?.[good] ?? 0));
@@ -117,8 +120,24 @@ function keepWithin(amounts, pool) {
   return kept;
 }
 
+/** The share each line has of a room, in the order of the lines, and what the ranked ones leave to the others. */
+function sharesIn(room, lines) {
+  let unshared = room;
+  const shares = lines.map(({ mode, maxPercent, rank }) => {
+    const ceiling = Math.floor((room * maxPercent) / 100);
+    let share = takesIn(mode) ? ceiling : 0;
+    if (rank !== null) {
+      share = Math.min(share, unshared);
+      unshared -= share;
+    }
+    return { ceiling, share };
+  });
+  return { shares, unshared };
+}
+
 /**
- * How a hub's room is shared out under the player's orders, against what it holds.
+ * How a hub's room is shared out under the player's orders, against what it holds. `maxStock` is the room open now: where its workers open it (`roomByStaff`), a hub may hold more
+ * than that (`free` is then below nothing): it keeps it, and takes nothing more in.
  * @param {{ type: string, maxStock: number, hubStorageOrders?: Record<string, HubStorageOrder> | null, hubStoragePriority?: ReadonlyArray<string> | null }} hub
  * @param {Record<string, number>} stocks
  * @returns {{ lines: ReadonlyArray<HubStoragePlanLine>, capacity: number, free: number, shortage: number }} the ranked lines first, in their order;
@@ -135,18 +154,14 @@ export function planHubStorage(hub, stocks) {
     return line;
   });
 
-  let unshared = capacity;
-  const lines = [...ranked, ...all.filter((line) => !priority.includes(line.id))].map((line, index) => {
-    const { mode, maxPercent } = orders[line.id];
-    const ceiling = Math.floor((capacity * maxPercent) / 100);
-    const isRanked = index < ranked.length;
-    let share = takesIn(mode) ? ceiling : 0;
-    if (isRanked) {
-      share = Math.min(share, unshared);
-      unshared -= share;
-    }
-    return { ...line, mode, maxPercent, ceiling, rank: isRanked ? index + 1 : null, share, held: line.goods.reduce((sum, good) => sum + units(stocks, good), 0) };
+  const ordered = [...ranked, ...all.filter((line) => !priority.includes(line.id))].map((line, index) => ({ ...line, ...orders[line.id], rank: index < ranked.length ? index + 1 : null }));
+  const open = sharesIn(capacity, ordered);
+  const { shares: builtShares, unshared } = sharesIn(isRoomByStaff(hub.type) ? Math.max(capacity, getMaxStockForBuilding(hub.type)) : capacity, ordered);
+  const lines = ordered.map((line, index) => {
+    const held = line.goods.reduce((sum, good) => sum + units(stocks, good), 0);
+    return { ...line, ...open.shares[index], held, overCeiling: held > builtShares[index].ceiling };
   });
+  const placeOf = (line) => builtShares[lines.indexOf(line)].share;
 
   const free = capacity - lines.reduce((sum, line) => sum + line.held, 0);
   // What is free goes to the ranked lines first, in their order: a line finds only what those above it do not wait for.
@@ -164,8 +179,8 @@ export function planHubStorage(hub, stocks) {
   const kept = keepWithin(taking.map((line) => line.held), unshared);
   let over = Math.max(0, others.reduce((sum, line) => sum + line.held, 0) - Math.max(unshared, takingHeld));
   for (const line of lines) {
-    if (line.rank !== null) line.surplus = Math.max(0, line.held - line.share);
-    else if (takesIn(line.mode)) line.surplus = Math.max(0, line.held - Math.min(line.share, kept[taking.indexOf(line)]));
+    if (line.rank !== null) line.surplus = Math.max(0, line.held - placeOf(line));
+    else if (takesIn(line.mode)) line.surplus = Math.max(0, line.held - Math.min(placeOf(line), kept[taking.indexOf(line)]));
     else {
       line.surplus = Math.min(line.held, over);
       over -= line.surplus;

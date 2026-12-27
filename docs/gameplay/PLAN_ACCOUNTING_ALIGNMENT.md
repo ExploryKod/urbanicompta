@@ -48,7 +48,7 @@ Le jeu peut servir à apprendre la comptabilité : il doit donc en suivre la str
 2. Les services `Record*`, `Settle*`, `CloseMonthAccounts`, `FundNewCompanies` écrivent des écritures à deux jambes ; les OD deviennent le code `OD`.
 3. Le pli et son cache ; `GetTreasurySnapshot`, `AccountLedgerPolicy`, `BalanceSheetPolicy`, `DebtPolicy` le lisent.
 4. Clôture et à-nouveaux à la place de `year_closing` ; la purge.
-5. Le prefab `anoria-tour-116` : son journal est réécrit en écritures à deux jambes (JSON direct).
+5. Le prefab `urbanicompta-tour-116` : son journal est réécrit en écritures à deux jambes (JSON direct).
 6. Tests de non-régression : une écriture déséquilibrée est refusée ; la purge laisse la trésorerie et le bilan identiques ; la trésorerie de la ville est la somme de celles des hameaux ; le bilan équilibre.
 
 **Avancement de l'étape 0**

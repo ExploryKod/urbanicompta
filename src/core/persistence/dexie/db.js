@@ -8,7 +8,7 @@ import Dexie from 'dexie';
 import { reconcileHamletUnlockFlags } from '../hamlet/hamletUnlockMigration.js';
 import { applyResidentDeltas, buildResidents, emptyResidents, residentsOfHouseId } from './residentsProjection.js';
 
-const db = new Dexie('anoriaDb');
+const db = new Dexie('urbanicomptaDb');
 
 const stores = {
   houses: 'instanceId, kind, type, [anchorX+anchorY], [kind+type]',
@@ -215,6 +215,11 @@ db.version(26).stores({
 // v27: who came to live in each house and who left it (DexieHouseHistoryRepository.js), one row per house, day and way.
 db.version(27).stores({
   houseMoves: '[houseId+turn+way], houseId',
+});
+
+// v28: what each season gave, from nature and from the fields (DexieFoodSeasonRepository.js), one row per hamlet and season.
+db.version(28).stores({
+  foodSeasons: '[hamletId+seasonNumber], hamletId',
 });
 
 // The residents of a house are its citizens (residentsProjection.js): `pop` is not stored on the house row, it is served on every read of the table from the count the

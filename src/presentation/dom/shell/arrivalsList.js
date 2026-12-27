@@ -1,5 +1,5 @@
 import { EXPLORER_WORDS } from '../../../shared/population/ImmigrationCatalog.js';
-import { inDays, journeyWords, originOf, waitWords } from '../info/presenters/formats/houseMovesFormat.js';
+import { explorerWords, inDays, originOf } from '../info/presenters/formats/houseMovesFormat.js';
 import { buildingName } from './CatalogVocabulary.js';
 import { getResidentialGroupTitle } from './ResidentialGroupLabels.js';
 
@@ -19,15 +19,14 @@ function movesOf({ bookings, applicants }, turn) {
   ];
 }
 
-/** The explorers, house by house: gone or not, when they are back, what the others wait for. */
+/** The explorers, house by house: where each stands, and those who wait for the other's return. */
 function explorersOf({ explorersByHouse }, turn) {
-  return explorersByHouse.flatMap(({ type, expedition, atHome, wait }) => {
-    const lines = [];
-    if (expedition) lines.push(`parti : ${journeyWords(expedition, turn)}`);
-    else lines.push(wait === null ? 'pas encore parti : il se prépare pour demain' : `pas encore parti : ${waitWords(wait)}`);
+  return explorersByHouse.flatMap((explorer) => {
+    const { type, expedition, atHome } = explorer;
+    const lines = [explorerWords(explorer, turn)];
     const others = expedition ? atHome : atHome - 1;
     if (others > 0) lines.push(`${many(others, 'autre attend', 'autres attendent')} son retour : un seul voyage à la fois par maison`);
-    return lines.map((text) => [EXPLORER_WORDS.emoji, `${buildingName(type)}, ${text}`]);
+    return lines.map((text) => [EXPLORER_WORDS.emoji, `${buildingName(type)}. ${text}`]);
   });
 }
 

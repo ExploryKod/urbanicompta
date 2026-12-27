@@ -20,7 +20,7 @@ export function makeInfoBuildingText(textContent, isHTMLReset = true, customClas
     infoObjectContent.innerHTML = '';
   }
   const buildingText = document.createElement('p');
-  buildingText.classList.add('anoria-text');
+  buildingText.classList.add('urbanicompta-text');
   buildingText.classList.add('info-building-item');
   if (customClass) {
     buildingText.classList.add(customClass);

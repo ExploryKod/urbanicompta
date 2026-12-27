@@ -6,7 +6,7 @@
  * The one reader of this setting is `isCheatCodesAllowed`; every entry point and every engine override asks it, none keeps a copy.
  */
 
-const STORAGE_KEY = 'anoria.cheatCodesAllowed';
+const STORAGE_KEY = 'urbanicompta.cheatCodesAllowed';
 
 /** @returns {boolean} */
 export function isCheatCodesAllowed() {
