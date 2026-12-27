@@ -404,12 +404,12 @@ impl Game {
         }
         let share_out = |world: &mut World, citizens: &mut Citizens| {
             let demands = site_demands(&prices.catalog, world, founder_plan, &sites).map_err(failed)?;
-            let distribution = distribute_workers(&prices.catalog, world, citizens, &month.staffing, free_time, &demands, &date.month, day.day_in_month == 1).map_err(failed)?;
-            // The supply counts the workers who are there: the sick stay at home.
+            let distribution = distribute_workers(&prices.catalog, world, citizens, &month.staffing, free_time, &demands, &date.month, day.day_in_month == 1, turn).map_err(failed)?;
+            // The supply counts the workers who are there: the sick stay at home, and so do those too weak to work.
             for building in world.buildings.values_mut() {
                 let absent: i64 = building.absent_sources.values().sum();
                 if let Some(workers) = building.workers.as_mut() {
-                    *workers -= absent.min(*workers);
+                    *workers -= absent.min(*workers) + building.weakened;
                 }
             }
             Ok::<_, String>(distribution)

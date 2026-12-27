@@ -61,13 +61,41 @@ La fiche d'une maison, onglet Habitants, montre une barre par raison : ce qui es
 Pas d'allocation sans cotisations, et pas de cotisations sans **percepteur** ni **salarié** : l'une paie l'autre. Une allocation retient les gens (le compte « aucun emploi » avance d'autant moins vite que le taux est
 haut, sans jamais s'arrêter : `MAX_RELIEF_PERCENT`) et compte comme un revenu.
 
+## La faim, puis la famine (`HUNGER_STAGES`, `MealCatalog.js`)
+
+La faim se lit sur les **repas manqués pendant les 10 derniers jours**, personne par personne. Elle a des degrés, et chacun est stable : une maison reste au degré que ses repas permettent.
+
+| Degré | Repas manqués sur 10 | Forme au travail | Compte parmi ceux qui ne mangent pas assez | Fondateurs qui cueillent, pour six |
+|---|---|---|---|---|
+| 🟢 Bien nourri | 0 à 1 | 100 % | non | 4 |
+| 🟡 Petite faim | 2 à 4 | 90 % | non | 3 |
+| 🟠 Faim | 5 à 7 | 60 % | oui | 2 |
+| 🔴 Grande faim | 8 à 9 | 30 % | oui | 1 |
+| ⚫ Famine | 10 | 0 % | oui | 0 |
+
+- **Pourquoi** : avant, un repas effaçait trois jours de faim. Avec la moitié des repas, six personnes ne sentaient rien ; avec un peu moins, elles mouraient. Il n'y avait pas d'entre-deux, donc pas de tension.
+- **Le choix du joueur** : avec trois cueilleurs au lieu de quatre, trois fondateurs travaillent au lieu de deux, à 90 % de leur forme. Descendre plus bas ne rapporte presque rien. La petite faim est donc un choix, la famine une erreur.
+- **La cueillette garde au moins 75 %** de sa force, même en famine : c'est ce qui permet d'en sortir. Quatre cueilleurs relèvent un campement affamé.
+- **Partir ou mourir** se compte à part (`hunger`), en jours sans repas ; un repas en efface deux. Qui mange au moins un repas sur trois n'y arrive jamais.
+- **Le sac de l'explorateur** se remplit aussi avec quatre cueilleurs : un repas par jour lui est laissé, pris sur la table de la maison, tant que personne ne mange trop peu. Avant, quatre cueilleurs rapportaient
+  juste assez pour six, et le sac restait vide.
+- **Disette et pénurie** (`HungerCauseCatalog.js`) disent pourquoi on a faim (pas d'argent, rien à acheter), le degré dit à quel point. Les deux s'affichent ensemble.
+- **Tout le monde est concerné**, avec ou sans salaire. Le travail non payé (cueillir, bâtir) et l'impôt des fondateurs sont réduits du pourcentage du degré. Aux postes payés, on compte des personnes
+  entières : l'équipe perd des bras certains jours, juste assez pour que la part perdue soit la bonne au fil des jours (`handsLost`). Un employé seul à 60 % manque quatre jours sur dix ; en famine, personne ne vient. La soif compte de
+  même (`THIRST_STAGES`), et c'est le pire des deux qui pèse.
+- **Le salaire reste dû** à qui manque de force (`employees.weakened`), à la différence d'un malade (`absentSources`) : couper la paie d'un affamé l'empêcherait d'acheter à manger. C'est l'entreprise qui perd, en produisant moins.
+- **Le risque** : un marché ou un grenier dont les employés sont en famine s'arrête, et la famine s'aggrave. On en sort par la cueillette, qui garde 75 %, et par les départs.
+- **Exception** : les fondateurs nommés à la banque centrale y restent, comme pour la maladie.
+
+Vérifié par calcul sur les deux cartes, sur deux ans, quel que soit le mois de départ, avec des mois de 5, 10 et 30 jours : quatre cueilleurs nourrissent les six fondateurs en toute saison.
+
 ## L'eau (`MealCatalog.js`, `HouseMealPolicy.js`)
 
 1. **Eau filtrée** : celle de la citerne, pour toute la maison.
 2. **Eau brute** : ceux qui cueillent la rapportent dans le même voyage, chacun pour six personnes, si un point d'eau est à portée. Une corvée à part aurait pris des bras qui manquent déjà.
 3. **Jus** : ce que donnent les fruits et les légumes mangés (`juicePercent` dans les catalogues des biens).
 
-Manquer d'eau agit comme la faim : on travaille moins, puis on part. La soif ne tue pas. Une **mare** a été posée sur les deux cartes, au milieu de l'île ; elle donne aussi du poisson.
+Manquer d'eau agit comme la faim, avec ses propres degrés (`THIRST_STAGES`) : on travaille moins, puis on part. La soif ne tue pas. Une **mare** a été posée sur les deux cartes, au milieu de l'île ; elle donne aussi du poisson.
 
 ## Les maladies de l'eau (`OutbreakCatalog.js`, `RunOutbreaks.js`)
 

@@ -6,7 +6,7 @@ import { isOnOffer, roomOf } from '../../../domain/policies/HouseCallPolicy.js';
 
 /**
  * Command: once a day, after the groups of the day have moved in, the explorers (docs/gameplay/IMMIGRATION_AND_PRESTIGE.md). The bag of
- * one who is ready fills with what his house has left once it has eaten. He leaves when it is full and the player told him to (OrderExplorer.js), with his pay, if there is a place to offer that
+ * one who is ready takes the meal a day his house leaves on the table for it (HouseMealPolicy.js). He leaves when it is full and the player told him to (OrderExplorer.js), with his pay, if there is a place to offer that
  * no other is already looking to fill; he goes to a city of the region for each group he has provisions for, where a group books a place, and comes home. One journey at a time per house.
  *
  * An explorer the founders' property company sent looks for tenants for one house (`expedition.placeId`, SearchTenants.js).

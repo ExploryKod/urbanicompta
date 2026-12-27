@@ -25,16 +25,20 @@ function seeded(seed) {
 (file ? describe : describe.skip)('the days of the construction sites', () => {
   test('writes what drawn days leave of the sites, the goods and the money', async () => {
     const below = seeded(11);
+    // Apart, so that the hunger of the crews changes nothing of the rest of the draw.
+    const hungry = seeded(29);
     const games = [];
     for (let game = 0; game < 80; game += 1) {
       const at = () => ({ x: below(20), y: below(20) });
       const camp = {
         instanceId: 'camp', type: 'House-Mayor', kind: 'house', level: 1, roads: 0, pop: 4, stocks: {}, ...at(),
-        mealTable: { thirst: 0, drank: { clean: 0, raw: 0, juice: 0 }, fresh: {}, lastEaten: {}, reserve: {}, onTheWay: {}, brought: {}, eaten: {}, hunger: Object.fromEntries([0, 1, 2, 3].map((one) => [`founder-${one}`, below(3) * below(12)])) },
+        mealTable: { thirst: 0, drank: { clean: 0, raw: 0, juice: 0 }, fresh: {}, lastEaten: {}, reserve: {}, onTheWay: {}, brought: {}, eaten: {},
+          missed: Object.fromEntries([0, 1, 2, 3].map((one) => [`founder-${one}`, 2 ** (below(3) * below(6)) - 1])), hunger: Object.fromEntries([0, 1, 2, 3].map((one) => [`founder-${one}`, 0])) },
       };
       const crew = (role, skill, count) => {
         const absent = below(4) === 0 ? 1 : 0;
-        return { role, skill, posts: count, sources: { 'house-0': count }, absent: absent > 0 && count > 0 ? { 'house-0': 1 } : {} };
+        const sick = absent > 0 && count > 0 ? 1 : 0;
+        return { role, skill, posts: count, sources: { 'house-0': count }, absent: sick ? { 'house-0': 1 } : {}, weakened: hungry(3) === 0 ? hungry(count - sick + 1) : 0 };
       };
       const depots = Array.from({ length: below(3) }, (_, one) => ({
         instanceId: `yard-${one}`, type: 'BuildersYard', kind: 'building', roads: 1, stocks: { wood: below(8), rock: below(8) }, ...at(),

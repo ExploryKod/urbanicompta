@@ -2,6 +2,7 @@
  * The two ways to go hungry, told apart everywhere the player reads about hunger (the house's panel and messages, the population rail):
  * - `disette`: the house could not pay for the food that was on sale (its money ran out);
  * - `penurie`: there was nothing to buy (empty shelves, no farm or market in reach).
+ * They say why, never how much: how hungry people are is `HUNGER_STAGES` (MealCatalog.js), from a slight hunger to the famine, and both are shown.
  * Data only: the words and icons live here, so changing them changes them everywhere. How a house's hunger is split between the two is
  * HungerCausePolicy.js. `detail` finishes the sentence "<n> d'entre nous ..." in a tooltip.
  */
@@ -15,10 +16,10 @@ export const HUNGER_RISK = Object.freeze({
   detail: "n'ont pas encore de quoi tenir le mois",
 });
 
-/** Those who do not go hungry: every inhabitant neither in disette nor in pénurie. */
+/** Those who eat enough: every inhabitant neither in disette nor in pénurie, a slight hunger included. */
 export const FED = Object.freeze({
   label: 'Nourris',
-  detail: 'ni en disette ni en pénurie',
+  detail: 'mangent assez, ou presque',
 });
 
 export const HUNGER_CAUSES = Object.freeze({

@@ -7,6 +7,7 @@ use serde_json::Value;
 
 use crate::depots::{Crew, CrewFacts, DepotStaff, SiteDemand, depot_plans, skills_asked_by};
 use crate::links::road_met;
+use crate::meals::{HungerFigures, hands_lost};
 use crate::posts::posts_now;
 use crate::people::{Citizen, Citizens, hireable, is_invalid, skill_level, would_work_as};
 use crate::price::{PriceCatalog, PriceError};
@@ -115,6 +116,7 @@ pub fn distribute_workers(
     sites: &[SiteDemand],
     month: &str,
     month_opens: bool,
+    turn: i64,
 ) -> Result<Distribution, PriceError> {
     let sick_below = catalog.health_figure("HEALTH_SICK_BELOW")?;
     let invalid_after = catalog.health_figure("INVALIDITY_MONTHS")?;
@@ -372,6 +374,9 @@ pub fn distribute_workers(
 
     // Who the workers are: in each house the fit first, then the sick, the healthiest first; the invalid hold no post.
     let mut absent: Vec<Shares> = vec![Shares::new(); market.len()];
+    // Of those at work, what hunger and thirst take of their strength, in percents added up by crew.
+    let hunger = HungerFigures::of(catalog)?;
+    let mut lost: Vec<i64> = vec![0; market.len()];
     // The free activities each house does, the sick at home.
     let mut doing: BTreeMap<String, BTreeMap<String, i64>> = sources
         .iter()
@@ -411,6 +416,8 @@ pub fn distribute_workers(
             for index in next.by_ref().take(count as usize) {
                 if sick(&residents[index]) {
                     *absent[crew].entry(house_id.clone()).or_default() += 1;
+                } else {
+                    lost[crew] += 100 - hunger.strength(house.meal_table.as_ref(), &residents[index].id)?;
                 }
                 residents[index].workplace_id = Some(market[crew].id.clone());
             }
@@ -422,9 +429,12 @@ pub fn distribute_workers(
     }
 
     let mut staffs: BTreeMap<String, DepotStaff> = BTreeMap::new();
-    let mut hired: BTreeMap<String, (Shares, Shares)> = BTreeMap::new();
-    for ((workplace, from), away) in market.iter().zip(drawn).zip(absent) {
-        let (all, sick) = hired.entry(workplace.id.clone()).or_default();
+    let mut hired: BTreeMap<String, (Shares, Shares, i64)> = BTreeMap::new();
+    // Each crew at its own pace, so that the whole city does not stop on the same day.
+    let weakened = lost.iter().enumerate().map(|(rank, lost)| hands_lost(*lost, turn + rank as i64));
+    for (((workplace, from), away), weak) in market.iter().zip(drawn).zip(absent).zip(weakened) {
+        let (all, sick, missing) = hired.entry(workplace.id.clone()).or_default();
+        *missing += weak;
         for (total, part) in [(all, &from), (sick, &away)] {
             for (house, count) in part {
                 *total.entry(house.clone()).or_default() += count;
@@ -435,7 +445,7 @@ pub fn distribute_workers(
                 .entry(workplace.id.clone())
                 .or_insert_with(|| DepotStaff { crews: Vec::new(), floor: depot.floor.clone(), level: depot.level });
             let skill = workplace.skill.clone().unwrap_or_default();
-            staff.crews.push(Crew { organiser: workplace.organiser, skill, posts: workplace.need, sources: from, absent: away });
+            staff.crews.push(Crew { organiser: workplace.organiser, skill, posts: workplace.need, sources: from, absent: away, weakened: weak });
         }
     }
     for (id, (staff, posts)) in deserted {
@@ -452,7 +462,7 @@ pub fn distribute_workers(
         let building = world.buildings.get_mut(&id).expect("a workplace");
         let count = workers.get(&id).copied().unwrap_or(0);
         building.workers = Some(count);
-        (building.worker_sources, building.absent_sources) = hired.remove(&id).unwrap_or_default();
+        (building.worker_sources, building.absent_sources, building.weakened) = hired.remove(&id).unwrap_or_default();
         if let Some(staff) = staffs.remove(&id) {
             building.worker_need = Some(staff.crews.iter().map(|crew| crew.posts).sum());
             building.depot = Some(staff);

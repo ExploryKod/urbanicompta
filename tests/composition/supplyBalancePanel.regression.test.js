@@ -42,7 +42,7 @@ test('the supply panel is drawn on the starter city and on a founders\' camp fed
     const home = (await db.houses.toArray()).find(({ pop }) => pop > 0);
     await db.houses.clear();
     const hunger = Object.fromEntries(Array.from({ length: home.pop }, (_, at) => [`founder-${at}`, 0]));
-    const mealTable = { fresh: {}, reserve: {}, onTheWay: {}, brought: { game: 600 }, eaten: { game: 100 * home.pop }, lastEaten: {}, drank: { clean: 0, raw: 600, juice: 0 }, thirst: 0, hunger };
+    const mealTable = { fresh: {}, reserve: {}, onTheWay: {}, brought: { game: 600 }, eaten: { game: 100 * home.pop }, lastEaten: {}, drank: { clean: 0, raw: 600, juice: 0 }, thirst: 0, missed: hunger, hunger };
     await db.houses.put({ ...home, type: buildingType, stocks: { food: 0 }, mealTable });
     await renderSupplyBalance();
     expect(balance.textContent).toContain('Cueillette et chasse, au rythme actuel');

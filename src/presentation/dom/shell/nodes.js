@@ -1,6 +1,6 @@
 import { getSuppliedCategories } from '../../../shared/building-catalog/resourceRoleQueries.js';
 import { listDepositKinds } from '../../../shared/building-catalog/depositQueries.js';
-import { renderHudMealRows, renderHudResourceRows } from './hudResourceRows.js';
+import { renderHudHungerRows, renderHudMealRows, renderHudResourceRows } from './hudResourceRows.js';
 import { getResidentialGroupLabel } from './ResidentialGroupLabels.js';
 // game.js
 export const displayTime = document.querySelector('.info-panel .display-time');
@@ -128,6 +128,9 @@ renderHudResourceRows({ root: popHudRoot, destination: 'nature', panelId: 'hud-p
 
 /** The figures of the city's last day of meals, by key (CITY_MEAL_WORDS). */
 export const popMealNodes = renderHudMealRows(popHudRoot);
+
+/** How many are at each degree of hunger, by stage id (HUNGER_STAGES). */
+export const popHungerNodes = renderHudHungerRows(popHudRoot);
 
 /**
  * @param {'city' | 'nature'} destination

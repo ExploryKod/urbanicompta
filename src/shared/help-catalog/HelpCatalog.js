@@ -1,7 +1,9 @@
 import { LEVEL_FACTORS } from '../population/CityLevelCatalog.js';
 import { EXPEDITION_MAX_GROUPS, PRESTIGE_LEVELS, WEALTHY_HOME_LEVEL } from '../population/ImmigrationCatalog.js';
 import { DEPARTURE_CAUSES, DISTRESS_SPEEDS } from '../population/DepartureCauseCatalog.js';
-import { CITY_MEAL_WORDS, DRINK_WORDS, DRINKING, FORAGER_DAILY_PORTIONS, FORAGING_DAYS_AHEAD, PORTIONS_PER_MEAL } from '../population/MealCatalog.js';
+import {
+  CITY_MEAL_WORDS, DAYS_A_MEAL_ERASES, DRINK_WORDS, DRINKING, FORAGER_DAILY_PORTIONS, FORAGING_DAYS_AHEAD, FORAGING_MIN_WORK_PERCENT, HUNGER_STAGES, HUNGER_WINDOW_DAYS, PORTIONS_PER_MEAL, STARVATION_DAYS,
+} from '../population/MealCatalog.js';
 import { outbreakOf, RAW_WATER_OUTBREAK } from '../population/OutbreakCatalog.js';
 import { RESOURCE_CATEGORY_PRESENTATION } from '../resource-catalog/ResourceCategoryCatalog.js';
 import { WILD_FOODS } from '../resource-catalog/WildFoodCatalog.js';
@@ -599,6 +601,19 @@ export const HELP = Object.freeze({
     items: [
       { label: 'Ce que la nature donne', text: wildFoodsBySeason },
       { label: 'Une récolte plus faible', text: 'Elle dépend du **climat** de l’année et des jours où le champ avait **ses travailleurs**.' },
+    ],
+  },
+  // The "?" of the hunger of a house and of each of its people (houseResidentsInfoView.js).
+  'house.hunger': {
+    about: 'la faim',
+    title: 'De la petite faim à la famine',
+    message: `La faim se lit sur les repas manqués pendant les **${HUNGER_WINDOW_DAYS} derniers jours**. Elle ne s’aggrave que si la part des repas qui manquent augmente.`,
+    items: [
+      { label: 'Les degrés', text: HUNGER_STAGES.map(({ emoji, label, fromMissed, workPercent }) => `- ${emoji} **${label}** : ${fromMissed === 0 ? '' : `dès **${fromMissed} repas** manqués, `}${workPercent === 0 ? '**plus aucun travail**' : `travail à **${workPercent} %**`}`).join('\n') },
+      { label: 'Aux postes payés aussi', text: 'Un employé affaibli **manque des jours** : à 60 %, quatre sur dix. Il garde son salaire, mais son entreprise produit moins. En famine, il ne vient plus.' },
+      { label: 'Cueillir malgré la faim', text: `Même en famine, ceux qui cueillent et chassent gardent **${FORAGING_MIN_WORK_PERCENT} %** de leur force : c’est ce qui permet d’en sortir.` },
+      { label: 'Partir ou mourir', text: `Qui mange au moins **un repas sur ${DAYS_A_MEAL_ERASES + 1}** tient, affaibli. En dessous, des habitants finissent par **partir**. Un fondateur, lui, **meurt** au bout de **${STARVATION_DAYS} jours** sans repas, si la partie peut être perdue.` },
+      { label: 'Le sac de l’explorateur', text: 'Il prend **un repas par jour** sur la table de sa maison, et s’arrête dès que quelqu’un ne mange plus assez.' },
     ],
   },
   // The "?" of the days left before the people of a house leave (houseResidentsInfoView.js).

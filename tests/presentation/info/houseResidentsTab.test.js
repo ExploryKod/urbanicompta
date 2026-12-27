@@ -14,7 +14,7 @@ function model(residents) {
     buildingType: 'House-Blue',
     leaving: null,
     accounting: { getHouseResidents: async () => residents },
-    meals: { table: { fresh: { game: [600, 0, 0, 0] }, reserve: { wheat: 600 }, onTheWay: {}, brought: { game: 440 }, eaten: {}, lastEaten: {}, drank: { clean: 0, raw: 300, juice: 0 }, thirst: 0, hunger: { [residents[0].id]: 4, [residents[1].id]: 0 } }, foragers: 1, inReach: { game: 12 } },
+    meals: { table: { fresh: { game: [600, 0, 0, 0] }, reserve: { wheat: 600 }, onTheWay: {}, brought: { game: 440 }, eaten: {}, lastEaten: {}, drank: { clean: 0, raw: 300, juice: 0 }, thirst: 0, missed: { [residents[0].id]: 0b111110, [residents[1].id]: 0 }, hunger: { [residents[0].id]: 4, [residents[1].id]: 0 } }, foragers: 1, inReach: { game: 12 } },
     health: {
       average: 60,
       mentalAverage: 65,
@@ -105,12 +105,12 @@ describe('the Habitants tab', () => {
 
     const cards = [...container.querySelectorAll('button.house-card')];
     expect(cards).toHaveLength(3);
-    expect(cards.map((card) => card.querySelector('.house-card__score').textContent)).toEqual(['4 jours sans manger', '4 jours sans manger', 'Bien nourri']);
+    expect(cards.map((card) => card.querySelector('.house-card__score').textContent)).toEqual(['🟠 Faim', '🟠 Faim', '🟢 Bien nourri']);
     expect(container.querySelector('.house-card__meter')).toBeNull();
     expect(cards.map((card) => card.classList.contains('is-sick'))).toEqual([true, true, false]);
 
     cards[1].click();
-    expect(container.querySelector('.house-resident-card__facts').textContent).toContain('50 %');
+    expect(container.querySelector('.house-resident-card__facts').textContent).toMatch(/5 repas manqués en 10 jours.*60 %/);
     expect(container.querySelector('.health-histogram')).toBeNull();
     container.querySelector('.house-sheet__back').click();
     container.querySelector('button.house-card--house').click();

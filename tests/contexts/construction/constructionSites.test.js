@@ -78,7 +78,7 @@ describe('the construction sites', () => {
     const plan = (depot, sites, monthOpens) => depotPlansOf({ depots: [{ id: 'yard', type: 'BuildersYard', crewFloor: {}, crews: [], ...depot }], sites, isHeld: () => false, monthOpens }).get('yard');
     const open = [{ skills: ['construction-simple'], maxBuilders: 4 }];
     const builders = ({ posts }) => posts.filter((post) => post.role === 'builder').reduce((sum, { need }) => sum + need, 0);
-    const organised = [{ role: 'organiser', skill: 'construction-simple', posts: 2, sources: { house: 1 }, absent: {} }];
+    const organised = [{ role: 'organiser', skill: 'construction-simple', posts: 2, sources: { house: 1 }, absent: {}, weakened: 0 }];
     expect(builders(plan({}, open, false))).toBe(0);
     const hiring = plan({ crews: organised }, open, false);
     expect(builders(hiring)).toBe(4);

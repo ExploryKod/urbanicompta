@@ -10,7 +10,7 @@ export const EXPLORER_WORDS = Object.freeze({ label: 'Explorateur', plural: 'Exp
 
 /**
  * An explorer looks for one group after the other, a city for each. A group takes him this many days (turns, whatever the length of a month), so as many meals: he takes along one a day, and eats
- * nothing at home meanwhile. The player says how many groups he prepares for, up to the most below: his bag fills with what his house has left once everybody has eaten, and he leaves when he is
+ * nothing at home meanwhile. The player says how many groups he prepares for, up to the most below: his bag takes a meal a day off his house's table (HouseMealPolicy.js), and he leaves when he is
  * told to (ExpeditionPolicy.js).
  */
 export const EXPEDITION_MEALS_PER_GROUP = 2;

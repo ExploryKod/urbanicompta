@@ -2,7 +2,7 @@
   "name": "urbanicompta",
   "private": true,
   "license": "SEE LICENSE IN LICENSE.md",
-  "version": "0.0.39",
+  "version": "0.0.42",
   "type": "module",
   "scripts": {
     "dev": "vite",

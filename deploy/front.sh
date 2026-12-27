@@ -26,8 +26,9 @@ ssh "$HOST" "ln -sfn /var/www/anoria/releases/$RELEASE /var/www/anoria/current &
 
 echo "Published $VERSION ($RELEASE)"
 
-# A new page needs its route in nginx, which this script may not touch: say it rather than let the page be "not found" online.
-ROUTES=anoria-site.conf
-if ! ssh "$HOST" "cat /etc/nginx/snippets/$ROUTES" 2>/dev/null | cmp -s - "deploy/nginx/$ROUTES"; then
-  echo "WARNING: the routes of the VPS are not those of deploy/nginx/$ROUTES. To send them: bash deploy/nginx.sh"
-fi
+# A new page or a new address of the server needs its route in nginx, which this script may not touch: say it rather than let it be "not found" online.
+for ROUTES in anoria-site.conf anoria-server.conf anoria-security.conf; do
+  if ! ssh "$HOST" "cat /etc/nginx/snippets/$ROUTES" 2>/dev/null | cmp -s - "deploy/nginx/$ROUTES"; then
+    echo "WARNING: $ROUTES on the VPS is not that of deploy/nginx: some addresses may answer 404. To send it: bash deploy/nginx.sh"
+  fi
+done

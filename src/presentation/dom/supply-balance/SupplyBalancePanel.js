@@ -11,7 +11,7 @@ import { createModalFocusSession } from '../shell/modalFocus.js';
 import { showActiveHamletLabel } from '../admin/supply-traceability/SupplyTraceabilityPanel.js';
 import { getResourceStockShape } from '../../../shared/building-catalog/resourceRoleQueries.js';
 import { HUNGER_CAUSES, HUNGER_RISK } from '../../../shared/population/HungerCauseCatalog.js';
-import { CITY_MEAL_WORDS, DAYS_A_MEAL_ERASES, FORAGER_DAILY_PORTIONS, HUNGER_STAGES, PORTIONS_PER_MEAL } from '../../../shared/population/MealCatalog.js';
+import { CITY_MEAL_WORDS, FORAGER_DAILY_PORTIONS, HUNGER_STAGES, HUNGER_WINDOW_DAYS, PORTIONS_PER_MEAL } from '../../../shared/population/MealCatalog.js';
 import { FREE_ACTIVITIES } from '../../../shared/population/FreeActivityCatalog.js';
 import { getSessionGameTime } from '../../../composition/sessionRuntime.js';
 import { drawOnceRead } from '../shell/panelState.js';
@@ -94,15 +94,17 @@ function goodAlertsHtml(balance) {
   return html`<ul class="bal-alerts">${alerts.map((alert) => html`<li>${alert}</li>`)}</ul>`;
 }
 
-/** The hunger of the inhabitants, told by its two causes (the words are the catalog's: HungerCauseCatalog.js). It outlasts a meal: the note says why some who ate yesterday are still counted. */
+/** The hunger of the inhabitants: how strong it is (HUNGER_STAGES), then its two causes (HungerCauseCatalog.js). It outlasts a meal: the note says over how many days it is read. */
 function hungerHtml(hunger) {
-  const line = (cause, count) => figureHtml(`${HUNGER_CAUSES[cause].icon} ${HUNGER_CAUSES[cause].label}`, `${count} ${plural(count, 'habitant', 'habitants')}`);
+  const people = (count) => `${count} ${plural(count, 'habitant', 'habitants')}`;
+  const line = (cause, count) => figureHtml(`${HUNGER_CAUSES[cause].icon} ${HUNGER_CAUSES[cause].label}`, people(count));
+  const stages = HUNGER_STAGES.map(({ id, emoji, label, unfed }) => figureHtml(`${emoji} ${label}`, people(hunger.stages[id]), unfed && hunger.stages[id] > 0 ? 'warn' : ''));
   const atRisk = hunger.atRisk.disette + hunger.atRisk.penurie;
   return blockHtml(
     'hunger',
-    'Affaiblis par la faim',
-    [line('disette', hunger.disette), line('penurie', hunger.penurie), figureHtml(`${HUNGER_RISK.icon} ${HUNGER_RISK.label}`, `${atRisk} ${plural(atRisk, 'habitant', 'habitants')}`)],
-    `${HUNGER_CAUSES.disette.label} : ${HUNGER_CAUSES.disette.detail}. ${HUNGER_CAUSES.penurie.label} : ${HUNGER_CAUSES.penurie.detail}. On y compte ceux qui ont au moins ${HUNGER_STAGES.find(({ id }) => id === 'hungry').fromDays} jours de faim, même s'ils ont mangé hier : un repas n'en efface que ${DAYS_A_MEAL_ERASES}.`,
+    'La faim, du plus léger au plus grave',
+    [...stages, line('disette', hunger.disette), line('penurie', hunger.penurie), figureHtml(`${HUNGER_RISK.icon} ${HUNGER_RISK.label}`, people(atRisk))],
+    `${HUNGER_CAUSES.disette.label} : ${HUNGER_CAUSES.disette.detail}. ${HUNGER_CAUSES.penurie.label} : ${HUNGER_CAUSES.penurie.detail}. La faim se lit sur les repas manqués en ${HUNGER_WINDOW_DAYS} jours : on peut avoir mangé hier et rester affaibli.`,
   );
 }
 

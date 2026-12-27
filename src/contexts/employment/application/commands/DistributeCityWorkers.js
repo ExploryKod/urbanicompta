@@ -18,6 +18,7 @@ import {
 import { NO_FREE_TIME } from '../../domain/policies/FreeTimePolicy.js';
 import { residentialGroupForType } from '../../domain/catalogs/HouseGroupSectorEligibilityPolicy.js';
 import { postsNowOf } from '../../../../shared/building-catalog/openPosts.js';
+import { handsLost, strengthOf } from '../../../../shared/population/HouseMealPolicy.js';
 import { bedriddenOf } from '../../../../shared/population/OutbreakCatalog.js';
 import { awayFrom, travellerOf } from '../../../../shared/population/ExpeditionPolicy.js';
 import { wouldWorkAs } from '../../../../shared/population/workforceQueries.js';
@@ -64,6 +65,7 @@ export class DistributeCityWorkers {
    * @param {ReadonlyArray<{ skills: ReadonlyArray<string>, maxBuilders: number }>} params.sites what the construction sites that are not finished ask for
    * @param {number} params.monthIndex the month of the day, which opens the seasonal posts
    * @param {boolean} params.monthOpens the first day of a month, when the one before is paid
+   * @param {number} params.turn the day, which says who of the hungry is missing (`handsLost`)
    * @returns {Promise<{
    *   availableWorkers: number,
    *   assignments: Array<{ buildingId: string, workers: number }>,
@@ -71,11 +73,12 @@ export class DistributeCityWorkers {
    *   timings: object,
    * }>}
    */
-  async execute({ plan, freeTime, sites, monthIndex, monthOpens } = {}) {
+  async execute({ plan, freeTime, sites, monthIndex, monthOpens, turn } = {}) {
     if (!Array.isArray(freeTime)) throw new Error('[employment] the worker distribution needs the free activities of the hamlet');
     if (!Array.isArray(plan)) throw new Error('[employment] the worker distribution needs the staffing plan of the hamlet');
     if (!Array.isArray(sites) || typeof monthOpens !== 'boolean') throw new Error('[employment] the worker distribution needs the open construction sites and whether a month opens');
     if (!Number.isInteger(monthIndex)) throw new Error('[employment] the worker distribution needs the month of the day: the fields open their seasonal posts by it');
+    if (!Number.isInteger(turn)) throw new Error('[employment] the worker distribution needs the turn: the hungry miss some days of work by it');
     const startedAt = performance.now();
     await this.employmentBuildingRepository.resetWorkplaceWorkers();
 
@@ -179,6 +182,8 @@ export class DistributeCityWorkers {
     const workplaceChanges = [];
     // Of the workers assigned, the sick ones are at home: counted exactly here, by workplace and source house, for whoever reads the staff that actually works.
     const absentByCrew = new Map();
+    // Of those at work, what hunger and thirst take of their strength, in percents added up by crew.
+    const lostByCrew = new Map();
     for (const [houseId, citizens] of citizensByHouse) {
       const building = laborSourceById.get(houseId);
       const assignment = building
@@ -196,10 +201,14 @@ export class DistributeCityWorkers {
           const absent = absentByCrew.get(crewId) ?? {};
           absent[houseId] = (absent[houseId] ?? 0) + 1;
           absentByCrew.set(crewId, absent);
+        } else if (workplaceId !== null) {
+          lostByCrew.set(crewId, (lostByCrew.get(crewId) ?? 0) + 100 - strengthOf(building.mealTable, citizen.id));
         }
       }
     }
     await this.citizens.assign(workplaceChanges);
+    // The hungry keep their post and their wage, but some days they are not there: each crew at its own pace, so that the whole city does not stop on the same day.
+    const weakenedByCrew = new Map(crews.map(({ id }, rank) => [id, handsLost({ lost: lostByCrew.get(id) ?? 0, day: turn + rank })]));
 
     const writeStartedAt = performance.now();
     for (const home of homes) {
@@ -222,7 +231,7 @@ export class DistributeCityWorkers {
       const depot = depotPlans.get(buildingId);
       if (depot) {
         await this.employmentBuildingRepository.saveCrews(buildingId, {
-          crews: own.map(({ id, role, skill, need }) => ({ role, skill, posts: need, sources: byHouse(sourcesByCrew.get(id)), absent: byHouse(absentByCrew.get(id) ?? {}) })),
+          crews: own.map(({ id, role, skill, need }) => ({ role, skill, posts: need, sources: byHouse(sourcesByCrew.get(id)), absent: byHouse(absentByCrew.get(id) ?? {}), weakened: weakenedByCrew.get(id) })),
           crewFloor: depot.crewFloor,
           crewLevel: depot.level,
           workerNeed: depot.posts.reduce((sum, { need }) => sum + need, 0),
@@ -232,7 +241,7 @@ export class DistributeCityWorkers {
       const workers = headcount(sources);
       if (workers === 0) continue;
       await this.employmentBuildingRepository.saveWorkers(buildingId, workers);
-      await this.employmentBuildingRepository.saveWorkerSources(buildingId, byHouse(sources), byHouse(totalByHouse(own.map(({ id }) => absentByCrew.get(id) ?? {}))));
+      await this.employmentBuildingRepository.saveWorkerSources(buildingId, byHouse(sources), byHouse(totalByHouse(own.map(({ id }) => absentByCrew.get(id) ?? {}))), own.reduce((sum, { id }) => sum + weakenedByCrew.get(id), 0));
       assignments.push({ buildingId, workers });
       savedWorkplaces += 1;
     }

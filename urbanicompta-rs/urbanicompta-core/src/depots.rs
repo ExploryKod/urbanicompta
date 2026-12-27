@@ -19,6 +19,8 @@ pub struct Crew {
     pub sources: Shares,
     /// Those of them who are sick.
     pub absent: Shares,
+    /// How many of the others are missing today, too weak from hunger or thirst: they keep their wage.
+    pub weakened: i64,
 }
 
 impl Crew {
@@ -27,7 +29,7 @@ impl Crew {
     }
 
     pub fn present(&self) -> i64 {
-        self.hired() - self.absent.values().sum::<i64>()
+        self.hired() - self.absent.values().sum::<i64>() - self.weakened
     }
 
     pub fn role(&self) -> &'static str {

@@ -112,7 +112,7 @@ const BUSINESS = (type) => houseEnterprises(type).enterprises.find((enterprise) 
         }
         if (row.type !== 'BuildersYard') return { id: row.id, type: row.type, companyId: row.companyId, workerSources, absentSources, sickAbsentSources };
         // The construction company's workers are told trade by trade: some drawn above are of the one, the others of the other.
-        const crews = ['construction-simple', 'btp'].map((skill) => ({ role: 'builder', skill, posts: 9, sources: {}, absent: {} }));
+        const crews = ['construction-simple', 'btp'].map((skill) => ({ role: 'builder', skill, posts: 9, sources: {}, absent: {}, weakened: 0 }));
         for (const [house, workers] of Object.entries(workerSources)) {
           const first = draw.below(workers + 1);
           const away = Math.min(first, absentSources[house] ?? 0);

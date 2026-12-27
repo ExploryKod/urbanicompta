@@ -11,7 +11,7 @@
 
 import { getFoundingCamp } from '../../../../shared/gameplay/foundingCamp.js';
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
-import { STARVATION_DAYS } from '../../../../shared/population/MealCatalog.js';
+import { FORAGING_MIN_WORK_PERCENT, HUNGER_STAGES, HUNGER_WINDOW_DAYS, STARVATION_DAYS } from '../../../../shared/population/MealCatalog.js';
 import { FOUNDER_POSTS, FORAGER_POST, TAX_COLLECTOR_POST } from '../../../../shared/population/FounderPostCatalog.js';
 import { EXPEDITION_MAX_GROUPS, EXPEDITION_MEALS_PER_GROUP, EXPEDITION_PAY, EXPLORER_WORDS, WEALTHY_HOME_LEVEL } from '../../../../shared/population/ImmigrationCatalog.js';
 import { DEPARTURE_CAUSES } from '../../../../shared/population/DepartureCauseCatalog.js';
@@ -377,17 +377,33 @@ const MILESTONE_DRAFTS = {
     ],
     teaser: 'De beaux équipages passent la porte…',
   }),
-  // A founder has gone without a meal long enough to work less well (MealCatalog.js): told once in the game.
+  // A founder does not eat enough (HUNGER_STAGES, MealCatalog.js): told once in the game.
   'founders-hungry': ({ workPercent, canDie }) => ({
     sourceId: 'city',
     categoryId: 'announcement',
     title: 'Vos fondateurs ont faim',
     body: [
-      `Il n’y a plus assez à manger au campement. Affamés, vos fondateurs travaillent moins bien : ils sont à **${workPercent} %** de leur forme.`,
+      `Il n’y a plus assez à manger au campement : au moins **${HUNGER_STAGES.find(({ unfed }) => unfed).fromMissed} repas manqués en ${HUNGER_WINDOW_DAYS} jours**. Vos fondateurs sont à **${workPercent} %** de leur forme.`,
+      'Ce n’est **pas encore la famine** : ils tiennent, mais tout avance plus lentement.',
       foragersAdvice(),
       canDie ? `Sans rien manger, un fondateur meurt au bout de **${STARVATION_DAYS} jours**, et les autres abandonnent la ville.` : 'Bien nourris, ils retrouveront leur forme en quelques jours.',
     ].join('\n\n'),
     teaser: 'Les ventres crient au campement…',
+    reliability: 'trusted',
+    revelation: 'free',
+  }),
+  // A founder has eaten nothing for days, and does not work any more: told once a year.
+  'founders-famine': ({ workPercent, canDie }) => ({
+    sourceId: 'city',
+    categoryId: 'announcement',
+    title: 'C’est la famine au campement',
+    body: [
+      `Des fondateurs n’ont **rien mangé** depuis **${HUNGER_WINDOW_DAYS} jours**. Ils ne bâtissent plus et ne perçoivent plus d’impôts : le campement est à **${workPercent} %** de sa forme.`,
+      `Ils ont encore la force de **cueillir**, à **${FORAGING_MIN_WORK_PERCENT} %** : c’est ce qui peut les sauver.`,
+      foragersAdvice(),
+      ...(canDie ? [`Au bout de **${STARVATION_DAYS} jours** sans manger, un fondateur meurt et les autres abandonnent la ville.`] : []),
+    ].join('\n\n'),
+    teaser: 'Plus un bruit au campement…',
     reliability: 'trusted',
     revelation: 'free',
   }),

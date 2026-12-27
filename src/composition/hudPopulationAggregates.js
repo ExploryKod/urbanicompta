@@ -16,7 +16,7 @@ import { isResidentialHouseType, maxPopulationForLevel, residentialGroupOfType }
 import { relevantServiceCoverageRequirements } from '../contexts/housing/domain/policies/HouseLevelPolicy.js';
 import { departureCauses, drivesPeopleAway } from '../shared/population/DepartureCauseCatalog.js';
 import { isServedNow } from '../shared/population/DevelopmentIndexPolicy.js';
-import { mealsOfHouses } from '../shared/population/HouseMealPolicy.js';
+import { hungerByStage, mealsOfHouses } from '../shared/population/HouseMealPolicy.js';
 import { ARRIVAL_MIN_ROOM } from '../shared/population/HouseMovesCatalog.js';
 import { mourningDaysLeft } from '../shared/population/MourningPolicy.js';
 import { SOCIAL_CATEGORY } from '../shared/population/socialCategoryCatalog.js';
@@ -212,6 +212,7 @@ function rowMatchesScope(row, scope) {
  *   disettePopulation: number,
  *   penuriePopulation: number,
  *   hungerRisk: { disette: number, penurie: number },
+ *   hungerStages: Record<string, number>,
  *   meals: import('../shared/population/HouseMealPolicy.js').MealCount,
  *   employment: ReturnType<typeof computeCityEmploymentSummary>,
  * }>}
@@ -262,6 +263,7 @@ export async function getHudPopulationScopeSnapshot(scope = 'active') {
     disettePopulation,
     penuriePopulation,
     hungerRisk,
+    hungerStages: hungerByStage(residential),
     meals: mealsOfHouses(residential),
     employment,
     employmentCauses,

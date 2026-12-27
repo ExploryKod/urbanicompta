@@ -22,7 +22,7 @@ describe('the hands a coming harvest will miss', () => {
   test('the company hires for a site of level 0 only once nobody builds for nothing', async () => {
     const yard = createEmploymentBuildingSnapshot({
       id: 'y1', type: 'BuildersYard', workerNeed: 2, worker: 1, sector: 1, roadCount: 1,
-      crews: [{ role: 'organiser', skill: 'construction-simple', posts: 2, sources: { h1: 1 }, absent: {} }], crewFloor: {},
+      crews: [{ role: 'organiser', skill: 'construction-simple', posts: 2, sources: { h1: 1 }, absent: {}, weakened: 0 }], crewFloor: {},
     });
     const site = { id: 's1', type: 'WaterTank', replaces: null, width: 2, height: 2, workDone: 0, waiting: 'builders', withCompany: false, amateurs: true };
     const hiredWith = async (build) => {

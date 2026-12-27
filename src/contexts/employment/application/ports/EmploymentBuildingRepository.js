@@ -31,8 +31,9 @@ export class EmploymentBuildingRepository {
    * @param {string} buildingId
    * @param {Record<string, number>} sources
    * @param {Record<string, number>} absentSources of those workers, how many are sick and do not work, by house
+   * @param {number} weakened how many of the others are missing today, too weak from hunger or thirst
    */
-  async saveWorkerSources(_buildingId, _sources, _absentSources) {
+  async saveWorkerSources(_buildingId, _sources, _absentSources, _weakened) {
     throw new Error('EmploymentBuildingRepository: port not implemented');
   }
 

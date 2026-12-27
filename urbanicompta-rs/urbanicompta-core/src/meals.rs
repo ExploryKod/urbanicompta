@@ -13,7 +13,7 @@ use crate::price::{PriceCatalog, PriceError};
 use crate::world::{Building, Drank, MealTable, Outcome, Portions, Stock, World, amount_of, distance, take};
 
 /// The figures of `MealCatalog.js`.
-struct HungerFigures<'a> {
+pub(crate) struct HungerFigures<'a> {
     portions_per_meal: i64,
     forager_daily: i64,
     foraging_min_work: i64,
@@ -21,7 +21,11 @@ struct HungerFigures<'a> {
     days_ahead: i64,
     starvation_days: i64,
     days_a_meal_erases: i64,
-    stages: &'a [Value],
+    days_a_drink_erases: i64,
+    /// The meals missed are read over this many days (`hunger_stages`), one bit a day.
+    window_days: i64,
+    hunger_stages: &'a [Value],
+    thirst_stages: &'a [Value],
     /// How many people a forager brings raw water for, from how far, and what the foods give to drink.
     people_per_forager: i64,
     water_range: i64,
@@ -29,10 +33,11 @@ struct HungerFigures<'a> {
 }
 
 impl<'a> HungerFigures<'a> {
-    fn of(catalog: &'a PriceCatalog) -> Result<Self, PriceError> {
+    pub(crate) fn of(catalog: &'a PriceCatalog) -> Result<Self, PriceError> {
         let whole = |name: &str| {
             catalog.figure("meals", name)?.as_i64().ok_or_else(|| PriceError::new(format!("meals.{name} is no whole number")))
         };
+        let stages = |name: &str| catalog.figure("meals", name)?.as_array().ok_or_else(|| PriceError::new(format!("meals.{name} is no list")));
         let water = catalog.figure("meals", "DRINKING")?;
         let drinking = |name: &str| water[name].as_i64().ok_or_else(|| PriceError::new(format!("meals.DRINKING.{name} is no whole number")));
         Ok(Self {
@@ -43,31 +48,36 @@ impl<'a> HungerFigures<'a> {
             days_ahead: whole("FORAGING_DAYS_AHEAD")?,
             starvation_days: whole("STARVATION_DAYS")?,
             days_a_meal_erases: whole("DAYS_A_MEAL_ERASES")?,
-            stages: catalog
-                .figure("meals", "HUNGER_STAGES")?
-                .as_array()
-                .ok_or_else(|| PriceError::new("the stages of hunger are no list".to_owned()))?,
+            days_a_drink_erases: whole("DAYS_A_DRINK_ERASES")?,
+            window_days: whole("HUNGER_WINDOW_DAYS")?,
+            hunger_stages: stages("HUNGER_STAGES")?,
+            thirst_stages: stages("THIRST_STAGES")?,
             people_per_forager: drinking("peoplePerForager")?,
             water_range: drinking("range")?,
             juice: catalog.figure("meals", "JUICE_PERCENT")?,
         })
     }
 
-    /// Where these days without a meal stand among the stages, and what is left of the work there.
-    fn stage(&self, days: i64) -> Result<(usize, i64), PriceError> {
-        let at = self.stages.iter().rposition(|stage| stage["fromDays"].as_i64().is_some_and(|from| days >= from));
-        let at = at.ok_or_else(|| PriceError::new(format!("no stage of hunger for {days} days")))?;
-        let work = self.stages[at]["workPercent"].as_i64().ok_or_else(|| PriceError::new("a stage of hunger has no workPercent".to_owned()))?;
-        Ok((at, work))
+    /// How hungry someone is, from the meals he missed over the last days: what is left of his work, and whether he does not eat enough.
+    fn hunger(&self, missed: i64) -> Result<(i64, bool), PriceError> {
+        let stage = last_reached(self.hunger_stages, "fromMissed", i64::from(missed.count_ones()))?;
+        let unfed = stage["unfed"].as_bool().ok_or_else(|| PriceError::new("a stage of hunger does not say who is unfed".to_owned()))?;
+        Ok((work_at(stage)?, unfed))
+    }
+
+    /// What hunger and thirst leave of the work of one person, the worse of the two (`strengthOf`).
+    pub(crate) fn strength(&self, table: Option<&MealTable>, id: &str) -> Result<i64, PriceError> {
+        let Some(table) = table else { return Ok(100) };
+        Ok(work_at(last_reached(self.thirst_stages, "fromDays", table.thirst)?)?.min(self.hunger(missed_by(table, id))?.0))
     }
 
     fn work_percent(&self, table: Option<&MealTable>) -> Result<i64, PriceError> {
         let Some(table) = table.filter(|table| !table.hunger.is_empty()) else { return Ok(100) };
         let mut sum = 0;
-        for days in table.hunger.values() {
-            sum += self.stage(*days)?.1;
+        for id in table.hunger.keys() {
+            sum += self.hunger(missed_by(table, id))?.0;
         }
-        Ok(self.stage(table.thirst)?.1.min(sum / table.hunger.len() as i64))
+        Ok(work_at(last_reached(self.thirst_stages, "fromDays", table.thirst)?)?.min(sum / table.hunger.len() as i64))
     }
 
     /// What a house drinks in a day (`drinkOfDay`), and its days without enough to drink after it.
@@ -79,7 +89,7 @@ impl<'a> HungerFigures<'a> {
         let juice = (need - clean - raw).min(juicy / self.portions_per_meal);
         let drunk = clean + raw + juice;
         let after = if drunk >= need {
-            (thirst - self.days_a_meal_erases).max(0)
+            (thirst - self.days_a_drink_erases).max(0)
         } else if 2 * drunk >= need {
             thirst
         } else {
@@ -89,9 +99,28 @@ impl<'a> HungerFigures<'a> {
     }
 }
 
+/// The last stage reached of a list, by the field that says where each begins.
+fn last_reached<'a>(stages: &'a [Value], from: &str, count: i64) -> Result<&'a Value, PriceError> {
+    stages.iter().rfind(|stage| stage[from].as_i64().is_some_and(|start| count >= start)).ok_or_else(|| PriceError::new(format!("no stage with a {from} for {count}")))
+}
+
+fn work_at(stage: &Value) -> Result<i64, PriceError> {
+    stage["workPercent"].as_i64().ok_or_else(|| PriceError::new("a stage of hunger or thirst has no workPercent".to_owned()))
+}
+
+/// The meals someone missed over the last days, a bit a day: none before his first day in the house.
+fn missed_by(table: &MealTable, id: &str) -> i64 {
+    table.missed.get(id).copied().unwrap_or(0)
+}
+
 /// What the hunger and the thirst of a house, the worse of the two, leave of its people's work, on average and in percent.
 pub fn work_percent(catalog: &PriceCatalog, table: Option<&MealTable>) -> Result<i64, PriceError> {
     HungerFigures::of(catalog)?.work_percent(table)
+}
+
+/// How many hands a paid crew lacks one day because its people are too weak (`handsLost`): over the days, exactly the share of their work that is lost.
+pub(crate) fn hands_lost(lost: i64, day: i64) -> i64 {
+    (day + 1) * lost / 100 - day * lost / 100
 }
 
 /// The days without a meal of the hungriest of a house.
@@ -111,7 +140,7 @@ struct Meals<'a> {
     /// How many days each wild food keeps.
     keeps: &'a BTreeMap<String, usize>,
     foragers: i64,
-    /// The portions they gather on top of their own meals, for an explorer's bag.
+    /// The portions an explorer's bag still waits for: gathered on top of their own meals, and set aside from them.
     provisions: i64,
     /// A basket feeds one person for a month: the days of a month.
     meals_per_basket: i64,
@@ -173,14 +202,14 @@ fn eat_meal(fresh: &mut Fresh, reserve: &mut Portions, eaten: &mut Portions, mea
     }
 }
 
-/// Opens the basket of the market food it has not eaten for the longest, the first of the catalog among equals.
-fn open_basket(market: &[Baskets], opened: &mut Portions, reserve: &mut Portions, last_eaten: &mut BTreeMap<String, i64>, basket: i64, turn: i64) {
+/// Opens the basket of the market food it has not eaten for the longest, the first of the catalog among equals; false when there is none left.
+fn open_basket(market: &[Baskets], opened: &mut Portions, reserve: &mut Portions, last_eaten: &mut BTreeMap<String, i64>, basket: i64, turn: i64) -> bool {
     let closed = market.iter().filter(|(kind, held)| *held > opened.get(*kind).copied().unwrap_or(0));
-    if let Some((kind, _)) = closed.min_by_key(|(kind, _)| last_eaten.get(*kind).copied().unwrap_or(-1)) {
-        add(opened, kind, 1);
-        add(reserve, kind, basket);
-        last_eaten.insert((*kind).to_owned(), turn);
-    }
+    let Some((kind, _)) = closed.min_by_key(|(kind, _)| last_eaten.get(*kind).copied().unwrap_or(-1)) else { return false };
+    add(opened, kind, 1);
+    add(reserve, kind, basket);
+    last_eaten.insert((*kind).to_owned(), turn);
+    true
 }
 
 /// What a house that has eaten puts in its explorer's bag, `meals` at most (`FeedHouses.provisionsOf`): how many, its table and its stocks then; none when it has no meal left.
@@ -220,7 +249,7 @@ fn immigration_figure(catalog: &PriceCatalog, name: &str) -> Result<i64, PriceEr
     catalog.figure("immigration", name)?.as_i64().ok_or_else(|| PriceError::new(format!("immigration.{name} is no whole number")))
 }
 
-/// The foragers bring food back, then each eats a meal, the hungriest first. Returns their table, the baskets taken from nature and those opened, by good.
+/// The foragers bring food back, then each eats a meal, the hungriest first; a meal is left on the table for an explorer's bag while everybody eats enough. Returns their table, the baskets taken from nature and those opened, by good.
 fn meal_day(figures: &HungerFigures, table: Option<&MealTable>, day: &Meals) -> Result<(MealTable, i64, Portions), PriceError> {
     let before = table.cloned().unwrap_or_default();
     let (mut reserve, mut on_the_way, mut last_eaten) = (before.reserve, before.on_the_way, before.last_eaten);
@@ -266,24 +295,33 @@ fn meal_day(figures: &HungerFigures, table: Option<&MealTable>, day: &Meals) -> 
     let mut opened = Portions::new();
     // Someone who has just arrived has missed no meal.
     let days: Vec<i64> = day.people.iter().map(|id| before.hunger.get(id).copied().unwrap_or(0)).collect();
+    let missed_before: Vec<i64> = day.people.iter().map(|id| before.missed.get(id).copied().unwrap_or(0)).collect();
+    let mut set_aside = if day.provisions > 0 { meal } else { 0 };
+    for missed in &missed_before {
+        if figures.hunger(*missed)?.1 {
+            set_aside = 0;
+        }
+    }
+    let on_the_table = meal + set_aside;
     let mut order: Vec<usize> = (0..days.len()).collect();
-    order.sort_by_key(|&at| (Reverse(days[at]), at));
-    let mut hunger = BTreeMap::new();
+    order.sort_by_key(|&at| (Reverse(missed_before[at].count_ones()), Reverse(days[at]), at));
+    let (mut hunger, mut missed) = (BTreeMap::new(), BTreeMap::new());
     for at in order {
+        let mut ate = false;
         let next = if day.can_die && days[at] >= figures.starvation_days {
             days[at]
         } else {
-            if fresh_held(&fresh) + portions_in(&reserve) < meal {
-                open_basket(day.market, &mut opened, &mut reserve, &mut last_eaten, basket, day.turn);
-            }
-            if fresh_held(&fresh) + portions_in(&reserve) >= meal {
+            while fresh_held(&fresh) + portions_in(&reserve) < on_the_table && open_basket(day.market, &mut opened, &mut reserve, &mut last_eaten, basket, day.turn) {}
+            if fresh_held(&fresh) + portions_in(&reserve) >= on_the_table {
                 eat_meal(&mut fresh, &mut reserve, &mut eaten, meal);
+                ate = true;
                 (days[at] - figures.days_a_meal_erases).max(0)
             } else {
                 (days[at] + 1).min(figures.starvation_days)
             }
         };
         hunger.insert(day.people[at].clone(), next);
+        missed.insert(day.people[at].clone(), (missed_before[at] * 2 + i64::from(!ate)) & ((1 << figures.window_days) - 1));
     }
     for kind in eaten.keys() {
         last_eaten.insert(kind.clone(), day.turn);
@@ -293,7 +331,7 @@ fn meal_day(figures: &HungerFigures, table: Option<&MealTable>, day: &Meals) -> 
     }
     fresh.retain(|_, batches| batches.iter().any(|portions| *portions > 0));
     let (drank, thirst) = figures.drink(day, &eaten, before.thirst);
-    Ok((MealTable { fresh, reserve, on_the_way, brought, eaten, last_eaten, hunger, drank, thirst }, gathered, opened))
+    Ok((MealTable { fresh, reserve, on_the_way, brought, eaten, last_eaten, missed, hunger, drank, thirst }, gathered, opened))
 }
 
 /// What the row of a house says of the water its tank gives it (the `outcomeField` of that need).
@@ -415,8 +453,8 @@ pub fn feed_houses(catalog: &PriceCatalog, world: &mut World, citizens: &Citizen
         let eaten_lately = |good: &str| table.last_eaten.get(good).is_some_and(|turn| *turn > day.turn - day.days_per_month);
         let categories_taken = categories.iter().filter(|good| eaten_lately(good)).map(|good| (*good).to_owned()).collect();
         let mut total_unfed = 0;
-        for days in table.hunger.values() {
-            total_unfed += i64::from(figures.stage(*days)?.0 > 0);
+        for id in table.hunger.keys() {
+            total_unfed += i64::from(figures.hunger(missed_by(&table, id))?.1);
         }
         let count = table.hunger.len() as i64;
         let outcome = Outcome { month: day.month_number, demand: count as f64, taken: count - total_unfed, total_unfed, categories_taken, taken_by_category };
@@ -436,7 +474,8 @@ mod tests {
 
     #[test]
     fn a_house_eats_what_goes_bad_first_and_the_hungriest_eats_first() {
-        let stages = serde_json::json!([{ "fromDays": 0, "workPercent": 100 }, { "fromDays": 3, "workPercent": 50 }, { "fromDays": 15, "workPercent": 25 }]);
+        let hunger_stages = serde_json::json!([{ "fromMissed": 0, "workPercent": 100, "unfed": false }, { "fromMissed": 2, "workPercent": 90, "unfed": false }, { "fromMissed": 5, "workPercent": 60, "unfed": true }]);
+        let thirst_stages = serde_json::json!([{ "fromDays": 0, "workPercent": 100 }, { "fromDays": 3, "workPercent": 50 }]);
         let juice = serde_json::json!({ "berries": 50 });
         let figures = HungerFigures {
             portions_per_meal: 100,
@@ -445,8 +484,11 @@ mod tests {
             range: 12,
             days_ahead: 2,
             starvation_days: 30,
-            days_a_meal_erases: 3,
-            stages: stages.as_array().expect("stages"),
+            days_a_meal_erases: 2,
+            days_a_drink_erases: 3,
+            window_days: 10,
+            hunger_stages: hunger_stages.as_array().expect("stages"),
+            thirst_stages: thirst_stages.as_array().expect("stages"),
             people_per_forager: 6,
             water_range: 22,
             juice: &juice,
@@ -456,7 +498,12 @@ mod tests {
         let day = |foragers, wild: &'static [Baskets<'static>], market: &'static [Baskets<'static>]| Meals {
             wild, market, keeps: &keeps, foragers, provisions: 0, meals_per_basket: 5, turn: 40, can_die: true, clean_water: false, raw_water_in_reach: true, people: &people,
         };
-        let table = |hunger: [i64; 3]| MealTable { hunger: people.iter().cloned().zip(hunger).collect(), ..MealTable::default() };
+        // Whoever went without for some days missed the meals of the last ones.
+        let table = |hunger: [i64; 3]| MealTable {
+            missed: people.iter().cloned().zip(hunger.map(|days| (1 << days.min(10)) - 1)).collect(),
+            hunger: people.iter().cloned().zip(hunger).collect(),
+            ..MealTable::default()
+        };
         let hunger = |table: &MealTable| table.hunger.values().copied().collect::<Vec<_>>();
         let played = |table: Option<&MealTable>, day: &Meals| meal_day(&figures, table, day).expect("a day");
 
@@ -467,12 +514,19 @@ mod tests {
         let (next, ..) = played(Some(&old), &day(0, &[], &[]));
         assert_eq!((next.eaten, next.fresh), (food(&[("fish", 100), ("game", 200)]), Fresh::from([("game".to_owned(), vec![0, 0, 50, 0])])));
         let (starving, ..) = played(Some(&table([15, 16, 20])), &day(1, &[("fish", 9)], &[]));
-        assert_eq!((portions_in(&starving.brought), hunger(&starving)), (112, vec![16, 17, 17]));
+        assert_eq!((portions_in(&starving.brought), hunger(&starving)), (112, vec![16, 17, 18]));
         let wheat_first = MealTable { last_eaten: BTreeMap::from([("wheat".to_owned(), 39)]), ..table([3, 0, 0]) };
         let (at_market, _, opened) = played(Some(&wheat_first), &day(0, &[], &[("wheat", 1), ("carrot", 1)]));
-        assert_eq!((opened, &at_market.reserve, hunger(&at_market)), (food(&[("carrot", 1)]), &food(&[("carrot", 200)]), vec![0, 0, 0]));
+        assert_eq!((opened, &at_market.reserve, hunger(&at_market)), (food(&[("carrot", 1)]), &food(&[("carrot", 200)]), vec![1, 0, 0]));
         let (dying, ..) = played(Some(&table([29, 30, 4])), &day(0, &[], &[]));
         assert_eq!(hunger(&dying), [30, 30, 5]);
+        // A meal is left for the explorer's bag, but never out of the mouth of somebody who does not eat enough.
+        let packing = |held: &MealTable| {
+            let (after, ..) = played(Some(held), &Meals { provisions: 200, ..day(2, &[("fish", 9)], &[]) });
+            (fresh_held(&after.fresh), after.missed.values().copied().collect::<Vec<_>>())
+        };
+        assert_eq!(packing(&table([0, 0, 0])), (100, vec![0, 0, 1]));
+        assert_eq!(packing(&table([5, 0, 0])).1, [62, 0, 1]);
 
         let thirsty = MealTable { thirst: 4, ..table([0, 0, 0]) };
         let drinks = |foragers, clean_water, raw_water_in_reach, held: &MealTable| {

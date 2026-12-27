@@ -22,6 +22,8 @@ import { computeHouseCitizenComposition, splitUnfedByCause } from '../../../../.
 import { bedriddenOf } from '../../../../../shared/population/OutbreakCatalog.js';
 import { HEALTH_SICK_BELOW } from '../../../../../shared/population/HealthFactorCatalog.js';
 import { HUNGER_CAUSES } from '../../../../../shared/population/HungerCauseCatalog.js';
+import { HUNGER_STAGES } from '../../../../../shared/population/MealCatalog.js';
+import { hungerByStage } from '../../../../../shared/population/HouseMealPolicy.js';
 import { buildingIconHtml, buildingName, goodIcon, goodLabel, goodUnit } from '../../../shell/CatalogVocabulary.js';
 import {
   getConsumerEntries,
@@ -129,7 +131,7 @@ function problemsOf(vm) {
     unemployed = { emoji: UNEMPLOYED_SIGN_HTML, count: withoutJob, label: 'sans emploi', ariaLabel: `${withoutJob} de cette maison sont sans emploi`, causes };
   }
   const hungry = Math.max(0, Math.floor(vm.lastConsumption?.totalUnfed) || 0);
-  // The hungry are told apart: could not pay the food on sale (disette) or nothing to buy (pénurie), see HungerCausePolicy.js.
+  // How hungry they are first, then why. The hungry are told apart: could not pay the food on sale (disette) or nothing to buy (pénurie), see HungerCausePolicy.js.
   const hunger = splitUnfedByCause({
     unfed: hungry,
     houseType: vm.buildingType,
@@ -142,11 +144,16 @@ function problemsOf(vm) {
     label: HUNGER_CAUSES[cause].label,
     ariaLabel: `${hunger[cause]} de cette maison ${HUNGER_CAUSES[cause].detail}`,
   });
+  const stages = hungerByStage([{ mealTable: vm.buildingRow?.mealTable }]);
+  const stageEntries = HUNGER_STAGES.filter(({ id, workPercent }) => workPercent < 100 && stages[id] > 0).map(({ id, emoji, label, workPercent }) => ({
+    emoji, count: stages[id], label, ariaLabel: `${label} : ${stages[id]} de cette maison, à ${workPercent} % de leur forme`,
+  }));
   const inBed = bedriddenOf(vm.buildingRow ?? {});
   const sick = (vm.residents ?? []).filter(({ id, health }) => inBed.includes(id) || health < HEALTH_SICK_BELOW).length;
   return {
     unemployed,
     others: [
+      ...stageEntries,
       hungerEntry('disette'),
       hungerEntry('penurie'),
       { emoji: '😠', count: 0, label: 'En colère', ariaLabel: '0 de cette maison sont en colère (pas encore mesuré)' },

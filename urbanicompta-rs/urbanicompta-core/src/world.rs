@@ -98,6 +98,8 @@ pub struct Building {
     /// Where a workplace's workers come from, by house; those of them who are sick; those named to an appointed post.
     pub worker_sources: BTreeMap<String, i64>,
     pub absent_sources: BTreeMap<String, i64>,
+    /// Of its other workers, how many are missing today, too weak from hunger or thirst: they keep their wage.
+    pub weakened: i64,
     pub appointed_from: BTreeMap<String, i64>,
     /// What the last health judgement of a house found.
     pub sick_count: i64,
@@ -161,7 +163,9 @@ pub struct MealTable {
     pub eaten: Portions,
     /// The last day each food was eaten.
     pub last_eaten: BTreeMap<String, i64>,
-    /// The days without a meal of each person.
+    /// The meals each person missed over the last days, a bit a day, the last day first.
+    pub missed: BTreeMap<String, i64>,
+    /// The days without a meal of each person that no later meal made up for.
     pub hunger: BTreeMap<String, i64>,
     /// What was drunk that day, a person's day being 100, and the days without enough to drink.
     pub drank: Drank,

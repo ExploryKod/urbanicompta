@@ -327,10 +327,10 @@ export function createHousingSessionApi(housing) {
     describePrestige: (params) => housing.describePrestige(params),
     /** Every citizen of the active hamlet, house by house in their stable order (what a city export carries). */
     listCitizens: async () => [...(await getOrCreateCitizenRegistry().forHamlet(requireActiveHamletId())).values()].flat(),
-    /** How many inhabitants of the active hamlet go hungry, for which of the two causes (disette: they cannot pay; pénurie: nothing to buy), and their last day of meals. */
+    /** How many inhabitants of the active hamlet go hungry, for which of the two causes (disette: they cannot pay; pénurie: nothing to buy), how many are at each stage of hunger, and their last day of meals. */
     getHunger: async () => {
       const snapshot = await getHudPopulationScopeSnapshot('active');
-      return { famished: snapshot.famishedPopulation, disette: snapshot.disettePopulation, penurie: snapshot.penuriePopulation, atRisk: snapshot.hungerRisk, meals: snapshot.meals };
+      return { famished: snapshot.famishedPopulation, disette: snapshot.disettePopulation, penurie: snapshot.penuriePopulation, atRisk: snapshot.hungerRisk, stages: snapshot.hungerStages, meals: snapshot.meals };
     },
   });
 }

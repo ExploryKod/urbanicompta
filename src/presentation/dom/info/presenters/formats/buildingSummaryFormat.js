@@ -5,6 +5,7 @@
 
 import { staffFigureOf } from '../../../../../shared/building-catalog/staffingFigures.js';
 import { HEALTH_LABELS } from '../../../../../shared/population/HealthFactorCatalog.js';
+import { MEAL_LABELS } from '../../../../../shared/population/MealCatalog.js';
 import { BUILDING_INFO_TAB_IDS } from '../../buildingInfoTabCatalog.js';
 import { formatMessagesModel } from './messagesInfoFormat.js';
 import { formatProblemsModel } from './problemsInfoFormat.js';
@@ -31,12 +32,12 @@ function staffCard(vm) {
   const need = staffFigureOf(vm.buildingRow, 'worker_need');
   if (need <= 0) return null;
   const workers = staffFigureOf(vm.buildingRow, 'worker');
-  const absent = vm.supplyView ? vm.supplyView.absentWorkers : null;
+  const away = [[HEALTH_LABELS.absentWorkers, vm.supplyView?.absentWorkers], [MEAL_LABELS.weakenedWorkers, vm.supplyView?.weakenedWorkers]].filter(([, count]) => count > 0);
   return {
     icon: '👷',
     label: 'Personnel',
     value: `${workers} / ${need}`,
-    note: absent > 0 ? `${HEALTH_LABELS.absentWorkers} : ${absent}` : null,
+    note: away.map(([label, count]) => `${label} : ${count}`).join(' · ') || null,
     tone: workers === 0 ? 'danger' : workers < need ? 'warning' : 'ok',
     fill: null,
     tabId: BUILDING_INFO_TAB_IDS.state,

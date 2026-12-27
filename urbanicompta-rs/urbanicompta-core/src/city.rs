@@ -56,7 +56,7 @@ pub fn world_from_export(export: &Value, catalog: &PriceCatalog) -> Result<World
         row["roadCount"] = building["roads"].clone();
         if let Some(workers) = employees["worker"].as_i64() {
             let absent: i64 = employees["absentSources"].as_object().into_iter().flatten().filter_map(|(_, sick)| sick.as_i64()).sum();
-            row["worker"] = (workers - absent.min(workers)).into();
+            row["worker"] = (workers - absent.min(workers) - employees["weakened"].as_i64().unwrap_or(0)).into();
         }
         let kind = building["type"].as_str().ok_or_else(|| format!("a building without `type`: {building}"))?;
         let ceiling = catalog.max_stock(kind).map_err(|error| format!("{error:?}"))?;
@@ -66,6 +66,7 @@ pub fn world_from_export(export: &Value, catalog: &PriceCatalog) -> Result<World
         row["workerNeed"] = employees["worker_need"].clone();
         row["workerSources"] = employees["workerSources"].clone();
         row["absentSources"] = employees["absentSources"].clone();
+        row["weakened"] = employees["weakened"].clone();
         row["appointedFrom"] = employees["appointedFrom"].clone();
         for field in ["crews", "crewFloor", "crewLevel"] {
             row[field] = employees[field].clone();

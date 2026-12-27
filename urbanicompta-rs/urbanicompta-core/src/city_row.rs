@@ -243,6 +243,8 @@ pub fn building_of(row: &Value) -> (String, Building) {
         level: level_of(row),
         worker_sources: map_of(&row["workerSources"], whole),
         absent_sources: map_of(&row["absentSources"], whole),
+        // Nobody before the first distribution, as for the sick.
+        weakened: row["weakened"].as_i64().unwrap_or(0),
         appointed_from: map_of(&row["appointedFrom"], whole),
         sick_count: row["sickCount"].as_i64().unwrap_or(0),
         invalid_count: row["invalidCount"].as_i64().unwrap_or(0),
@@ -303,6 +305,7 @@ pub fn building_of(row: &Value) -> (String, Building) {
             brought: map_of(&table["brought"], whole),
             eaten: map_of(&table["eaten"], whole),
             last_eaten: map_of(&table["lastEaten"], whole),
+            missed: map_of(&table["missed"], whole),
             hunger: map_of(&table["hunger"], whole),
             drank: Drank { clean: whole(&table["drank"]["clean"]), raw: whole(&table["drank"]["raw"]), juice: whole(&table["drank"]["juice"]) },
             thirst: whole(&table["thirst"]),
@@ -316,6 +319,7 @@ pub fn building_of(row: &Value) -> (String, Building) {
                     posts: whole(&crew["posts"]),
                     sources: map_of(&crew["sources"], whole),
                     absent: map_of(&crew["absent"], whole),
+                    weakened: whole(&crew["weakened"]),
                 })
                 .collect(),
             floor: map_of(&row["crewFloor"], whole),

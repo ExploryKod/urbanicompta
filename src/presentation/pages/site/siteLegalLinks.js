@@ -18,7 +18,7 @@ export const ABOUT_URL = `/?${ABOUT_PARAM}`;
 export const SITE_LEGAL_LINKS = [
   {
     label: 'GitHub',
-    href: 'https://github.com/ExploryKod/Anoria-citybuilder',
+    href: 'https://github.com/ExploryKod/urbanicompta',
   },
   {
     label: 'À propos',

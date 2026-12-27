@@ -300,7 +300,7 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
         resetWorkplaceWorkers: nothing, saveOpenPosts: nothing, saveCrews: nothing, saveWorkers: nothing, saveAppointed: nothing, saveWorkerSources: nothing, saveFreeTime: nothing,
       };
       const forecast = new DistributeCityWorkers(readOnly, { citizenProvidesSkillAtLevel, citizens: { ...citizens, assign: nothing } });
-      const { assignments } = await forecast.execute({ plan: staffingPlan(), freeTime: freeTimePlan(), sites: await openSites(), monthIndex, monthOpens: false });
+      const { assignments } = await forecast.execute({ plan: staffingPlan(), freeTime: freeTimePlan(), sites: await openSites(), monthIndex, monthOpens: false, turn: getSessionGameTime() });
       return { assignments };
     },
 
@@ -312,6 +312,7 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
         sites: await openSites(),
         monthIndex: resolveGetTimeInfo()(getSessionGameTime()).monthIndex,
         monthOpens: getSessionGameTime() % getDaysPerMonth() === 0,
+        turn: getSessionGameTime(),
       });
       lastLabourMarket = { rows: result.labourMarket };
       if (tickPerfEnabled()) {

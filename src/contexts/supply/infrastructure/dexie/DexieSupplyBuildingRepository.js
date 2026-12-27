@@ -116,10 +116,14 @@ export class DexieSupplyBuildingRepository {
     return Math.min(staffFigureOf(workplace, 'worker'), absent);
   }
 
-  /** The staff that actually works:the workers assigned, less those who are sick. Passed as `absent`. */
+  /** The workers missing today from hunger or thirst (`employees.weakened`, HouseMealPolicy.js `handsLost`); none before the first distribution, as for the sick. @param {object} workplace */
+  #weakenedOf = (workplace) => workplace.employees?.weakened ?? 0;
+
+  /** The staff that actually works: the workers assigned, less those who are sick (passed as `absent`) and those too weak to come. */
   #toSnapshot(house, absent) {
     if (!Number.isInteger(absent)) throw new Error(`[absenteeism] the snapshot of ${instanceIdFromHouseRow(house)} needs its absent workers`);
     const employees = house.employees || {};
+    const weakened = this.#weakenedOf(house);
     const type = house.type || '';
     return createSupplyBuildingSnapshot({
       // Passed first so any catalog-declared field (e.g. a periodLock's
@@ -133,10 +137,11 @@ export class DexieSupplyBuildingRepository {
       roadCount: house.roads ?? 0,
       stocks: house.stocks || {},
       // The room open now: the catalog's ceiling and the workers present are its only sources, a stored row value never overrides it.
-      maxStock: stockRoomOf(type, staffFigureOf(house, 'worker') - absent),
-      worker: staffFigureOf(house, 'worker') - absent,
+      maxStock: stockRoomOf(type, staffFigureOf(house, 'worker') - absent - weakened),
+      worker: staffFigureOf(house, 'worker') - absent - weakened,
       // Of the workers assigned, those who are sick: the info panel says so (the snapshot's `worker` is already without them).
       absentWorkers: absent,
+      weakenedWorkers: weakened,
       workerNeed: staffFigureOf(house, 'worker_need'),
       lastProductionYear: house.lastProductionYear ?? null,
       lastConsumption: house.lastConsumption ?? null,
@@ -157,7 +162,7 @@ export class DexieSupplyBuildingRepository {
       roadCount: house.roads ?? 0,
       stocks: house.stocks || {},
       // As in the snapshot above.
-      maxStock: stockRoomOf(type, staffFigureOf(house, 'worker') - this.#absentOf(house)),
+      maxStock: stockRoomOf(type, staffFigureOf(house, 'worker') - this.#absentOf(house) - this.#weakenedOf(house)),
       pop: residentsCountOf(house),
       isBuying: house.isBuying === true,
       noSourcesNearby: house.noSourcesNearby === true,

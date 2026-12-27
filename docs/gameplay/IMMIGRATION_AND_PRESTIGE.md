@@ -35,7 +35,7 @@ régler en jouant.
   fleurs et des herbes, les figues de Barbarie des cactus (été, automne), les baies, les fruits et les poissons. Pourquoi : les deux cartes du jeu n'ont ni eau ni buisson, il n'y avait donc rien à manger de mars
   à août et six fondateurs y mouraient de faim, quel que soit le nombre de cueilleurs. La chasse reste une affaire d'automne et d'hiver.
 - Cela suffit à une douzaine d'habitants. Au-delà, il faut des fermes.
-- Un cueilleur rapporte au mieux 1,5 repas par jour, et cette nourriture se garde 2 à 4 jours : on ne fait pas de grande réserve. Il faut **4 cueilleurs pour 6 habitants**, un de plus pour remplir un sac.
+- Un cueilleur rapporte au mieux 1,5 repas par jour, et cette nourriture se garde 2 à 4 jours : on ne fait pas de grande réserve. Il faut **4 cueilleurs pour 6 habitants**. Le sac d'un explorateur prend un repas par jour sur la table, quitte à donner une petite faim ([FIRST_STAGES.md](FIRST_STAGES.md)).
 - L'état de la cueillette (`GatheringPolicy.js` : personne, plus rien à portée, pas assez nombreux, assez) se lit sur la maison des fondateurs, sur leur carte de l'écran Travail et sous la barre de nourriture de
   l'économie.
 

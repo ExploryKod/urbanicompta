@@ -32,6 +32,7 @@ import {
     popGroupLaborNodes,
     popLaborCauseNodes,
     popGroupLaborCauseNodes,
+    popHungerNodes,
     popMealNodes,
     popResourceCityNodes,
     popResourceNatureNodes,
@@ -217,9 +218,9 @@ function setGroupCounts(nodesByGroup, counts) {
 /**
  * What the population rail was last given, by kind, kept so that it can be drawn again for the other scope (hudPopRailScope.js) without asking the
  * game for its figures again. Each kind holds both scopes' figures; `drawRail*` writes the one of the scope on show.
- * @type {{ totals: object | null, famished: object | null, hungerRisk: object | null, meals: object | null, group: object | null, resources: object | null }}
+ * @type {{ totals: object | null, famished: object | null, hungerRisk: object | null, hungerStages: object | null, meals: object | null, group: object | null, resources: object | null }}
  */
-const railHud = { totals: null, famished: null, hungerRisk: null, meals: null, group: null, resources: null };
+const railHud = { totals: null, famished: null, hungerRisk: null, hungerStages: null, meals: null, group: null, resources: null };
 
 /**
  * In the map editor there is no hamlet yet: the "nature" tab shows what the map being built holds (set by EditorMapResources), for both scopes, in place of
@@ -272,6 +273,13 @@ function drawRailHungerRisk() {
         iconHungerRisk.title = `${HUNGER_RISK.label} : ${HUNGER_CAUSES.disette.label.toLowerCase()} ${risk.disette}, ${HUNGER_CAUSES.penurie.label.toLowerCase()} ${risk.penurie}`;
     }
     setHudCount(displayHungerRisk, risk.disette + risk.penurie);
+}
+
+/** How many are at each degree of hunger. */
+function drawRailHungerStages() {
+    const stages = railHud.hungerStages?.[railScope()];
+    if (!stages) return;
+    for (const [id, node] of Object.entries(popHungerNodes)) setHudCount(node, stages[id]);
 }
 
 function drawRailGroupHud() {
@@ -359,6 +367,7 @@ function drawRail() {
     drawRailTotals();
     drawRailFamished();
     drawRailHungerRisk();
+    drawRailHungerStages();
     drawRailMeals();
     drawRailGroupHud();
     drawRailResources();
@@ -611,6 +620,12 @@ class GameUI {
         drawRailHungerRisk();
     }
 
+    /** How many inhabitants are at each degree of hunger, by stage id. @param {Record<string, number>} country @param {Record<string, number>} hamlet */
+    updateHungerStages(country, hamlet) {
+        railHud.hungerStages = { country, hamlet };
+        drawRailHungerStages();
+    }
+
     /** The city's last day of meals: needed, from the wild, from the markets, missing. @param {object} country @param {object} hamlet */
     updateMeals(country, hamlet) {
         railHud.meals = { country, hamlet };
@@ -731,7 +746,7 @@ class GameUI {
      */
     resetInitialHud() {
         // What the rail was given belongs to the city that went: a scope switch must not draw it again for the new one
-        Object.assign(railHud, { totals: null, famished: null, hungerRisk: null, meals: null, group: null, resources: null });
+        Object.assign(railHud, { totals: null, famished: null, hungerRisk: null, hungerStages: null, meals: null, group: null, resources: null });
         for (const value of document.querySelectorAll('#hud-pop-rail .pop-detail-value')) {
             value.textContent = '…';
         }

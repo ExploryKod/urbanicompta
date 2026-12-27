@@ -73,6 +73,7 @@ const harnessRow = (row) => ({
   stocks: {},
   workerSources: row.employees?.workerSources,
   absentSources: row.employees?.absentSources,
+  weakened: row.employees?.weakened,
   appointedFrom: row.employees?.appointedFrom,
   crews: row.employees?.crews,
   crewFloor: row.employees?.crewFloor,
@@ -192,6 +193,7 @@ async function drawnCities() {
     const draw = seeded(11);
     const citizenDraw = seeded(23);
     const deathDraw = seeded(53);
+    const hungerDraw = seeded(71);
     await db.open();
     await db.houses.clear();
     await db.citizens.clear();
@@ -301,7 +303,7 @@ async function drawnCities() {
     const departures = new RunDepartures(housing, citizensByHouse);
     const wealthyWatch = new WatchWealthyHouses(housing, citizensByHouse);
 
-    const seen = { renown: 0, explorer: 0, journeys: 0, home: 0, food: 0, order: 0, money: 0, up: 0, down: 0, arrived: 0, impatient: 0, jobless: 0, hungry: 0, noIncome: 0, thirsty: 0, bedridden: 0, plague: 0, hastened: 0, foraging: 0, building: 0, health: 0, suicides: 0, departed: 0, disappointed: 0, richWorkers: 0, invalid: 0, absent: 0, appointed: 0, builders: 0, btp: 0 };
+    const seen = { weakened: 0, renown: 0, explorer: 0, journeys: 0, home: 0, food: 0, order: 0, money: 0, up: 0, down: 0, arrived: 0, impatient: 0, jobless: 0, hungry: 0, noIncome: 0, thirsty: 0, bedridden: 0, plague: 0, hastened: 0, foraging: 0, building: 0, health: 0, suicides: 0, departed: 0, disappointed: 0, richWorkers: 0, invalid: 0, absent: 0, appointed: 0, builders: 0, btp: 0 };
     const steps = [];
     for (month = 0; month < MONTHS; month += 1) {
       const monthIndex = month % 12;
@@ -310,6 +312,7 @@ async function drawnCities() {
       // In the end the city looks after everyone.
       const sought = month >= SOUGHT_FROM;
       if (sought) for (const id of care.keys()) { care.set(id, 0.97); deprived.set(id, null); }
+      const residents = await citizens();
       for (const row of await rows()) {
         const patch = {};
         if (draw.chance(0.03)) patch.roads = row.roads > 0 ? 0 : 1;
@@ -324,7 +327,7 @@ async function drawnCities() {
           const without = (Object.values(row.mealTable?.hunger ?? {})[0] ?? 0) + 1;
           const thirst = draw.chance(0.9) && deprived.get(row.instanceId) === 'thirst' ? (row.mealTable?.thirst ?? 0) + 1 : 0;
           const drank = { clean: 0, raw: draw.chance(0.6) ? 600 : 0, juice: 0 };
-          patch.mealTable = { thirst, drank, fresh: {}, reserve: draw.chance(0.7) ? { wheat: 700 } : {}, onTheWay: {}, brought: {}, eaten: {}, lastEaten: {}, hunger: { someone: draw.chance(0.9) && deprived.get(row.instanceId) === 'hunger' ? without : 0 } };
+          patch.mealTable = { thirst, drank, fresh: {}, reserve: draw.chance(0.7) ? { wheat: 700 } : {}, onTheWay: {}, brought: {}, eaten: {}, lastEaten: {}, missed: { someone: 0, ...Object.fromEntries((residents[row.instanceId] ?? []).map(({ id }) => [id, hungerDraw.chance(0.6) ? 0 : 2 ** hungerDraw.below(11) - 1])) }, hunger: { someone: draw.chance(0.9) && deprived.get(row.instanceId) === 'hunger' ? without : 0 } };
           patch.servedFlags = Object.fromEntries(SERVICES.filter(served).map((service) => [service, Math.max(1, monthNumber - (draw.chance(0.8) ? 0 : draw.below(4)))]));
           for (const field of OUTCOME_FIELDS) {
             const fed = served();
@@ -369,7 +372,7 @@ async function drawnCities() {
         skills: [['construction-amateur', 'construction-simple'], ['construction-simple'], ['btp']][draw.below(3)], maxBuilders: 1 + draw.below(9),
       }));
       const monthOpens = draw.chance(0.3);
-      const distributed = await workers.execute({ plan, freeTime, sites, monthIndex, monthOpens });
+      const distributed = await workers.execute({ plan, freeTime, sites, monthIndex, monthOpens, turn: month });
       // Some of them owe the city their house too: they lose it all at once.
       const mortgages = new Map([...signals].filter((_, at) => at % 5 === 0));
       const fortunes = Object.fromEntries(houseRows.map(({ id }) => [id, draw.chance(0.95) ? 50000 : 50]));
@@ -377,12 +380,12 @@ async function drawnCities() {
       const paid = new Set(houseRows.filter(({ id }) => draw.chance(care.get(id) < 0.5 ? 0.02 : 0.5)).map(({ id }) => id));
       const left = await departures.executeMonth({ monthKey: month, turn: month, paid, signals: { rentUnpaid: signals, mortgageUnpaid: mortgages, disappointed } });
       // Those who left leave their posts, as the game's month does (runGameTurnEconomy.js)
-      if (left.departed > 0) await workers.execute({ plan, freeTime, sites, monthIndex, monthOpens });
+      if (left.departed > 0) await workers.execute({ plan, freeTime, sites, monthIndex, monthOpens, turn: month });
 
       const after = (await rows()).map(harnessRow);
       const workersOf = (id) => after.reduce((sum, row) => sum + (row.workerSources?.[id] ?? 0), 0);
       expect(after.filter((row) => workersOf(row.id) > row.pop)).toEqual([]);
-      const residents = await citizens();
+      const residentsAfter = await citizens();
       const changes = evolved.changes.map((change) => ({
         houseId: change.houseId,
         previousLevel: change.previousLevel,
@@ -410,6 +413,7 @@ async function drawnCities() {
       seen.disappointed += after.filter((row) => row.movedOut?.turn === month && row.movedOut.cause === 'disappointed').length;
       seen.richWorkers += after.filter((row) => row.wealthy && row.pop > 0 && workersOf(row.id) > 0).length;
       seen.invalid += after.reduce((sum, row) => sum + (row.invalidCount ?? 0), 0);
+      seen.weakened += after.reduce((sum, row) => sum + (row.weakened ?? 0), 0);
       seen.absent += after.reduce((sum, row) => sum + Object.keys(row.absentSources ?? {}).length, 0);
       const crews = after.flatMap((row) => row.crews ?? []);
       seen.builders += crews.filter((crew) => crew.role === 'builder' && Object.keys(crew.sources).length > 0).length;
@@ -442,7 +446,7 @@ async function drawnCities() {
           labourMarket: distributed.labourMarket,
           departed: left.leavers,
           rows: after,
-          citizens: residents,
+          citizens: residentsAfter,
         },
       });
     }

@@ -87,5 +87,5 @@ export function formatServiceOverviewModel(vm) {
  */
 export function formatServiceStaffModel(vm) {
   if (vm.buildingRow?.employees && crewFactsOf(vm.buildingType)) return formatSiteCompanyStaffModel(vm);
-  return formatWorkplaceEmployeesPanel(vm.buildingRow, vm.employment, staffingStatusLine(vm), vm.wagePerWorker, vm.employerContributionRate, vm.supplyView ? vm.supplyView.absentWorkers : null);
+  return formatWorkplaceEmployeesPanel(vm.buildingRow, vm.employment, staffingStatusLine(vm), vm.wagePerWorker, vm.employerContributionRate, vm.supplyView);
 }

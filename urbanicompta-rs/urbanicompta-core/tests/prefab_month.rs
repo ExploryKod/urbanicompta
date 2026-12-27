@@ -66,7 +66,7 @@ fn the_month_is_written_as_in_js() {
     let free = free_time_plan(&month["choices"]["freeTime"]).expect("the free activities");
     let ids = catalog.figure("derived", "monthIds").expect("the months").clone();
     let months = list(&ids);
-    let distribution = distribute_workers(&catalog, &mut shared, &mut citizens, &plan, &free, &[], months[month_index as usize].as_str().expect("a month"), true).expect("the workers are shared out");
+    let distribution = distribute_workers(&catalog, &mut shared, &mut citizens, &plan, &free, &[], months[month_index as usize].as_str().expect("a month"), true, 0).expect("the workers are shared out");
     for (id, building) in &world.buildings {
         let again = &shared.buildings[id];
         assert_eq!((&again.worker_sources, &again.absent_sources), (&building.worker_sources, &building.absent_sources), "the posts of {id}");
