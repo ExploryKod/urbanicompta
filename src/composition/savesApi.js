@@ -1,13 +1,13 @@
 /**
- * The account and its saved games on the server (anoria-rs/anoria-server/src/api.rs). The session is a cookie the page cannot read, which the
+ * The account and its saved games on the server (urbanicompta-rs/urbanicompta-server/src/api.rs). The session is a cookie the page cannot read, which the
  * browser sends with these calls and with the WebSocket of the server-computed days; only the pseudo logged in is kept here.
  * In the desktop application, the same calls are answered by the program beside the window (desktop/main.mjs), which knows a single player.
  */
 
 import { isDesktopApp } from '../config/desktopApp.js';
 
-const SESSION_KEY = 'anoria.server.session';
-const BASE = '/anoria-api';
+const SESSION_KEY = 'urbanicompta.server.session';
+const BASE = '/urbanicompta-api';
 
 export const serverSession = {
   // At home the player has nobody to prove who they are to: their session is always open, under no name to show.
@@ -19,7 +19,7 @@ export const serverSession = {
 export class ServerUnreachable extends Error {}
 export class NotLoggedIn extends Error {}
 
-const REACHABLE_KEY = 'anoria.server.reachable';
+const REACHABLE_KEY = 'urbanicompta.server.reachable';
 
 /** Whether the server answered the last call of this browsing session; null before any. */
 export const lastReachability = () => JSON.parse(sessionStorage.getItem(REACHABLE_KEY));
@@ -27,7 +27,7 @@ export const reportReachability = (reachable) => sessionStorage.setItem(REACHABL
 
 function unreachable(options) {
   reportReachability(false);
-  const words = isDesktopApp() ? 'Vos parties ne répondent pas : fermez Anoria et rouvrez-le.' : 'Le serveur ne fonctionne pas pour le moment.';
+  const words = isDesktopApp() ? 'Vos parties ne répondent pas : fermez Urbanicompta et rouvrez-le.' : 'Le serveur ne fonctionne pas pour le moment.';
   return new ServerUnreachable(words, options);
 }
 

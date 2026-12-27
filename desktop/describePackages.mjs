@@ -26,8 +26,8 @@ async function describe(file) {
   return { file, bytes: statSync(path).size, sha256: hash.digest('hex') };
 }
 
-const linux = findPackage('Linux', /^anoria_(.+)_amd64\.deb$/);
-const windows = findPackage('Windows', /^anoria_(.+)_windows\.zip$/);
+const linux = findPackage('Linux', /^urbanicompta_(.+)_amd64\.deb$/);
+const windows = findPackage('Windows', /^urbanicompta_(.+)_windows\.zip$/);
 if (linux.version !== windows.version) throw new Error(`The Linux package is ${linux.version}, the Windows one ${windows.version}. ${MAKE_BOTH}`);
 
 const latest = {

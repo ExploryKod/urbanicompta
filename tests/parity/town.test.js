@@ -39,7 +39,7 @@ import { TEST_HAMLET_ID } from '../helpers/testHamlet.js';
 
 /**
  * Days of a drawn town played by the JS, each a month's end too (groups that move, tiers, health, workers, departures, in the order of the game's turn), for the Rust core
- * to play again (`anoria-rs/anoria-core/tests/town.rs`). TOWN_OUT=<file> writes it. Floating figures are written as text: read back exactly.
+ * to play again (`urbanicompta-rs/urbanicompta-core/tests/town.rs`). TOWN_OUT=<file> writes it. Floating figures are written as text: read back exactly.
  */
 const file = process.env.TOWN_OUT;
 

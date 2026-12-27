@@ -18,7 +18,7 @@ import { accountKeyOf } from '../../src/contexts/accounting/domain/policies/Acco
 import { houseEnterpriseOf, houseEnterprises } from '../../src/shared/population/workforceQueries.js';
 
 /**
- * Drawn months of lines, rents and new companies, written by the JS services, for the Rust core to write again (`anoria-rs/anoria-core/tests/ledger.rs`).
+ * Drawn months of lines, rents and new companies, written by the JS services, for the Rust core to write again (`urbanicompta-rs/urbanicompta-core/tests/ledger.rs`).
  * LEDGER_OUT=<file> writes them.
  */
 const file = process.env.LEDGER_OUT;

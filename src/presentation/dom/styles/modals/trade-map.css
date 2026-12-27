@@ -1,4 +1,4 @@
-/* Trade map — épuré, couleurs Anoria */
+/* Trade map — épuré, couleurs Urbanicompta */
 
 .trade-map-overlay {
     --trade-map-bg: #1d2228;
@@ -314,7 +314,7 @@
     border-width: 2px;
 }
 
-.trade-map-city--cat-anoria-owned-near-commercial .trade-map-city-node {
+.trade-map-city--cat-urbanicompta-owned-near-commercial .trade-map-city-node {
     background: var(--trade-map-cta);
     border: 2px solid #fff;
     box-shadow: 0 0 0 2px #4a3c2a;
@@ -474,7 +474,7 @@
 }
 
 .trade-map-panel-category--near-commercial,
-.trade-map-panel-category--anoria-owned-near-commercial {
+.trade-map-panel-category--urbanicompta-owned-near-commercial {
     border-color: var(--trade-map-cta-soft);
     color: var(--trade-map-cta);
 }

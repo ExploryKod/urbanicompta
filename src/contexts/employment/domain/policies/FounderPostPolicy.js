@@ -5,7 +5,7 @@ import { awayFrom } from '../../../../shared/population/ExpeditionPolicy.js';
 
 /**
  * Who does what among the founders of a hamlet: derived from how many they are and from the player's plan, never stored. The server has the same rule
- * (anoria-rs/anoria-core/src/founders.rs). How well each works depends on what he ate: HouseMealPolicy.js.
+ * (urbanicompta-rs/urbanicompta-core/src/founders.rs). How well each works depends on what he ate: HouseMealPolicy.js.
  */
 
 /** The founders' social category (its house is the founders' camp). */

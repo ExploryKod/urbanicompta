@@ -104,7 +104,7 @@ Pourquoi :
 Celui qui n'a pas d'emploi payé **cueille**, **bâtit en amateur** ou **part en explorateur** (`FreeTimePolicy.js`, §7.1), dans l'ordre que le joueur règle par catégorie sociale. Les emplois payés passent toujours avant. Une activité
 libre n'est pas un emploi : elle ne compte ni dans le chômage évité, ni pour garder une maison habitée.
 
-Le serveur Rust fait la même chose (`anoria-core/src/employment.rs`) ; les deux sont comparés par `tests/parity/town.test.js`.
+Le serveur Rust fait la même chose (`urbanicompta-core/src/employment.rs`) ; les deux sont comparés par `tests/parity/town.test.js`.
 
 ---
 

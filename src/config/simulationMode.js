@@ -4,7 +4,7 @@
  */
 import { isDesktopApp } from './desktopApp.js';
 
-const KEY = 'anoria.simulation';
+const KEY = 'urbanicompta.simulation';
 
 export const SIMULATION_MODES = Object.freeze({ JS: 'js', SERVER: 'server' });
 

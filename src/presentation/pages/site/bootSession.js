@@ -1,8 +1,8 @@
 import { hasStoredGameMode } from '../../../shared/gameplay/gameMode.js';
 
-const BOOT_MODE_KEY = 'anoria.bootMode';
-const MISSION_ID_KEY = 'anoria.missionId';
-const PROFILE_NAME_KEY = 'anoria.profileName';
+const BOOT_MODE_KEY = 'urbanicompta.bootMode';
+const MISSION_ID_KEY = 'urbanicompta.missionId';
+const PROFILE_NAME_KEY = 'urbanicompta.profileName';
 const LANDING_PATH = '/';
 
 /** @typedef {'new' | 'tutorial' | 'load' | 'mission' | 'editor' | 'prefab'} BootMode */
@@ -28,7 +28,7 @@ export function getBootMode() {
 }
 
 /**
- * Read and clear the one-shot boot intent. After this, only `anoria.gameMode` drives map mode.
+ * Read and clear the one-shot boot intent. After this, only `urbanicompta.gameMode` drives map mode.
  * @returns {BootMode | null}
  */
 export function consumeBootMode() {
@@ -115,7 +115,7 @@ export function clearMissionId() {
   sessionStorage.removeItem(MISSION_ID_KEY);
 }
 
-const DIFFICULTY_KEY = 'anoria.difficulty';
+const DIFFICULTY_KEY = 'urbanicompta.difficulty';
 
 /** The level chosen on the mission's card, read once when the game is created. @param {string} level */
 export function setChosenDifficulty(level) {

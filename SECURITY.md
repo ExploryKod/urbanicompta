@@ -1,10 +1,10 @@
 # Security Policy
 
-Thank you for helping keep Anoria and its players safe.
+Thank you for helping keep Urbanicompta and its players safe.
 
 ## Supported versions
 
-Anoria is a continuously deployed web game (with an Android wrapper built from the same code). Only the
+Urbanicompta is a continuously deployed web game (with an Android wrapper built from the same code). Only the
 latest release on the `main` branch, as deployed on the production site, receives security fixes. Older
 releases and forks are not maintained.
 
@@ -22,7 +22,7 @@ Report it privately by either:
 
 1. Using GitHub's private reporting: the **Security** tab of the repository, then **Report a vulnerability**
    (if it is enabled), or
-2. Emailing **amauryproject.slum874@passinbox.com** with the subject `[SECURITY] Anoria: <short summary>`.
+2. Emailing **amauryproject.slum874@passinbox.com** with the subject `[SECURITY] Urbanicompta: <short summary>`.
 
 Please include, as far as you can:
 
@@ -49,7 +49,7 @@ and will tell you if we need longer).
 
 In scope:
 
-- The Anoria web client (game, editor, settings, missions and other pages served from the production site).
+- The Urbanicompta web client (game, editor, settings, missions and other pages served from the production site).
 - The multiplayer / rooms WebSocket server in `server/`.
 - The deployment configuration in `deploy/` and `server/` (nginx, Docker, Traefik) when it exposes a weakness.
 - The Android wrapper (Capacitor) built from this repository.
@@ -62,7 +62,7 @@ Out of scope:
   browser's IndexedDB, and a player editing it only cheats at their own single-player game).
 - Denial of service by sheer volume of traffic, and automated scanner output with no demonstrated impact.
 - Social engineering, physical attacks, or attacks on third-party services (hosting provider, GitHub, CDNs)
-  or on vulnerabilities in dependencies with no demonstrable impact on Anoria; report those upstream.
+  or on vulnerabilities in dependencies with no demonstrable impact on Urbanicompta; report those upstream.
 - Missing best-practice headers or settings without a concrete, exploitable consequence.
 - Outdated browsers or devices that no longer receive vendor security updates.
 

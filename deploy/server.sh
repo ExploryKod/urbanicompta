@@ -8,15 +8,16 @@ set -euo pipefail
 HOST=anoria-deploy   # the Host alias of ~/.ssh/config, as in front.sh
 DIR=anoria-server    # in the deployment user's home
 
-FILES=(catalogs/anoria-catalogs.json)
+FILES=(catalogs/urbanicompta-catalogs.json)
 
 pnpm run catalog:export
-cargo build --release --manifest-path anoria-rs/Cargo.toml -p anoria-server
+cargo build --release --manifest-path urbanicompta-rs/Cargo.toml -p urbanicompta-server
 
 ssh "$HOST" "mkdir -p $DIR/saves .config/systemd/user"
 # --relative keeps each file under its own folders.
 rsync -az --relative "${FILES[@]}" "$HOST:$DIR/"
-rsync -az anoria-rs/target/release/anoria-server "$HOST:$DIR/"
+# On the VPS the program, its folder, its service and its saves keep the game's former name, which nobody sees (docs/server/server.md).
+rsync -az urbanicompta-rs/target/release/urbanicompta-server "$HOST:$DIR/anoria-server"
 rsync -az deploy/anoria-server.service "$HOST:.config/systemd/user/"
 
 ssh "$HOST" "systemctl --user daemon-reload && systemctl --user enable anoria-server && systemctl --user restart anoria-server && sleep 2 && systemctl --user --no-pager status anoria-server"

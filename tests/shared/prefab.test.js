@@ -1,5 +1,5 @@
 /**
- * Regression guard for the prefab "anoria-tour-107": its exported buildings keep their positions, and its journal is the
+ * Regression guard for the prefab "urbanicompta-tour-107": its exported buildings keep their positions, and its journal is the
  * whole journal of the hamlet (the city's own account and the flux of the companies and the houses, two exports).
  */
 
@@ -16,9 +16,9 @@ import { CASH_ACCOUNTS } from '../../src/contexts/accounting/domain/policies/Ent
 import { useHamletForTests } from '../../src/core/persistence/hamlet/hamletSession.js';
 import { booked } from '../helpers/booked.js';
 
-const prefab = await loadPrefab('anoria-tour-107');
+const prefab = await loadPrefab('urbanicompta-tour-107');
 
-describe('prefab anoria-tour-107 — its state is the saved one', () => {
+describe('prefab urbanicompta-tour-107 — its state is the saved one', () => {
   test('every exported building keeps the anchor it was saved at, in its hamlet', () => {
     for (const building of prefab.city.buildings) {
       const record = canonicalizeHouseRecord(building);
@@ -47,7 +47,7 @@ describe('prefab anoria-tour-107 — its state is the saved one', () => {
 // The State's money is its account at its central bank (515), the customers' their bank account (512): the city's lines of the prefab were written on 512 and are moved
 // in its JSON (PLAN_BANK_MONEY.md). Its first month's close then centralises the Treasury's account, the bank and the foreign money from the balances it holds; if one of
 // them threw, the month's settlement of the starter city would freeze.
-describe('prefab anoria-tour-107 — its money centralises at the first month\'s close', () => {
+describe('prefab urbanicompta-tour-107 — its money centralises at the first month\'s close', () => {
   const FIRST_CLOSE = { year: 1, monthIndex: 10, month: 'Novembre' };
 
   function closeFirstMonth() {

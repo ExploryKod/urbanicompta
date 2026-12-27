@@ -1,6 +1,6 @@
 /**
- * The desktop application: the same pages, served by its own window at `app://anoria/` instead of a site (desktop/main.mjs). There, the player is at
- * home: no account, no server to reach, no cookies to consent to. The window answers what a page asks it under `/anoria-shell/`.
+ * The desktop application: the same pages, served by its own window at `app://urbanicompta/` instead of a site (desktop/main.mjs). There, the player is at
+ * home: no account, no server to reach, no cookies to consent to. The window answers what a page asks it under `/urbanicompta-shell/`.
  */
 export const isDesktopApp = () => globalThis.location?.protocol === 'app:';
 
@@ -8,10 +8,10 @@ export const isDesktopApp = () => globalThis.location?.protocol === 'app:';
 export const ONLINE_GAME_URL = 'https://urbanicompta.fr';
 
 /** Dispatched on `window` by the application when the player closes it: a page that holds something unsaved prevents it and asks. */
-export const CLOSE_REQUESTED = 'anoria:close-requested';
+export const CLOSE_REQUESTED = 'urbanicompta:close-requested';
 
 async function askWindow(method, path, body) {
-  const response = await fetch(`/anoria-shell/${path}`, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+  const response = await fetch(`/urbanicompta-shell/${path}`, { method, body: body === undefined ? undefined : JSON.stringify(body) });
   if (!response.ok) throw new Error(`[desktop] ${path}: ${await response.text()}`);
   return response.json();
 }

@@ -15,7 +15,7 @@ globalThis.structuredClone ??= (value) => JSON.parse(JSON.stringify(value));
 
 // Regression: the panel read every harvest as a season when the fields had moved to a month each. It threw in every city, and the player was left with a "…".
 test('the supply panel is drawn on the starter city and on a founders\' camp fed by its gathering, and says when it cannot be', async () => {
-  const bench = await startPrefabBench('anoria-tour-107');
+  const bench = await startPrefabBench('urbanicompta-tour-107');
   try {
     document.body.innerHTML = `<button id="supply-balance-btn"></button><div id="supply-balance-panel"><button class="supply-traceability-close-btn"></button>
       <button class="supply-traceability-tab" data-tab="balance"></button><div id="supply-balance-container"></div><div id="supply-power-container"></div><div id="supply-cycles-container"></div></div>`;

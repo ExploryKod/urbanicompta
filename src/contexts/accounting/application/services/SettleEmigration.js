@@ -9,7 +9,7 @@ export const SAVINGS_ACCOUNT = '275';
  * Application service — the people who leave the city take their money along: their share of what their household holds, its account and its savings (the bank gives them
  * back first). A house nobody lives in any more keeps nothing on its personal account, whatever emptied it: only its walls and the capital of its business stay
  * (docs/gameplay/IMMIGRATION_AND_PRESTIGE.md). What it owes the city for its house is taken first (MortgageBook.js). The money goes abroad: the central bank converts it at the month's close, from balances
- * (BankRefinancing.centraliseExternal). The server writes the same lines (`anoria-rs/anoria-core/src/immigration.rs`).
+ * (BankRefinancing.centraliseExternal). The server writes the same lines (`urbanicompta-rs/urbanicompta-core/src/immigration.rs`).
  */
 export class SettleEmigration {
   /**

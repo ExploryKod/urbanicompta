@@ -11,7 +11,7 @@ import { buildHamletsMapView } from './buildHamletsMapView.js';
 export async function buildWorldMapView(deps) {
   const hamletsView = await buildHamletsMapView(deps);
 
-  /** Satellite hamlets around Anoria (castle = eraanurbs at centre, not duplicated). */
+  /** Satellite hamlets around Urbanicompta (castle = eraanurbs at centre, not duplicated). */
   const hamlets = hamletsView.hamlets
     .filter((hamlet) => hamlet.slug !== DEFAULT_HAMLET_SLUG)
     .map((hamlet) => ({

@@ -49,7 +49,7 @@ export function renderKvPanelView(container, model) {
 
     for (const banner of section.banners ?? []) {
       const p = document.createElement('p');
-      p.className = `anoria-text info-building-item building-info-status building-info-status--${banner.variant ?? 'neutral'}`;
+      p.className = `urbanicompta-text info-building-item building-info-status building-info-status--${banner.variant ?? 'neutral'}`;
       p.setAttribute('role', 'status');
       p.textContent = banner.text;
       container.appendChild(p);

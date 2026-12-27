@@ -1,4 +1,4 @@
-/** Writes a day the Rust server played into the game's database (`anoria-server/src/export.rs`): all of it, or nothing. */
+/** Writes a day the Rust server played into the game's database (`urbanicompta-server/src/export.rs`): all of it, or nothing. */
 import db from '../core/persistence/dexie/db.js';
 import sessionJournalStore from '../contexts/accounting/infrastructure/session/SessionJournalStore.js';
 import { sessionLedgerBuffer } from '../contexts/accounting/infrastructure/session/SessionLedgerBuffer.js';

@@ -8,7 +8,7 @@ import { getResourceRoles } from './resourceRoleQueries.js';
  * - a field, in the month of its harvest (the seasonal hands);
  * - one that declares `inhabitantsPerPost`, as the hamlet grows: a post for each such number of inhabitants.
  *
- * The posts of the day are written on the row (`employees.worker_need`) when the workers are shared out. The server has the same rule (anoria-rs/anoria-core/src/posts.rs).
+ * The posts of the day are written on the row (`employees.worker_need`) when the workers are shared out. The server has the same rule (urbanicompta-rs/urbanicompta-core/src/posts.rs).
  */
 
 /** The months a field must have stood before a harvest, so that it is one. */

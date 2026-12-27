@@ -83,7 +83,7 @@ Si vous voulez tout garder sur Vercel, vous pouvez adapter votre serveur WebSock
 5. **Démarrez avec PM2** (via SSH)
    ```bash
    npm install -g pm2
-   pm2 start websocket-server.js --name "anoria-websocket"
+   pm2 start websocket-server.js --name "urbanicompta-websocket"
    pm2 save
    pm2 startup  # Suivez les instructions
    ```
@@ -128,13 +128,13 @@ Si vous voulez tout garder sur Vercel, vous pouvez adapter votre serveur WebSock
    
    # Vérifier que ça fonctionne
    docker-compose ps
-   docker-compose logs -f anoria-websocket
+   docker-compose logs -f urbanicompta-websocket
    ```
 
 5. **Surveillez les ressources** (important !)
    ```bash
    # Voir l'utilisation en temps réel
-   docker stats anoria-websocket
+   docker stats urbanicompta-websocket
    
    # Ou utilisez le script de monitoring automatique
    chmod +x monitor-resources.sh
@@ -185,7 +185,7 @@ Si vous voulez tout garder sur Vercel, vous pouvez adapter votre serveur WebSock
    
    # PM2 avec limites de ressources
    pm2 start websocket-server.js \
-     --name "anoria-websocket" \
+     --name "urbanicompta-websocket" \
      --max-memory-restart 200M \
      --node-args="--max-old-space-size=200"
    
@@ -197,7 +197,7 @@ Si vous voulez tout garder sur Vercel, vous pouvez adapter votre serveur WebSock
    **Note :** PM2 redémarrera automatiquement si la mémoire dépasse 200MB
 
 6. **Configurez Nginx comme reverse proxy** (pour SSL/WSS)
-   Créez `/etc/nginx/sites-available/anoria-websocket` :
+   Créez `/etc/nginx/sites-available/urbanicompta-websocket` :
    ```nginx
    server {
        listen 80;
@@ -218,7 +218,7 @@ Si vous voulez tout garder sur Vercel, vous pouvez adapter votre serveur WebSock
    
    Activez le site :
    ```bash
-   sudo ln -s /etc/nginx/sites-available/anoria-websocket /etc/nginx/sites-enabled/
+   sudo ln -s /etc/nginx/sites-available/urbanicompta-websocket /etc/nginx/sites-enabled/
    sudo nginx -t
    sudo systemctl reload nginx
    ```
@@ -328,7 +328,7 @@ Si vous voulez tout garder sur Vercel, vous pouvez adapter votre serveur WebSock
 2. Créez un compte : `fly auth signup`
 3. Dans le dossier `server/`, créez `fly.toml` :
 ```toml
-app = "anoria-websocket"
+app = "urbanicompta-websocket"
 primary_region = "cdg"  # Paris (proche de Vercel EU)
 
 [build]

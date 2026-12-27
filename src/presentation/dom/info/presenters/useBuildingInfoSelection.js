@@ -1,5 +1,5 @@
 /**
- * Building info presenter — équivalent Anoria de `use-order-page`.
+ * Building info presenter — équivalent Urbanicompta de `use-order-page`.
  *
  * Vanilla DOM (pas Next.js) : pas de composant page séparé, le layout HTML
  * existe déjà dans game.html. Ce fichier fait I/O via ports injectés,

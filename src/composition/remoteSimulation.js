@@ -1,5 +1,5 @@
 /**
- * The days computed by the Rust server (anoria-rs/anoria-server/src/protocol.rs). The server holds its own copy of the game: the game is sent to
+ * The days computed by the Rust server (urbanicompta-rs/urbanicompta-server/src/protocol.rs). The server holds its own copy of the game: the game is sent to
  * it when joining, when it changed in the browser (the player built, set something) and when a month opens, so that what is in force is current.
  * Each day, everything the server changed is written into the browser's database, which stays the whole game: it saves as any game.
  *

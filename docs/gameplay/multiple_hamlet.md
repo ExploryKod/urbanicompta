@@ -8,7 +8,7 @@ Vue d’ensemble du système **multi-hameaux** : le jeu reste le même ; seul le
 
 ## Résumé
 
-Anoria peut héberger **plusieurs hameaux** en data (objectif long terme : population cumulée élevée) **sans augmenter le coût WebGL** : le joueur ne voit qu’**une grille 12–18** à la fois ; les autres sites vivent en **IndexedDB** jusqu’au prochain voyage.
+Urbanicompta peut héberger **plusieurs hameaux** en data (objectif long terme : population cumulée élevée) **sans augmenter le coût WebGL** : le joueur ne voit qu’**une grille 12–18** à la fois ; les autres sites vivent en **IndexedDB** jusqu’au prochain voyage.
 
 | Sujet | Choix v1 |
 |--------|-----------|

@@ -18,7 +18,7 @@ L'audit du 2026-11-08 (« avons-nous un système bancaire réaliste ? ») a mont
   **une** réserve obligatoire pour toute la fédération ; la banque centrale de chaque État (la Banque de France) mène les opérations, tient les comptes des banques
   de son État et celui de son Trésor, et reverse son résultat à son État.
 - **Le Trésor de chaque État a son compte à sa banque centrale**, comme le Trésor français à la Banque de France.
-- **La fédération ne fait, pour l'instant, que l'union douanière** (un tarif douanier commun, comme aujourd'hui : « Anoria »). Ni budget fédéral, ni libre
+- **La fédération ne fait, pour l'instant, que l'union douanière** (un tarif douanier commun, comme aujourd'hui : « Urbanicompta »). Ni budget fédéral, ni libre
   circulation des ménages et des entreprises entre États.
 
 ## Ce que cela change
@@ -59,7 +59,7 @@ la banque centrale refinance la banque ou est remboursée, un ménage retire des
 
 ### 5. La fédération
 
-- **La banque centrale fédérale** n'est pas un bâtiment d'un État : comme la douane « Anoria », c'est une institution de la fédération. Elle fixe le taux directeur
+- **La banque centrale fédérale** n'est pas un bâtiment d'un État : comme la douane « Urbanicompta », c'est une institution de la fédération. Elle fixe le taux directeur
   et la réserve obligatoire, que le joueur règle aujourd'hui par hameau : **ces deux leviers deviennent fédéraux** (un seul réglage pour tous les hameaux).
 - **Les banques centrales des États** (le bâtiment `CentralBank`, une par hameau) refinancent leurs banques au taux fédéral, tiennent les comptes de leur Trésor et
   de leurs banques, et reversent leur résultat à leur État (comme aujourd'hui).

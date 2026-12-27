@@ -1,5 +1,5 @@
 /**
- * The Rust program that computes the days and keeps the saved games (anoria-rs/anoria-server/src/local.rs): started beside the window, spoken to on its
+ * The Rust program that computes the days and keeps the saved games (urbanicompta-rs/urbanicompta-server/src/local.rs): started beside the window, spoken to on its
  * input and heard on its output, one request after another. It ends when its input closes, so it never outlives the window.
  */
 import { spawn } from 'node:child_process';

@@ -24,7 +24,7 @@ export async function mountDesktopSection(panel) {
     nvidia.addEventListener('change', async () => {
       try {
         await setDesktopGraphics(nvidia.checked ? 'nvidia' : 'system');
-        hint.textContent = 'S’applique au prochain lancement d’Anoria.';
+        hint.textContent = 'S’applique au prochain lancement d’Urbanicompta.';
       } catch (error) {
         console.error(error);
         hint.textContent = `Non enregistré : ${error.message}`;

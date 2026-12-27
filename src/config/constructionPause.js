@@ -3,7 +3,7 @@
  * Off: the construction bar opens without pausing the game, and the road and the eraser stay available.
  */
 
-const STORAGE_KEY = 'anoria.constructionPause';
+const STORAGE_KEY = 'urbanicompta.constructionPause';
 
 /** @returns {boolean} */
 export function isConstructionPauseEnabled() {
@@ -23,5 +23,5 @@ export function setConstructionPauseEnabled(enabled) {
   } catch {
     /* ignore */
   }
-  window.dispatchEvent(new CustomEvent('anoria:construction-pause-setting', { detail: { enabled: !!enabled } }));
+  window.dispatchEvent(new CustomEvent('urbanicompta:construction-pause-setting', { detail: { enabled: !!enabled } }));
 }

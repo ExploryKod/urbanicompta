@@ -12,13 +12,13 @@ import { readChoices, readConditions, readSettings, readTrade } from '../helpers
 
 /**
  * The first month the starter city opens, played by the whole game: the journal as the month's accounts find it and what they write, in
- * order, for the Rust core to write again step by step (`anoria-rs/anoria-core/tests/prefab_month.rs`). PREFAB_MONTH_OUT=<file> writes it.
+ * order, for the Rust core to write again step by step (`urbanicompta-rs/urbanicompta-core/tests/prefab_month.rs`). PREFAB_MONTH_OUT=<file> writes it.
  */
 const file = process.env.PREFAB_MONTH_OUT;
 
 (file ? describe : describe.skip)('the first month the starter city opens', () => {
   test('writes what its accounts find and write', async () => {
-    const bench = await startPrefabBench('anoria-tour-107');
+    const bench = await startPrefabBench('urbanicompta-tour-107');
     try {
       const accounting = getOrCreateAccountingContext();
       const settle = accounting.processTurnBudget.bind(accounting);

@@ -17,7 +17,7 @@ import { getGoodCategories, getResourceCategoryPresentation, getServiceCategorie
 
 /**
  * Drawn months of a small town settled by the JS service (wages, trades, bills, debts, taxes, sharing, insurance), for the Rust core to settle again
- * (`anoria-rs/anoria-core/tests/producer.rs`). PRODUCER_OUT=<file> writes them.
+ * (`urbanicompta-rs/urbanicompta-core/tests/producer.rs`). PRODUCER_OUT=<file> writes them.
  */
 const file = process.env.PRODUCER_OUT;
 

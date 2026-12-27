@@ -105,7 +105,7 @@ Sur la carte, une pierre tombale est affichée au-dessus d'une maison en deuil (
 
 ## Le serveur
 
-`anoria-rs/anoria-core/src/immigration.rs` suit les mêmes règles, et trois scénarios comparent les deux côtés : `tests/parity/town.test.js` (arrivées, prestige, files d'attente, voyages), `founders.test.js` (repas
+`urbanicompta-rs/urbanicompta-core/src/immigration.rs` suit les mêmes règles, et trois scénarios comparent les deux côtés : `tests/parity/town.test.js` (arrivées, prestige, files d'attente, voyages), `founders.test.js` (repas
 et sac), `ledger.test.js` (paie, argent emporté, premier loyer).
 
 ## Limites connues

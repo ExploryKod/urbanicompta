@@ -1,6 +1,6 @@
-const CUSTOM_MAP_LAYOUT_KEY = 'anoria.customMapLayout';
-const MISSION_MAP_LAYOUT_ID_KEY = 'anoria.missionMapLayoutId';
-const PENDING_EDITOR_MAP_KEY = 'anoria.pendingEditorMap';
+const CUSTOM_MAP_LAYOUT_KEY = 'urbanicompta.customMapLayout';
+const MISSION_MAP_LAYOUT_ID_KEY = 'urbanicompta.missionMapLayoutId';
+const PENDING_EDITOR_MAP_KEY = 'urbanicompta.pendingEditorMap';
 
 export function setCustomMapLayoutActive(active) {
   if (active) {

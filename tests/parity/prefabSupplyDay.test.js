@@ -19,13 +19,13 @@ import { readChoices, readDealVolumes, readSettings } from '../helpers/rustRecor
 import { isLoseMode } from '../../src/config/loseMode.js';
 
 /**
- * The days left in the starter city's month (supply, founders' meal, housing, health, sharing of the workers; no month's accounts), for the Rust core to play again (`anoria-rs/anoria-core/tests/prefab_day.rs`). PREFAB_DAY_OUT=<file> writes it.
+ * The days left in the starter city's month (supply, founders' meal, housing, health, sharing of the workers; no month's accounts), for the Rust core to play again (`urbanicompta-rs/urbanicompta-core/tests/prefab_day.rs`). PREFAB_DAY_OUT=<file> writes it.
  */
 const file = process.env.PREFAB_DAY_OUT;
 
 (file ? describe : describe.skip)('a day of supply of the starter city', () => {
   test('writes what the day does', async () => {
-    const bench = await startPrefabBench('anoria-tour-107');
+    const bench = await startPrefabBench('urbanicompta-tour-107');
     try {
       const supply = getOrCreateSupplyContext();
       const accounting = getOrCreateAccountingContext();
@@ -50,7 +50,7 @@ const file = process.env.PREFAB_DAY_OUT;
       const vatRates = await accounting.getVatRates();
       const worldIndex = await getOrCreateTradeContext().getWorldPrices(timeInfo);
       const importDuty = {};
-      for (const offer of TRADE_CATALOG.flatMap((entry) => entry.offers)) importDuty[offer.good] = await accounting.getCustomsDutyInForce('anoria', 'import', offer.good, turn);
+      for (const offer of TRADE_CATALOG.flatMap((entry) => entry.offers)) importDuty[offer.good] = await accounting.getCustomsDutyInForce('urbanicompta', 'import', offer.good, turn);
 
       // What the player has chosen: the founders' plan says who gathers.
       const choices = await readChoices(turn);

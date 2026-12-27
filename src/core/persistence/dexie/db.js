@@ -8,7 +8,7 @@ import Dexie from 'dexie';
 import { reconcileHamletUnlockFlags } from '../hamlet/hamletUnlockMigration.js';
 import { applyResidentDeltas, buildResidents, emptyResidents, residentsOfHouseId } from './residentsProjection.js';
 
-const db = new Dexie('anoriaDb');
+const db = new Dexie('urbanicomptaDb');
 
 const stores = {
   houses: 'instanceId, kind, type, [anchorX+anchorY], [kind+type]',

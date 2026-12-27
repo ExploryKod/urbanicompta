@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { renderingConfig } from '../presentationConfig.js';
 
-const STORAGE_KEY = 'anoria.tileGridVisible';
+const STORAGE_KEY = 'urbanicompta.tileGridVisible';
 const OVERLAY_NAME = 'tile-grid-overlay';
 
 /**

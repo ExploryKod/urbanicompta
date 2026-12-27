@@ -4,7 +4,7 @@ import { describeDesktopBuild, isDesktopApp } from '../../../config/desktopApp.j
 import { bootSiteChrome } from '../site/bootSiteChrome.js';
 import { ABOUT_PARAM } from '../site/siteLegalLinks.js';
 
-const WELCOME_SEEN_KEY = 'anoria.welcomeNoticeSeen';
+const WELCOME_SEEN_KEY = 'urbanicompta.welcomeNoticeSeen';
 
 /**
  * Message d'arrivée, une seule fois par navigateur, ou à la demande (lien « À propos » du pied de page).

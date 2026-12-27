@@ -10,7 +10,7 @@ const REASONS = ['money', 'goods', 'builders'];
 /**
  * A day on the sites of the hamlet. The organisers of each construction company bring wood and stone to its yard; then, site after site, the amateurs (the founders at that post, the citizens of their free time) and the companies' builders who
  * have one of its trades come, up to the most it takes, fetch the goods it lacks and build. A company buys its goods and bills its work the same day; the amateurs work
- * for nothing. A company comes on what the amateurs may build only when the player called it in or when nobody builds for nothing (companyMayWork). The Rust server plays the same day (anoria-rs/anoria-core/src/sites.rs).
+ * for nothing. A company comes on what the amateurs may build only when the player called it in or when nobody builds for nothing (companyMayWork). The Rust server plays the same day (urbanicompta-rs/urbanicompta-core/src/sites.rs).
  */
 export class WorkConstructionSites {
   /**

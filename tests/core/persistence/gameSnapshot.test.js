@@ -10,9 +10,9 @@ const storage = (entries = {}) => {
 
 describe('a saved game', () => {
   test('is loaded as it was: every table, the residents of the houses and the tab', async () => {
-    const bench = await startPrefabBench('anoria-tour-107');
+    const bench = await startPrefabBench('urbanicompta-tour-107');
     try {
-      const tab = storage({ 'anoria.gameMode': 'solo' });
+      const tab = storage({ 'urbanicompta.gameMode': 'solo' });
       const given = { db, tab, hamletId: bench.prefab.hamletId, deaths: { famine: 1 } };
       // As the server gives it back: through JSON.
       const saved = JSON.parse(JSON.stringify(await takeSnapshot(given)));
@@ -25,7 +25,7 @@ describe('a saved game', () => {
 
       expect((await takeSnapshot({ ...given, tab: loadedTab })).tables).toEqual(saved.tables);
       expect((await db.houses.toArray()).map((row) => row.pop)).toEqual(residents);
-      expect(loadedTab.getItem('anoria.gameMode')).toBe('solo');
+      expect(loadedTab.getItem('urbanicompta.gameMode')).toBe('solo');
       expect(saved.tables.journal.length).toBeGreaterThan(0);
     } finally {
       bench.stop();

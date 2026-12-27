@@ -1,4 +1,4 @@
-# Instructions for Claude Code — Anoria
+# Instructions for Claude Code — Urbanicompta
 
 ## No silent fallbacks
 
@@ -102,7 +102,7 @@ does not run. Say in the report that the rendering was not looked at.
 
 ## A catalog or default change that moves a building's stored fields updates the prefab too
 
-`src/shared/prefabs/anoria-tour-107/` is a real city exported at a turn, bundled as the game's starter prefab.
+`src/shared/prefabs/urbanicompta-tour-107/` is a real city exported at a turn, bundled as the game's starter prefab.
 When a change to the catalog or to a building's default fields (`employment.workerNeed`, a default `employees`
 shape, a stat derived from the catalog, ...) means an existing building's *stored* data no longer matches what
 the game would now compute for it, check whether the prefab's `city-*.json` holds that building type and fix its
@@ -157,7 +157,7 @@ shelf); every traded good has a world price index (`WorldMarket`) that multiplie
 
 Leaving a game deletes all of it, and a new game started without loading one is the first day. So everything a game holds or the player changes **inside** a game (a rate, a duty, a
 counter, a flag) is erased with it and held by its named saves, wherever it is stored. The storage is not the point, forgetting to empty it is: what is in the game's database
-(`anoriaDb`) goes and is saved by itself, so it is the natural place; anything of a game kept elsewhere (`localStorage`, `sessionStorage`, memory, the server) must be erased on leaving
+(`urbanicomptaDb`) goes and is saved by itself, so it is the natural place; anything of a game kept elsewhere (`localStorage`, `sessionStorage`, memory, the server) must be erased on leaving
 **and** when a new game starts (a tab closed on a game never went through leaving), and added to the save. Preferences of the device (display, speed, the choices made before a game
 on the settings page, the server login) stay. The server keeps a game only when the player saves it under a name.
 
@@ -315,9 +315,9 @@ specialised crafts `artisanat-specialise`), granted by the house tier that opens
 shows on its card (`houseSkillTier`, `lowestHouseTierForWorkers`); a second scale (the skill's own level 1, 2...) said "niv. 1" on the house for a fire-fighting that the fire station
 shows "niv. 2". A more advanced trade that pays more says so in `START_WAGE_BY_SKILL` (LabourMarketCatalog.js). Guarded by `tests/shared/population/socialCategoryCatalog.test.js`.
 
-## The desktop application is the same build, at `app://anoria/`
+## The desktop application is the same build, at `app://urbanicompta/`
 
-`pnpm desktop:build` packs the site's build, an Electron window (`desktop/`) and `anoria-local` (the Rust program, no port) into a `.deb`. The page knows where it runs by its address (`isDesktopApp`), never by a build setting.
+`pnpm desktop:build` packs the site's build, an Electron window (`desktop/`) and `urbanicompta-local` (the Rust program, no port) into a `.deb`. The page knows where it runs by its address (`isDesktopApp`), never by a build setting.
 There, nothing speaks of a server, an account or cookies: mark such markup `data-web-only`, and nothing is loaded from an outside site. A new page is one entry in `desktop/siteRoutes.mjs` **and** one in
 `deploy/nginx/anoria-site.conf`; a new kind of file in `public/` is one entry in `desktop/siteFiles.mjs`. What the server answers about saves and days lives in `account.rs` and `protocol.rs`, shared by both programs. Doc: `docs/DESKTOP_APP.md`.
 

@@ -143,7 +143,7 @@ export function initBuildToolHoverPreview() {
     noteEl = overlayEl.querySelector('.build-tool-hover-preview__note');
   }
 
-  window.addEventListener('anoria:mobile-build-bar-change', (event) => {
+  window.addEventListener('urbanicompta:mobile-build-bar-change', (event) => {
     if (!event.detail?.open) {
       hideBuildToolHoverPreview();
     }

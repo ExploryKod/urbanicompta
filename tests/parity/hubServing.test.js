@@ -9,7 +9,7 @@ import { TRADE_CATALOG } from '../../src/shared/trade-catalog/TradeCatalog.js';
 
 /**
  * A few thousand drawn operations on hubs (deliveries, demands, takes, moves) played by the JS, for the Rust core to play again
- * (`anoria-rs/anoria-core/tests/serving.rs`). The draw is seeded: the same scenario every time. SERVING_OUT=<file> writes it.
+ * (`urbanicompta-rs/urbanicompta-core/tests/serving.rs`). The draw is seeded: the same scenario every time. SERVING_OUT=<file> writes it.
  */
 const file = process.env.SERVING_OUT;
 

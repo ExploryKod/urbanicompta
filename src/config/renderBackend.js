@@ -6,7 +6,7 @@
  * the next game loaded, never to the one running. The one reader is `isWebGpuEnabled`.
  */
 
-const STORAGE_KEY = 'anoria.webgpuEnabled';
+const STORAGE_KEY = 'urbanicompta.webgpuEnabled';
 
 /** @returns {boolean} whether this browser exposes WebGPU at all (it may still refuse an adapter) */
 export function isWebGpuExposed() {

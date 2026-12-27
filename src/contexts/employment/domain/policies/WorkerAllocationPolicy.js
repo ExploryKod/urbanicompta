@@ -12,7 +12,7 @@ import { PRIORITY_BOXES } from './StaffingPlanPolicy.js';
  * A free activity (`rotates`) is served in its box like them, by whoever is left of its social category; it takes one person of each house in turn, since a house eats what its own
  * people gather.
  *
- * The Rust server does the same (`anoria-core/src/employment.rs`): the two are compared by tests/parity/town.test.js.
+ * The Rust server does the same (`urbanicompta-core/src/employment.rs`): the two are compared by tests/parity/town.test.js.
  *
  * @param {object} params
  * @param {ReadonlyArray<{ id: string, type: string, skill: string | null, open: number, rotates?: boolean }>} params.crews the posts of one trade in one workplace: a workplace has one such crew, a construction

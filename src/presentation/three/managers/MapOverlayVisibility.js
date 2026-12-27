@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'anoria.mapFilters';
+const STORAGE_KEY = 'urbanicompta.mapFilters';
 
 /**
  * The map filters: each one shows or hides a family of status icons over the buildings. They are independent — any of them can be on at once — and each

@@ -16,8 +16,8 @@ import { accountCrest } from '../site/components/accountCrest.js';
 import { openLogin } from '../../dom/saves/loginDialog.js';
 
 /** The profile last chosen among the account's, and among this browser's, so that it is chosen again. */
-const LAST_KEY = 'anoria.profile';
-const LAST_BROWSER_KEY = 'anoria.browserProfile';
+const LAST_KEY = 'urbanicompta.profile';
+const LAST_BROWSER_KEY = 'urbanicompta.browserProfile';
 
 /** The server's light, where there is a server to speak of. */
 const lights = (state) => (isDesktopApp() ? [] : [serverIndicator(state)]);

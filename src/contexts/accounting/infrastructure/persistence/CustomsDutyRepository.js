@@ -18,7 +18,7 @@ function requireFlow(flow) {
 }
 
 function dutyOf(duties, authority, flow, good, turn) {
-  if (authority !== 'anoria') throw new Error(`[fiscal] the customs of "${authority}" are not modelled: only Anoria's are`);
+  if (authority !== 'urbanicompta') throw new Error(`[fiscal] the customs of "${authority}" are not modelled: only Urbanicompta's are`);
   if (!Number.isFinite(turn)) throw new Error(`[fiscal] the duty on ${good} is asked for no turn (${turn})`);
   requireFlow(flow);
   const duty = duties[flow][good];
@@ -59,10 +59,10 @@ export class CustomsDutyRepository {
   }
 
   /**
-   * The duty a customs authority charges on one good for one flow, in force at a turn. Only Anoria's customs exist, and a
+   * The duty a customs authority charges on one good for one flow, in force at a turn. Only Urbanicompta's customs exist, and a
    * duty has no history yet (its changes are logged as policy events, see createAccountingContext), so the turn is not read:
    * both arguments are the hooks of the later trade-policy phase (other cities' tariffs, rates that change over time).
-   * @param {string} authority whose customs: 'anoria'
+   * @param {string} authority whose customs: 'urbanicompta'
    * @param {'import' | 'export'} flow
    * @param {string} good
    * @param {number} turn

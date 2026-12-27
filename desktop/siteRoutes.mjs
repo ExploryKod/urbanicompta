@@ -1,6 +1,6 @@
 /**
  * The addresses of the pages and the file each one is, for the development server (vite.config.js) and the desktop application (main.mjs). The site
- * has its own list, in the web server's language: deploy/nginx/anoria-site.conf.
+ * has its own list, in the web server's language: the routes of deploy/nginx.
  */
 const PAGES = ['game', 'hamlets', 'world', 'missions', 'profile', 'editor', 'settings', 'privacy', 'terms', 'legal', 'credits', 'assets', 'download'];
 

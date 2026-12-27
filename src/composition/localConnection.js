@@ -9,7 +9,7 @@ export function openLocalConnection() {
     onmessage: null,
     onclose: null,
     send(text) {
-      fetch('/anoria-api/game', { method: 'POST', body: text })
+      fetch('/urbanicompta-api/game', { method: 'POST', body: text })
         .then(async (response) => {
           const reply = await response.text();
           if (!response.ok) throw new Error(reply || `status ${response.status}`);

@@ -3,7 +3,7 @@
  * Controlled explicitly via Paramètres (site + in-game). Default: off.
  */
 
-const STORAGE_KEY = 'anoria.touchMode';
+const STORAGE_KEY = 'urbanicompta.touchMode';
 
 /**
  * @returns {boolean}

@@ -9,7 +9,7 @@ const yardOf = ({ type, instanceId, stocks }) => Object.fromEntries(Object.keys(
 
 /**
  * The construction companies that work today, in the order they are served: an organiser must be at work. Nobody else is theirs to send but the builders they hired and who are not
- * sick. The server has the same rule (anoria-rs/anoria-core/src/sites.rs).
+ * sick. The server has the same rule (urbanicompta-rs/urbanicompta-core/src/sites.rs).
  * @param {ReadonlyArray<object>} rows the hamlet's buildings
  * @returns {Array<{ level: number, id: string, type: string, x: number, y: number, organisers: number, builders: Record<string, number>, yard: Record<string, number> }>} `builders`: by trade
  */

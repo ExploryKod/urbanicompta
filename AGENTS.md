@@ -1,4 +1,4 @@
-# Instructions for AI agents — Anoria
+# Instructions for AI agents — Urbanicompta
 
 The rules of this project are in [CLAUDE.md](CLAUDE.md). They hold for every AI agent, whatever its name: read that file before changing anything.
 

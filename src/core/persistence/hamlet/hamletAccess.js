@@ -13,7 +13,7 @@ import {
 
 export { HAMLET_ACCESS };
 
-export const HAMLET_ACCESS_CHANGED_EVENT = 'anoria:hamlet-access-changed';
+export const HAMLET_ACCESS_CHANGED_EVENT = 'urbanicompta:hamlet-access-changed';
 
 /**
  * @param {string} hamletId

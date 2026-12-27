@@ -72,7 +72,7 @@ const ANIMATION_PRESETS = {
     });
   },
 
-  // Scale up with blur (smooth reveal) - Refined for Anoria's professional aesthetic
+  // Scale up with blur (smooth reveal) - Refined for Urbanicompta's professional aesthetic
   // Creates a sophisticated "materialization" effect perfect for UI appearing after loading
   scaleBlur: (buttons) => {
     gsap.set(buttons, { 
@@ -226,7 +226,7 @@ function showLegendButtons(animationType = 'slideBounce') {
   animate(buttons);
 }
 
-// Animation Analysis for Anoria City Builder:
+// Animation Analysis for Urbanicompta City Builder:
 // - scaleBlur: Best choice - smooth materialization effect, professional, 
 //   matches the game's polished aesthetic. The blur-to-focus creates a sense
 //   of UI elements "appearing" as the game world becomes ready, perfect for 

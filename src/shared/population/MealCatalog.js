@@ -5,7 +5,7 @@ import { FORAGING_SKILL } from './socialCategoryCatalog.js';
 
 /**
  * The meals of the houses: what a forager brings back, what a house keeps of it, and what days without a meal do to its people. Data only, first values to tune by playing;
- * the rule is HouseMealPolicy.js, and the server's (anoria-rs/anoria-core/src/meals.rs) reads the same figures.
+ * the rule is HouseMealPolicy.js, and the server's (urbanicompta-rs/urbanicompta-core/src/meals.rs) reads the same figures.
  *
  * Meals are counted in portions, whole numbers, so that both sides find the same figures. A day is a turn: these thresholds do not follow the length of a month.
  */

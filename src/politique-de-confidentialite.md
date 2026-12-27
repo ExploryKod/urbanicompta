@@ -5,11 +5,11 @@
 La présente politique de confidentialité décrit la manière dont **Urbanicompta** (ci-après "nous", "notre" ou "le Site") collecte, utilise et protège vos informations personnelles lorsque vous utilisez notre site web de jeu de construction de ville.
 
 > **Dernière mise à jour :** 11 novembre 2025  
-> **URL du site :** [https://anoria.vercel.app/](https://anoria.vercel.app/)
+> **URL du site :** [https://www.urbanicompta.fr/](https://www.urbanicompta.fr/)
 
 ## 1. Responsable du traitement
 
-Le responsable du traitement des données personnelles est Urbanicompta, éditeur du Site accessible à l'adresse : [https://anoria.vercel.app/](https://anoria.vercel.app/)
+Le responsable du traitement des données personnelles est Urbanicompta, éditeur du Site accessible à l'adresse : [https://www.urbanicompta.fr/](https://www.urbanicompta.fr/)
 
 **Contact :** amauryproject.slum874@passinbox.com
 

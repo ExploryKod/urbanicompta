@@ -13,7 +13,7 @@ import { SEASON_IDS } from '../../src/shared/time/TimeCalendar.js';
 import { getFoundingCamp } from '../../src/shared/gameplay/foundingCamp.js';
 
 /**
- * Drawn days of the founders and two houses around them fed by the JS, for the Rust core to feed them again (`anoria-rs/anoria-core/tests/founders.rs`). FOUNDERS_OUT=<file> writes
+ * Drawn days of the founders and two houses around them fed by the JS, for the Rust core to feed them again (`urbanicompta-rs/urbanicompta-core/tests/founders.rs`). FOUNDERS_OUT=<file> writes
  * them.
  */
 const file = process.env.FOUNDERS_OUT;

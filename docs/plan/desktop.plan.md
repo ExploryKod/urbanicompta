@@ -1,4 +1,4 @@
-# Plan : Anoria en application de bureau, ce qui reste
+# Plan : Urbanicompta en application de bureau, ce qui reste
 
 [← Sommaire de la documentation](../README.md)
 
@@ -16,7 +16,7 @@
 
 ## Plus tard
 
-**Windows** : la fabrication du `.zip` est codée (`pnpm desktop:build:windows`), à essayer sur une vraie machine. Il manque l'icône du jeu sur `Anoria.exe`, un installateur et un certificat de signature.
+**Windows** : la fabrication du `.zip` est codée (`pnpm desktop:build:windows`), à essayer sur une vraie machine. Il manque l'icône du jeu sur `Urbanicompta.exe`, un installateur et un certificat de signature.
 
 **Steam**
 - 100 $ par jeu, récupérés une fois 1 000 $ de ventes atteints.

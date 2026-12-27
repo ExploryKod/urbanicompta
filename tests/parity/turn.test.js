@@ -14,7 +14,7 @@ import { useDaysPerMonthForTests } from '../../src/config/events.js';
 
 /**
  * Whole supply turns of a drawn city played by the JS, with buildings demolished and placed between them, for the Rust core to play again
- * (`anoria-rs/anoria-core/tests/turn.rs`). TURN_OUT=<file> writes it. What the rest of the game tells (prices, money, climate, open deals) is
+ * (`urbanicompta-rs/urbanicompta-core/tests/turn.rs`). TURN_OUT=<file> writes it. What the rest of the game tells (prices, money, climate, open deals) is
  * drawn from a hash both sides compute.
  */
 const file = process.env.TURN_OUT;

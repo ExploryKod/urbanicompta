@@ -1,11 +1,11 @@
 /**
  * The budget's dot and its summary: a coloured dot beside the funds (on the funds button too, on a narrow screen), and on hover, or a tap on the funds, the
- * last twelve months by theme. It follows the funds: each time they are drawn (`anoria:funds-shown`, GameUI.js), it reads the budget again.
+ * last twelve months by theme. It follows the funds: each time they are drawn (`urbanicompta:funds-shown`, GameUI.js), it reads the budget again.
  */
 import { formatEuro } from '../../../contexts/accounting/presentation/formatMoney.js';
 import '../styles/budget-pulse.css';
 
-export const FUNDS_SHOWN_EVENT = 'anoria:funds-shown';
+export const FUNDS_SHOWN_EVENT = 'urbanicompta:funds-shown';
 
 /** The word each status is said with: the colour alone says nothing to who cannot tell it apart. */
 const STATUS_WORDS = Object.freeze({ critical: 'Critique', declining: 'En baisse', growing: 'En hausse', steady: 'Stable' });

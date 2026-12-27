@@ -1,4 +1,4 @@
-# Anoria en application de bureau
+# Urbanicompta en application de bureau
 
 [← Sommaire de la documentation](README.md)
 
@@ -9,12 +9,12 @@ Le jeu entier dans une fenêtre, installé par un `.deb` : ni navigateur, ni ter
 Le pas à pas et toutes les commandes : [README](../README.md#lapplication-de-bureau). En bref :
 
 ```bash
-pnpm desktop:build      # fabrique desktop/out/anoria_<version>_amd64.deb et affiche la commande d'installation
-pnpm desktop:start      # ouvre la fenêtre sans installer, avec ses propres parties (anoria-dev)
-sudo apt remove anoria  # désinstalle ; les parties restent
+pnpm desktop:build      # fabrique desktop/out/urbanicompta_<version>_amd64.deb et affiche la commande d'installation
+pnpm desktop:start      # ouvre la fenêtre sans installer, avec ses propres parties (urbanicompta-dev)
+sudo apt remove urbanicompta  # désinstalle ; les parties restent
 ```
 
-- Mettre à jour : fabriquer de nouveau, fermer Anoria, réinstaller. Chaque paquet augmente d'un cran la version de `package.json` (`--minor` pour une grande étape : 0.0.40 → 0.1.0), comme chaque mise en ligne. L'accueil du jeu l'affiche en bas, avec la date.
+- Mettre à jour : fabriquer de nouveau, fermer Urbanicompta, réinstaller. Chaque paquet augmente d'un cran la version de `package.json` (`--minor` pour une grande étape : 0.0.40 → 0.1.0), comme chaque mise en ligne. L'accueil du jeu l'affiche en bas, avec la date.
 - La première fois, il faut `pnpm install`, puis `pnpm exec install-electron` : le moteur d'Electron ne vient pas avec le paquet npm.
 - Dans la fenêtre : `F11` plein écran, `F12` outils de développement.
 
@@ -23,10 +23,10 @@ sudo apt remove anoria  # désinstalle ; les parties restent
 Fabriqué depuis Linux. Une seule fois : `rustup target add x86_64-pc-windows-gnu`, `sudo apt install mingw-w64`. À chaque nouvelle version d'Electron : `pnpm desktop:windows-engine`, qui télécharge son moteur Windows et vérifie son empreinte.
 
 ```bash
-pnpm desktop:build:windows   # fabrique desktop/out/anoria_<version>_windows.zip, sans changer le numéro
+pnpm desktop:build:windows   # fabrique desktop/out/urbanicompta_<version>_windows.zip, sans changer le numéro
 ```
 
-Sur Windows : tout extraire, puis lancer `Anoria.exe`. Le programme n'est pas signé : Windows avertit au premier lancement. L'exécutable garde l'icône d'Electron, et la carte graphique se choisit dans les paramètres d'affichage de Windows. **Fabriqué, pas encore essayé** sur un Windows (26 décembre 2026).
+Sur Windows : tout extraire, puis lancer `Urbanicompta.exe`. Le programme n'est pas signé : Windows avertit au premier lancement. L'exécutable garde l'icône d'Electron, et la carte graphique se choisit dans les paramètres d'affichage de Windows. **Fabriqué, pas encore essayé** sur un Windows (26 décembre 2026).
 
 ### Mettre en ligne
 
@@ -45,12 +45,12 @@ bash deploy/desktop.sh --withdraw  # les retire du VPS : la page dit que l'appli
 
 ### Signer les paquets
 
-Un paquet ne part jamais sans signature : `deploy/desktop.sh` s'arrête tant que la clé publique `desktop/anoria-signing-key.asc` n'est pas là. À faire une fois, avec l'adresse de contact **publique** du site (elle est écrite dans la clé, visible de tous) :
+Un paquet ne part jamais sans signature : `deploy/desktop.sh` s'arrête tant que la clé publique `desktop/urbanicompta-signing-key.asc` n'est pas là. À faire une fois, avec l'adresse de contact **publique** du site (elle est écrite dans la clé, visible de tous) :
 
 ```bash
-gpg --quick-generate-key "Anoria (paquets) <ADRESSE-DE-CONTACT>" ed25519 sign 3y   # demande une phrase de passe : la prendre longue
-gpg --armor --output desktop/anoria-signing-key.asc --export "Anoria (paquets)"   # la clé publique, à mettre sur GitHub
-gpg --armor --output ~/anoria-secrete.asc --export-secret-keys "Anoria (paquets)"  # la copie de secours : hors ligne, puis effacée d'ici
+gpg --quick-generate-key "Urbanicompta (paquets) <ADRESSE-DE-CONTACT>" ed25519 sign 3y   # demande une phrase de passe : la prendre longue
+gpg --armor --output desktop/urbanicompta-signing-key.asc --export "Urbanicompta (paquets)"   # la clé publique, à mettre sur GitHub
+gpg --armor --output ~/urbanicompta-secrete.asc --export-secret-keys "Urbanicompta (paquets)"  # la copie de secours : hors ligne, puis effacée d'ici
 ```
 
 - La clé **secrète** ne va ni dans le dépôt ni sur le VPS : qui entre sur le VPS peut remplacer un paquet, pas le signer.
@@ -64,22 +64,22 @@ Les anciens paquets ne quittent `desktop/out/` qu'une fois les nouveaux faits. *
 
 | Quoi | Où |
 |---|---|
-| Parties sauvegardées | `~/.local/share/anoria/anoria.db` |
-| Partie en cours, préférences du jeu, réglages de la fenêtre (`application.json`) | `~/.config/anoria/` |
-| Erreurs du dernier lancement et du précédent | `~/.local/state/anoria/anoria.log`, `anoria.previous.log` |
+| Parties sauvegardées | `~/.local/share/urbanicompta/urbanicompta.db` |
+| Partie en cours, préférences du jeu, réglages de la fenêtre (`application.json`) | `~/.config/urbanicompta/` |
+| Erreurs du dernier lancement et du précédent | `~/.local/state/urbanicompta/urbanicompta.log`, `urbanicompta.previous.log` |
 
-Sur Windows, tout est dans `%LOCALAPPDATA%\anoria` : `parties`, `reglages` et `journal`.
+Sur Windows, tout est dans `%LOCALAPPDATA%\urbanicompta` : `parties`, `reglages` et `journal`.
 
 ## Comment ça marche
 
 ```
 Fenêtre Electron (desktop/main.mjs)
- ├── app://anoria/…               les pages du jeu, lues sur le disque (siteFiles.mjs)
- ├── app://anoria/anoria-api/…    parties, profils et jours ──▶ anoria-local, le programme Rust (localGame.mjs, local.rs)
- └── app://anoria/anoria-shell/…  quitter, carte graphique, dossier des parties (src/config/desktopApp.js)
+ ├── app://urbanicompta/…               les pages du jeu, lues sur le disque (siteFiles.mjs)
+ ├── app://urbanicompta/urbanicompta-api/…    parties, profils et jours ──▶ urbanicompta-local, le programme Rust (localGame.mjs, local.rs)
+ └── app://urbanicompta/urbanicompta-shell/…  quitter, carte graphique, dossier des parties (src/config/desktopApp.js)
 ```
 
-- `anoria-local` et le serveur en ligne partagent les mêmes fonctions : `account.rs` (parties, profils) et `protocol.rs` (`Conversation`).
+- `urbanicompta-local` et le serveur en ligne partagent les mêmes fonctions : `account.rs` (parties, profils) et `protocol.rs` (`Conversation`).
 - La fenêtre parle au programme Rust par son entrée et sa sortie : une ligne JSON, puis les octets annoncés, une demande après l'autre. Il s'arrête quand son entrée se ferme, donc avec la fenêtre, même après un plantage.
 - S'il s'arrête, il est relancé à la demande suivante, et le jeu lui renvoie la partie.
 

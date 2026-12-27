@@ -9,7 +9,7 @@ import { compareIds } from '../../../../shared/ordering/compareIds.js';
  * - It hires builders only once an organiser is in post: the sites are shared equally between the companies that have one.
  * - A builder is hired by the month: the posts follow the sites up on any day, and come down only once the month is paid (`crewFloor`, the posts that were opened since).
  *
- * The server has the same rule (anoria-rs/anoria-core/src/depots.rs).
+ * The server has the same rule (urbanicompta-rs/urbanicompta-core/src/depots.rs).
  *
  * @typedef {{ level: number, posts: Array<{ role: 'organiser' | 'builder', skill: string, need: number }>, crewFloor: Record<string, number> }} DepotPlan
  *

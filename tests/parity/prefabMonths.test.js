@@ -19,7 +19,7 @@ const LAST_TURN = 125;
 
 /**
  * Several turns of the starter city played by the whole game, what each one writes and leaves behind, for the Rust server to play again
- * turn by turn (`anoria-rs/anoria-core/tests/prefab_months.rs`). PREFAB_MONTHS_OUT=<file> writes it.
+ * turn by turn (`urbanicompta-rs/urbanicompta-core/tests/prefab_months.rs`). PREFAB_MONTHS_OUT=<file> writes it.
  */
 const file = process.env.PREFAB_MONTHS_OUT;
 
@@ -65,7 +65,7 @@ async function provokeTrade(context) {
 
 (file ? describe : describe.skip)('two months of the starter city', () => {
   test('writes what each turn does', async () => {
-    const bench = await startPrefabBench('anoria-tour-107');
+    const bench = await startPrefabBench('urbanicompta-tour-107');
     const save = WorldMarketRepository.prototype.save;
     const saveClimate = ClimateRepository.prototype.save;
     try {

@@ -2,7 +2,7 @@ import { FIRST_HOUSES_SKILL } from '../population/socialCategoryCatalog.js';
 
 /**
  * The construction sites: who builds what, how long it takes and with which goods. Data only, first values to tune by playing; every delay and amount of a site is
- * here and nowhere else. The rule is SiteWorkPolicy.js, and the server's (anoria-rs/anoria-core/src/sites.rs) reads the same figures from the exported catalogs.
+ * here and nowhere else. The rule is SiteWorkPolicy.js, and the server's (urbanicompta-rs/urbanicompta-core/src/sites.rs) reads the same figures from the exported catalogs.
  *
  * Work is counted in points, whole numbers, so that both sides find the same figures.
  */

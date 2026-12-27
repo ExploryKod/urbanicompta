@@ -39,7 +39,7 @@ function initTabs() {
 
 initTabs();
 
-const TILE_GRID_KEY = 'anoria.tileGridVisible';
+const TILE_GRID_KEY = 'urbanicompta.tileGridVisible';
 
 function readStoredTileGridVisibility() {
   try {

@@ -1,7 +1,7 @@
 /**
  * Makes the desktop application from the sources as they are, for the systems asked for:
- *   `--linux`            (`pnpm desktop:build:linux`, or `pnpm desktop:build`)  desktop/out/anoria_<version>_amd64.deb
- *   `--windows`          (`pnpm desktop:build:windows`)                        desktop/out/anoria_<version>_windows.zip, a folder to unzip, with Anoria.exe in it
+ *   `--linux`            (`pnpm desktop:build:linux`, or `pnpm desktop:build`)  desktop/out/urbanicompta_<version>_amd64.deb
+ *   `--windows`          (`pnpm desktop:build:windows`)                        desktop/out/urbanicompta_<version>_windows.zip, a folder to unzip, with Urbanicompta.exe in it
  *   `--windows --linux`  (`pnpm desktop:build:windows:linux`)                  both at once, with the same number and the same game: what deploy/desktop.sh puts online
  * Each .deb raises the game's version (package.json) by one patch, or by one minor with `--minor`, as each publication online does (deploy/front.sh): a
  * number names one build. Windows alone keeps the number as it is.
@@ -22,11 +22,11 @@ const OUT = join(ROOT, 'desktop/out');
 /** What differs from one system to the other: the folder made, Electron's engine and how to get it, the Rust program, and the package. */
 const LINUX = {
   resources: join(OUT, 'resources'), engine: join(ROOT, 'node_modules/electron/dist'), engineProgram: 'electron', getEngine: 'pnpm exec install-electron',
-  target: 'x86_64-unknown-linux-gnu', program: 'anoria-local', suffix: '_amd64.deb', make: makePackage,
+  target: 'x86_64-unknown-linux-gnu', program: 'urbanicompta-local', suffix: '_amd64.deb', make: makePackage,
 };
 const WINDOWS = {
   resources: join(OUT, 'resources-windows'), engine: join(OUT, 'engine-win32'), engineProgram: 'electron.exe', getEngine: 'pnpm desktop:windows-engine',
-  target: 'x86_64-pc-windows-gnu', program: 'anoria-local.exe', suffix: '_windows.zip', make: makeZip,
+  target: 'x86_64-pc-windows-gnu', program: 'urbanicompta-local.exe', suffix: '_windows.zip', make: makeZip,
 };
 const PACKAGE = join(ROOT, 'package.json');
 const ICON = join(ROOT, 'public/icons/abc-block_10278207.png');
@@ -73,21 +73,21 @@ async function makeResources(systems, version, builtAt) {
   await together([
     run('node', ['node_modules/vite/bin/vite.js', 'build', '--outDir', site, '--emptyOutDir', '--logLevel', 'warn']),
     run('cargo', [
-      'build', '--release', '--locked', '--manifest-path', 'anoria-rs/Cargo.toml', '-p', 'anoria-server', '--bin', 'anoria-local',
+      'build', '--release', '--locked', '--manifest-path', 'urbanicompta-rs/Cargo.toml', '-p', 'urbanicompta-server', '--bin', 'urbanicompta-local',
       ...systems.flatMap(({ target }) => ['--target', target]),
     ]),
   ]);
   checkSite(site);
   for (const other of otherSites) cpSync(site, other, { recursive: true });
   // `desktopName` ties the window to its menu entry, so that it takes its icon; `builtAt` is shown to the player (main.mjs).
-  const about = { name: 'anoria', version, builtAt, type: 'module', main: 'main.mjs', desktopName: 'anoria.desktop' };
+  const about = { name: 'urbanicompta', version, builtAt, type: 'module', main: 'main.mjs', desktopName: 'urbanicompta.desktop' };
   for (const { resources, target, program } of systems) {
     for (const file of WINDOW_FILES) cpSync(join(ROOT, 'desktop', file), join(resources, 'app', file));
     writeFileSync(join(resources, 'app/package.json'), `${JSON.stringify(about, null, 2)}\n`);
-    cpSync(join(ROOT, 'anoria-rs/target', target, 'release', program), join(resources, program));
+    cpSync(join(ROOT, 'urbanicompta-rs/target', target, 'release', program), join(resources, program));
     chmodSync(join(resources, program), 0o755);
-    cpSync(join(ROOT, 'catalogs/anoria-catalogs.json'), join(resources, 'anoria-catalogs.json'));
-    cpSync(ICON, join(resources, 'anoria.png'));
+    cpSync(join(ROOT, 'catalogs/urbanicompta-catalogs.json'), join(resources, 'urbanicompta-catalogs.json'));
+    cpSync(ICON, join(resources, 'urbanicompta.png'));
   }
 }
 
@@ -110,22 +110,22 @@ async function makeZip(target) {
 
   const parent = join(OUT, 'package-windows');
   rmSync(parent, { recursive: true, force: true });
-  assemble(WINDOWS, join(parent, 'Anoria'), 'Anoria.exe');
+  assemble(WINDOWS, join(parent, 'Urbanicompta'), 'Urbanicompta.exe');
   // `zip` adds to an archive that is already there.
   rmSync(target, { force: true });
-  await run('zip', ['-r', '-q', target, 'Anoria'], { cwd: parent });
+  await run('zip', ['-r', '-q', target, 'Urbanicompta'], { cwd: parent });
   rmSync(parent, { recursive: true });
 }
 
 const MENU_ENTRY = `[Desktop Entry]
 Type=Application
-Name=Anoria
+Name=Urbanicompta
 Comment=Construire une ville et son économie
-Exec=/usr/bin/anoria
-Icon=anoria
+Exec=/usr/bin/urbanicompta
+Icon=urbanicompta
 Terminal=false
 Categories=Game;Simulation;
-StartupWMClass=anoria
+StartupWMClass=urbanicompta
 `;
 
 /** What Chromium needs of the system. The names ending in t64 are those of Ubuntu since 24.04. */
@@ -134,34 +134,34 @@ const DEPENDS = ['libgtk-3-0t64 | libgtk-3-0', 'libnss3', 'libasound2t64 | libas
 async function makePackage(target, version) {
   const root = join(OUT, 'package');
   rmSync(root, { recursive: true, force: true });
-  assemble(LINUX, join(root, 'opt/anoria'), 'anoria');
+  assemble(LINUX, join(root, 'opt/urbanicompta'), 'urbanicompta');
 
   const write = (path, text, mode = 0o644) => {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
     chmodSync(join(root, path), mode);
   };
-  write('usr/share/applications/anoria.desktop', MENU_ENTRY);
+  write('usr/share/applications/urbanicompta.desktop', MENU_ENTRY);
   mkdirSync(join(root, 'usr/share/icons/hicolor/512x512/apps'), { recursive: true });
-  cpSync(ICON, join(root, 'usr/share/icons/hicolor/512x512/apps/anoria.png'));
+  cpSync(ICON, join(root, 'usr/share/icons/hicolor/512x512/apps/urbanicompta.png'));
   mkdirSync(join(root, 'usr/bin'), { recursive: true });
-  symlinkSync('/opt/anoria/anoria', join(root, 'usr/bin/anoria'));
+  symlinkSync('/opt/urbanicompta/urbanicompta', join(root, 'usr/bin/urbanicompta'));
 
-  write('DEBIAN/control', `Package: anoria
+  write('DEBIAN/control', `Package: urbanicompta
 Version: ${version}
 Architecture: amd64
 Section: games
 Priority: optional
-Maintainer: Anoria
+Maintainer: Urbanicompta
 Depends: ${DEPENDS.join(', ')}
-Description: Anoria, un jeu de construction de ville et d'économie
+Description: Urbanicompta, un jeu de construction de ville et d'économie
  Le jeu entier sur l'ordinateur : sans navigateur, sans compte et sans connexion.
 `);
   // Chromium's sandbox takes its rights from this file, where the system does not let a program make one by itself.
   write('DEBIAN/postinst', `#!/bin/sh
 set -e
-chown root:root /opt/anoria/chrome-sandbox
-chmod 4755 /opt/anoria/chrome-sandbox
+chown root:root /opt/urbanicompta/chrome-sandbox
+chmod 4755 /opt/urbanicompta/chrome-sandbox
 `, 0o755);
 
   await run('dpkg-deb', ['--root-owner-group', '-Zzstd', '-z9', '--build', root, target]);
@@ -171,12 +171,12 @@ chmod 4755 /opt/anoria/chrome-sandbox
 /** Makes the packages of `systems`, then takes those of an older version out of desktop/out. */
 async function makePackages(systems, version, builtAt) {
   await makeResources(systems, version, builtAt);
-  await together(systems.map(({ suffix, make }) => make(join(OUT, `anoria_${version}${suffix}`), version)));
+  await together(systems.map(({ suffix, make }) => make(join(OUT, `urbanicompta_${version}${suffix}`), version)));
   for (const { suffix } of systems) {
     for (const name of readdirSync(OUT)) {
-      const older = name.endsWith(suffix) && name !== `anoria_${version}${suffix}`;
+      const older = name.endsWith(suffix) && name !== `urbanicompta_${version}${suffix}`;
       // A signature (deploy/desktop.sh) is that of the package it was made from, never of the new one.
-      if (name.startsWith('anoria_') && (older || name.endsWith(`${suffix}.asc`))) rmSync(join(OUT, name));
+      if (name.startsWith('urbanicompta_') && (older || name.endsWith(`${suffix}.asc`))) rmSync(join(OUT, name));
     }
   }
 }
@@ -214,9 +214,9 @@ if (asked('--no-package')) {
     writeFileSync(PACKAGE, sources);
     throw error;
   }
-  console.log(`\nAnoria ${next} est prêt. Pour l'installer ou mettre à jour (Anoria fermé) :\n\n  sudo apt install ${join(OUT, `anoria_${next}${LINUX.suffix}`)}\n`);
-  if (systems.includes(WINDOWS)) console.log(`La version Windows : ${join(OUT, `anoria_${next}${WINDOWS.suffix}`)}\n\nPour mettre les deux en ligne :\n\n  bash deploy/desktop.sh\n`);
+  console.log(`\nUrbanicompta ${next} est prêt. Pour l'installer ou mettre à jour (Urbanicompta fermé) :\n\n  sudo apt install ${join(OUT, `urbanicompta_${next}${LINUX.suffix}`)}\n`);
+  if (systems.includes(WINDOWS)) console.log(`La version Windows : ${join(OUT, `urbanicompta_${next}${WINDOWS.suffix}`)}\n\nPour mettre les deux en ligne :\n\n  bash deploy/desktop.sh\n`);
 } else {
   await makePackages(systems, version, builtAt);
-  console.log(`\nLa version Windows est prête :\n\n  ${join(OUT, `anoria_${version}${WINDOWS.suffix}`)}\n\nSur Windows : tout extraire, puis lancer Anoria.exe dans le dossier Anoria.\n`);
+  console.log(`\nLa version Windows est prête :\n\n  ${join(OUT, `urbanicompta_${version}${WINDOWS.suffix}`)}\n\nSur Windows : tout extraire, puis lancer Urbanicompta.exe dans le dossier Urbanicompta.\n`);
 }

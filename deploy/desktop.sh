@@ -10,7 +10,7 @@ HOST=anoria-deploy   # the Host alias of ~/.ssh/config, as in front.sh
 DIR=/var/www/anoria/downloads
 # The public half of the key that signs, for anybody to check a package with. The private half stays on this computer, never on the VPS: whoever breaks into the VPS can
 # replace a package there, not sign it.
-PUBLIC_KEY=desktop/anoria-signing-key.asc
+PUBLIC_KEY=desktop/urbanicompta-signing-key.asc
 
 if [[ ${1:-} == --withdraw ]]; then
   # The page first: it must not offer what is being deleted.

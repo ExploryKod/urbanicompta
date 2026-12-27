@@ -63,7 +63,7 @@ function showFunds(funds) {
     figure.textContent = compact.slice(1);
     displayFundsCompact.replaceChildren(sign, figure);
     // The budget's dot and its summary follow the funds (budgetPulseHud.js).
-    document.dispatchEvent(new CustomEvent('anoria:funds-shown'));
+    document.dispatchEvent(new CustomEvent('urbanicompta:funds-shown'));
 }
 import { TimeManager } from '../../../shared/time/TimeManager.js';
 import { SEASON_KEYS } from '../../../shared/time/TimeCalendar.js';
@@ -767,7 +767,7 @@ class GameUI {
             }
 
             // Update content if converter function provided
-            // Note: Anoria uses makeInfoBuildingText, so this is a placeholder for future use
+            // Note: Urbanicompta uses makeInfoBuildingText, so this is a placeholder for future use
             if (objectToHTML && typeof objectToHTML === 'function') {
                 const content = infoObjectOverlay.querySelector('.info-content');
                 if (content) {
@@ -800,7 +800,7 @@ class GameUI {
      * Shows loading text/element
      */
     showLoadingText() {
-        // Anoria uses LoaderManager, so this is a placeholder for compatibility
+        // Urbanicompta uses LoaderManager, so this is a placeholder for compatibility
         // Can be extended if needed
     }
 
@@ -808,7 +808,7 @@ class GameUI {
      * Hides loading text/element
      */
     hideLoadingText() {
-        // Anoria uses LoaderManager, so this is a placeholder for compatibility
+        // Urbanicompta uses LoaderManager, so this is a placeholder for compatibility
         // Can be extended if needed
     }
 

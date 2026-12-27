@@ -10,7 +10,7 @@ import { kindOfSite, siteQuoteOf } from '../../src/shared/construction-catalog/c
 import { workPercentOf } from '../../src/shared/population/HouseMealPolicy.js';
 
 /**
- * Drawn days on construction sites played by the JS, for the Rust core to play them again (`anoria-rs/anoria-core/tests/sites.rs`). SITES_OUT=<file> writes them.
+ * Drawn days on construction sites played by the JS, for the Rust core to play them again (`urbanicompta-rs/urbanicompta-core/tests/sites.rs`). SITES_OUT=<file> writes them.
  */
 const file = process.env.SITES_OUT;
 
@@ -60,7 +60,7 @@ function seeded(seed) {
         const rights = type === 'WaterTank' ? [{ amateurs: true, withCompany: true }, { amateurs: true, withCompany: false }, { amateurs: false, withCompany: true }][below(3)]
           : { amateurs: type === 'House-Red' && replaces === null, withCompany: type === 'Hospital' || replaces !== null };
         return [`site-${one}`, {
-          id: `site-${one}`, hamletId: 'anoria', type, ...at(), rotationStep: 0, width: side, height: side, price: 10,
+          id: `site-${one}`, hamletId: 'urbanicompta', type, ...at(), rotationStep: 0, width: side, height: side, price: 10,
           replaces, payer, subsidyPercent: payer === null ? 0 : [0, 33, 100][below(3)],
           quote: siteQuoteOf(kindOfSite({ type, replaces }), { tiles: side * side, price: 10, daysPerMonth }), companyWork: 0, crews: {},
           ...rights,

@@ -1,4 +1,4 @@
-# Anoria
+# Urbanicompta
 
 Un jeu de gestion de ville dans le navigateur, sur ordinateur et sur téléphone, avec un serveur de simulation en Rust. Il s'installe aussi comme une [application de bureau](#lapplication-de-bureau), jouable sans connexion.
 
@@ -19,7 +19,7 @@ Le jeu calcule ses jours sur le serveur Rust (`VITE_SIMULATION_MODE=server` dans
 
 ```bash
 pnpm catalog:export
-cd anoria-rs
+cd urbanicompta-rs
 cargo play
 ```
 
@@ -37,14 +37,14 @@ Sans Rust, mettre `VITE_SIMULATION_MODE=js` dans `.env` et lancer seulement `pnp
 
 Le jeu entier dans sa fenêtre, sans navigateur ni connexion. C'est une copie **figée** : elle ne change pas quand le code change, et ses parties sont séparées de celles de `localhost`.
 
-**Fabriquer et installer (Linux)**, Anoria fermé, depuis la racine du projet :
+**Fabriquer et installer (Linux)**, Urbanicompta fermé, depuis la racine du projet :
 
 ```bash
 pnpm desktop:build
-sudo apt install ./desktop/out/anoria_*_amd64.deb
+sudo apt install ./desktop/out/urbanicompta_*_amd64.deb
 ```
 
-Réinstaller met à jour et garde les parties. On lance le jeu par le menu des applications (**Anoria**) ou en tapant `anoria`.
+Réinstaller met à jour et garde les parties. On lance le jeu par le menu des applications (**Urbanicompta**) ou en tapant `urbanicompta`.
 
 **Toutes les commandes**
 
@@ -56,8 +56,8 @@ Réinstaller met à jour et garde les parties. On lance le jeu par le menu des a
 | `pnpm desktop:build:windows` | fabrique le `.zip` Windows seul, sans changer le numéro |
 | `bash deploy/desktop.sh` | signe les deux paquets et les met en ligne sur la page `/download` du site ; `--withdraw` les retire |
 | `pnpm desktop:start` | ouvre la fenêtre sans installer, avec des parties à part |
-| `dpkg -s anoria \| grep Version` | dit quelle version est installée |
-| `sudo apt remove anoria` | désinstalle, sans effacer les parties |
+| `dpkg -s urbanicompta \| grep Version` | dit quelle version est installée |
+| `sudo apt remove urbanicompta` | désinstalle, sans effacer les parties |
 
 Les fichiers fabriqués sont dans `desktop/out/`, où un nouveau paquet remplace l'ancien. La version et sa date se lisent en bas de l'accueil du jeu. Le numéro est celui de `package.json`, que chaque fabrication modifie.
 
@@ -77,9 +77,9 @@ pnpm desktop:windows-engine             # le moteur Windows
 
 Après une mise à jour d'Electron, relancer `pnpm exec install-electron` et `pnpm desktop:windows-engine`. Si l'un des deux manque, la fabrication s'arrête et donne la commande à taper.
 
-**Sur Windows** : extraire tout le `.zip` dans un dossier au chemin court (`C:\Jeux`), puis lancer `Anoria.exe`.
+**Sur Windows** : extraire tout le `.zip` dans un dossier au chemin court (`C:\Jeux`), puis lancer `Urbanicompta.exe`.
 
-**En cas de problème**, les erreurs du dernier lancement sont dans `~/.local/state/anoria/anoria.log` (Windows : `%LOCALAPPDATA%\anoria\journal`). Les parties sont dans `~/.local/share/anoria/`.
+**En cas de problème**, les erreurs du dernier lancement sont dans `~/.local/state/urbanicompta/urbanicompta.log` (Windows : `%LOCALAPPDATA%\urbanicompta\journal`). Les parties sont dans `~/.local/share/urbanicompta/`.
 
 Comment ça marche et pourquoi : [la documentation de l'application](docs/DESKTOP_APP.md).
 
@@ -88,7 +88,7 @@ Comment ça marche et pourquoi : [la documentation de l'application](docs/DESKTO
 ```bash
 pnpm test
 pnpm lint:security
-cargo test --manifest-path anoria-rs/Cargo.toml
+cargo test --manifest-path urbanicompta-rs/Cargo.toml
 ```
 
 ### Documentation

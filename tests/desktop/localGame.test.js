@@ -25,7 +25,7 @@ process.stdin.on('data', (chunk) => {
 `;
 
 describe('the program beside the desktop window', () => {
-  const folder = mkdtempSync(join(tmpdir(), 'anoria-local-'));
+  const folder = mkdtempSync(join(tmpdir(), 'urbanicompta-local-'));
   let game;
   afterEach(() => {
     game.stop();

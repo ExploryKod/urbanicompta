@@ -3043,15 +3043,15 @@ export function createAccountingContext(deps = {}) {
     },
 
     /**
-     * Sets Anoria's duty on one good for one flow, and logs the change as a dated policy event (who, which good, from, to,
+     * Sets Urbanicompta's duty on one good for one flow, and logs the change as a dated policy event (who, which good, from, to,
      * at which turn): the history a later trade-policy phase explains a trade war with. The log is appended, never edited.
      * @returns {Promise<number>} the duty, once stored
      */
     async setCustomsDuty(flow, good, rate) {
       const turn = getSessionGameTime();
-      const from = await fiscalSettingsRepository.get('anoria', flow, good, turn);
+      const from = await fiscalSettingsRepository.get('urbanicompta', flow, good, turn);
       const stored = await fiscalSettingsRepository.set(flow, good, rate);
-      await dexieDb.tradePolicyEvents.add({ turn, authority: 'anoria', flow, good, from, to: stored, cause: 'player' });
+      await dexieDb.tradePolicyEvents.add({ turn, authority: 'urbanicompta', flow, good, from, to: stored, cause: 'player' });
       return stored;
     },
 

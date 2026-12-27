@@ -18,7 +18,7 @@ import { LegsFold } from '../../src/contexts/accounting/domain/policies/LegsFold
 
 /**
  * Drawn months of a bank, its central bank, the households' savings and the companies the city helped, run by the JS services, for the Rust core to run again
- * (`anoria-rs/anoria-core/tests/bank.rs`). BANK_OUT=<file> writes them.
+ * (`urbanicompta-rs/urbanicompta-core/tests/bank.rs`). BANK_OUT=<file> writes them.
  */
 const file = process.env.BANK_OUT;
 

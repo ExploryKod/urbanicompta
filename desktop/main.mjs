@@ -1,8 +1,8 @@
 /**
- * Anoria on the desktop: a window that shows the game's pages, served from the disk at `app://anoria/`, and the Rust program beside it. No port is
+ * Urbanicompta on the desktop: a window that shows the game's pages, served from the disk at `app://urbanicompta/`, and the Rust program beside it. No port is
  * opened and nothing of the network is used. The pages have no access to the computer: they only ask, by address:
- * - `/anoria-api/…`: the saved games and the days, answered by the Rust program (localGame.mjs);
- * - `/anoria-shell/…`: what the window itself does (src/config/desktopApp.js);
+ * - `/urbanicompta-api/…`: the saved games and the days, answered by the Rust program (localGame.mjs);
+ * - `/urbanicompta-shell/…`: what the window itself does (src/config/desktopApp.js);
  * - anything else: a file of the game (siteFiles.mjs).
  */
 import { spawn } from 'node:child_process';
@@ -13,7 +13,7 @@ import { configFolder, createLog, createSettings, dataFolder, stateFolder } from
 import { createLocalGame } from './localGame.mjs';
 import { siteFile } from './siteFiles.mjs';
 
-const HOME = 'app://anoria/';
+const HOME = 'app://urbanicompta/';
 /** How long a page may take to say whether it lets the window close, in ms. */
 const CLOSE_TIMEOUT = 4000;
 const NVIDIA = Object.freeze({ __NV_PRIME_RENDER_OFFLOAD: '1', __GLX_VENDOR_LIBRARY_NAME: 'nvidia' });
@@ -22,7 +22,7 @@ const resources = dirname(import.meta.dirname);
 /** Which build this is, written by build.mjs. */
 const { version, builtAt } = JSON.parse(readFileSync(join(import.meta.dirname, 'package.json'), 'utf8'));
 // Started from the sources (`pnpm desktop:start`), it keeps its games apart from those of the installed application.
-const name = app.isPackaged ? 'anoria' : 'anoria-dev';
+const name = app.isPackaged ? 'urbanicompta' : 'urbanicompta-dev';
 app.setPath('userData', configFolder(name));
 const settings = createSettings(join(configFolder(name), 'application.json'));
 const savesFolder = dataFolder(name);
@@ -32,18 +32,18 @@ let leaving = false;
 let window = null;
 
 /** Set in the application started again for the Nvidia card. */
-const withNvidia = process.env.ANORIA_NVIDIA === '1';
+const withNvidia = process.env.URBANICOMPTA_NVIDIA === '1';
 
 if (settings.get().graphics === 'nvidia' && settings.get().trying && !withNvidia) {
   // The last launch with this card never showed the game: the player would be locked out of the setting that undoes it.
   settings.set({ graphics: 'system', trying: false });
-  app.whenReady().then(() => dialog.showErrorBox('Carte Nvidia', 'Anoria ne s’est pas affiché avec la carte Nvidia : il revient à la carte choisie par le système.'));
+  app.whenReady().then(() => dialog.showErrorBox('Carte Nvidia', 'Urbanicompta ne s’est pas affiché avec la carte Nvidia : il revient à la carte choisie par le système.'));
 }
 
 if (settings.get().graphics === 'nvidia' && !withNvidia) {
   // The driver reads these before anything is drawn: the application starts again with them, through X11, where the driver takes them into account.
   settings.set({ trying: true });
-  spawn(process.execPath, [...process.argv.slice(1), '--ozone-platform=x11'], { env: { ...process.env, ...NVIDIA, ANORIA_NVIDIA: '1' }, detached: true, stdio: 'ignore' }).unref();
+  spawn(process.execPath, [...process.argv.slice(1), '--ozone-platform=x11'], { env: { ...process.env, ...NVIDIA, URBANICOMPTA_NVIDIA: '1' }, detached: true, stdio: 'ignore' }).unref();
   app.exit(0);
 } else if (!app.requestSingleInstanceLock()) {
   // Two games on the same database would spoil each other: the window already open comes forward.
@@ -54,13 +54,13 @@ if (settings.get().graphics === 'nvidia' && !withNvidia) {
 }
 
 function run() {
-  const log = createLog(join(stateFolder(name), 'anoria.log'));
+  const log = createLog(join(stateFolder(name), 'urbanicompta.log'));
   process.on('uncaughtException', (error) => {
     log(`[window] ${error.stack}`);
-    dialog.showErrorBox('Anoria s’est arrêté', `${error.message}\n\nLe détail est dans ${join(stateFolder(name), 'anoria.log')}`);
+    dialog.showErrorBox('Urbanicompta s’est arrêté', `${error.message}\n\nLe détail est dans ${join(stateFolder(name), 'urbanicompta.log')}`);
     app.exit(1);
   });
-  const game = createLocalGame({ program: join(resources, process.platform === 'win32' ? 'anoria-local.exe' : 'anoria-local'), catalogs: join(resources, 'anoria-catalogs.json'), database: join(savesFolder, 'anoria.db'), log });
+  const game = createLocalGame({ program: join(resources, process.platform === 'win32' ? 'urbanicompta-local.exe' : 'urbanicompta-local'), catalogs: join(resources, 'urbanicompta-catalogs.json'), database: join(savesFolder, 'urbanicompta.db'), log });
 
   const json = (value) => Response.json(value);
 
@@ -104,10 +104,10 @@ function run() {
 
   async function answer(request) {
     const { host, pathname } = new URL(request.url);
-    if (host !== 'anoria') return new Response('unknown address', { status: 404 });
+    if (host !== 'urbanicompta') return new Response('unknown address', { status: 404 });
     const [first, ...path] = pathname.split('/').slice(1).map(decodeURIComponent);
-    if (first === 'anoria-api') return askGame(request, path);
-    if (first === 'anoria-shell') return askWindow(request, path.join('/'));
+    if (first === 'urbanicompta-api') return askGame(request, path);
+    if (first === 'urbanicompta-shell') return askWindow(request, path.join('/'));
     const response = await siteFile(join(resources, 'site'), pathname);
     if (!response.ok) log(`[window] ${response.status} ${pathname}`);
     return response;
@@ -138,7 +138,7 @@ function run() {
 function openWindow(log) {
   const { width, height, fullscreen } = settings.get();
   const opened = new BrowserWindow({
-    width, height, fullscreen, minWidth: 360, minHeight: 480, title: 'Anoria', icon: join(resources, 'anoria.png'), show: false,
+    width, height, fullscreen, minWidth: 360, minHeight: 480, title: 'Urbanicompta', icon: join(resources, 'urbanicompta.png'), show: false,
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false },
   });
   const page = opened.webContents;
@@ -207,7 +207,7 @@ function openWindow(log) {
 /** Asks the page, which opens its own menu when a game is running (LeaveGameFlow.js); a page that says nothing is stuck, and the player decides. */
 async function letsClose(page) {
   if (page.isCrashed()) return true;
-  const asked = page.executeJavaScript(`window.dispatchEvent(new CustomEvent('anoria:close-requested', { cancelable: true }))`);
+  const asked = page.executeJavaScript(`window.dispatchEvent(new CustomEvent('urbanicompta:close-requested', { cancelable: true }))`);
   const stuck = new Promise((resolve) => setTimeout(() => resolve('stuck'), CLOSE_TIMEOUT));
   const said = await Promise.race([asked, stuck]);
   if (said !== 'stuck') return said;

@@ -10,7 +10,7 @@ import { TimeManager } from '../../src/shared/time/TimeManager.js';
 
 /**
  * Some years of distribution and consumption played by the JS for every distributor of the catalog over every kind of house, with drawn stocks, money,
- * cut-offs and service queues, for the Rust core to play again (`anoria-rs/anoria-core/tests/distribute.rs`). DISTRIBUTE_OUT=<file> writes it.
+ * cut-offs and service queues, for the Rust core to play again (`urbanicompta-rs/urbanicompta-core/tests/distribute.rs`). DISTRIBUTE_OUT=<file> writes it.
  */
 const file = process.env.DISTRIBUTE_OUT;
 

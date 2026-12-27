@@ -14,7 +14,7 @@ const FOLDERS = {
   linux: { data: xdg('XDG_DATA_HOME', '.local/share'), config: xdg('XDG_CONFIG_HOME', '.config'), state: xdg('XDG_STATE_HOME', '.local/state') },
   win32: { data: local('parties'), config: local('reglages'), state: local('journal') },
 }[process.platform];
-if (!FOLDERS) throw new Error(`Anoria does not know where to keep its files on "${process.platform}"`);
+if (!FOLDERS) throw new Error(`Urbanicompta does not know where to keep its files on "${process.platform}"`);
 export const { data: dataFolder, config: configFolder, state: stateFolder } = FOLDERS;
 
 /** The settings of a first launch. `graphics`: the card the system chooses, or the Nvidia one; `trying`: a launch with it has not shown the game yet. */

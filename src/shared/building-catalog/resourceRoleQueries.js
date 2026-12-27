@@ -412,7 +412,7 @@ export function isRoomByStaff(buildingType) {
 
 /**
  * The room a building has open with the workers present: all of it, but where each worker opens an equal part of it (`roomByStaff`), measured on all the posts the
- * catalog gives it and not on those the player leaves open. The server has the same rule (`Building::room`, anoria-rs/anoria-core/src/world.rs).
+ * catalog gives it and not on those the player leaves open. The server has the same rule (`Building::room`, urbanicompta-rs/urbanicompta-core/src/world.rs).
  * @param {string} buildingType
  * @param {number} workers those at work, the sick left out
  * @returns {number | undefined} undefined without a ceiling

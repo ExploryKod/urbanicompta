@@ -73,7 +73,7 @@ function createServerChip() {
   };
 }
 
-const openSocket = () => new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/anoria-ws`);
+const openSocket = () => new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/urbanicompta-ws`);
 
 export function createServerMode() {
   const remote = createRemoteSimulation({

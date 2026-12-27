@@ -8,7 +8,7 @@
 - À `breakThreshold` (−40 à −80), la ville coupe **toute** la relation. Rien ne la rouvre : `checkAndOpenNewRelations` ne recrée que les relations absentes.
 - `saleBias` vaut toujours 0 (`createTradeContext.js`) : la cote ne change **ni les prix ni les quantités**. La barre est un compte à rebours sans avantage.
 - `contractEndMonth` vaut toujours `null` : la règle « fin de contrat, renouvellement » ne s'applique jamais.
-- Les arrêts par bien (`unprofitable`, `export_*`, entrepôt plein…) existent déjà dans `TradeCeasePolicy.js`, avec leurs mots dans le catalogue ; les **douanes** (par bien et par sens, pour l'autorité `anoria`, **pas par partenaire**) et l'indice de prix du monde (`WORLD_MARKET`) aussi.
+- Les arrêts par bien (`unprofitable`, `export_*`, entrepôt plein…) existent déjà dans `TradeCeasePolicy.js`, avec leurs mots dans le catalogue ; les **douanes** (par bien et par sens, pour l'autorité `urbanicompta`, **pas par partenaire**) et l'indice de prix du monde (`WORLD_MARKET`) aussi.
 
 Défaut de fond : un seul nombre mélange la **mémoire d'une relation** et le **climat des affaires**, il juge le tout sur le volume, et il ne dit rien du bien ni de la cause.
 
@@ -297,7 +297,7 @@ Les prix des villes ne partent plus de la valeur de base du bien (écrite avant 
 - **Classes** (`DEVELOPMENT_CLASSES`) : sous-développée 0,5 ; en développement 0,8 ; développée 1,25 ; très développée 1,6. Une ville développée paie plus que notre coût, une ville en développement vend moins cher que nous ne pouvons.
 - **Conséquence pour nos décisions** : nos salaires ne sont plus ceux du monde. S'ils montent, nos biens coûtent plus cher que ceux du monde (exports moins rentables, imports plus compétitifs) ; s'ils baissent, l'inverse. Le plafond d'un import sans prix local est un multiple du prix de référence (`TRADE_IMPORT.marketCeiling`).
 - **Les 32 exports** du catalogue passent le seuil de rentabilité au prix de revient aux salaires de référence (audit), alors qu'avant la plupart des matières premières étaient déficitaires.
-- **Pas encore fait** : la classe d'Anoria elle-même, lue de ses salaires, et ses effets sur ce que les partenaires nous font payer ou nous proposent ; l'affichage de l'écart avec le monde.
+- **Pas encore fait** : la classe d'Urbanicompta elle-même, lue de ses salaires, et ses effets sur ce que les partenaires nous font payer ou nous proposent ; l'affichage de l'écart avec le monde.
 
 ## Ce que ce plan prépare pour la politique
 

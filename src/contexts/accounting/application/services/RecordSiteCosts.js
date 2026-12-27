@@ -9,7 +9,7 @@ export const WORKS = 'works';
  * What a construction site costs, day after day. When the city pays, it is on its works in progress (231): the bills of the construction companies, the goods bought for the founders who build and the
  * value of those they take from the map. The building
  * delivered, all of it goes to the account of the building; a site given up is a loss. A real house that takes the place of a tent may be paid by the property company or by the household
- * (the city then lends it the money as the works go, and gives its share of them): its lines name the house, not the site. The daily lines are written by the server too (anoria-rs/anoria-core/src/sites.rs).
+ * (the city then lends it the money as the works go, and gives its share of them): its lines name the house, not the site. The daily lines are written by the server too (urbanicompta-rs/urbanicompta-core/src/sites.rs).
  */
 export class RecordSiteCosts {
   /**

@@ -364,7 +364,7 @@ export function createScene(_gameStore, assetManager, deps) {
     renderer.domElement.style.touchAction = 'none';
     renderer.domElement.style.pointerEvents = 'auto';
     
-    // ORIGINAL ANORIA RENDERER SHADOW SETUP (restored exactly)
+    // ORIGINAL URBANICOMPTA RENDERER SHADOW SETUP (restored exactly)
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // Rebuild the shadow map only when requested (placement / throttled), not every frame.

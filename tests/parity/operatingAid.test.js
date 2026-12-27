@@ -6,7 +6,7 @@ import { SettleOperatingAid } from '../../src/contexts/accounting/application/se
 import { entryLegsOf, cashChangeOfLegs } from '../../src/contexts/accounting/domain/policies/EntryLegsPolicy.js';
 
 /**
- * Drawn months of three companies the city helps, for the Rust core to pay the same aids (`anoria-rs/anoria-core/tests/operating_aid.rs`). OPERATING_AID_OUT=<file> writes them.
+ * Drawn months of three companies the city helps, for the Rust core to pay the same aids (`urbanicompta-rs/urbanicompta-core/tests/operating_aid.rs`). OPERATING_AID_OUT=<file> writes them.
  */
 const file = process.env.OPERATING_AID_OUT;
 const DAYS = 5;

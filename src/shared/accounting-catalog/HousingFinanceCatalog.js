@@ -1,6 +1,6 @@
 /**
  * How a real house is paid for (docs/gameplay/TENTS_AND_HOUSES.md): the land, bought from the city, and the works, billed day after day by the construction company. Data only, first
- * values to tune by playing. The server reads the same figures from the exported catalogs (anoria-rs/anoria-core/src/mortgages.rs).
+ * values to tune by playing. The server reads the same figures from the exported catalogs (urbanicompta-rs/urbanicompta-core/src/mortgages.rs).
  */
 
 /** What the city asks for a tile of the ground a house stands on, in euros. */

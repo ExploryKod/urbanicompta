@@ -9,7 +9,7 @@ const day = (table, foragers, fish, market = [], canDie = true) => mealDay({ tab
 const daysOf = ({ table }) => Object.values(table.hunger);
 const wheat = [{ kind: 'wheat', held: 1 }];
 
-// The same cases as the unit test of anoria-rs/anoria-core/src/meals.rs.
+// The same cases as the unit test of urbanicompta-rs/urbanicompta-core/src/meals.rs.
 describe('a day of a house', () => {
   test('its foragers feed it, a meal and a half each, and what is left is kept', () => {
     const { table, gathered } = day(null, 3, 9);

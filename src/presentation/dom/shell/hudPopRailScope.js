@@ -3,10 +3,10 @@
  * The scope is data-pop-scope on the rail: GameUI writes the figures of that scope, and the CSS colours them by it.
  */
 
-export const HUD_POP_RAIL_SCOPE_KEY = 'anoria.hudPopRailScope';
+export const HUD_POP_RAIL_SCOPE_KEY = 'urbanicompta.hudPopRailScope';
 
 /** Fired on `window` each time the scope is set; GameUI redraws the rail's figures for the new scope. `detail.scope` is the scope. */
-export const HUD_POP_RAIL_SCOPE_EVENT = 'anoria:pop-rail-scope-change';
+export const HUD_POP_RAIL_SCOPE_EVENT = 'urbanicompta:pop-rail-scope-change';
 
 export const HUD_POP_RAIL_SCOPES = Object.freeze({
   country: 'country',

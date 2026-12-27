@@ -23,7 +23,7 @@ L'entretien d'un bâtiment est aujourd'hui un simple coût : un État à sec ne 
 ## Le modèle
 
 - **Donnée** : `solidity` sur la ligne de chaque bâtiment (0 à 100, 100 à la construction). Lecture stricte : un bâtiment sans solidité lève une erreur, pas de valeur
-  par défaut. Le prefab `anoria-tour-107` est corrigé directement dans son JSON (règle de CLAUDE.md), pas par migration.
+  par défaut. Le prefab `urbanicompta-tour-107` est corrigé directement dans son JSON (règle de CLAUDE.md), pas par migration.
 - **Catalogue** `SolidityCatalog` (chiffres de départ, à régler en jouant) :
   - l'usure d'un mois sans entretien **dépend du bâtiment** (`MONTHLY_WEAR_BY_CATEGORY`, `MONTHLY_WEAR_BY_TYPE`) : 1 pour les champs et le premier dépôt de chantier, 2 pour les maisons, 4 pour les
     ateliers, commerces et services, 6 pour la centrale nucléaire ;
