@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { defineConfig, loadEnv } from 'vite'
 import { createMapsApiPlugin, createMapsIndexPlugin, resolveMapsDirectory } from './scripts/dev/mapsApiPlugin.mjs'
 import { createDevLogPlugin } from './scripts/dev/devLogPlugin.mjs'
+import { createDownloadsPlugin } from './scripts/dev/downloadsPlugin.mjs'
 import { pageOf } from './desktop/siteRoutes.mjs'
 
 const mapsDir = resolveMapsDirectory(__dirname)
@@ -46,6 +47,7 @@ export default defineConfig(({ mode }) => {
         legal: resolve(__dirname, 'legal.html'),
         credits: resolve(__dirname, 'credits.html'),
         assets: resolve(__dirname, 'assets.html'),
+        download: resolve(__dirname, 'download.html'),
         placement: resolve(__dirname, 'placement.html'),
       },
     },
@@ -54,6 +56,7 @@ export default defineConfig(({ mode }) => {
     createMapsApiPlugin(mapsDir),
     createMapsIndexPlugin(mapsDir),
     createDevLogPlugin(__dirname),
+    createDownloadsPlugin(__dirname),
     {
       // The game's version (package.json, raised by deploy/front.sh at each publication) replaces {{APP_VERSION}} in the pages, in `vite` and in `vite build`.
       name: 'inject-app-version',

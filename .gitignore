@@ -114,3 +114,6 @@ assets-src/
 
 # The Rust server's saves
 /saves/
+
+# Styles of another website, kept on this computer for reference: not ours to publish
+/docs/inspirations-codes/

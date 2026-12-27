@@ -196,6 +196,7 @@ Avant de commencer, regarder la place libre du VPS (`df -h`) : les sauvegardes p
 |---|---|
 | le jeu (`src/`, les pages) | `bash deploy/front.sh` |
 | le serveur, les règles, un catalogue, `anoria-server.service` | `bash deploy/deploy.sh` |
+| l'application de bureau à télécharger | `bash deploy/desktop.sh` (ou `--withdraw` pour tout retirer), une fois les [deux paquets fabriqués](../DESKTOP_APP.md#mettre-en-ligne) |
 | un fichier de `deploy/nginx/` (une nouvelle page, un en-tête, une limite) | `bash deploy/nginx.sh` |
 
 `nginx.sh` envoie les fichiers, les contrôle (`nginx -t`) et recharge nginx ; s'ils sont refusés, il remet les anciens. Il est à part parce qu'il demande le mot de passe `sudo`. `front.sh` prévient quand les routes du VPS ne sont plus celles du dépôt. Les versions d'avant restent sur le VPS dans `/var/backups/anoria-nginx/`.
@@ -211,6 +212,7 @@ Pour un autre nom de domaine, changer les `--origin` dans `deploy/anoria-server.
 | `deploy/deploy.sh` | met tout en ligne : `server.sh`, puis `front.sh` |
 | `deploy/front.sh` | construit et publie le jeu |
 | `deploy/server.sh` | compile, envoie et redémarre le serveur |
+| `deploy/desktop.sh` | signe et envoie l'application de bureau que propose la page `/download` |
 | `deploy/anoria-server.service` | le service systemd |
 | `deploy/account.sh` | crée un compte sur le VPS |
 | `deploy/nginx.sh` | envoie les fichiers nginx et recharge nginx |

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="description" content="Installer Urbanicompta sur son ordinateur, sous Linux ou Windows.">
+    <meta name="theme-color" content="#fb8122" />
+    <title>Urbanicompta — Installer le jeu</title>
+    <link rel="stylesheet" href="/src/presentation/pages/download/download.css">
+</head>
+<body>
+    <main class="site-page legal-page">
+        <header class="site-header">
+            <a href="/" class="site-back" aria-label="Retour au menu principal" title="Menu principal"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></a>
+            <h1>Installer le jeu</h1>
+        </header>
+
+        <article class="site-panel legal-prose download">
+            <p>
+                Le jeu entier sur votre ordinateur, dans sa fenêtre&nbsp;: <strong>sans navigateur, sans compte et sans connexion</strong>.
+                L'application s'appelle <strong>Anoria</strong>.
+            </p>
+            <!-- What can be downloaded today, told by main.js. The parts marked data-published show only once there are packages. -->
+            <p class="download__status" id="download-status" role="status">…</p>
+
+            <section data-package="linux">
+                <h2>Linux</h2>
+                <p>Ubuntu 22.04, Debian 12, Linux Mint 21 ou plus récents, en 64&nbsp;bits.</p>
+                <div data-published hidden>
+                    <a class="site-btn site-btn--primary download__btn" data-link>Télécharger pour Linux</a>
+                    <p>Puis, dans un terminal ouvert dans le dossier du téléchargement&nbsp;:</p>
+                    <code class="download__code">sudo apt install ./<span data-file>…</span></code>
+                    <p>Le jeu est alors dans le menu des applications. Pour le désinstaller, sans effacer vos parties&nbsp;:</p>
+                    <code class="download__code">sudo apt remove anoria</code>
+                    <details class="download__check">
+                        <summary>Vérifier que le fichier vient bien de nous</summary>
+                        <p>
+                            Chaque fichier est signé. Prendre <a data-signature download>sa signature</a> et
+                            <a href="https://github.com/ExploryKod/Anoria-citybuilder/blob/main/desktop/anoria-signing-key.asc" rel="noopener noreferrer" target="_blank">notre clé publique, sur GitHub</a>, puis&nbsp;:
+                        </p>
+                        <code class="download__code">gpg --import anoria-signing-key.asc</code>
+                        <code class="download__code">gpg --verify <span data-file>…</span>.asc <span data-file>…</span></code>
+                        <p>Empreinte SHA-256&nbsp;:</p>
+                        <code class="download__code" data-sha256>…</code>
+                    </details>
+                </div>
+                <p class="download__note">Fedora, Arch et les autres distributions n'ont pas encore de paquet.</p>
+            </section>
+
+            <section data-package="windows">
+                <h2>Windows</h2>
+                <p>Windows 10 ou 11, en 64&nbsp;bits.</p>
+                <div data-published hidden>
+                    <p><strong>Cette version n'a pas encore été essayée</strong> sur un vrai Windows.</p>
+                    <a class="site-btn site-btn--primary download__btn" data-link>Télécharger pour Windows</a>
+                    <ol>
+                        <li><strong>Extraire tout</strong> le fichier dans un dossier au chemin court, comme <code>C:\Jeux</code>.</li>
+                        <li>Lancer <strong>Anoria.exe</strong>, dans le dossier Anoria.</li>
+                        <li>
+                            Windows ne connaît pas encore le programme et avertit au premier lancement. Choisir
+                            «&nbsp;Informations complémentaires&nbsp;», puis «&nbsp;Exécuter quand même&nbsp;».
+                        </li>
+                    </ol>
+                    <details class="download__check">
+                        <summary>Vérifier que le fichier vient bien de nous</summary>
+                        <p>
+                            Chaque fichier est signé. Prendre <a data-signature download>sa signature</a> et
+                            <a href="https://github.com/ExploryKod/Anoria-citybuilder/blob/main/desktop/anoria-signing-key.asc" rel="noopener noreferrer" target="_blank">notre clé publique, sur GitHub</a>, puis&nbsp;:
+                        </p>
+                        <code class="download__code">gpg --import anoria-signing-key.asc</code>
+                        <code class="download__code">gpg --verify <span data-file>…</span>.asc <span data-file>…</span></code>
+                        <p>Empreinte SHA-256&nbsp;:</p>
+                        <code class="download__code" data-sha256>…</code>
+                    </details>
+                </div>
+            </section>
+
+            <section>
+                <h2>Mac</h2>
+                <p>À venir, pour les Mac à puce Apple.</p>
+            </section>
+
+            <section>
+                <h2>Vos parties</h2>
+                <p>Elles restent <strong>sur votre ordinateur</strong>, à part de celles du site.</p>
+                <p data-published hidden>
+                    L'application ne se met pas à jour seule&nbsp;: téléchargez la nouvelle version ici et installez-la par-dessus, vos parties sont gardées.
+                </p>
+            </section>
+
+            <section>
+                <h2>Un seul site officiel</h2>
+                <p>Anoria n'est distribué que sur <strong>www.urbanicompta.fr</strong>. N'installez pas une copie venue d'ailleurs.</p>
+            </section>
+        </article>
+    </main>
+
+    <script type="module" src="/src/presentation/pages/download/main.js"></script>
+</body>
+</html>

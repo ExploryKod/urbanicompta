@@ -50,9 +50,11 @@ Réinstaller met à jour et garde les parties. On lance le jeu par le menu des a
 
 | Commande | Ce qu'elle fait |
 |---|---|
-| `pnpm desktop:build` | fabrique le `.deb` et augmente la version : 0.0.36 → 0.0.37 |
+| `pnpm desktop:build` (ou `desktop:build:linux`) | fabrique le `.deb` et augmente la version : 0.0.36 → 0.0.37 |
 | `pnpm desktop:build --minor` | pareil, pour une grande étape : 0.0.37 → 0.1.0 |
-| `pnpm desktop:build:windows` | fabrique le `.zip` Windows, avec le numéro du dernier `.deb` : à lancer juste après lui |
+| `pnpm desktop:build:windows:linux` | fabrique le `.deb` et le `.zip` Windows en même temps, avec le même numéro ; `--minor` marche aussi |
+| `pnpm desktop:build:windows` | fabrique le `.zip` Windows seul, sans changer le numéro |
+| `bash deploy/desktop.sh` | signe les deux paquets et les met en ligne sur la page `/download` du site ; `--withdraw` les retire |
 | `pnpm desktop:start` | ouvre la fenêtre sans installer, avec des parties à part |
 | `dpkg -s anoria \| grep Version` | dit quelle version est installée |
 | `sudo apt remove anoria` | désinstalle, sans effacer les parties |
@@ -185,3 +187,7 @@ Ce que l'on peut faire à ce stade :
 - tenir une comptabilité en partie double, avec impôts, banques, banque centrale et emprunts ;
 - affronter les crises : climat, prix mondiaux, entreprises en difficulté, bâtiments qui s'usent ;
 - sauvegarder en ligne et reprendre sa partie sur un autre appareil.
+
+## Licence
+
+Code visible, mais pas libre : [PolyForm Strict 1.0.0](LICENSE.md). Usage privé et non commercial permis ; ni modification, ni redistribution, ni vente sans accord écrit. Ce qui vient d'autres auteurs garde sa licence : [NOTICE.md](NOTICE.md).

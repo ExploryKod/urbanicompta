@@ -1,9 +1,14 @@
 /**
- * `pnpm desktop:build`: makes the desktop application from the sources as they are, and its package `desktop/out/anoria_<version>_amd64.deb`.
+ * Makes the desktop application from the sources as they are, for the systems asked for:
+ *   `--linux`            (`pnpm desktop:build:linux`, or `pnpm desktop:build`)  desktop/out/anoria_<version>_amd64.deb
+ *   `--windows`          (`pnpm desktop:build:windows`)                        desktop/out/anoria_<version>_windows.zip, a folder to unzip, with Anoria.exe in it
+ *   `--windows --linux`  (`pnpm desktop:build:windows:linux`)                  both at once, with the same number and the same game: what deploy/desktop.sh puts online
  * Each .deb raises the game's version (package.json) by one patch, or by one minor with `--minor`, as each publication online does (deploy/front.sh): a
- * number names one build. The Windows version keeps the number of the last .deb: it is made right after it, from the same sources.
+ * number names one build. Windows alone keeps the number as it is.
  * With `--no-package`, stops at what the window needs to run from here (`pnpm desktop:start`).
- * With `--windows` (`pnpm desktop:build:windows`), makes `desktop/out/anoria_<version>_windows.zip` instead: a folder to unzip, with Anoria.exe in it.
+ *
+ * The packages of an older version leave desktop/out once the new ones are made, never before. All of it is the user's own files: never run this with sudo, which
+ * would leave files there that the next build could not replace.
  *
  * desktop/out/resources/ (resources-windows/) is laid out as the installed application's: the window's program (app/), the game (site/), the Rust program and its catalogs.
  */
@@ -14,19 +19,15 @@ import { TYPES, extensionOf } from './siteFiles.mjs';
 
 const ROOT = dirname(import.meta.dirname);
 const OUT = join(ROOT, 'desktop/out');
-const WINDOWS = process.argv.includes('--windows');
-/** What differs from one system to the other: the folder made, Electron's engine and how to get it, and the Rust program. */
-const SYSTEM = WINDOWS
-  ? {
-    resources: 'resources-windows', engine: join(OUT, 'engine-win32'), engineProgram: 'electron.exe', getEngine: 'pnpm desktop:windows-engine',
-    cargo: ['--target', 'x86_64-pc-windows-gnu'], rust: 'x86_64-pc-windows-gnu/release/anoria-local.exe', program: 'anoria-local.exe',
-  }
-  : {
-    resources: 'resources', engine: join(ROOT, 'node_modules/electron/dist'), engineProgram: 'electron', getEngine: 'pnpm exec install-electron',
-    cargo: [], rust: 'release/anoria-local', program: 'anoria-local',
-  };
-const RESOURCES = join(OUT, SYSTEM.resources);
-const ENGINE = SYSTEM.engine;
+/** What differs from one system to the other: the folder made, Electron's engine and how to get it, the Rust program, and the package. */
+const LINUX = {
+  resources: join(OUT, 'resources'), engine: join(ROOT, 'node_modules/electron/dist'), engineProgram: 'electron', getEngine: 'pnpm exec install-electron',
+  target: 'x86_64-unknown-linux-gnu', program: 'anoria-local', suffix: '_amd64.deb', make: makePackage,
+};
+const WINDOWS = {
+  resources: join(OUT, 'resources-windows'), engine: join(OUT, 'engine-win32'), engineProgram: 'electron.exe', getEngine: 'pnpm desktop:windows-engine',
+  target: 'x86_64-pc-windows-gnu', program: 'anoria-local.exe', suffix: '_windows.zip', make: makeZip,
+};
 const PACKAGE = join(ROOT, 'package.json');
 const ICON = join(ROOT, 'public/icons/abc-block_10278207.png');
 const WINDOW_FILES = ['main.mjs', 'appFiles.mjs', 'localGame.mjs', 'siteFiles.mjs', 'siteRoutes.mjs'];
@@ -41,6 +42,14 @@ function run(command, args, { cwd = ROOT } = {}) {
   });
 }
 
+/** Waits for all of them, even when one fails: nothing is still writing in desktop/out once this script has stopped. */
+async function together(tasks) {
+  const results = await Promise.allSettled(tasks);
+  const failed = results.find(({ status }) => status === 'rejected');
+  if (failed) throw failed.reason;
+  return results.map(({ value }) => value);
+}
+
 /** Takes the archives out of the site, and refuses a kind of file the window would not know how to serve. */
 function checkSite(site) {
   for (const entry of readdirSync(site, { recursive: true, withFileTypes: true })) {
@@ -52,51 +61,60 @@ function checkSite(site) {
   }
 }
 
-async function makeResources(version, builtAt) {
-  rmSync(RESOURCES, { recursive: true, force: true });
-  mkdirSync(join(RESOURCES, 'app'), { recursive: true });
+/** The game is built once, and copied for the other system. Cargo compiles for all of them in one go: two cargos would wait for each other. */
+async function makeResources(systems, version, builtAt) {
+  for (const { resources } of systems) {
+    rmSync(resources, { recursive: true, force: true });
+    mkdirSync(join(resources, 'app'), { recursive: true });
+  }
+  const [site, ...otherSites] = systems.map(({ resources }) => join(resources, 'site'));
   // The Rust program computes with the catalogs of the same sources as the game.
   await run('node', ['scripts/catalog/exportCatalogs.mjs']);
-  await Promise.all([
-    run('node', ['node_modules/vite/bin/vite.js', 'build', '--outDir', join(RESOURCES, 'site'), '--emptyOutDir', '--logLevel', 'warn']),
-    run('cargo', ['build', '--release', '--locked', '--manifest-path', 'anoria-rs/Cargo.toml', '-p', 'anoria-server', '--bin', 'anoria-local', ...SYSTEM.cargo]),
+  await together([
+    run('node', ['node_modules/vite/bin/vite.js', 'build', '--outDir', site, '--emptyOutDir', '--logLevel', 'warn']),
+    run('cargo', [
+      'build', '--release', '--locked', '--manifest-path', 'anoria-rs/Cargo.toml', '-p', 'anoria-server', '--bin', 'anoria-local',
+      ...systems.flatMap(({ target }) => ['--target', target]),
+    ]),
   ]);
-  checkSite(join(RESOURCES, 'site'));
-  for (const file of WINDOW_FILES) cpSync(join(ROOT, 'desktop', file), join(RESOURCES, 'app', file));
+  checkSite(site);
+  for (const other of otherSites) cpSync(site, other, { recursive: true });
   // `desktopName` ties the window to its menu entry, so that it takes its icon; `builtAt` is shown to the player (main.mjs).
   const about = { name: 'anoria', version, builtAt, type: 'module', main: 'main.mjs', desktopName: 'anoria.desktop' };
-  writeFileSync(join(RESOURCES, 'app/package.json'), `${JSON.stringify(about, null, 2)}\n`);
-  cpSync(join(ROOT, 'anoria-rs/target', SYSTEM.rust), join(RESOURCES, SYSTEM.program));
-  chmodSync(join(RESOURCES, SYSTEM.program), 0o755);
-  cpSync(join(ROOT, 'catalogs/anoria-catalogs.json'), join(RESOURCES, 'anoria-catalogs.json'));
-  cpSync(ICON, join(RESOURCES, 'anoria.png'));
+  for (const { resources, target, program } of systems) {
+    for (const file of WINDOW_FILES) cpSync(join(ROOT, 'desktop', file), join(resources, 'app', file));
+    writeFileSync(join(resources, 'app/package.json'), `${JSON.stringify(about, null, 2)}\n`);
+    cpSync(join(ROOT, 'anoria-rs/target', target, 'release', program), join(resources, program));
+    chmodSync(join(resources, program), 0o755);
+    cpSync(join(ROOT, 'catalogs/anoria-catalogs.json'), join(resources, 'anoria-catalogs.json'));
+    cpSync(ICON, join(resources, 'anoria.png'));
+  }
 }
 
 /** Copies the engine to `folder` under the game's name, with the game in place of its demonstration page. */
-function assemble(folder, programName) {
+function assemble({ engine, engineProgram, resources }, folder, programName) {
   mkdirSync(folder, { recursive: true });
-  cpSync(ENGINE, folder, { recursive: true });
-  renameSync(join(folder, SYSTEM.engineProgram), join(folder, programName));
+  cpSync(engine, folder, { recursive: true });
+  renameSync(join(folder, engineProgram), join(folder, programName));
   rmSync(join(folder, 'resources'), { recursive: true });
-  cpSync(RESOURCES, join(folder, 'resources'), { recursive: true });
+  cpSync(resources, join(folder, 'resources'), { recursive: true });
 }
 
 /** The libraries every Windows has: a program that asks for another one would not start on the player's computer. */
 const WINDOWS_LIBRARIES = /^(kernel32|kernelbase|ntdll|advapi32|bcrypt|bcryptprimitives|user32|userenv|ws2_32|shell32|ole32|msvcrt|api-ms-win-.*)\.dll$/i;
 
-async function makeZip(version) {
-  const imports = execFileSync('x86_64-w64-mingw32-objdump', ['-p', join(RESOURCES, SYSTEM.program)], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+async function makeZip(target) {
+  const imports = execFileSync('x86_64-w64-mingw32-objdump', ['-p', join(WINDOWS.resources, WINDOWS.program)], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const foreign = [...imports.matchAll(/DLL Name: (\S+)/g)].map(([, name]) => name).filter((name) => !WINDOWS_LIBRARIES.test(name));
-  if (foreign.length > 0) throw new Error(`${SYSTEM.program} needs libraries Windows does not have: ${foreign.join(', ')}`);
+  if (foreign.length > 0) throw new Error(`${WINDOWS.program} needs libraries Windows does not have: ${foreign.join(', ')}`);
 
   const parent = join(OUT, 'package-windows');
   rmSync(parent, { recursive: true, force: true });
-  assemble(join(parent, 'Anoria'), 'Anoria.exe');
-  for (const old of readdirSync(OUT)) if (old.endsWith('_windows.zip')) rmSync(join(OUT, old));
-  const target = join(OUT, `anoria_${version}_windows.zip`);
+  assemble(WINDOWS, join(parent, 'Anoria'), 'Anoria.exe');
+  // `zip` adds to an archive that is already there.
+  rmSync(target, { force: true });
   await run('zip', ['-r', '-q', target, 'Anoria'], { cwd: parent });
   rmSync(parent, { recursive: true });
-  return target;
 }
 
 const MENU_ENTRY = `[Desktop Entry]
@@ -113,10 +131,10 @@ StartupWMClass=anoria
 /** What Chromium needs of the system. The names ending in t64 are those of Ubuntu since 24.04. */
 const DEPENDS = ['libgtk-3-0t64 | libgtk-3-0', 'libnss3', 'libasound2t64 | libasound2', 'libgbm1', 'libxss1', 'libxtst6', 'libatspi2.0-0t64 | libatspi2.0-0', 'libsecret-1-0', 'xdg-utils'];
 
-async function makePackage(version) {
+async function makePackage(target, version) {
   const root = join(OUT, 'package');
   rmSync(root, { recursive: true, force: true });
-  assemble(join(root, 'opt/anoria'), 'anoria');
+  assemble(LINUX, join(root, 'opt/anoria'), 'anoria');
 
   const write = (path, text, mode = 0o644) => {
     mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -146,11 +164,21 @@ chown root:root /opt/anoria/chrome-sandbox
 chmod 4755 /opt/anoria/chrome-sandbox
 `, 0o755);
 
-  for (const old of readdirSync(OUT)) if (old.endsWith('.deb')) rmSync(join(OUT, old));
-  const target = join(OUT, `anoria_${version}_amd64.deb`);
   await run('dpkg-deb', ['--root-owner-group', '-Zzstd', '-z9', '--build', root, target]);
   rmSync(root, { recursive: true });
-  return target;
+}
+
+/** Makes the packages of `systems`, then takes those of an older version out of desktop/out. */
+async function makePackages(systems, version, builtAt) {
+  await makeResources(systems, version, builtAt);
+  await together(systems.map(({ suffix, make }) => make(join(OUT, `anoria_${version}${suffix}`), version)));
+  for (const { suffix } of systems) {
+    for (const name of readdirSync(OUT)) {
+      const older = name.endsWith(suffix) && name !== `anoria_${version}${suffix}`;
+      // A signature (deploy/desktop.sh) is that of the package it was made from, never of the new one.
+      if (name.startsWith('anoria_') && (older || name.endsWith(`${suffix}.asc`))) rmSync(join(OUT, name));
+    }
+  }
 }
 
 /** The version after `version`. */
@@ -161,31 +189,34 @@ function nextVersion(version, minor) {
 }
 
 process.umask(0o022);
-if (!existsSync(join(ENGINE, SYSTEM.engineProgram))) throw new Error(`The engine of Electron is not on this computer yet. Run: ${SYSTEM.getEngine}`);
+const asked = (option) => process.argv.includes(option);
+const systems = [...(asked('--linux') ? [LINUX] : []), ...(asked('--windows') ? [WINDOWS] : [])];
+if (systems.length === 0) throw new Error('Say for which system: --linux, --windows, or both');
 const electronVersion = JSON.parse(readFileSync(join(ROOT, 'node_modules/electron/package.json'), 'utf8')).version;
-const engineVersion = readFileSync(join(ENGINE, 'version'), 'utf8').trim().replace(/^v/, '');
-if (engineVersion !== electronVersion) throw new Error(`The engine is Electron ${engineVersion}, the project asks for ${electronVersion}. Run: ${SYSTEM.getEngine}`);
+for (const { engine, engineProgram, getEngine } of systems) {
+  if (!existsSync(join(engine, engineProgram))) throw new Error(`The engine of Electron is not on this computer yet. Run: ${getEngine}`);
+  const engineVersion = readFileSync(join(engine, 'version'), 'utf8').trim().replace(/^v/, '');
+  if (engineVersion !== electronVersion) throw new Error(`The engine is Electron ${engineVersion}, the project asks for ${electronVersion}. Run: ${getEngine}`);
+}
 const builtAt = new Date().toISOString();
 const sources = readFileSync(PACKAGE, 'utf8');
 const { version } = JSON.parse(sources);
-if (process.argv.includes('--no-package')) {
-  await makeResources(version, builtAt);
-  console.log(`Ready in ${RESOURCES}`);
-} else if (WINDOWS) {
-  await makeResources(version, builtAt);
-  const target = await makeZip(version);
-  console.log(`\nLa version Windows est prête :\n\n  ${target}\n\nSur Windows : tout extraire, puis lancer Anoria.exe dans le dossier Anoria.\n`);
-} else {
-  const next = nextVersion(version, process.argv.includes('--minor'));
+if (asked('--no-package')) {
+  await makeResources(systems, version, builtAt);
+  console.log(`Ready in ${systems.map(({ resources }) => resources).join(', ')}`);
+} else if (systems.includes(LINUX)) {
+  const next = nextVersion(version, asked('--minor'));
   // Before the build, whose pages show it; put back if there is no package in the end, so that no number is skipped.
   writeFileSync(PACKAGE, sources.replace(`"version": "${version}"`, `"version": "${next}"`));
-  let target;
   try {
-    await makeResources(next, builtAt);
-    target = await makePackage(next);
+    await makePackages(systems, next, builtAt);
   } catch (error) {
     writeFileSync(PACKAGE, sources);
     throw error;
   }
-  console.log(`\nAnoria ${next} est prêt. Pour l'installer ou mettre à jour (Anoria fermé) :\n\n  sudo apt install ${target}\n`);
+  console.log(`\nAnoria ${next} est prêt. Pour l'installer ou mettre à jour (Anoria fermé) :\n\n  sudo apt install ${join(OUT, `anoria_${next}${LINUX.suffix}`)}\n`);
+  if (systems.includes(WINDOWS)) console.log(`La version Windows : ${join(OUT, `anoria_${next}${WINDOWS.suffix}`)}\n\nPour mettre les deux en ligne :\n\n  bash deploy/desktop.sh\n`);
+} else {
+  await makePackages(systems, version, builtAt);
+  console.log(`\nLa version Windows est prête :\n\n  ${join(OUT, `anoria_${version}${WINDOWS.suffix}`)}\n\nSur Windows : tout extraire, puis lancer Anoria.exe dans le dossier Anoria.\n`);
 }

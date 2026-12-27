@@ -23,10 +23,42 @@ sudo apt remove anoria  # désinstalle ; les parties restent
 Fabriqué depuis Linux. Une seule fois : `rustup target add x86_64-pc-windows-gnu`, `sudo apt install mingw-w64`. À chaque nouvelle version d'Electron : `pnpm desktop:windows-engine`, qui télécharge son moteur Windows et vérifie son empreinte.
 
 ```bash
-pnpm desktop:build:windows   # fabrique desktop/out/anoria_<version>_windows.zip, avec le numéro du dernier .deb
+pnpm desktop:build:windows   # fabrique desktop/out/anoria_<version>_windows.zip, sans changer le numéro
 ```
 
 Sur Windows : tout extraire, puis lancer `Anoria.exe`. Le programme n'est pas signé : Windows avertit au premier lancement. L'exécutable garde l'icône d'Electron, et la carte graphique se choisit dans les paramètres d'affichage de Windows. **Fabriqué, pas encore essayé** sur un Windows (26 décembre 2026).
+
+### Mettre en ligne
+
+La page [/download](https://www.urbanicompta.fr/download) (bouton « Installer localement » de l'accueil) propose les deux paquets. Pour y mettre une nouvelle version :
+
+```bash
+pnpm desktop:build:windows:linux   # fabrique les deux paquets en même temps, avec le même numéro et le même jeu dedans
+bash deploy/desktop.sh             # les signe et les envoie
+bash deploy/desktop.sh --withdraw  # les retire du VPS : la page dit que l'application n'est pas encore disponible
+```
+
+- Les paquets vont dans `/var/www/anoria/downloads/`, **hors des publications du site** : ils ne sont pas renvoyés à chaque `front.sh`, et l'application ne se contient pas elle-même. Pas dans `public/`, donc.
+- `latest.json` (`desktop/describePackages.mjs`) dit à la page la version, la taille et l'empreinte. Le numéro du site ne peut pas servir : chaque mise en ligne l'augmente.
+- Sur le VPS, seule la dernière version est gardée (environ 350 Mo).
+- Pour voir la page sous `pnpm dev`, lancer d'abord `node desktop/describePackages.mjs`.
+
+### Signer les paquets
+
+Un paquet ne part jamais sans signature : `deploy/desktop.sh` s'arrête tant que la clé publique `desktop/anoria-signing-key.asc` n'est pas là. À faire une fois, avec l'adresse de contact **publique** du site (elle est écrite dans la clé, visible de tous) :
+
+```bash
+gpg --quick-generate-key "Anoria (paquets) <ADRESSE-DE-CONTACT>" ed25519 sign 3y   # demande une phrase de passe : la prendre longue
+gpg --armor --output desktop/anoria-signing-key.asc --export "Anoria (paquets)"   # la clé publique, à mettre sur GitHub
+gpg --armor --output ~/anoria-secrete.asc --export-secret-keys "Anoria (paquets)"  # la copie de secours : hors ligne, puis effacée d'ici
+```
+
+- La clé **secrète** ne va ni dans le dépôt ni sur le VPS : qui entre sur le VPS peut remplacer un paquet, pas le signer.
+- La clé publique se lit sur GitHub, pas sur le site : il faudrait prendre les deux pour tromper un joueur.
+- L'empreinte SHA-256 seule ne prouve rien contre un pirate, elle est sur le même serveur que le fichier. Elle dit seulement que le téléchargement est entier.
+- La signature n'enlève pas l'avertissement de Windows : il faut pour cela un certificat payant.
+
+Les anciens paquets ne quittent `desktop/out/` qu'une fois les nouveaux faits. **Jamais de `sudo`** pour fabriquer : tout y est à l'utilisateur, et des fichiers de `root` bloqueraient la fabrication suivante.
 
 ## Où sont les choses
 
