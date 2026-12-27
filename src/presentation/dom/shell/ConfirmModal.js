@@ -1,4 +1,5 @@
 import { createModalFocusSession } from './modalFocus.js';
+import { PATH_TAKEN_EVENT } from './interfacePath.js';
 import { renderRichText } from './richText.js';
 
 let modalCount = 0;
@@ -95,6 +96,13 @@ export function confirmModal({ title, message, items = [], content: picker = nul
     };
     cancel.addEventListener('click', () => answer(false));
     confirm.addEventListener('click', () => answer(true));
+
+    // The way to a screen is pressed: the player leaves the modal without answering yes.
+    modal.addEventListener(PATH_TAKEN_EVENT, (event) => {
+      event.preventDefault();
+      answer(false);
+      event.detail.go();
+    });
 
     document.body.appendChild(modal);
     onOpen?.({ confirm });

@@ -1,9 +1,9 @@
 import { describe, expect, test } from '@jest/globals';
-import { readCityStages } from '../../src/composition/cityStages.js';
+import { isStableCity, readCityStages } from '../../src/composition/cityStages.js';
 
 // The dépêches of the first stages (docs/gameplay/FIRST_STAGES.md): what the city is told depends on who works, who does not, and what stands.
 const tent = (id, type, more = {}) => ({ id, type, level: 0, pop: 6, mealTable: { hunger: {} }, departures: {}, ...more });
-const told = (city) => readCityStages({ time: 9, taxesCollected: false, rows: [], ...city }).map(({ milestoneId }) => milestoneId);
+const told = (city) => readCityStages({ time: 9, taxesCollected: false, rows: [], trades: false, month: null, ...city }).map(({ milestoneId }) => milestoneId);
 
 describe('the first stages of a city', () => {
   test('people settled with no work for them are told of, until a workplace stands', () => {
@@ -21,5 +21,20 @@ describe('the first stages of a city', () => {
   test('a city past its tents hears of an illness only', () => {
     const house = tent('a', 'House-Purple', { level: 1, outbreak: { illness: 'dysentery', since: 9, until: 14, sick: ['x'] } });
     expect(told({ houses: [house] })).toEqual(['raw-water-illness']);
+  });
+
+  test('a city is stable once its chain feeds it, two homes earn a wage, nobody is too hungry to work and nobody wants to leave', () => {
+    const at = (workerSources) => ({ workerSources });
+    const rows = [{ type: 'Farm-Wheat' }, { type: 'Windmill-001', employees: at({ a: 2 }) }, { type: 'Market-Stall-Red', employees: at({ b: 1 }) }];
+    // One bit per day without a meal, the last days.
+    const eating = (missed) => ({ hunger: { x: 0 }, missed: { x: missed }, thirst: 0 });
+    const houses = [tent('a', 'House-Purple'), tent('b', 'House-Red')];
+    expect(isStableCity({ houses, rows })).toBe(true);
+    expect(isStableCity({ houses, rows: rows.slice(1) })).toBe(false);
+    expect(isStableCity({ houses, rows: [...rows.slice(0, 2), { type: 'Market-Stall-Red' }] })).toBe(false);
+    expect(isStableCity({ houses: [houses[0], tent('b', 'House-Red', { departures: { jobless: { count: 6 } } })], rows })).toBe(false);
+    expect(isStableCity({ houses: [houses[0], tent('b', 'House-Red', { mealTable: eating(0b11) })], rows })).toBe(true);
+    expect(isStableCity({ houses: [houses[0], tent('b', 'House-Red', { mealTable: eating(0b11111) })], rows })).toBe(false);
+    expect(told({ houses, rows })[0]).toBe('stable-city');
   });
 });

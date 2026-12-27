@@ -107,6 +107,24 @@ tombent malades mais n'en meurent pas. L'eau filtrée arrête tout.
 - **Tutoriel** : routes, dépôt, citerne, deux maisons d'artisans et une de savants, champs, grenier et marché, puis les commerçants (`TutorialCatalog.js`).
 - **Dépêches des stades** (`src/composition/cityStages.js`) : premiers salaires, eau qui rend malade, première chaîne à lancer, foyers jaloux de leurs voisins, maison sans travail pour elle, salaires sans percepteur.
   Sauf la maladie, elles ne parlent qu'à une ville qui a encore des tentes.
+- **Les moments clés** (même fichier), dans l'ordre où une ville les rencontre :
+
+| Dépêche | Quand | Ce qu'elle ouvre |
+|---|---|---|
+| `starting-fortune` | Avant le premier jour : les premières actions, dans l'ordre | Travail |
+| `stable-city` | Un champ, un grenier et un marché qui emploient, deux foyers salariés, personne au degré « Faim » ou pire (fondateurs compris), personne qui veut partir (`isStableCity`) | Finances, Commerce, Taxes, Services, Bâtiments et ville |
+| `first-trade` | Une relation commerciale est active | Commerce, Douanes, Prix, Marché |
+| `city-gains` | Ville stable, et un mois où elle a reçu plus qu'elle n'a dépensé | Économie, Salaires, Patrimoine |
+| `first-bank` | Une banque est debout | Banque centrale |
+| `treasury-melting` | Moins de 4 mois de trésor au rythme du dernier mois (une fois par an) | Finances, Services, Commerce |
+| `idle-hands` | 30 % de sans-emploi ou plus, une fois le marché bâti (une fois par an) | Services |
+
+  La petite faim (90 % de la forme) n'empêche pas la ville d'être stable : c'est un choix du joueur.
+- **Les écrans s'ouvrent peu à peu** (`openScreens.js`) : au début, seuls Rapport, Travail et Archives sont là. Un écran s'ouvre le jour où une dépêche le nomme, par une ligne `> finances : Ce qui entre, ce qui sort`.
+  Il n'y a donc pas de liste de stades à tenir à côté des textes. Rien n'est gardé en plus : ce qui est ouvert se lit dans les dépêches de la partie. Tout est ouvert dans la ville de départ, dans l'éditeur, et pour
+  qui coupe l'accompagnement.
+- **Les groupes de dépêches** (`NewsCategoryCatalog.js`) : Accompagnement, Alertes, Vie de la ville, Villes voisines, chacun avec son icône dans le coin de la dépêche. Le joueur les coupe un par un (Paramètres,
+  « Notifications en jeu », réglage de l'appareil). Une dépêche coupée est écrite quand même et va droit aux archives, sauf celle qui attend une réponse (un don). Le tutoriel ne se coupe pas.
 - **Écran Approvisionnement, onglet Cycles** : une pastille par saison (ce qui a été chassé et cueilli, et pourquoi rien ne l'a été) et une par sorte de champ, grisée tant qu'il n'y en a pas, avec ses mois de pousse, de
   récolte et de vente.
 

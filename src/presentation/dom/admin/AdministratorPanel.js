@@ -164,17 +164,21 @@ export function initAdministratorPanel(deps = {}) {
     if (import.meta.env?.DEV) console.info(`[admin-perf] section ${sectionId} shown in ${(performance.now() - startedAt).toFixed(0)} ms (synchronous part)`);
   }
 
+  /** The categories on show: the closed ones (openScreens.js) are passed over, but for the one the player is on. */
+  const shownButtons = () => navButtons.filter((btn) => !btn.hasAttribute('data-screen-closed') || btn.classList.contains('selected'));
+
   /**
    * @param {number} delta
    */
   function moveTabSelection(delta) {
-    if (navButtons.length === 0) return;
+    const shown = shownButtons();
+    if (shown.length === 0) return;
     const currentIndex = Math.max(
       0,
-      navButtons.findIndex((btn) => btn.getAttribute('aria-selected') === 'true'),
+      shown.findIndex((btn) => btn.getAttribute('aria-selected') === 'true'),
     );
-    const nextIndex = (currentIndex + delta + navButtons.length) % navButtons.length;
-    const next = navButtons[nextIndex];
+    const nextIndex = (currentIndex + delta + shown.length) % shown.length;
+    const next = shown[nextIndex];
     const sectionId = next?.dataset.section;
     if (!sectionId) return;
     showSection(sectionId, { focusTab: true });
@@ -232,14 +236,14 @@ export function initAdministratorPanel(deps = {}) {
         break;
       case 'Home':
         event.preventDefault();
-        if (navButtons[0]?.dataset.section) {
-          showSection(navButtons[0].dataset.section, { focusTab: true });
+        if (shownButtons()[0]?.dataset.section) {
+          showSection(shownButtons()[0].dataset.section, { focusTab: true });
         }
         break;
       case 'End':
         event.preventDefault();
         {
-          const last = navButtons[navButtons.length - 1];
+          const last = shownButtons().at(-1);
           if (last?.dataset.section) {
             showSection(last.dataset.section, { focusTab: true });
           }

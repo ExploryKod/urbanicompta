@@ -12,7 +12,7 @@
 import { getFoundingCamp } from '../../../../shared/gameplay/foundingCamp.js';
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
 import { FORAGING_MIN_WORK_PERCENT, HUNGER_STAGES, HUNGER_WINDOW_DAYS, STARVATION_DAYS } from '../../../../shared/population/MealCatalog.js';
-import { FOUNDER_POSTS, FORAGER_POST, TAX_COLLECTOR_POST } from '../../../../shared/population/FounderPostCatalog.js';
+import { BUILDER_POST, FOUNDER_POSTS, FORAGER_POST, TAX_COLLECTOR_POST } from '../../../../shared/population/FounderPostCatalog.js';
 import { EXPEDITION_MAX_GROUPS, EXPEDITION_MEALS_PER_GROUP, EXPEDITION_PAY, EXPLORER_WORDS, WEALTHY_HOME_LEVEL } from '../../../../shared/population/ImmigrationCatalog.js';
 import { DEPARTURE_CAUSES } from '../../../../shared/population/DepartureCauseCatalog.js';
 import { outbreakOf } from '../../../../shared/population/OutbreakCatalog.js';
@@ -169,7 +169,8 @@ const WAY_TO_WORK = '> administrator > work';
 /** A yearly rate as the player reads it. */
 const ratePercent = (rate) => `${(rate * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`;
 
-const housingNews = ({ title, body, teaser }) => ({ sourceId: 'city', categoryId: 'announcement', title, body: body.join('\n\n'), teaser, reliability: 'trusted', revelation: 'free' });
+/** A dépêche of the city. @param {string} categoryId its kind, so its group (NewsCategoryCatalog.js) @param {{ title: string, body: string[], teaser: string }} text */
+const told = (categoryId, { title, body, teaser }) => ({ sourceId: 'city', categoryId, title, body: body.join('\n\n'), teaser, reliability: 'trusted', revelation: 'free' });
 
 /**
  * Les dépêches qui marquent un moment de la partie (récit écrit à la main), une par identifiant de jalon : voir AnnounceMilestone.js.
@@ -177,37 +178,95 @@ const housingNews = ({ title, body, teaser }) => ({ sourceId: 'city', categoryId
  * @type {Record<string, (params: any) => object>}
  */
 const MILESTONE_DRAFTS = {
-  // Avant le tour où la ville reçoit son argent de départ : le trésor trouvé en chemin (`amountLabel` : « 500 € »), et le campement des fondateurs, déjà debout.
-  // Le nombre de fondateurs et leurs postes viennent des catalogues. Invite le joueur à les répartir (écran Travail).
+  // Avant le tour où la ville reçoit son argent de départ : le trésor trouvé en chemin (`amountLabel` : « 500 € ») et le campement des fondateurs, déjà debout, puis les premières
+  // actions, dans l'ordre. Le nombre de fondateurs et leurs postes viennent des catalogues.
   'starting-fortune': ({ amountLabel }) => {
     const { founders } = getFoundingCamp();
-    const posts = Object.entries(FOUNDER_POSTS);
-    // A new game has them all at the post served first.
-    const [[, first], ...others] = [...posts].sort(([, a], [, b]) => a.priority - b.priority);
-    const collector = FOUNDER_POSTS[TAX_COLLECTOR_POST].label.toLowerCase();
-    return {
-      sourceId: 'city',
-      categoryId: 'announcement',
+    const forager = FOUNDER_POSTS[FORAGER_POST];
+    const builder = FOUNDER_POSTS[BUILDER_POST];
+    return told('guidance', {
       title: 'Vous décidez de rester',
       body: [
-        `Vos **${founders} fondateurs** ont dressé leur **campement** : il est déjà sur la carte. Le trésor trouvé en chemin, **${amountLabel}**, dote le budget de la ville.`,
-        `## Que font-ils ?\nPour l’instant, les ${founders} sont **${first.plural.toLowerCase()}**. À vous de décider qui fait quoi. Ils peuvent aussi être :`,
-        others.map(([, post]) => `- ${post.emoji} **${post.label}**`).join('\n'),
-        `## Répartissez-les\n${WAY_TO_WORK}`,
-        '## Avant d’appeler des habitants\nBâtissez d’abord **leur lieu de travail**, ensuite leur maison. Un foyer **sans salaire** ne reste pas longtemps.',
-        `Tant qu’aucun fondateur n’est **${collector}**, la ville ne lève **aucun impôt**.`,
-      ].join('\n\n'),
+        `Vos **${founders} fondateurs** ont dressé leur campement. Le trésor trouvé en chemin, **${amountLabel}**, est tout l’argent de la ville.`,
+        `## 1. Partager le travail\nTous cherchent à manger. Mettez-en **un ou deux** à bâtir : trop peu de cueilleurs, et la faim arrête tout.\n- ${forager.emoji} **${forager.plural}**\n- ${builder.emoji} **${builder.plural}**\n> work : Décider qui fait quoi`,
+        '## 2. Bâtir juste le nécessaire\nD’abord un **lieu de travail**, puis la **maison** de ceux qui y travailleront. Un bâtiment de trop vide le trésor.',
+        '## 3. Garder vos habitants\nLa fiche d’une maison dit ce qu’elle attend :\n- 👁️ **Résumé** : ce qui va, ce qui manque\n- 👥 **Habitants** : ce qui les ferait partir\n- 🌱 **Évolution** : ce qui la fait grandir',
+        '## Votre premier but\nUne **ville stable** : la faim n’empêche personne de travailler, et personne ne veut partir.',
+      ],
       teaser: 'Vous avez fait votre choix…',
-      reliability: 'trusted',
-      revelation: 'free',
-    };
+    });
   },
+  // The first goal is reached (isStableCity, cityStages.js): the next one is the Treasury.
+  'stable-city': ({ marketType }) => told('guidance', {
+    title: 'Votre ville est stable',
+    body: [
+      `Plusieurs foyers **travaillent**, « ${getBuildingDefinition(marketType).displayName} » les **nourrit**, et personne ne veut partir. Bravo !`,
+      '## Prochain but : gagner de l’argent\nLe trésor n’est pas éternel. La ville doit finir par **gagner plus qu’elle ne dépense**.\n> finances : Ce qui entre, ce qui sort',
+      '## Gagner plus\n> commerce : Vendre aux villes voisines, acheter ce qui manque\n> taxes : Lever l’impôt, peu à peu',
+      '## Dépenser moins\n> services : Baisser les aides aux habitants\n> cityBuildings : Baisser les aides aux entreprises',
+      '## Garder l’équilibre\n- ⚖️ Ne coupez pas **toutes** les aides : sans elles, l’activité ne démarre pas\n- 💼 Trop de **chômeurs** coûtent cher ; sans aide, ils partent en masse\n- 🤝 La **coopérative** de chaque maison fait aussi vivre ses habitants',
+    ],
+    teaser: 'On ne parle plus de partir…',
+  }),
+  // The first month a stable city earned more than it spent: what comes next, and the finer screens.
+  'city-gains': ({ incomeLabel, spendingLabel }) => told('guidance', {
+    title: 'La ville gagne de l’argent',
+    body: [
+      `En un mois, elle a reçu **${incomeLabel}** et dépensé **${spendingLabel}**. Reste à **tenir** ce rythme.`,
+      '## La suite\n- 🔨 De **vraies maisons** à la place des tentes : elles ouvrent de nouveaux métiers\n- ⭐ Du **prestige** : des habitants viendront d’eux-mêmes\n- 🪙 Moins d’**aides**, un peu à la fois',
+      '## Voir plus loin\n> economy : La richesse produite et la dette\n> wages : Le salaire de chaque métier\n> ownership : Qui possède quoi',
+    ],
+    teaser: 'Les pièces s’empilent…',
+  }),
+  // The first commercial relation with another city is open.
+  'first-trade': () => told('guidance', {
+    title: 'Votre première route commerciale',
+    body: [
+      'Une ville voisine commerce avec vous. **Vendre** fait entrer de l’argent, **acheter** en fait sortir.',
+      '- 🌾 Ne vendez que le **surplus** : vos habitants mangent d’abord\n- 🌍 Les prix du **monde** montent et baissent',
+      '> commerce : Choisir quoi vendre et quoi acheter\n> customs : Taxer ce qui passe la frontière\n> prices : Suivre un prix, du champ à la maison\n> market : Les prix du monde et la nourriture de la ville',
+    ],
+    teaser: 'Une caravane se met en route…',
+  }),
+  'first-bank': ({ bankType }) => told('guidance', {
+    title: `« ${getBuildingDefinition(bankType).displayName} » ouvre ses portes`,
+    body: [
+      '- 🏦 Les habitants y mettent leurs **économies**\n- 🏭 Les entreprises y **empruntent** quand il leur manque de quoi payer le mois\n- 🏛️ La **ville** aussi peut emprunter : elle rendra plus qu’elle n’a reçu',
+      '> centralBank : Rendre l’argent plus cher ou moins cher',
+    ],
+    teaser: 'Un coffre lourd traverse la ville…',
+  }),
+  // Many people without a job, once the city has its market: what it costs and what to do. Told once a year at most.
+  'idle-hands': ({ percent, benefitsLabel }) => ({
+    ...told('guidance', {
+      title: `${percent} % des habitants sont sans emploi`,
+      body: [
+        `${benefitsLabel === null ? 'La ville ne leur verse **aucune allocation**' : `Leurs allocations ont coûté **${benefitsLabel}** à la ville ce mois-ci`}. Sans emploi, ils finiront par **partir**.`,
+        '## Que faire ?\n- 💼 Ouvrir des **postes** pour leur métier avant de loger d’autres familles\n- 🛟 Les aider en attendant : cela coûte, mais les retient\n> work : Voir quel métier manque de postes\n> services : Régler les allocations',
+      ],
+      teaser: 'On s’ennuie sur la place…',
+    }),
+    quietAfterFirst: true,
+  }),
+  // The Treasury will soon be empty at this pace. Told once a year at most.
+  'treasury-melting': ({ months, aids }) => ({
+    ...told('alert', {
+      title: months > 0 ? `Le trésor fond : ${months} mois devant vous` : 'Le trésor sera vide dans un mois',
+      body: [
+        'La ville dépense **plus qu’elle ne gagne**. Trésor vide, elle ne paiera plus ni ses aides ni ses chantiers.',
+        ...(aids.length > 0 ? [`## Ses aides du dernier mois\n${aids.map(({ label, costLabel }) => `- 🪙 ${label} : **${costLabel}**`).join('\n')}`] : []),
+        '## Que faire ?\n> finances : Voir où part l’argent\n> services : Baisser une aide, sans tout couper\n> commerce : Vendre votre surplus',
+      ],
+      teaser: 'Le coffre sonne creux…',
+    }),
+    quietAfterFirst: true,
+  }),
   // The first house whose business received its founding capital (FundNewCompanies.js): why the city paid, told once in the game. The sums are already written in euros.
   'first-cooperative': ({ houseType, capitalLabel, upkeepLabel, cityPercent }) => {
     const { displayName } = getBuildingDefinition(houseType);
     return {
       sourceId: 'city',
-      categoryId: 'announcement',
+      categoryId: 'guidance',
       title: 'Une coopérative s’installe',
       body: [
         `Vos fondateurs ont déposé une part du **trésor**, convertie en euros, dans la maison « ${displayName} ». De quoi **attirer ses habitants** et les aider à lancer leur petite **coopérative**.`,
@@ -220,7 +279,7 @@ const MILESTONE_DRAFTS = {
     };
   },
   // The first stages of the city (cityStages.js): each says what happens, why it will not last, and the next step.
-  'first-wages': () => housingNews({
+  'first-wages': () => told('guidance', {
     title: 'Les premiers salaires',
     body: [
       'Des habitants ont un **emploi payé**. Leur foyer a enfin un revenu : ils ont moins de raisons de partir.',
@@ -232,7 +291,7 @@ const MILESTONE_DRAFTS = {
   'raw-water-illness': ({ illness, houses, people, tankType, tankStands }) => {
     const { icon, label, days } = outbreakOf(illness);
     return {
-      ...housingNews({
+      ...told('alert', {
         title: `${label} : ${people} malade${people > 1 ? 's' : ''}`,
         body: [
           `${icon} L’**eau des mares** n’est pas filtrée. Dans ${houses > 1 ? `**${houses} maisons**` : '**une maison**'}, des habitants sont au lit pour **${days} jours** : ils ne travaillent plus et ne cueillent plus.`,
@@ -246,12 +305,13 @@ const MILESTONE_DRAFTS = {
       quietAfterFirst: true,
     };
   },
-  'first-chain': ({ paid, people, chain }) => housingNews({
+  'first-chain': ({ paid, people, chain }) => told('guidance', {
     title: 'Qui va encore chercher à manger ?',
     body: [
       `**${paid}** de vos **${people}** habitants ${paid > 1 ? 'ont' : 'a'} un emploi payé. Ils ne chassent plus et ne cueillent plus : la nourriture sauvage ne suffira bientôt pas.`,
       `## La première chaîne\n${chain.map((type, at) => `- ${['🌾', '📦', '🛒'][at]} **${getBuildingDefinition(type).displayName}**`).join('\n')}`,
       'La récolte ne vient qu’**une fois l’an** : commencez par la terre. Vos fondateurs peuvent bâtir les premiers.',
+      '> supplyBalance : Ce que la ville produit et mange\n> storage : Ce que gardent ses greniers',
     ],
     teaser: 'Les paniers rentrent à moitié vides…',
   }),
@@ -259,7 +319,7 @@ const MILESTONE_DRAFTS = {
   'granary-carried': ({ granaryType, marketType, marketStands, cityPercent, missingLabel, cashMonths, treasuryMonths, people, peopleNeeded, tents }) => {
     const granary = getBuildingDefinition(granaryType).displayName;
     return {
-      ...housingNews({
+      ...told('alert', {
         title: `« ${granary} » vit aux frais de la ville`,
         body: [
           `**${cityPercent} %** de ses charges reposent sur l’**argent de la ville**, soit environ **${missingLabel}** par mois. ${cityPercent < 100 ? 'Ses ventes ne paient que le reste' : 'Ses ventes n’en paient rien'} : la ville n’a que **${people} habitant${people > 1 ? 's' : ''}** à nourrir.`,
@@ -285,7 +345,7 @@ const MILESTONE_DRAFTS = {
       ...(marketStands ? {} : { action: { kind: 'buildTool', toolId: marketType } }),
     };
   },
-  'homes-without-wage': () => housingNews({
+  'homes-without-wage': () => told('guidance', {
     title: 'Ils envient leurs voisins',
     body: [
       'Des foyers vivent de **chasse et de cueillette** à côté d’autres qui touchent un **salaire**. Ils veulent un vrai travail, eux aussi.',
@@ -295,7 +355,7 @@ const MILESTONE_DRAFTS = {
     ],
     teaser: 'On murmure devant les tentes…',
   }),
-  'home-without-work': ({ houseType, workplaces }) => housingNews({
+  'home-without-work': ({ houseType, workplaces }) => told('guidance', {
     title: `« ${getBuildingDefinition(houseType).displayName} » : aucun travail pour eux`,
     body: [
       'Rien dans la ville n’emploie leur métier. Sans emploi ni revenu, ils **repartiront**.',
@@ -306,7 +366,7 @@ const MILESTONE_DRAFTS = {
   }),
   'wages-without-collector': () => {
     const collector = FOUNDER_POSTS[TAX_COLLECTOR_POST].label.toLowerCase();
-    return housingNews({
+    return told('guidance', {
       title: 'Des salaires, mais personne pour cotiser',
       body: [
         `Plusieurs foyers touchent un salaire. Avec un fondateur **${collector}**, une part irait à la **caisse sociale**.`,
@@ -318,17 +378,17 @@ const MILESTONE_DRAFTS = {
     });
   },
   // From the tents to the real houses (housingGuidance.js): each told once, when it can be of use.
-  'first-tent': () => housingNews({
+  'first-tent': () => told('guidance', {
     title: 'Ils dorment sous la tente',
     body: [
       'Vos premiers habitants vivent sous une **tente**. Elle est gratuite, mais ils y tombent plus souvent malades et ne font que les métiers **indispensables**.',
       '## Bâtir de vraies maisons\n- 🏢 **La SCI des fondateurs** : elle bâtit et loue, avec un capital que vous lui apportez\n- 🏦 **Un prêt aux habitants** : ils deviennent propriétaires et remboursent la ville',
       'Chaque choix a son prix. Rien ne presse : on peut vivre longtemps sous la tente.',
-      '> administrator > housing',
+      '> housing : Bâtir ou prêter\n> health : Suivre la santé des habitants',
     ],
     teaser: 'Des toiles claquent au vent…',
   }),
-  'tents-without-yard': ({ yardType }) => housingNews({
+  'tents-without-yard': ({ yardType }) => told('guidance', {
     title: 'Personne pour bâtir de vraies maisons',
     body: [
       `Seuls des **professionnels** bâtissent une vraie maison. Il faut un bâtiment « **${getBuildingDefinition(yardType).displayName}** », avec une route et des salariés.`,
@@ -336,12 +396,12 @@ const MILESTONE_DRAFTS = {
     ],
     teaser: 'Les marteaux se taisent…',
   }),
-  'company-can-build': () => housingNews({
+  'company-can-build': () => told('guidance', {
     title: 'La SCI peut faire bâtir',
     body: ['La SCI des fondateurs a de quoi remplacer une **tente** par une vraie maison. Elle la louera ensuite à ses habitants.', '> administrator > housing'],
     teaser: 'La caisse des fondateurs se remplit…',
   }),
-  'loan-ready': () => housingNews({
+  'loan-ready': () => told('guidance', {
     title: 'Des habitants voudraient acheter leur maison',
     body: [
       'Un groupe a un **salaire** suffisant pour rembourser un prêt, mais la ville n’a réservé **aucun argent** pour cela.',
@@ -350,7 +410,7 @@ const MILESTONE_DRAFTS = {
     ],
     teaser: 'On frappe à la porte de la ville…',
   }),
-  'lending-at-a-loss': ({ paid, received }) => housingNews({
+  'lending-at-a-loss': ({ paid, received }) => told('alert', {
     title: 'La ville prête à perte',
     body: [
       `Elle paie **${ratePercent(paid)}** par an sur ses emprunts, et ses prêts aux habitants lui rapportent **${ratePercent(received)}**.`,
@@ -359,7 +419,7 @@ const MILESTONE_DRAFTS = {
     ],
     teaser: 'Les comptes grincent…',
   }),
-  'mortgage-lost': ({ houses }) => housingNews({
+  'mortgage-lost': ({ houses }) => told('alert', {
     title: houses > 1 ? `${houses} foyers partis pour dettes` : 'Un foyer parti pour dettes',
     body: [
       'Ils n’arrivaient plus à **rembourser** leur maison et ont quitté la ville. Ce qu’ils devaient encore est **perdu**.',
@@ -368,7 +428,7 @@ const MILESTONE_DRAFTS = {
     ],
     teaser: 'Une porte reste fermée…',
   }),
-  'wealthy-arrived': () => housingNews({
+  'wealthy-arrived': () => told('city_life', {
     title: 'Des habitants fortunés s’installent',
     body: [
       'Votre **prestige** a attiré des gens riches. Ils ont acheté leur maison avec leur propre argent, venu d’ailleurs.',
@@ -380,7 +440,7 @@ const MILESTONE_DRAFTS = {
   // A founder does not eat enough (HUNGER_STAGES, MealCatalog.js): told once in the game.
   'founders-hungry': ({ workPercent, canDie }) => ({
     sourceId: 'city',
-    categoryId: 'announcement',
+    categoryId: 'alert',
     title: 'Vos fondateurs ont faim',
     body: [
       `Il n’y a plus assez à manger au campement : au moins **${HUNGER_STAGES.find(({ unfed }) => unfed).fromMissed} repas manqués en ${HUNGER_WINDOW_DAYS} jours**. Vos fondateurs sont à **${workPercent} %** de leur forme.`,
@@ -395,7 +455,7 @@ const MILESTONE_DRAFTS = {
   // A founder has eaten nothing for days, and does not work any more: told once a year.
   'founders-famine': ({ workPercent, canDie }) => ({
     sourceId: 'city',
-    categoryId: 'announcement',
+    categoryId: 'alert',
     title: 'C’est la famine au campement',
     body: [
       `Des fondateurs n’ont **rien mangé** depuis **${HUNGER_WINDOW_DAYS} jours**. Ils ne bâtissent plus et ne perçoivent plus d’impôts : le campement est à **${workPercent} %** de sa forme.`,
@@ -410,7 +470,7 @@ const MILESTONE_DRAFTS = {
   // A founder is about to starve to death, which ends the game: told as the day comes closer.
   'founders-starving': ({ daysLeft, workPercent }) => ({
     sourceId: 'city',
-    categoryId: 'announcement',
+    categoryId: 'alert',
     title: `Un fondateur va mourir de faim : ${daysLeft} jour${daysLeft > 1 ? 's' : ''}`,
     body: [
       `Sans repas, il mourra dans **${daysLeft} jour${daysLeft > 1 ? 's' : ''}**. Les autres perdront la foi et **abandonneront la ville** : ce sera la fin de la partie.`,
@@ -426,7 +486,7 @@ const MILESTONE_DRAFTS = {
     const missing = fields.reduce((sum, field) => sum + field.missing, 0);
     return {
       sourceId: 'city',
-      categoryId: 'announcement',
+      categoryId: 'alert',
       title: `Récolte de ${MONTHS[monthIndex].toLowerCase()} : il manquera ${missing} ${missing > 1 ? 'saisonniers' : 'saisonnier'}`,
       body: [
         `Dans un mois, ces champs manqueront de bras :\n${fields.map((field) => `- ${getResourceCategoryPresentation(harvestEntryOf(field.type).categories[0]).emoji} ${getBuildingDefinition(field.type).displayName} : **${field.missing}**`).join('\n')}`,
@@ -443,7 +503,7 @@ const MILESTONE_DRAFTS = {
   // Houses whose people will leave if nothing changes (DepartureCauseCatalog.js): told once a month for each cause.
   'group-leaving': ({ houses, label, icon, delay, advice }) => ({
     sourceId: 'city',
-    categoryId: 'announcement',
+    categoryId: 'alert',
     title: `${label} : des habitants vont partir`,
     body: [
       `${icon} **${houses} maison${houses > 1 ? 's' : ''}** ${houses > 1 ? 'sont concernées' : 'est concernée'}. Sans changement, un premier groupe s’en ira dans **${delay}**.`,
@@ -458,7 +518,7 @@ const MILESTONE_DRAFTS = {
   // A first house stands, and nobody has heard of the hamlet: only an explorer brings people (docs/gameplay/IMMIGRATION_AND_PRESTIGE.md). Told once in the game.
   'explorer-needed': () => ({
     sourceId: 'city',
-    categoryId: 'announcement',
+    categoryId: 'guidance',
     title: 'Personne ne connaît votre hameau',
     body: [
       'Vos maisons sont **vides**, et le resteront : dans la région, personne ne sait que le hameau existe.',
@@ -476,7 +536,7 @@ const MILESTONE_DRAFTS = {
     const { label, asks, everyDays, waitingGroups } = prestigeFacts(level);
     return {
       sourceId: 'city',
-      categoryId: 'announcement',
+      categoryId: 'city_life',
       title: `Prestige ${level} : ${label.toLowerCase()}`,
       body: [
         `La réputation de la ville grandit. Un groupe vient maintenant **de lui-même** ${everyDays === 1 ? '**chaque jour**' : `tous les **${everyDays} jours**`}, tant qu’il reste des maisons libres.`,
@@ -492,7 +552,7 @@ const MILESTONE_DRAFTS = {
   // Most houses earn enough to pay their rent: the city can lower its housing aid (HousingAidPolicy.js).
   'housing-aid-ready': ({ houses, able, percent, halfPercent, shortAtHalf }) => ({
     sourceId: 'city',
-    categoryId: 'announcement',
+    categoryId: 'guidance',
     title: 'Les habitants peuvent payer leur loyer',
     body: [
       `Depuis deux mois, **${able} maison${able > 1 ? 's' : ''} sur ${houses}** ${able > 1 ? 'gagnent' : 'gagne'} assez pour payer tout ${able > 1 ? 'leur' : 'son'} loyer, une fois les dépenses courantes payées.`,
@@ -510,7 +570,7 @@ const MILESTONE_DRAFTS = {
     const collector = FOUNDER_POSTS[TAX_COLLECTOR_POST].label.toLowerCase();
     return {
       sourceId: 'city',
-      categoryId: 'announcement',
+      categoryId: 'alert',
       title: "L'impôt n'a pas été levé",
       body: [
         `Aucun fondateur n'est **${collector}** : la taxe d’habitation de l'année **n'a pas été collectée**.`,
@@ -533,7 +593,7 @@ const MILESTONE_DRAFTS = {
     const lost = items.filter((item) => !item.carried);
     return {
       sourceId: 'city',
-      categoryId: 'announcement',
+      categoryId: 'alert',
       title: `Trésor vide : ${total.toLocaleString('fr-FR')} € impayés`,
       body: [
         carried.length > 0 ? `## Payé plus tard\n${listOf(carried, '⏳')}` : null,
@@ -557,7 +617,7 @@ const MILESTONE_DRAFTS = {
     const share = Math.round(harvestFactor * 100);
     return {
       sourceId: 'city',
-      categoryId: 'announcement',
+      categoryId: phase === 'plentiful' ? 'city_life' : 'alert',
       title: words.title,
       body: `${words.body} (Année ${year + 1} : les récoltes de blé seront à environ ${share} % de l'ordinaire.)`,
       teaser: words.title,
@@ -571,7 +631,7 @@ const MILESTONE_DRAFTS = {
     const sum = amount.toLocaleString('fr-FR');
     return {
       sourceId: 'city',
-      categoryId: 'announcement',
+      categoryId: 'partner_news',
       title: `${cityName} vous offre un don`,
       body: `Curieuse, ${cityName} aimerait vous voir évoluer et sait que vous le lui revaudrez : elle vous donne donc ${sum} € pour vous aider à démarrer.`,
       teaser: `${cityName} tend la main…`,
@@ -590,7 +650,7 @@ const MILESTONE_DRAFTS = {
       : `Ses marchands jugent la relation **dégradée** : un climat tendu, des **droits de douane** trop hauts ou vos propres **embargos** pèsent sur la décision.`;
     return {
       sourceId: 'city',
-      categoryId: 'announcement',
+      categoryId: 'partner_news',
       title: `${cityName} décrète un embargo`,
       body: [
         `**${cityName}** a décrété un embargo sur **${goodName}** (${TRADE_FLOW_WORDING[flow]}) pour **${months} mois**.`,
@@ -608,7 +668,7 @@ const MILESTONE_DRAFTS = {
     const { cooldownMonths, cost } = DIPLOMATIC_GESTURES.renewal;
     return {
       sourceId: 'city',
-      categoryId: 'announcement',
+      categoryId: 'partner_news',
       title: `${cityName} rompt la relation`,
       body: [
         `**${cityName}** met fin à toutes ses relations commerciales avec vous : **plus aucun échange** tant que la relation n'est pas renouée.`,
@@ -625,7 +685,7 @@ const MILESTONE_DRAFTS = {
     const reasons = ratingReasonsOf({ criteria }).map(({ text, up }) => `- ${up ? '✅' : '⚠️'} ${text}`);
     return {
       sourceId: 'city',
-      categoryId: 'announcement',
+      categoryId: 'city_life',
       title: `Note de la ville : ${grade}`,
       body: [
         grade === 'D' ? 'La ville est en **défaut** : **plus personne ne lui prête**.' : `La ville est notée **${grade}** : la note fixe le **taux** et la **durée** de ses prêts.`,
@@ -645,7 +705,7 @@ const MILESTONE_DRAFTS = {
     const frozen = status === 'frozen';
     return {
       sourceId: 'city',
-      categoryId: 'announcement',
+      categoryId: 'alert',
       title: frozen ? `${bank} ne peut plus prêter` : `${bank} manque de fonds propres`,
       body: `Les fonds propres de la banque ne représentent plus que ${share} de ses prêts. `
         + (frozen
@@ -664,7 +724,7 @@ const MILESTONE_DRAFTS = {
     const shortfall = Math.ceil(-equity).toLocaleString('fr-FR');
     return {
       sourceId: 'city',
-      categoryId: 'announcement',
+      categoryId: 'alert',
       title: `${bank} est insolvable`,
       body: `Ses pertes dépassent son capital de ${shortfall} € : elle doit plus qu'elle ne possède. Tant que rien n'est décidé, elle continue de fonctionner.\n\n`
         + '## Que faire ?\n- 💰 **la recapitaliser** : la ville apporte ce qui manque\n'

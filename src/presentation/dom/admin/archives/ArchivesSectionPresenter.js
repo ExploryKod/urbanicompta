@@ -1,6 +1,7 @@
 import { labelForNewsSource, labelForNewsCategory } from '../../../../composition/intelligenceCatalog.js';
 import { TimeManager } from '../../../../shared/time/TimeManager.js';
 import { listHamlets } from '../../../../core/persistence/hamlet/hamletSession.js';
+import { newsGroupBadge } from '../../shell/newsGroupBadge.js';
 import { renderRichText } from '../../shell/richText.js';
 import { html, raw } from '../../shell/safeHtml.js';
 import { bindPager, pageSlice, pagerHtml } from '../../shell/pagination.js';
@@ -52,7 +53,8 @@ export class ArchivesSectionPresenter {
 
     btn.setAttribute('disabled', 'true');
     try {
-      await this.intelligence.deleteNewsItem({ newsItemId: newsId });
+      // Taken off the list, not erased: a dépêche is written once, and an erased one would be written again.
+      await this.intelligence.hideNewsItem({ newsItemId: newsId });
       await this.loadArchives();
     } catch (err) {
       console.error('[Archives] delete failed:', err?.message || err);
@@ -84,7 +86,7 @@ export class ArchivesSectionPresenter {
       this.listEl.dataset.deleteBound = '1';
     }
 
-    const archived = await this.intelligence.listArchivedNews();
+    const archived = (await this.intelligence.listArchivedNews()).filter(({ hidden }) => !hidden);
     if (!archived.length) {
       this.listEl.innerHTML =
         '<p class="archives-empty">Aucune dépêche archivée pour le moment.</p>';
@@ -131,7 +133,7 @@ export class ArchivesSectionPresenter {
       deleteButton.title = 'Supprimer cette dépêche';
       deleteButton.setAttribute('aria-label', `Supprimer la dépêche ${item.title}`);
       deleteButton.innerHTML = raw(TRASH_ICON);
-      header.append(heading, deleteButton);
+      header.append(heading, newsGroupBadge(item.categoryId), deleteButton);
       const body = element('div', 'archives-news-item-body');
       renderRichText(body, item.body);
       article.append(header, body);

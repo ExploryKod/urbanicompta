@@ -2,22 +2,19 @@
  * A text as the catalogs write it (a dépêche, an explanation of the help), turned into the structure a modal shows. One convention for all of them, so every text is laid
  * out the same way: a blank line starts a block; a line starting with `## ` is a heading (an h3: the modal's own title is the h2); lines starting with `- ` make a list
  * (a grid of columns, no bullet, no indent; a single column when an item is a sentence), and the emoji a list line starts with (`- 🔨 **Bâtisseur**`) is its icon;
- * a line `> administrator > work` is the way to a screen, drawn with the real buttons (interfacePath.js); `**…**` is bold; anything else is a paragraph, a single line break kept inside it.
+ * a line `> administrator > work` is the way to a screen, drawn with the real buttons, which go there when pressed (interfacePath.js), `> work : …` says what it is for; `**…**` is bold; anything else is a paragraph, a single line break kept inside it.
  *
  * Built with the DOM (createElement, createTextNode), never with innerHTML: the text only ever becomes text nodes, so nothing in it, whatever it holds (a name the player typed,
  * a `<script>`), can become markup. There is no escaping to forget, because there is nothing to escape. Do not bring innerHTML back to "simplify" this.
  */
 
-import { interfacePathElement } from './interfacePath.js';
-
-/** A whole line made of the keys of a path. */
-const PATH_LINE = /^> \w+(?: > \w+)*$/;
+import { interfacePathElement, pathOf } from './interfacePath.js';
 
 /** @param {string} line @returns {'heading' | 'list' | 'path' | 'paragraph'} */
 function kindOf(line) {
   if (line.startsWith('## ')) return 'heading';
   if (line.startsWith('- ')) return 'list';
-  return PATH_LINE.test(line) ? 'path' : 'paragraph';
+  return pathOf(line) ? 'path' : 'paragraph';
 }
 
 /** @param {string} line @returns {Array<{ text: string, bold: boolean }>} the pieces of a line, the ones between `**…**` bold */
@@ -73,7 +70,7 @@ export function richTextNodes(text) {
     // Inside a group, consecutive lines of one kind make one block, in the order they were written.
     for (const line of group.split('\n')) {
       const kind = kindOf(line);
-      const content = kind === 'heading' ? line.slice(3) : kind === 'paragraph' ? line : line.slice(2);
+      const content = kind === 'heading' ? line.slice(3) : kind === 'list' ? line.slice(2) : line;
       const last = blocks[blocks.length - 1];
       if (kind !== 'heading' && last && last.kind === kind && last.group === group) last.lines.push(content);
       else blocks.push({ kind, group, lines: [content] });
@@ -87,7 +84,7 @@ export function richTextNodes(text) {
       appendInline(heading, lines[0]);
       fragment.append(heading);
     } else if (kind === 'path') {
-      fragment.append(...lines.map((line) => interfacePathElement(line.split(' > '))));
+      fragment.append(...lines.map((line) => interfacePathElement(pathOf(line))));
     } else if (kind === 'list') {
       const list = document.createElement('ul');
       list.className = 'news-event-list';

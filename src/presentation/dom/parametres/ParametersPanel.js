@@ -5,6 +5,7 @@ import * as eventsConfig from '../../../config/events.js';
 import { isTouchModeEnabled, setTouchModeEnabled } from '../../../config/touchMode.js';
 import { isCameraDpadEnabled, setCameraDpadEnabled } from '../../../config/cameraDpad.js';
 import { isConstructionPauseEnabled, setConstructionPauseEnabled } from '../../../config/constructionPause.js';
+import { drawNewsGroupSwitches } from './newsGroupSwitches.js';
 import { readStoredTileGridVisibility } from '../../three/managers/TileGridOverlay.js';
 import { DEFAULT_TICK_MS, TICK_MS_MIN, TICK_MS_MAX, clampTickMs } from '../../../shared/gameplay/SimulationDefaults.js';
 
@@ -74,6 +75,8 @@ class ParametersPanel {
         this.touchModeToggle = this.panel.querySelector('#touch-mode-toggle');
         this.cameraDpadToggle = this.panel.querySelector('#camera-dpad-toggle');
         this.constructionPauseToggle = this.panel.querySelector('#construction-pause-toggle');
+
+        drawNewsGroupSwitches(this.panel.querySelector('#news-group-switches'));
 
         this.setupEventListeners();
         this.loadValues();

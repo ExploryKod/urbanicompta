@@ -1,6 +1,7 @@
 /**
  * @jest-environment jsdom
  */
+import { PATH_TAKEN_EVENT } from '../../../../src/presentation/dom/shell/interfacePath.js';
 import { renderRichText } from '../../../../src/presentation/dom/shell/richText.js';
 
 // The texts of the modals come from catalogs, but also from what the player types (a hamlet's name): whatever they hold only ever becomes text, never markup.
@@ -29,6 +30,17 @@ describe('richText', () => {
     expect(steps.map((step) => step.textContent)).toEqual(['Panneau', 'Travail']);
     expect(steps.every((step) => step.querySelector('svg'))).toBe(true);
     expect(() => renderRichText(container, '> nowhere')).toThrow('nowhere');
+
+    // With a word on what the screen is for; a press is told to the modal around it, which may close first.
+    renderRichText(container, '> work : Qui fait quoi, et où');
+    expect(container.textContent).toBe('TravailQui fait quoi, et où');
+    let go = null;
+    container.addEventListener(PATH_TAKEN_EVENT, (event) => {
+      event.preventDefault();
+      go = event.detail.go;
+    });
+    container.querySelector('button').click();
+    expect(go).toBeInstanceOf(Function);
   });
 
   test('the emoji a list line starts with is its icon, apart from its text; a digit is not one', () => {

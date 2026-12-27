@@ -2,6 +2,7 @@ import { TimeManager } from '../../../shared/time/TimeManager.js';
 import { isTutorialMode } from '../../../shared/gameplay/gameMode.js';
 import { createModalFocusSession } from '../shell/modalFocus.js';
 import { illustrationFigure, makeImageZoomable } from '../intelligence/NewsEventModal.js';
+import { PATH_TAKEN_EVENT } from '../shell/interfacePath.js';
 import { renderRichText } from '../shell/richText.js';
 
 const TUTORIAL_CATEGORY = 'tutorial';
@@ -176,4 +177,9 @@ export function initTutorialHistory({ intelligence, popupManager }) {
     list.scrollTop = 0;
   });
   closeBtn.addEventListener('click', close);
+  modal.addEventListener(PATH_TAKEN_EVENT, (event) => {
+    event.preventDefault();
+    close();
+    event.detail.go();
+  });
 }

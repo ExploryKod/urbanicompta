@@ -51,6 +51,22 @@
   border-bottom: 2px solid var(--cta);
 }
 
+.news-event-modal-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* The group of a dépêche, in its corner: a quiet sign (newsGroupBadge.js). */
+.news-group-badge {
+  flex: 0 0 auto;
+  font-size: 1.1rem;
+  line-height: 1.4;
+  opacity: 0.75;
+  cursor: default;
+}
+
 .news-event-modal-header h2 {
   margin: 0 0 6px;
   font-size: 1.15rem;
@@ -167,16 +183,54 @@
   margin-bottom: 0;
 }
 
+.interface-path > li {
+  margin: 0;
+  min-width: 0;
+}
+
+.interface-path > li::marker {
+  content: none;
+}
+
+/* A step is a button: the icon carries the frame, the rest takes none. */
 .interface-path__step {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 0;
+  gap: 10px;
+  padding: 0;
+  border: none;
+  appearance: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.interface-path__name,
+.interface-path__word {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.interface-path__name {
   font-weight: 600;
 }
 
-.interface-path__step::marker {
-  content: none;
+.interface-path__word {
+  font-size: 0.9em;
+  opacity: 0.8;
+}
+
+.interface-path__step:hover .interface-path__icon {
+  background: var(--cta);
+  color: #fff;
+}
+
+.interface-path__step:focus-visible {
+  outline: 2px solid var(--cta);
+  outline-offset: 3px;
+  border-radius: var(--border-radius-small);
 }
 
 .interface-path__icon {

@@ -1,4 +1,4 @@
-import { labelForNewsSource, labelForNewsCategory } from '../../../composition/intelligenceCatalog.js';
+import { labelForNewsSource, labelForNewsCategory, newsGroupOf } from '../../../composition/intelligenceCatalog.js';
 import { listHamlets } from '../../../core/persistence/hamlet/hamletSession.js';
 
 async function hamletNameOf(hamletId) {
@@ -9,6 +9,10 @@ async function hamletNameOf(hamletId) {
 import { getAppService } from '../../../composition/appServices.js';
 import { TimeManager } from '../../../shared/time/TimeManager.js';
 import { createModalFocusSession } from '../shell/modalFocus.js';
+import { isNewsGroupSilenced } from '../../../config/newsGroups.js';
+import { PATH_TAKEN_EVENT } from '../shell/interfacePath.js';
+import { newsGroupBadge } from '../shell/newsGroupBadge.js';
+import { syncOpenScreens } from '../shell/openScreens.js';
 import { renderRichText } from '../shell/richText.js';
 import { raw } from '../shell/safeHtml.js';
 import { showOpenableToast } from '../shell/ToastNotifier.js';
@@ -40,6 +44,8 @@ const NEWS_ACTIONS = Object.freeze({
   },
   // A partner city's gift: the button accepts it (the choice "Refuser" of the same dépêche refuses it). Once answered, it offers nothing more.
   acceptGift: {
+    // A gift is lost without an answer: its dépêche is shown even when its group is turned off.
+    asksAnswer: true,
     relevant: (action, deps) => {
       if (typeof deps.isGiftOffered !== 'function') throw new Error('[news] a dépêche offers a gift, but the modal was not given isGiftOffered');
       return deps.isGiftOffered();
@@ -259,6 +265,8 @@ export function initNewsEventModal(deps) {
 
   const titleEl = document.getElementById('news-event-title');
   const metaEl = document.getElementById('news-event-meta');
+  const groupEl = document.getElementById('news-event-group');
+  if (!groupEl) throw new Error('[news] #news-event-group is missing from game.html');
   const bodyEl = document.getElementById('news-event-body');
   const contentEl = modal.querySelector('.news-event-modal-content');
   if (!contentEl) throw new Error('[news] #news-event-modal has no .news-event-modal-content in game.html');
@@ -382,6 +390,7 @@ export function initNewsEventModal(deps) {
     const price = item.access?.price ?? 10;
 
     if (titleEl) titleEl.textContent = item.title;
+    groupEl.replaceChildren(newsGroupBadge(item.categoryId));
     if (metaEl) {
       const metaLine = `${labelForNewsSource(item.sourceId)} · ${labelForNewsCategory(item.categoryId)} · ${formatTurnLabel(item.turn)}`;
       metaEl.textContent = metaLine;
@@ -604,6 +613,28 @@ export function initNewsEventModal(deps) {
     await render();
   }
 
+  /**
+   * Leaves the dépêche to do what the player pressed in it. It is read and archived; a blocking one is neither: it stays until what it asks is done (it comes back after a few turns, see
+   * presentIncomingHandler).
+   * @param {() => void} then
+   */
+  async function leaveFor(then) {
+    const item = currentItem();
+    if (item?.blocking === true) {
+      blockingPressedAt.set(item.id, deps.getGameTime?.() ?? item.turn);
+      closeModal();
+    } else {
+      await archiveCurrentAndClose();
+    }
+    then();
+  }
+
+  // The way to a screen, pressed in the text.
+  bodyEl?.addEventListener(PATH_TAKEN_EVENT, (event) => {
+    event.preventDefault();
+    void leaveFor(event.detail.go);
+  });
+
   nextBtn?.addEventListener('click', () => {
     void archiveCurrentAndAdvance();
   });
@@ -613,16 +644,7 @@ export function initNewsEventModal(deps) {
   actionBtn?.addEventListener('click', () => {
     const action = currentView()?.action;
     if (!action) return;
-    const item = currentItem();
-    if (item?.blocking === true) {
-      // Not read, not archived: the dépêche stays until what it asks is done (it comes back after a few turns, see presentIncomingHandler).
-      blockingPressedAt.set(item.id, deps.getGameTime?.() ?? item.turn);
-      closeModal();
-      newsActionOf(action).run(action, deps);
-      return;
-    }
-    // The dépêche is read: it is archived and closed, then its button does what it says.
-    void archiveCurrentAndClose().then(() => newsActionOf(action).run(action, deps));
+    void leaveFor(() => newsActionOf(action).run(action, deps));
   });
   skipBtn?.addEventListener('click', () => {
     void skipUnpaidAndAdvance();
@@ -638,7 +660,15 @@ export function initNewsEventModal(deps) {
     ) {
       return;
     }
-    const incoming = await deps.intelligence.listIncomingNews();
+    const written = await deps.intelligence.listIncomingNews();
+    if (written.length > 0) await syncOpenScreens();
+    // A group the player has turned off (Paramètres): its dépêches are filed at once, to be read in the archives. One that waits for an answer is always shown.
+    const incoming = [];
+    for (const item of written) {
+      const waits = item.blocking === true || (item.action && newsActionOf(item.action).asksAnswer === true);
+      if (waits || !isNewsGroupSilenced(newsGroupOf(item.categoryId).id)) incoming.push(item);
+      else await deps.intelligence.archiveNewsItem({ newsItemId: item.id, turn: deps.getGameTime?.() ?? item.turn });
+    }
     // A quiet dépêche never opens the modal by itself: it goes to the archives, and a toast says its title and opens it when the player wants it.
     const nowQuiet = deps.getGameTime?.() ?? 0;
     for (const item of incoming.filter((entry) => entry.quiet)) {

@@ -4,4 +4,4 @@
  * sessionApi / getOrCreateIntelligenceContext, composition-internal only.
  */
 export { labelForNewsSource } from '../contexts/intelligence/domain/catalogs/NewsSourceCatalog.js';
-export { labelForNewsCategory } from '../contexts/intelligence/domain/catalogs/NewsCategoryCatalog.js';
+export { labelForNewsCategory, newsGroupOf, NEWS_GROUPS } from '../contexts/intelligence/domain/catalogs/NewsCategoryCatalog.js';

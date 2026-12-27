@@ -357,6 +357,12 @@ A handle, a − button or a button explains itself. Say what the player cannot s
 text draws the real buttons to press, icon and name copied from the page (`src/presentation/dom/shell/interfacePath.js`; a new button is one entry there), never "dans la section X du panneau". What stays: the
 `aria-label`s (a screen reader has no picture), the controls page, and the tutorial when it teaches a gesture nothing on the screen shows (draw a road, right-click a building).
 
+## A dépêche has a group, and it opens the screens it names
+
+Every dépêche has a category, and each category a group (`NEWS_GROUPS`, `NewsCategoryCatalog.js`: guidance, alert, city, partners, tutorial), shown by its icon in the corner; the player turns a group off in the settings: its dépêches
+are still written and go straight to the archives. A written dépêche is never erased (it would be written again): the archives hide it. In a line `> work : Qui fait quoi` the icon is a button that goes there. In a guided game a screen
+stays put away until a dépêche names it (`openScreens.js`, derived from the dépêches written, never stored): a new section of the administrator panel needs its key in `PATH_BUTTONS` and a dépêche that names it. Doc: `docs/gameplay/FIRST_STAGES.md`.
+
 ## What a player types, or another player sends, is text and never markup (XSS)
 
 A profile name, a pseudo, a room or map name, a value read back from storage or the network: it reaches the page with `textContent`, `createElement`, `dataset`,

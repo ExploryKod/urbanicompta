@@ -3613,7 +3613,10 @@
 >
     <div class="news-event-modal-card">
         <div class="news-event-modal-header">
-            <h2 id="news-event-title">Dépêche</h2>
+            <div class="news-event-modal-heading">
+                <h2 id="news-event-title">Dépêche</h2>
+                <span id="news-event-group"></span>
+            </div>
             <p class="news-event-modal-meta" id="news-event-meta"></p>
         </div>
         <div class="news-event-modal-content">
@@ -3766,6 +3769,13 @@
                             <input type="checkbox" id="tile-grid-toggle" class="parameters-switch">
                         </label>
                     </div>
+                </div>
+
+                <div class="parameters-section">
+                    <h4 class="parameters-section-title">Notifications en jeu</h4>
+                    <p class="parameters-control-note">Une dépêche coupée va directement dans les archives.</p>
+                    <!-- One switch per group of dépêches (NewsCategoryCatalog.js), drawn by newsGroupSwitches.js -->
+                    <div id="news-group-switches"></div>
                 </div>
 
                 <div class="parameters-section">

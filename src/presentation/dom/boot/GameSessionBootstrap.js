@@ -61,6 +61,7 @@ import {
 import { initJournalPopup } from '../compta/journal/JournalPanel.js';
 import { initSupplyTraceabilityPopup } from '../admin/supply-traceability/SupplyTraceabilityPanel.js';
 import { initBudgetPulseHud } from '../shell/budgetPulseHud.js';
+import { initOpenScreens } from '../shell/openScreens.js';
 import { initCityLevelsHud } from '../shell/cityLevelsHud.js';
 import { initSupplyBalancePopup } from '../supply-balance/SupplyBalancePanel.js';
 import { initEconomyPopup } from '../economy/EconomyPanel.js';
@@ -419,6 +420,9 @@ export async function bootstrapGameSession(assetManager) {
     updateDisplayedFunds,
     getGameTime,
   });
+
+  // Once every section has named its button: the screens the dépêches have not spoken of yet are put away.
+  if (sessionApi.intelligence) await initOpenScreens({ intelligence: sessionApi.intelligence });
 
   bindObjectivesHistoryDeps({
     accounting: sessionApi.accounting,

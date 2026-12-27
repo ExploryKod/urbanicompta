@@ -140,6 +140,11 @@
     transition: background-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
 }
 
+/* A screen no dépêche has spoken of yet (openScreens.js); the one the player was led to stays while it is on show. */
+[data-screen-closed]:not(.selected) {
+    display: none !important;
+}
+
 .administrator-nav-btn svg {
     width: 32px;
     height: 32px;
