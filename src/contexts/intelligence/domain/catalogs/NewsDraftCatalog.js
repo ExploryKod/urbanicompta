@@ -11,6 +11,8 @@
 
 import { getFoundingCamp } from '../../../../shared/gameplay/foundingCamp.js';
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
+import { SKILL_CATALOG } from '../../../../shared/population/skillCatalog.js';
+import { lowestHouseTierForWorkers } from '../../../../shared/population/workforceQueries.js';
 import { FORAGING_MIN_WORK_PERCENT, HUNGER_STAGES, HUNGER_WINDOW_DAYS, STARVATION_DAYS } from '../../../../shared/population/MealCatalog.js';
 import { BUILDER_POST, FOUNDER_POSTS, FORAGER_POST, TAX_COLLECTOR_POST } from '../../../../shared/population/FounderPostCatalog.js';
 import { EXPEDITION_MAX_GROUPS, EXPEDITION_MEALS_PER_GROUP, EXPEDITION_PAY, EXPLORER_WORDS, WEALTHY_HOME_LEVEL } from '../../../../shared/population/ImmigrationCatalog.js';
@@ -20,7 +22,8 @@ import { LEVEL_FACTORS } from '../../../../shared/population/CityLevelCatalog.js
 import { prestigeFacts } from '../../../../shared/population/PrestigePolicy.js';
 import { harvestEntryOf } from '../../../../shared/building-catalog/openPosts.js';
 import { getResourceCategoryPresentation } from '../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
-import { DIPLOMATIC_GESTURES, TRADE_FLOW_WORDING } from '../../../../shared/trade-catalog/TradeCatalog.js';
+import { DIPLOMATIC_GESTURES, TRADE_FLOW_WORDING, TRADE_OPENING } from '../../../../shared/trade-catalog/TradeCatalog.js';
+import { houseTypeOfGroup } from '../../../../shared/trade-catalog/TradeOpeningPolicy.js';
 import { MONTHS } from '../../../../shared/time/TimeCalendar.js';
 import { ratingReasonsOf, RATING_UNMOVED } from '../../../../shared/accounting-catalog/ratingWording.js';
 
@@ -172,6 +175,27 @@ const ratePercent = (rate) => `${(rate * 100).toLocaleString('fr-FR', { maximumF
 /** A dépêche of the city. @param {string} categoryId its kind, so its group (NewsCategoryCatalog.js) @param {{ title: string, body: string[], teaser: string }} text */
 const told = (categoryId, { title, body, teaser }) => ({ sourceId: 'city', categoryId, title, body: body.join('\n\n'), teaser, reliability: 'trusted', revelation: 'free' });
 
+/** The name of the houses of a social category. @param {string} group */
+const houseNameOfGroup = (group) => getBuildingDefinition(houseTypeOfGroup(group)).displayName;
+
+const listOf = (names) => new Intl.ListFormat('fr').format(names);
+
+/**
+ * What can be exchanged now, one line per good with the cities that take or sell it: the surplus first, then what is lacking.
+ * @param {ReadonlyArray<{ name: string, sells: string[], buys: string[] }>} cities
+ */
+function exchangeLists(cities) {
+  const linesOf = (flow) => [...new Set(cities.flatMap((city) => city[flow]))].map((good) => {
+    const { emoji, label } = getResourceCategoryPresentation(good);
+    return `- ${emoji} **${label}** : ${listOf(cities.filter((city) => city[flow].includes(good)).map(({ name }) => name))}`;
+  });
+  const [sells, buys] = [linesOf('sells'), linesOf('buys')];
+  return [
+    ...(sells.length > 0 ? [`## À vendre : votre surplus\n${sells.join('\n')}`] : []),
+    ...(buys.length > 0 ? [`## À acheter : ce qui vous manque\n${buys.join('\n')}`] : []),
+  ];
+}
+
 /**
  * Les dépêches qui marquent un moment de la partie (récit écrit à la main), une par identifiant de jalon : voir AnnounceMilestone.js.
  * Chacune reçoit ce que son texte demande (une somme déjà écrite par la monnaie du jeu, par exemple).
@@ -202,7 +226,7 @@ const MILESTONE_DRAFTS = {
     body: [
       `Plusieurs foyers **travaillent**, « ${getBuildingDefinition(marketType).displayName} » les **nourrit**, et personne ne veut partir. Bravo !`,
       '## Prochain but : gagner de l’argent\nLe trésor n’est pas éternel. La ville doit finir par **gagner plus qu’elle ne dépense**.\n> finances : Ce qui entre, ce qui sort',
-      '## Gagner plus\n> commerce : Vendre aux villes voisines, acheter ce qui manque\n> taxes : Lever l’impôt, peu à peu',
+      `## Gagner plus\nVos voisins commercent avec vous dès que vous avez **${TRADE_OPENING.homes.count} foyers** de « ${houseNameOfGroup(TRADE_OPENING.homes.group)} », « **${getBuildingDefinition(TRADE_OPENING.building).displayName}** » et de quoi échanger.\n> commerce : Voir ce qui manque, ville par ville\n> taxes : Lever l’impôt, peu à peu`,
       '## Dépenser moins\n> services : Baisser les aides aux habitants\n> cityBuildings : Baisser les aides aux entreprises',
       '## Garder l’équilibre\n- ⚖️ Ne coupez pas **toutes** les aides : sans elles, l’activité ne démarre pas\n- 💼 Trop de **chômeurs** coûtent cher ; sans aide, ils partent en masse\n- 🤝 La **coopérative** de chaque maison fait aussi vivre ses habitants',
     ],
@@ -218,15 +242,35 @@ const MILESTONE_DRAFTS = {
     ],
     teaser: 'Les pièces s’empilent…',
   }),
-  // The first commercial relation with another city is open.
-  'first-trade': () => told('guidance', {
-    title: 'Votre première route commerciale',
-    body: [
-      'Une ville voisine commerce avec vous. **Vendre** fait entrer de l’argent, **acheter** en fait sortir.',
-      '- 🌾 Ne vendez que le **surplus** : vos habitants mangent d’abord\n- 🌍 Les prix du **monde** montent et baissent',
-      '> commerce : Choisir quoi vendre et quoi acheter\n> customs : Taxer ce qui passe la frontière\n> prices : Suivre un prix, du champ à la maison\n> market : Les prix du monde et la nourriture de la ville',
-    ],
-    teaser: 'Une caravane se met en route…',
+  // The first neighbouring cities start to trade (TradeOpeningPolicy.js): why now, what can be exchanged with whom, and what is still missing before a deal is made.
+  'first-trade': ({ cities, staffed }) => {
+    const { homes, building } = TRADE_OPENING;
+    const { displayName, employment } = getBuildingDefinition(building);
+    const tier = lowestHouseTierForWorkers(employment.requiredSkill, 1, false);
+    return told('guidance', {
+      title: cities.length > 1 ? 'Des villes voisines veulent commercer' : `${cities[0].name} veut commercer avec vous`,
+      body: [
+        `Vous avez des foyers de « **${houseNameOfGroup(homes.group)}** », « **${displayName}** » est debout et vous avez **de quoi échanger**. ${cities.length > 1 ? 'Vos voisins s’y intéressent' : 'Votre voisine s’y intéresse'}.`,
+        ...exchangeLists(cities),
+        ...(staffed ? [] : [`## Avant le premier échange\nPersonne ne travaille encore à « ${displayName} ». Il faut le métier « **${SKILL_CATALOG[employment.requiredSkill].label}** », appris dans une **maison de niveau ${tier}**.`]),
+        '## À savoir\n- 🍽️ Ne vendez que le **surplus** : vos habitants mangent d’abord\n- 🪙 **Vendre** fait entrer de l’argent, **acheter** en fait sortir',
+        '> commerce : Vos échanges, ville par ville\n> customs : Taxer ce qui passe la frontière\n> prices : Suivre un prix, du champ à la maison\n> market : Les prix du monde et la nourriture de la ville',
+      ],
+      teaser: 'Une caravane se met en route…',
+    });
+  },
+  // Other cities start to trade later on, once there is something to exchange with them.
+  'trade-opens': ({ cities }) => ({
+    ...told('partner_news', {
+      title: cities.length > 1 ? 'De nouvelles villes veulent commercer' : `${cities[0].name} veut commercer avec vous`,
+      body: [
+        `**${listOf(cities.map(({ name }) => name))}** ${cities.length > 1 ? 'ouvrent leurs' : 'ouvre ses'} portes à vos marchands.`,
+        ...exchangeLists(cities),
+        '> commerce : Vos échanges, ville par ville',
+      ],
+      teaser: 'Une nouvelle route se dessine…',
+    }),
+    quietAfterFirst: true,
   }),
   'first-bank': ({ bankType }) => told('guidance', {
     title: `« ${getBuildingDefinition(bankType).displayName} » ouvre ses portes`,

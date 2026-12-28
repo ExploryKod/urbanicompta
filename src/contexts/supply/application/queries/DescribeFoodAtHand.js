@@ -1,6 +1,6 @@
 import { listQuantityConsumerNeeds } from '../../../../shared/building-catalog/resourceRoleQueries.js';
 import { awayFrom } from '../../../../shared/population/ExpeditionPolicy.js';
-import { foodAtHandOf } from '../../../../shared/population/FoodAtHandPolicy.js';
+import { foodAtHandOf, wildFoodOf } from '../../../../shared/population/FoodAtHandPolicy.js';
 import { freshPortions, mealsOfHouses, portionsIn } from '../../../../shared/population/HouseMealPolicy.js';
 import { PORTIONS_PER_MEAL } from '../../../../shared/population/MealCatalog.js';
 import { residentsCountOf } from '../../../../shared/population/residentsCount.js';
@@ -25,6 +25,7 @@ export class DescribeFoodAtHand {
     const tables = houses.map(({ mealTable }) => mealTable).filter(Boolean);
     return {
       categories,
+      wild: wildFoodOf(tables),
       ...foodAtHandOf({
         toFeed: sum(houses.map((house) => residentsCountOf(house) - awayFrom(house))),
         inHouses: baskets(houses) + sum(tables.map(({ fresh, reserve }) => portionsIn(freshPortions(fresh)) + portionsIn(reserve))) / PORTIONS_PER_MEAL,

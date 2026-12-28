@@ -29,8 +29,7 @@
  *   sale            — the price range a merchant sells at: `spread` is how far the ratio can move from
  *                     a want's baseMultiplier (±), `drawWidth` the width of the random draw (0..1 of the spread).
  *                     Events and the relation move the range's centre through the cycle's saleBias.
- *   openingRequirements — conditions to open the relation (empty = always open);
- *                     add new keys here as canOpenRelation.js implements each check
+ *   openingRequirements — what makes the city start to trade with us, all of it (TradeOpeningPolicy.js): see TRADE_OPENING
  *
  * @typedef {{
  *   cityId: string,
@@ -44,13 +43,7 @@
  *   personality: Record<string, string>, // the level of each trait of PARTNER_TRAITS (see personalityOf)
  *   culture: string, // what the city's trade is like, for the player: no figures
  *   satisfaction: ReadonlyArray<{ name: string, [param: string]: number }>,
- *   openingRequirements: {
- *     minMerchants?: number,
- *     minAttractiveness?: number,
- *     giftsSent?: number,
- *     ideology?: string,
- *     noWarWith?: string[],
- *   },
+ *   openingRequirements: typeof TRADE_OPENING,
  * }} TradeCatalogEntry
  */
 
@@ -129,6 +122,19 @@ export const TRADE_CEASE_WORDING = Object.freeze({
   }),
 });
 
+/**
+ * What makes a neighbouring city start to trade with ours, judged on the first day of each month; once open, a relation stays open whatever becomes of this. First values, to tune by playing.
+ *   homes    — inhabited homes of the merchants, tents included;
+ *   building — the building that must stand: the deals and the imports are kept there;
+ *   exchange — something to exchange with that city: a good it buys of which we have (or had over the last `collectedMonths`) at least `lot` units more than our people need, or a good it
+ *              sells that we lack. `reserveMonths`: what the inhabitants keep for themselves before anything is a surplus; `missingMonths`: under this many months of a need, it is lacking.
+ */
+export const TRADE_OPENING = Object.freeze({
+  homes: Object.freeze({ group: 'merchants', count: 2 }),
+  building: 'TradeWarehouse',
+  exchange: Object.freeze({ lot: 10, reserveMonths: 3, collectedMonths: 12, missingMonths: 1 }),
+});
+
 /** @type {ReadonlyArray<TradeCatalogEntry>} */
 export const TRADE_CATALOG = Object.freeze([
   {
@@ -149,7 +155,7 @@ export const TRADE_CATALOG = Object.freeze([
     personality: Object.freeze({ embargoReaction: 'absorbs', aidSensitivity: 'patient', customsSensitivity: 'tolerant', memory: 'tenacious', riskTaste: 'measured', gratitude: 'normal', liberalism: 'moderate' }),
     culture: "Négociants patients et méthodiques, nés de la culture de l'olivier. Ils bâtissent leur confiance lentement mais la gardent longtemps : un partenaire qui tient ses engagements finit par devenir indispensable. Ils recherchent surtout l'huile, les pots et le bois.",
     satisfaction: Object.freeze([Object.freeze({ name: 'sales', gain: 1, loss: 2 })]),
-    openingRequirements: Object.freeze({}),
+    openingRequirements: TRADE_OPENING,
   },
   {
     cityId: 'silvania',
@@ -169,7 +175,7 @@ export const TRADE_CATALOG = Object.freeze([
     personality: Object.freeze({ embargoReaction: 'retaliates', aidSensitivity: 'normal', customsSensitivity: 'normal', memory: 'forgetful', riskTaste: 'bold', gratitude: 'warm', liberalism: 'liberal' }),
     culture: "Forestiers et enthousiastes, ils s'enflamment pour les belles pièces. Leur confiance grimpe vite après une bonne livraison, mais un manquement la fait retomber tout aussi vite. Ils collectionnent les livres et les pots décorés.",
     satisfaction: Object.freeze([Object.freeze({ name: 'sales', gain: 3, loss: 6 })]),
-    openingRequirements: Object.freeze({}),
+    openingRequirements: TRADE_OPENING,
   },
   {
     cityId: 'briga',
@@ -187,7 +193,7 @@ export const TRADE_CATALOG = Object.freeze([
     personality: Object.freeze({ embargoReaction: 'absorbs', aidSensitivity: 'patient', customsSensitivity: 'tolerant', memory: 'average', riskTaste: 'cautious', gratitude: 'modest', liberalism: 'protectionist' }),
     culture: "Village isolé et pragmatique. Pas de goût particulier pour la nouveauté : ils achètent le grain et les légumes qui nourrissent leurs foyers. Réguliers mais peu bavards, ils jugent un partenaire à la régularité de ses livraisons.",
     satisfaction: Object.freeze([Object.freeze({ name: 'sales', gain: 2, loss: 5 })]),
-    openingRequirements: Object.freeze({}),
+    openingRequirements: TRADE_OPENING,
   },
   {
     cityId: 'piceta',
@@ -204,7 +210,7 @@ export const TRADE_CATALOG = Object.freeze([
     personality: Object.freeze({ embargoReaction: 'absorbs', aidSensitivity: 'rancorous', customsSensitivity: 'normal', memory: 'tenacious', riskTaste: 'cautious', gratitude: 'modest', liberalism: 'moderate' }),
     culture: "Cité minière bâtie autour de ses galeries, où l'on extrait le minerai qui alimente les plus grandes centrales. Les mineurs ne mangent pas ce qu'ils creusent : ils achètent le blé et l'huile en gros, paient comptant et jugent un partenaire à la ponctualité de ses convois.",
     satisfaction: Object.freeze([Object.freeze({ name: 'sales', gain: 2, loss: 4 })]),
-    openingRequirements: Object.freeze({}),
+    openingRequirements: TRADE_OPENING,
   },
   {
     cityId: 'maris',
@@ -225,7 +231,7 @@ export const TRADE_CATALOG = Object.freeze([
     personality: Object.freeze({ embargoReaction: 'retaliates', aidSensitivity: 'normal', customsSensitivity: 'tolerant', memory: 'average', riskTaste: 'bold', gratitude: 'normal', liberalism: 'liberal' }),
     culture: "Port habitué aux marchandises de luxe et aux commandes fréquentes. Exigeants sur les meubles et les amphores, ils passent commande chaque mois et ne font confiance qu'à la constance.",
     satisfaction: Object.freeze([Object.freeze({ name: 'sales', gain: 2, loss: 5 })]),
-    openingRequirements: Object.freeze({}),
+    openingRequirements: TRADE_OPENING,
   },
   {
     cityId: 'sablia',
@@ -247,7 +253,7 @@ export const TRADE_CATALOG = Object.freeze([
     personality: Object.freeze({ embargoReaction: 'breaks', aidSensitivity: 'rancorous', customsSensitivity: 'sensitive', memory: 'forgetful', riskTaste: 'cautious', gratitude: 'modest', liberalism: 'protectionist' }),
     culture: "Oasis marchande au bord du désert : on n'y cultive presque rien et l'on y paie le grain, l'huile et la poterie au prix fort. Ses marchands sont durs en affaires et changent de fournisseur sans prévenir ; leur prix suit celui du grain dans le monde.",
     satisfaction: Object.freeze([Object.freeze({ name: 'sales', gain: 2, loss: 6 })]),
-    openingRequirements: Object.freeze({}),
+    openingRequirements: TRADE_OPENING,
   },
   {
     cityId: 'carbonne',
@@ -267,7 +273,7 @@ export const TRADE_CATALOG = Object.freeze([
     personality: Object.freeze({ embargoReaction: 'absorbs', aidSensitivity: 'normal', customsSensitivity: 'normal', memory: 'average', riskTaste: 'measured', gratitude: 'modest', liberalism: 'moderate' }),
     culture: "Cité de mineurs qui vit de ses galeries : le charbon y est bon marché, le bois d'étai et le fer toujours demandés, et le blé acheté en gros pour nourrir les équipes. Réguliers et peu bavards, ils paient à l'échéance.",
     satisfaction: Object.freeze([Object.freeze({ name: 'sales', gain: 2, loss: 4 })]),
-    openingRequirements: Object.freeze({}),
+    openingRequirements: TRADE_OPENING,
   },
   {
     cityId: 'frumenta',
@@ -286,7 +292,7 @@ export const TRADE_CATALOG = Object.freeze([
     personality: Object.freeze({ embargoReaction: 'absorbs', aidSensitivity: 'patient', customsSensitivity: 'normal', memory: 'average', riskTaste: 'measured', gratitude: 'normal', liberalism: 'liberal' }),
     culture: "Plaine à blé aux greniers immenses, qui vit de ses récoltes. Ses négociants vendent le grain au prix du marché mondial, et le gardent quand il est cher : une mauvaise année dans le monde, et leurs prix suivent. Ils apprécient les pots, le bois et le fer.",
     satisfaction: Object.freeze([Object.freeze({ name: 'sales', gain: 2, loss: 5 })]),
-    openingRequirements: Object.freeze({}),
+    openingRequirements: TRADE_OPENING,
   },
   {
     // The workshop city: it makes almost everything in bulk, so it sells cheap (a multiplier under what our own costs ask), and has no scholars or goldsmiths, so it buys what
@@ -317,7 +323,7 @@ export const TRADE_CATALOG = Object.freeze([
     personality: Object.freeze({ embargoReaction: 'retaliates', aidSensitivity: 'normal', customsSensitivity: 'sensitive', memory: 'average', riskTaste: 'bold', gratitude: 'modest', liberalism: 'liberal' }),
     culture: "Cité-atelier aux ateliers innombrables, qui fabrique en grande série : blé, légumes, bois, poteries, assiettes, elle vend presque tout à bas prix, moins cher que vos fermes et vos ateliers. Elle n'a ni savants ni orfèvres et paie bien les livres, les pièces décorées ou serties d'or et les gâteaux. À vous de choisir ce que vous lui achetez et ce que vous gardez de votre production.",
     satisfaction: Object.freeze([Object.freeze({ name: 'sales', gain: 2, loss: 4 })]),
-    openingRequirements: Object.freeze({}),
+    openingRequirements: TRADE_OPENING,
   },
 ]);
 

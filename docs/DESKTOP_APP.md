@@ -9,14 +9,15 @@ Le jeu entier dans une fenêtre, installé par un `.deb` : ni navigateur, ni ter
 Le pas à pas et toutes les commandes : [README](../README.md#lapplication-de-bureau). En bref :
 
 ```bash
+pnpm desktop:update     # fabrique et installe : mot de passe au début, attend que le jeu soit fermé pour installer
 pnpm desktop:build      # fabrique desktop/out/urbanicompta_<version>_amd64.deb et affiche la commande d'installation
 pnpm desktop:start      # ouvre la fenêtre sans installer, avec ses propres parties (urbanicompta-dev)
 sudo apt remove urbanicompta  # désinstalle ; les parties restent
 ```
 
-- Mettre à jour : fabriquer de nouveau, fermer Urbanicompta, réinstaller. Chaque paquet augmente d'un cran la version de `package.json` (`--minor` pour une grande étape : 0.0.40 → 0.1.0), comme chaque mise en ligne. L'accueil du jeu l'affiche en bas, avec la date.
+- Mettre à jour : `pnpm desktop:update`. Si le jeu est ouvert, il prévient lui-même qu'une version attend sa fermeture (`desktop/updateSignal.mjs`, `updateNotice.js`). Ce n'est pas une vraie dépêche : elle resterait dans les archives de la partie, donc dans ses sauvegardes. Chaque paquet augmente d'un cran la version de `package.json` (`--minor` pour une grande étape : 0.0.40 → 0.1.0), comme chaque mise en ligne. L'accueil du jeu l'affiche en bas, avec la date.
 - La première fois, il faut `pnpm install`, puis `pnpm exec install-electron` : le moteur d'Electron ne vient pas avec le paquet npm.
-- Dans la fenêtre : `F11` plein écran, `F12` outils de développement.
+- Dans la fenêtre : `F8` noter un point, `F11` plein écran, `F12` outils de développement.
 
 ### Pour Windows
 
@@ -66,9 +67,21 @@ Les anciens paquets ne quittent `desktop/out/` qu'une fois les nouveaux faits. *
 |---|---|
 | Parties sauvegardées | `~/.local/share/urbanicompta/urbanicompta.db` |
 | Partie en cours, préférences du jeu, réglages de la fenêtre (`application.json`) | `~/.config/urbanicompta/` |
-| Erreurs du dernier lancement et du précédent | `~/.local/state/urbanicompta/urbanicompta.log`, `urbanicompta.previous.log` |
+| Journal des 10 derniers lancements, un fichier chacun | `~/.local/state/urbanicompta/<date>_<heure>.log` |
+| Notes prises en jouant (`F8`), avec leurs captures | `~/.local/state/urbanicompta/notes/notes.md` |
 
 Sur Windows, tout est dans `%LOCALAPPDATA%\urbanicompta` : `parties`, `reglages` et `journal`.
+
+## Le journal et les notes
+
+Rien n'est envoyé : tout reste sur l'ordinateur. Paramètres, Affichage, « Journal et notes » ouvre le dossier.
+
+- **Noter un point** : `F8`. La partie se met en pause ; la phrase est gardée avec la capture de l'écran, la date de la partie, la version et les panneaux ouverts. L'application n'efface jamais les notes.
+- **Lire le journal** : `pnpm desktop:log` affiche le dernier lancement (`pnpm desktop:log <fichier>` : un autre). Les adresses du code fabriqué y sont remplacées par celles des sources, grâce aux « source maps » des 5 dernières versions, gardées dans `desktop/out/maps/` et jamais mises dans un paquet.
+- **Ce qu'il contient** : la version et le système en première ligne, les avertissements et les erreurs (message, pile et cause), les messages du programme Rust, et ce qui arrive à la partie, marqué `[play]` : ouverte, sauvegardée, quittée, jours trop lents (une ligne par minute au plus). La date de la partie est entre accolades.
+- **Une ligne répétée** n'est écrite qu'une fois : ses répétitions sont comptées à la 10ᵉ, la 100ᵉ…, et en tout à la fermeture.
+
+Le journal et les notes parlent de l'application, pas d'une partie : ils restent quand on quitte une partie. Pour y écrire un événement : `logPlay` (`src/presentation/dom/shell/playLog.js`), qui ne fait rien sur le site.
 
 ## Comment ça marche
 
@@ -103,5 +116,5 @@ Au départ, le système choisit. Le réglage « Utiliser la carte Nvidia » (Par
 
 - Une nouvelle page : `desktop/siteRoutes.mjs` (développement et application) **et** `deploy/nginx/anoria-site.conf` (site).
 - Un nouveau type de fichier dans `public/` : `desktop/siteFiles.mjs`, sinon la fabrication s'arrête en le nommant.
-- Ce qui n'a de sens que sur un site (cookies, serveur) : `data-web-only` dans le HTML, `isDesktopApp()` dans le code.
+- Ce qui n'a de sens que sur un site (cookies, serveur) : `data-web-only` dans le HTML, `isDesktopApp()` dans le code. L'inverse, propre à l'application : `data-desktop-only`.
 - Rien ne se charge depuis un site externe : la politique de contenu de l'application le refuse.

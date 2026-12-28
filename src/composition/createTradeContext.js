@@ -8,12 +8,12 @@ import { DexieTradeVolumeLimitRepository } from '../contexts/geography/infrastru
 import { isTradingWith, tradedGoodsOf } from '../contexts/geography/domain/policies/PartnerPolicy.js';
 import { embargoKey, embargoesIn, partnerEmbargoesIn, readRelation } from '../contexts/geography/domain/policies/RelationMemoryPolicy.js';
 import { getDaysPerMonth } from '../config/events.js';
-import { turnsPerYear } from '../shared/time/TimeCalendar.js';
+import { MONTHS_PER_YEAR, turnsPerYear } from '../shared/time/TimeCalendar.js';
 import { WorldMarket } from '../contexts/geography/application/services/WorldMarket.js';
 import { WorldMarketRepository } from '../contexts/geography/infrastructure/dexie/WorldMarketRepository.js';
 import { isClimateCrop } from '../shared/climate/ClimatePolicy.js';
-import { TRADE_CATALOG, DIPLOMATIC_GESTURES, characterWordsOf, developmentOf, getTradeCatalogEntry, listTradedGoodIds } from '../shared/trade-catalog/TradeCatalog.js';
-import { canOpenRelation } from '../contexts/geography/application/canOpenRelation.js';
+import { TRADE_CATALOG, TRADE_OPENING, DIPLOMATIC_GESTURES, characterWordsOf, developmentOf, getTradeCatalogEntry, listTradedGoodIds } from '../shared/trade-catalog/TradeCatalog.js';
+import { tradeGroundsOf, tradeOpeningOf } from '../shared/trade-catalog/TradeOpeningPolicy.js';
 import { getCategoriesForRole, getTotalKeyForRole } from '../contexts/supply/domain/policies/ResourceRolePolicy.js';
 import { hubRoomFor } from '../contexts/supply/domain/policies/HubStorageOrdersPolicy.js';
 import { harvestReservePerHub, harvestToCome } from '../contexts/supply/domain/policies/HarvestReservePolicy.js';
@@ -74,6 +74,17 @@ export function createTradeContext({ supply, accounting }) {
     relationEvents: relationEventRepository,
     now: gameNow,
   });
+
+  /** What the opening of a relation is judged on at a turn (TradeOpeningPolicy.js): the buildings, and what the city collected over the last closed months. */
+  const readTradeGrounds = async (turn) => {
+    const { year, monthIndex } = resolveGetTimeInfo()(turn);
+    const toKey = year * MONTHS_PER_YEAR + monthIndex - 1;
+    const [rows, { collected }] = await Promise.all([
+      supply.supplyBuildingRepository.listAllBuildingRows(),
+      supply.readChainFlows({ fromKey: Math.max(0, toKey + 1 - TRADE_OPENING.exchange.collectedMonths), toKey }),
+    ]);
+    return tradeGroundsOf({ rows, collected });
+  };
 
   // The world's prices (WorldMarket.js): what the cities pay and ask moves with them, and a harvest of the world's own sets the crops'.
   const worldMarket = new WorldMarket({
@@ -283,26 +294,6 @@ export function createTradeContext({ supply, accounting }) {
 
     cityTradeRepository,
 
-    async openRelation(cityId, { startMonth }) {
-      const entry = getTradeCatalogEntry(cityId);
-      if (!entry) throw new Error(`[trade] "${cityId}" is not in the trade catalog: no relation can be opened with it`);
-      await cityTradeRepository.saveRelation({
-        cityId,
-        status: 'active',
-        goodSatisfaction: openingGoodSatisfaction(entry),
-        goodReview: openingGoodReview(),
-        contractStartMonth: startMonth,
-        contractEndMonth: null,
-        lastOrderMonth: null,
-        lastTradedTurn: null,
-        ceased: null,
-        importCeased: {},
-        importFailures: {},
-        exportCeased: {},
-        exportFailures: {},
-      });
-    },
-
     async getAllRelations() {
       return cityTradeRepository.getAllRelations();
     },
@@ -316,21 +307,22 @@ export function createTradeContext({ supply, accounting }) {
     },
 
     /**
-     * For each catalog city not yet in the DB, open the relation if
-     * canOpenRelation passes. Safe to call every month — skips existing rows.
-     * @param {{ monthIndex: number }} timeInfo
+     * On a month's first day, each city that does not trade with us yet starts to if all it asks is there (TradeOpeningPolicy.js).
+     * @param {{ monthIndex: number, turn: number }} day
      */
-    async checkAndOpenNewRelations({ monthIndex }) {
-      for (const entry of TRADE_CATALOG) {
-        const existing = await cityTradeRepository.getRelation(entry.cityId);
-        if (existing) continue;
-        const ok = await canOpenRelation(entry.cityId);
-        if (!ok) continue;
+    async checkAndOpenNewRelations({ monthIndex, turn }) {
+      const known = new Set((await cityTradeRepository.getAllRelations()).map(({ cityId }) => cityId));
+      const strangers = TRADE_CATALOG.filter(({ cityId }) => !known.has(cityId));
+      if (strangers.length === 0) return;
+      const grounds = await readTradeGrounds(turn);
+      for (const entry of strangers) {
+        if (!tradeOpeningOf(entry, grounds).open) continue;
         await cityTradeRepository.saveRelation({
           cityId: entry.cityId,
           status: 'active',
           goodSatisfaction: openingGoodSatisfaction(entry),
           goodReview: openingGoodReview(),
+          openedTurn: turn,
           contractStartMonth: monthIndex,
           contractEndMonth: null,
           lastOrderMonth: null,
@@ -342,6 +334,23 @@ export function createTradeContext({ supply, accounting }) {
           exportFailures: {},
         });
       }
+    },
+
+    /**
+     * The cities that started to trade with us on a day, whoever played it, and what can be exchanged with each; null when none did.
+     * @param {number} turn
+     * @returns {Promise<{ first: boolean, cities: Array<{ name: string, sells: string[], buys: string[] }> } | null>} `first`: nobody traded with us before
+     */
+    async describeOpenings(turn) {
+      const relations = await cityTradeRepository.getAllRelations();
+      const opened = relations.filter(({ openedTurn }) => openedTurn === turn);
+      if (opened.length === 0) return null;
+      const grounds = await readTradeGrounds(turn);
+      const cities = opened.map(({ cityId }) => {
+        const { sells, buys } = tradeOpeningOf(getTradeCatalogEntry(cityId), grounds).exchange;
+        return { name: nameOfCity(cityId), sells, buys };
+      });
+      return { first: opened.length === relations.length, cities };
     },
 
     /**
@@ -419,9 +428,10 @@ export function createTradeContext({ supply, accounting }) {
      *     satisfaction: number | null, satisfactionTier: string | null, review: Record<string, number> | null }>,
      *   character: string[], relationScore: number | null, relationTier: string | null, relationEvents: Array<object>, // the partner's character in words, and the memory of the relation
      *   relation: object | null, entry: object | null, sales: object[],
+     *   opening: ReturnType<typeof tradeOpeningOf> | null, // what the city still waits for before it trades with us; null once it does
      * }>}
      */
-    async describeTradeRelation(cityId) {
+    async describeTradeRelation(cityId, readGrounds = () => readTradeGrounds(getSessionGameTime())) {
       const base = await this.getCityTradeInfo(cityId);
       const { entry, relation } = base;
       // The duties are those in force at the running turn: the sheet is read in a game that runs.
@@ -475,6 +485,8 @@ export function createTradeContext({ supply, accounting }) {
       return {
         ...base,
         goods,
+        // What the city still waits for before it trades with us; null once it does.
+        opening: entry && !relation ? tradeOpeningOf(entry, await readGrounds()) : null,
         gift: relation ? { ...DIPLOMATIC_GESTURES.gift, readyInMonths: giftReadyAt === null ? null : Math.ceil((giftReadyAt - turn) / getDaysPerMonth()) } : null,
         renewal: relation?.status === 'expired' ? { ...DIPLOMATIC_GESTURES.renewal, readyInMonths: renewalReadyAt === null ? null : Math.ceil((renewalReadyAt - turn) / getDaysPerMonth()) } : null,
         character: entry ? characterWordsOf(entry) : [],
@@ -554,7 +566,9 @@ export function createTradeContext({ supply, accounting }) {
 
     /** The reading of every city of the trade catalog (the cards of the admin panel). */
     async describeTradeRelations() {
-      return Promise.all(TRADE_CATALOG.map((entry) => this.describeTradeRelation(entry.cityId)));
+      let grounds = null;
+      const readOnce = () => (grounds ??= readTradeGrounds(getSessionGameTime()));
+      return Promise.all(TRADE_CATALOG.map((entry) => this.describeTradeRelation(entry.cityId, readOnce)));
     },
 
     /**

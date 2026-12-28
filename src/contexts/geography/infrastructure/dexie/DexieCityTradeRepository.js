@@ -5,6 +5,7 @@ import db from '../../../../core/persistence/dexie/db.js';
  *   cityId: string,
  *   status: 'active' | 'suspended' | 'expired',
  *   satisfactionScore: number,
+ *   openedTurn: number, // the day the city started to trade with us
  *   contractStartMonth: number,
  *   contractEndMonth: number,
  *   lastOrderMonth: number | null,

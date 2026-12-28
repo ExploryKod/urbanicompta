@@ -113,7 +113,8 @@ tombent malades mais n'en meurent pas. L'eau filtrée arrête tout.
 |---|---|---|
 | `starting-fortune` | Avant le premier jour : les premières actions, dans l'ordre | Travail |
 | `stable-city` | Un champ, un grenier et un marché qui emploient, deux foyers salariés, personne au degré « Faim » ou pire (fondateurs compris), personne qui veut partir (`isStableCity`) | Finances, Commerce, Taxes, Services, Bâtiments et ville |
-| `first-trade` | Une relation commerciale est active | Commerce, Douanes, Prix, Marché |
+| `first-trade` | Une première ville voisine se met à commercer (voir ci-dessous) ; la dépêche liste ce qui peut se vendre et s’acheter | Commerce, Douanes, Prix, Marché |
+| `trade-opens` | D’autres villes s’y mettent plus tard | Commerce |
 | `city-gains` | Ville stable, et un mois où elle a reçu plus qu'elle n'a dépensé | Économie, Salaires, Patrimoine |
 | `first-bank` | Une banque est debout | Banque centrale |
 | `treasury-melting` | Moins de 4 mois de trésor au rythme du dernier mois (une fois par an) | Finances, Services, Commerce |
@@ -127,6 +128,21 @@ tombent malades mais n'en meurent pas. L'eau filtrée arrête tout.
   « Notifications en jeu », réglage de l'appareil). Une dépêche coupée est écrite quand même et va droit aux archives, sauf celle qui attend une réponse (un don). Le tutoriel ne se coupe pas.
 - **Écran Approvisionnement, onglet Cycles** : une pastille par saison (ce qui a été chassé et cueilli, et pourquoi rien ne l'a été) et une par sorte de champ, grisée tant qu'il n'y en a pas, avec ses mois de pousse, de
   récolte et de vente.
+
+## Quand une ville voisine commence à commercer (`TRADE_OPENING`, `TradeOpeningPolicy.js`, `trade_opening.rs`)
+
+Personne ne commerce avec une ville qui vient de naître. Le premier jour de chaque mois, chaque ville voisine ouvre sa relation si les trois conditions sont réunies :
+
+- **deux foyers de commerçants** habités, tentes comprises ;
+- un **entrepôt commercial** debout ;
+- **de quoi échanger avec elle** : un surplus qu'elle achète, ou un manque qu'elle comble.
+
+Un **surplus** : au moins 10 unités en réserve, une fois mis de côté trois mois de ce que les habitants consomment. Un surplus passé compte aussi : les collectes des douze derniers mois, moins douze mois de consommation. Un
+**manque** : moins d'un mois de ce que les habitants consomment, ou un atelier debout qui ne trouve pas ce qu'il lui faut (du charbon pour une centrale). Sous la tente, on ne fait que manger : les autres besoins (objets,
+chauffage, éclairage) viennent avec les vraies maisons.
+
+Une relation ouverte le reste. Tant qu'elle ne l'est pas, la fiche de la ville (section Commerce) dit ce qui manque. Des commerçants sous tente suffisent pour que la relation s'ouvre, mais le métier « Négoce », qui fait
+tourner l'entrepôt, vient avec leur première vraie maison : la dépêche le dit. Le don d'une ville et les prêts des villes partenaires demandent une relation ouverte, donc ces mêmes conditions.
 
 ## L'historique des saisons (`foodSeasons`, `FoodSeasonPolicy.js`)
 

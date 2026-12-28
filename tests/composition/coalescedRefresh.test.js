@@ -61,6 +61,36 @@ describe('a coalesced refresh', () => {
     expect(started).toEqual(['first', 'second']);
   });
 
+  // Leaving a game deletes its database: a refresh still reading it, or waiting for its time, would find it closed.
+  test('settled: the run under way is waited for, the one to come is dropped, and a later request still runs', async () => {
+    const time = fakeTime();
+    const ran = [];
+    let finishFirst;
+    const refresh = createCoalescedRefresh({ minIntervalMs: 0, now: time.now, schedule: time.schedule });
+    refresh.request(async () => {
+      await new Promise((resolve) => { finishFirst = resolve; });
+      ran.push('first');
+    });
+    const firstRun = time.advance(0);
+    refresh.request(async () => ran.push('dropped'));
+
+    const settled = refresh.settle().then(() => ran.push('settled'));
+    finishFirst();
+    await settled;
+    await firstRun;
+    await time.advance(10);
+    expect(ran).toEqual(['first', 'settled']);
+
+    refresh.request(async () => ran.push('waiting'));
+    await refresh.settle();
+    await time.advance(10);
+    expect(ran).toEqual(['first', 'settled']);
+
+    refresh.request(async () => ran.push('later'));
+    await time.advance(10);
+    expect(ran).toEqual(['first', 'settled', 'later']);
+  });
+
   test('a failing refresh is said and does not stop the next', async () => {
     const time = fakeTime();
     const ran = [];

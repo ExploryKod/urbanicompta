@@ -145,6 +145,14 @@
   opacity: 0.5;
 }
 
+/* How long the gathering lasts: a second bar, with its own colour whatever the first one says */
+.food-gauge__wild {
+  margin-top: 12px;
+  --food-color: var(--success);
+}
+
+.food-gauge__wild--tight { --food-color: #e08a00; }
+
 .food-gauge__sentence,
 .food-gauge__gatherers {
   margin: 0;

@@ -1,9 +1,10 @@
 import { describe, expect, test } from '@jest/globals';
+import { milestoneDraft } from '../../src/contexts/intelligence/domain/catalogs/NewsDraftCatalog.js';
 import { isStableCity, readCityStages } from '../../src/composition/cityStages.js';
 
 // The dépêches of the first stages (docs/gameplay/FIRST_STAGES.md): what the city is told depends on who works, who does not, and what stands.
 const tent = (id, type, more = {}) => ({ id, type, level: 0, pop: 6, mealTable: { hunger: {} }, departures: {}, ...more });
-const told = (city) => readCityStages({ time: 9, taxesCollected: false, rows: [], trades: false, month: null, ...city }).map(({ milestoneId }) => milestoneId);
+const told = (city) => readCityStages({ time: 9, taxesCollected: false, rows: [], tradeOpening: null, month: null, ...city }).map(({ milestoneId }) => milestoneId);
 
 describe('the first stages of a city', () => {
   test('people settled with no work for them are told of, until a workplace stands', () => {
@@ -36,5 +37,15 @@ describe('the first stages of a city', () => {
     expect(isStableCity({ houses: [houses[0], tent('b', 'House-Red', { mealTable: eating(0b11) })], rows })).toBe(true);
     expect(isStableCity({ houses: [houses[0], tent('b', 'House-Red', { mealTable: eating(0b11111) })], rows })).toBe(false);
     expect(told({ houses, rows })[0]).toBe('stable-city');
+  });
+
+  test('the first cities that trade open the trade, the next ones are told of apart, and the goods to exchange are named', () => {
+    const cities = [{ name: 'Olivea', sells: ['wood'], buys: [] }, { name: 'Ateli', sells: [], buys: ['wheat'] }];
+    expect(told({ houses: [], tradeOpening: { first: true, cities, staffed: false } })).toEqual(['first-trade']);
+    expect(told({ houses: [], tradeOpening: { first: false, cities, staffed: true } })).toEqual(['trade-opens']);
+    const { body } = milestoneDraft('first-trade', { cities, staffed: false });
+    expect(body).toContain('**Bois** : Olivea');
+    expect(body).toContain('**Blé** : Ateli');
+    expect(body).toContain('**Négoce**');
   });
 });

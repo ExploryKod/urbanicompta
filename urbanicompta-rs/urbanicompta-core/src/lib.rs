@@ -61,6 +61,7 @@ pub mod sites;
 pub mod statements;
 mod storage;
 pub mod surplus;
+pub mod trade_opening;
 pub mod transfer;
 pub mod turn;
 pub mod world;

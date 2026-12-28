@@ -3,6 +3,7 @@
  * name, or over one already there.
  */
 import { accountLimits, createSave, deleteSave, inMegabytes, listSaves, overwriteSave, renameSave } from '../../../composition/savesApi.js';
+import { logPlay } from '../shell/playLog.js';
 import { button, confirmButton, element, lonelyButton, openDialog } from './dialog.js';
 
 const when = (updated) => new Date(updated).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
@@ -67,6 +68,7 @@ export async function openSaves({ onLoad, capture, leaveAfter = false }) {
     if (id) await overwriteSave(id, turn, data);
     else await createSave(name, turn, data);
     saved = true;
+    logPlay(`game saved as "${name}" (${inMegabytes(size)})`);
     // Saving to carry on playing: the player stays on this list, which shows the new save. Saving to leave: nothing more to do here.
     if (leaveAfter) {
       view.close();
@@ -96,7 +98,7 @@ export async function openSaves({ onLoad, capture, leaveAfter = false }) {
       element('strong', { textContent: save.name }),
       element('small', { textContent: `Jour ${save.turn} · ${when(save.updated)} · ${inMegabytes(save.size)}` }));
     const act = capture
-      ? confirmButton('Écraser', 'Confirmer ?', () => void run(() => write(save.id), 'Partie sauvegardée.'))
+      ? confirmButton('Écraser', 'Confirmer ?', () => void run(() => write(save.id, save.name), 'Partie sauvegardée.'))
       : button('Charger', () => void run(() => onLoad(save)), 'saves-dialog__primary');
     // No label: the bin is an icon (saves.css), the words show only while it waits for the second hit.
     const remove = confirmButton('', 'Supprimer ?', () => void run(async () => {

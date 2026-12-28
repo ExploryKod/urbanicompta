@@ -3,6 +3,7 @@ import { forgetTabGame } from '../../../core/persistence/saves/gameSnapshot.js';
 import { CLOSE_REQUESTED, quitDesktopApp } from '../../../config/desktopApp.js';
 import { getSessionGame } from '../../../composition/sessionRuntime.js';
 import loaderManager from '../shell/LoaderManager.js';
+import { logPlay } from '../shell/playLog.js';
 import { initGameMenuKey, openGameMenu } from '../saves/gameMenu.js';
 
 /**
@@ -12,8 +13,8 @@ import { initGameMenuKey, openGameMenu } from '../saves/gameMenu.js';
  *
  * In the desktop application, closing the window opens the same menu; leaving from there closes the application instead of going home.
  *
- * The loader covers the game while it goes (the full-screen loader takes the clicks). The game is paused first, so no turn is writing while the
- * database goes. If the deletion fails the game is resumed and the error is raised, so the player is never left on a paused game with half a database.
+ * The loader covers the game while it goes (the full-screen loader takes the clicks). The game is paused first and the day under way finishes, so no turn is
+ * writing while the database goes. If the deletion fails the game is resumed and the error is raised, so the player is never left on a paused game with half a database.
  *
  * @param {{ pauseGame: () => void, playGame: () => void }} deps
  */
@@ -27,10 +28,13 @@ export function initLeaveGame({ pauseGame, playGame }) {
   async function leave(next = goHome) {
     if (leaving) return;
     leaving = true;
+    logPlay('the player leaves the game');
     // The loader covers the game while the data goes: the player sees what is happening and cannot act on a game that is being deleted.
     loaderManager.show('Fermeture de la partie…');
     pauseGame();
     try {
+      // Paused is not still: the day begun goes on, and would find its database gone.
+      await getSessionGame().settle();
       await deleteGameDatabase();
       forgetTabGame(sessionStorage);
     } catch (error) {

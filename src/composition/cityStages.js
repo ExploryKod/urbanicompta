@@ -51,15 +51,19 @@ export function isStableCity({ houses, rows }) {
 /**
  * The goals reached and the moments that open a new part of the game, whatever the houses are made of.
  * @param {object} city
- * @param {boolean} city.trades whether a commercial relation is open
+ * @param {number} city.time
+ * @param {null | { first: boolean, cities: object[], staffed: boolean }} city.tradeOpening the neighbouring cities that start to trade today, null when none does
  * @param {null | { key: string | number, treasury: { aids: Array<{ id: string, label: string, cost: number }>, income: number, spending: number, monthsLeft: number | null } | null, unemployment: number, bankType: string | null }} city.month
  *   the figures of the month just closed, on its first day only; `key`: the year, for what is told once a year
  */
-function readGoals({ houses, rows, trades, month }) {
+function readGoals({ houses, rows, time, tradeOpening, month }) {
   const goals = [];
   const stable = isStableCity({ houses, rows });
   if (stable) goals.push({ milestoneId: 'stable-city', params: { marketType: FIRST_CHAIN.market } });
-  if (trades) goals.push({ milestoneId: 'first-trade' });
+  if (tradeOpening !== null) {
+    const { first, cities, staffed } = tradeOpening;
+    goals.push(first ? { milestoneId: 'first-trade', params: { cities, staffed } } : { milestoneId: 'trade-opens', occurrence: time, params: { cities } });
+  }
   if (month === null) return goals;
 
   const { key, treasury, unemployment, bankType } = month;
@@ -86,12 +90,12 @@ function readGoals({ houses, rows, trades, month }) {
  * @param {ReadonlyArray<{ type: string, employees?: object }>} city.rows the buildings that stand
  * @param {number} city.time
  * @param {boolean} city.taxesCollected whether a founder collects the taxes
- * @param {boolean} city.trades whether a commercial relation is open
+ * @param {object | null} city.tradeOpening the cities that start to trade today (readGoals), null when none does
  * @param {object | null} city.month the figures of the month just closed (readGoals), null on the other days
  * @returns {Array<{ milestoneId: string, occurrence?: string | number, params?: object }>}
  */
-export function readCityStages({ houses, rows, time, taxesCollected, trades, month }) {
-  const told = readGoals({ houses, rows, trades, month });
+export function readCityStages({ houses, rows, time, taxesCollected, tradeOpening, month }) {
+  const told = readGoals({ houses, rows, time, tradeOpening, month });
   const stands = (type) => rows.some((row) => row.type === type);
   const ill = houses.filter(({ outbreak }) => outbreak?.since === time);
   if (ill.length > 0) {

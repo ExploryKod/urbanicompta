@@ -37,12 +37,13 @@ Sans Rust, mettre `VITE_SIMULATION_MODE=js` dans `.env` et lancer seulement `pnp
 
 Le jeu entier dans sa fenêtre, sans navigateur ni connexion. C'est une copie **figée** : elle ne change pas quand le code change, et ses parties sont séparées de celles de `localhost`.
 
-**Fabriquer et installer (Linux)**, Urbanicompta fermé, depuis la racine du projet :
+**Fabriquer et installer (Linux)**, depuis la racine du projet :
 
 ```bash
-pnpm desktop:build
-sudo apt install ./desktop/out/urbanicompta_*_amd64.deb
+pnpm desktop:update
 ```
+
+Le mot de passe est demandé au début. On peut jouer pendant la fabrication : l'installation attend que le jeu soit fermé, et le jeu prévient qu'une version est prête.
 
 Réinstaller met à jour et garde les parties. On lance le jeu par le menu des applications (**Urbanicompta**) ou en tapant `urbanicompta`.
 
@@ -50,12 +51,14 @@ Réinstaller met à jour et garde les parties. On lance le jeu par le menu des a
 
 | Commande | Ce qu'elle fait |
 |---|---|
+| `pnpm desktop:update` | fabrique le `.deb` et l'installe ; `--minor` marche aussi |
 | `pnpm desktop:build` (ou `desktop:build:linux`) | fabrique le `.deb` et augmente la version : 0.0.36 → 0.0.37 |
 | `pnpm desktop:build --minor` | pareil, pour une grande étape : 0.0.37 → 0.1.0 |
 | `pnpm desktop:build:windows:linux` | fabrique le `.deb` et le `.zip` Windows en même temps, avec le même numéro ; `--minor` marche aussi |
 | `pnpm desktop:build:windows` | fabrique le `.zip` Windows seul, sans changer le numéro |
 | `bash deploy/desktop.sh` | signe les deux paquets et les met en ligne sur la page `/download` du site ; `--withdraw` les retire |
 | `pnpm desktop:start` | ouvre la fenêtre sans installer, avec des parties à part |
+| `pnpm desktop:log` | affiche le journal du dernier lancement ([le journal et les notes](docs/DESKTOP_APP.md#le-journal-et-les-notes), `F8` en jouant) |
 | `dpkg -s urbanicompta \| grep Version` | dit quelle version est installée |
 | `sudo apt remove urbanicompta` | désinstalle, sans effacer les parties |
 

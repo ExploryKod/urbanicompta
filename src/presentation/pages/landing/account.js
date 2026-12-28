@@ -3,6 +3,7 @@ import { NotLoggedIn, logout, readSave, serverSession, whoAmI } from '../../../c
 import { SERVER_STATES, isServerUnasked, serverState, switchServer } from '../../../composition/serverStatus.js';
 import { ONLINE_GAME_URL, isDesktopApp, quitDesktopApp } from '../../../config/desktopApp.js';
 import { serverHelpButton } from '../../dom/saves/serverHelp.js';
+import { logPlay } from '../../dom/shell/playLog.js';
 import { serverIndicator } from '../../dom/shell/serverIndicator.js';
 import { serverSwitch } from '../../dom/shell/serverSwitch.js';
 import { button, element } from '../../dom/saves/dialog.js';
@@ -34,6 +35,7 @@ async function load(save) {
   await database.createEmptyGameDatabase();
   clearBootMode();
   await restoreSnapshot({ snapshot, db: database.default, tab: sessionStorage });
+  logPlay(`loads the saved game "${save.name}" (day ${save.turn})`);
   window.location.assign(`/game/${encodeURIComponent(snapshot.hamletId)}`);
 }
 

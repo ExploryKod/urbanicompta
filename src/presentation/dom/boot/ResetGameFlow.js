@@ -1,3 +1,4 @@
+import { getSessionGame } from '../../../composition/sessionRuntime.js';
 import { deleteGameDatabase } from '../../../core/persistence/dexie/db.js';
 
 /** The game's own database: deleted by the game itself (through its own connection, which a raw deletion would wait on), so it is not deleted a second time here. */
@@ -26,6 +27,13 @@ function resetLocalStorage() {
  */
 export async function performReset() {
   try {
+    // The day begun finishes first: it would find its database gone.
+    const game = getSessionGame();
+    if (game) {
+      game.pause();
+      await game.settle();
+    }
+
     if ('serviceWorker' in navigator) {
       const registrations = await navigator.serviceWorker.getRegistrations();
       for (const registration of registrations) {

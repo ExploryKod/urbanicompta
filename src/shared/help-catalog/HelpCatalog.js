@@ -579,7 +579,7 @@ export const HELP = Object.freeze({
   'city.food': {
     about: 'la nourriture de la ville',
     title: 'La nourriture de la ville',
-    message: 'La barre compare les repas **prêts à manger** au nombre d’habitants. Elle est pleine quand tout le monde peut manger demain.',
+    message: 'La première barre compare les repas **prêts à manger** au nombre d’habitants. Elle est pleine quand tout le monde peut manger demain.\n\nLa seconde dit combien de temps tient ce qui a été **cueilli et chassé**, aujourd’hui compris, si personne ne rapporte plus rien.',
     figures: { inHouses: 'count', inMarkets: 'count', inHubs: 'count', atProducers: 'count', gathered: 'count', markets: 'text', hubs: 'text' },
     items: [
       { label: '🏠 Dans les maisons', text: '{inHouses} repas' },

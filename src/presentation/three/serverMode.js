@@ -1,5 +1,5 @@
 /** A game whose days the Rust server computes: what the turn does in that case, and the line that says how long the server took. */
-import { ServerRefusal, createRemoteSimulation } from '../../composition/remoteSimulation.js';
+import { DayGivenUp, ServerRefusal, createRemoteSimulation } from '../../composition/remoteSimulation.js';
 import { noticeModal } from '../dom/shell/ConfirmModal.js';
 import { readGame } from '../../composition/rustGameInputs.js';
 import { applyServerDay, fundCompaniesBeforeMonth } from '../../composition/applyServerDay.js';
@@ -123,6 +123,7 @@ export function createServerMode() {
     try {
       return await work();
     } catch (error) {
+      if (error instanceof DayGivenUp) throw error;
       // A server that answers and refuses is there: the light says so, and the bar says why.
       tell(!(error instanceof ServerUnreachable), `aucun jour calculé : ${error.message}`);
       if (error instanceof ServerRefusal) explain(error);
@@ -131,6 +132,9 @@ export function createServerMode() {
   };
 
   return {
+    /** The player leaves the game: a day that waits for the server is no longer waited for. */
+    giveUp: () => remote.giveUp(),
+
     /** Connects and has the server open this game, standing at `turn`. */
     join: async (turn) => {
       if (!joined) chip.show('connecting', 'Le jeu ouvre votre partie sur le serveur.');

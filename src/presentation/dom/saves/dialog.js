@@ -33,6 +33,20 @@ export function confirmButton(label, confirmLabel, onConfirm, { className = '', 
   return node;
 }
 
+/** What the panels behind listen to on the document (EventBlocker, modalFocus): they would take the keys typed in the dialog for their own. */
+const HEARD_BEHIND = ['keydown', 'keyup', 'mousedown', 'mouseup', 'mousemove', 'contextmenu'];
+
+/** For a dialog that may open over any panel of the game: nothing done in it is heard by the panel behind. Until it closes. */
+export function shieldDialog({ dialog, closed }) {
+  const keep = (event) => {
+    if (dialog.contains(event.target)) event.stopPropagation();
+  };
+  for (const type of HEARD_BEHIND) window.addEventListener(type, keep, true);
+  // A click must reach the buttons, and stop there: a panel closes when one clicks beside it.
+  dialog.addEventListener('click', (event) => event.stopPropagation());
+  void closed.then(() => HEARD_BEHIND.forEach((type) => window.removeEventListener(type, keep, true)));
+}
+
 /**
  * Opens a dialog. Escape closes it; the game's keys never hear what is typed in it.
  * @returns {{ dialog: HTMLDialogElement, body: HTMLElement, status: (text: string) => void, close: () => void, closed: Promise<void> }}

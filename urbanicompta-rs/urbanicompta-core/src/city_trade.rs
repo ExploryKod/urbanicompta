@@ -15,6 +15,7 @@ use crate::money::{scale, to_centimes};
 use crate::price::{PriceCatalog, PriceError, Stage};
 use crate::serving::{Market, available_to, deposit, record_demand, take};
 use crate::storage::room_for;
+use crate::trade_opening::Grounds;
 use crate::world::{Building, Calendar, World, add, take as take_stock};
 
 fn error(message: impl Into<String>) -> PriceError {
@@ -38,15 +39,20 @@ impl TradeState {
         Ok(Self { relations, events: list("events")?, volume_limits: list("volumeLimits")? })
     }
 
-    /// Opens a relation with each partner of the catalog that has none, on a month's first day (`checkAndOpenNewRelations`).
-    pub fn open_new_relations(&mut self, catalogs: &Value, month_index: i64) -> Result<(), PriceError> {
+    /// Whether a partner of the catalog does not trade with us yet.
+    pub fn has_strangers(&self, catalogs: &Value) -> Result<bool, PriceError> {
+        Ok(list(&catalogs["trade"]["TRADE_CATALOG"], "partner")?.iter().any(|entry| !self.relations.iter().any(|one| one["cityId"] == entry["cityId"])))
+    }
+
+    /// Opens a relation with each partner that has none and finds here all it asks, on a month's first day (`checkAndOpenNewRelations`).
+    pub fn open_new_relations(&mut self, catalogs: &Value, grounds: &Grounds, month_index: i64, turn: i64) -> Result<(), PriceError> {
         for entry in list(&catalogs["trade"]["TRADE_CATALOG"], "partner")? {
             let city_id = text(&entry["cityId"], "partner id")?;
             if self.relations.iter().any(|one| one["cityId"] == city_id) {
                 continue;
             }
-            if entry["openingRequirements"].as_object().is_some_and(|required| !required.is_empty()) {
-                return Err(error(format!("the requirements to open a relation with {city_id} are not played here")));
+            if !grounds.opening_of(entry)?.open {
+                continue;
             }
             let start = &catalogs["trade"]["SATISFACTION_START"];
             let opening = |flow: &str| -> Map<String, Value> {
@@ -56,7 +62,7 @@ impl TradeState {
                 "cityId": city_id, "status": "active",
                 "goodSatisfaction": { "export": opening("export"), "import": opening("import") },
                 "goodReview": { "export": {}, "import": {} },
-                "contractStartMonth": month_index, "contractEndMonth": null, "lastOrderMonth": null, "lastTradedTurn": null, "ceased": null,
+                "openedTurn": turn, "contractStartMonth": month_index, "contractEndMonth": null, "lastOrderMonth": null, "lastTradedTurn": null, "ceased": null,
                 "importCeased": {}, "importFailures": {}, "exportCeased": {}, "exportFailures": {},
             }));
         }
