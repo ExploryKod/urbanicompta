@@ -83,7 +83,7 @@ function placeElement(cell) {
 export function hubStockPlanElement(plan) {
   const root = el('section', 'stock-section');
   const plural = (count) => (count > 1 ? 's' : '');
-  const parts = [[plan.free, 'libre'], [plan.kept, 'gardée']].filter(([count]) => count > 0);
+  const parts = [[plan.free, 'libre'], [plan.kept, 'gardée'], [plan.closed, 'fermée']].filter(([count]) => count > 0);
   const room = parts.length === 0 ? 'Plein' : parts.map(([count, word], index) => `${count}${index === 0 ? ` place${plural(count)}` : ''} ${word}${plural(count)}`).join(' · ');
   const head = el('div', 'stock-section__head');
   head.append(el('h3', 'stock-section__title', room), el('strong', 'stock-section__total', fillText(plan)));

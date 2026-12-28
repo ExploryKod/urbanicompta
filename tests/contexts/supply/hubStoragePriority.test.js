@@ -3,7 +3,7 @@ import { dealsToGiveUp, hubRoomFor, planHubStorage } from '../../../src/contexts
 import { formatHubOrders, surplusCells, surplusChoices } from '../../../src/presentation/dom/info/presenters/formats/hubOrdersFormat.js';
 import { hubStockPlan } from '../../../src/presentation/dom/info/presenters/formats/stockGridFormat.js';
 import { GetHubStorageInfoView } from '../../../src/contexts/supply/application/queries/GetHubStorageInfoView.js';
-import { createEmptyStocks, stockRoomOf } from '../../../src/shared/building-catalog/resourceRoleQueries.js';
+import { createEmptyStocks, hubRoomStateOf, stockRoomOf } from '../../../src/shared/building-catalog/resourceRoleQueries.js';
 
 const orders = (...ids) => Object.fromEntries(ids.map((id) => [id, { mode: 'accept', maxPercent: 40 }]));
 const hubOf = (type, ...ids) => ({ type, maxStock: 500, hubStorageOrders: orders(...ids), hubStoragePriority: ids });
@@ -61,6 +61,19 @@ describe('the priority of the goods of a hub', () => {
     };
     expect(drawn(960, 240)).toEqual({ free: 720, closed: 1920, missingHands: 4, total: 240, leaving: false, room: 288 });
     expect(drawn(480, 600)).toEqual({ free: 0, closed: 2280, missingHands: 5, total: 600, leaving: false, room: 0 });
+  });
+
+  test('places closed for lack of workers are never said to be full (regression: a granary with nobody at work, empty, read as full)', () => {
+    const type = 'Windmill-001';
+    const stateOf = (maxStock, food) => hubRoomStateOf({ type, stocks: { food }, maxStock });
+    expect([stateOf(0, 0), stateOf(480, 100), stateOf(480, 480), stateOf(2880, 2880), stateOf(480, 2880)]).toEqual(['closed', 'open', 'closed', 'full', 'full']);
+
+    const stocks = { ...createEmptyStocks(), wheat: 144, food: 144 };
+    const view = new GetHubStorageInfoView().execute({ hubKind: 'hub', buildingRow: { type, stocks }, maxStock: 480 });
+    expect(formatHubOrders(view).others.map((row) => row.state.text)).toEqual(['Places fermées, faute de bras']);
+    expect(hubStockPlan(view, null, [])).toMatchObject({ total: 144, capacity: 2880, free: 336, closed: 2400 });
+    // With all its workers, the same good is stopped by its ceiling only.
+    expect(lineOf(planHubStorage({ type, maxStock: 2880 }, { wheat: 864 }), 'wheat')).toMatchObject({ room: 0, closedRoom: 0 });
   });
 
   test('the cells ticked never carry more than the surplus', () => {

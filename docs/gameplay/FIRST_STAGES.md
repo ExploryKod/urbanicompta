@@ -38,6 +38,8 @@ part égale des places (`stockRoomOf`, `resourceRoleQueries.js` ; côté serveur
 - **Rien n'est perdu quand un employé part** : le grenier garde ce qu'il contient, mais n'accepte plus rien tant qu'il dépasse ses places ouvertes. Ce qu'il garde ainsi n'est jamais dit « en trop ».
 - Les plafonds par denrée (en %) se calculent sur les places ouvertes : une seule denrée ne remplit pas un petit grenier.
 - L'onglet Stockage dessine tout le bâtiment : les places fermées ont leur couleur, le signe des sans-emploi, et la légende dit combien d'employés manquent.
+- **Une place fermée n'est ni pleine ni gardée** (`hubRoomStateOf`, `closedRoom`) : quand seuls les bras manquent, l'icône de la carte, le titre du stock, les ordres et le motif d'une vente ratée
+  (`hub_short_staffed`) disent « faute de bras ». « Plein » ne se dit que d'un grenier dont toutes les places bâties sont prises.
 - Le joueur libère des bras pour le marché par les priorités et les limites de l'écran Travail. À priorité égale, le marché et le grenier embauchent à tour de rôle : le marché a donc son vendeur.
 - **Ce que cela coûte** : à six, le grenier paie 64 € par mois (salaires de départ, cotisations, entretien) pour une marge de 0,30 à 0,36 € par panier. Il lui faut environ 200 habitants à nourrir pour s'équilibrer, contre
   environ 45 avec un seul employé. Sous ce nombre il vit de son capital, puis de crédit, puis doit ses salaires. L'ancienne règle (un poste, les autres à mesure que la ville grandit) évitait cela ; elle a été

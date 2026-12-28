@@ -1,7 +1,7 @@
 import { TimeManager } from '../../../shared/time/TimeManager.js';
 import { toSupplySeason, toSupplyMonth, matchesSchedule } from '../../../composition/supplyTimeLabels.js';
 import { ASSET_CATALOG } from './resolveBuildingMesh.js';
-import { getResourceRoles } from '../../../shared/building-catalog/resourceRoleQueries.js';
+import { getResourceRoles, hubRoomStateOf } from '../../../shared/building-catalog/resourceRoleQueries.js';
 import { BUILDING_KIND_HOUSE, resolveBuildingKind } from '../../../shared/building-identity/index.js';
 
 /**
@@ -20,6 +20,8 @@ import { BUILDING_KIND_HOUSE, resolveBuildingKind } from '../../../shared/buildi
  */
 const STATUS_SPRITE = Object.freeze({
   'sold-to-hub': { texture: 'isCollecting', name: 'sold-to-hub' },
+  // The sign of a building without workers: it lacks some.
+  'hub-closed': { texture: 'no-work', name: 'hub-closed' },
 });
 
 /** @param {string} status A key of STATUS_ICON_DEFAULTS. @returns {{ texture: string, name: string }} */
@@ -85,22 +87,22 @@ function transactedThisMonth(view, time) {
   return isThisMonth(view?.lastTransaction, time);
 }
 
-/** Hub: shows for the month in which goods really came in — not merely while its collection window is open — and while it is full. */
+/** The alert of each state of a hub's room (hubRoomStateOf); none while it takes goods in. */
+const HUB_ROOM_ALERT = Object.freeze({ open: null, full: 'hub-full', closed: 'hub-closed' });
+
+/** Hub: shows for the month in which goods really came in — not merely while its collection window is open — and while it takes nothing more in. */
 async function applyHubSprites(ctx, mesh, instanceId) {
-  ['isCollecting', 'isCollecting-bg', 'hub-full', 'hub-full-bg'].forEach((name) => ctx.assetManager.removeStatusSprite(mesh, name));
+  ['isCollecting', 'isCollecting-bg', 'hub-full', 'hub-full-bg', 'hub-closed', 'hub-closed-bg'].forEach((name) => ctx.assetManager.removeStatusSprite(mesh, name));
   if (!isStaffedAndConnected(mesh)) return;
 
   const view = await ctx.supply.getBuildingActivityView(instanceId);
 
-  // Full: what it holds has reached the ceiling the catalog gives it, so nothing more can be sold to it.
-  const totalKey = getResourceRoles(view?.type).find((entry) => entry.role === 'hub')?.totalKey;
-  const full = Number.isFinite(view?.maxStock) && totalKey != null && (view.stocks?.[totalKey] ?? 0) >= view.maxStock;
-  const fullMeta = ctx.statusIcons['hub-full'];
-  setSprite(ctx, mesh, 'hub-full', {
-    visible: full ? ctx.mapFilterOn('alerts') : false,
-    color: full ? fullMeta.spriteColor : null,
-    backgroundColor: full ? fullMeta.backgroundColor : null,
-  });
+  // Nothing more can be sold to it: it is full, or its empty places are closed for lack of workers.
+  const alert = view ? HUB_ROOM_ALERT[hubRoomStateOf(view)] : null;
+  if (alert) {
+    const { spriteColor, backgroundColor } = ctx.statusIcons[alert];
+    setSprite(ctx, mesh, alert, { visible: ctx.mapFilterOn('alerts'), color: spriteColor, backgroundColor });
+  }
 
   const meta = ctx.statusIcons.isCollecting;
   if (transactedThisMonth(view, ctx.time)) {

@@ -12,6 +12,8 @@ describe('every status the role sprites can draw has a texture', () => {
     'isBuying',
     'isCollecting',
     'sold-to-hub',
+    'hub-full',
+    'hub-closed',
     ...Object.values(BUILDING_ASSETS).flatMap((asset) => (asset.cycleGraphics ?? []).map((graphic) => graphic.status)),
   ]);
 

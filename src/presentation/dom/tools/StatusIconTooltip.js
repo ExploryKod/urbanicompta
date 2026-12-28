@@ -13,6 +13,7 @@ const MEANINGS = Object.freeze({
   'input-shortage': 'Matière manquante : une activité attend ce qu’il lui faut',
   'failed-sell': 'Vente ratée : des produits sont restés invendus',
   'hub-full': 'Stock plein : plus de place pour de nouveaux produits',
+  'hub-closed': 'Places fermées, faute de bras : plus rien n’entre',
   fallow: 'Jachère',
   'grow-food': 'Cultures en croissance',
   harvest: 'Récolte',

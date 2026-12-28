@@ -61,6 +61,13 @@ export const STATUS_ICON_DEFAULTS = Object.freeze({
     spriteColor: null,
     backgroundColor: 0xffe8e8,
   },
+  // The place of hub-full: one or the other.
+  'hub-closed': {
+    position: { x: 0.5, y: 0.5, z: 0 },
+    scale: { x: 0.5, y: 0.5, z: 1 },
+    spriteColor: 0xff0000,
+    backgroundColor: 0xffe8e8,
+  },
   'failed-sell': {
     position: { x: 0.5, y: 0.5, z: 0 },
     scale: { x: 0.5, y: 0.5, z: 1 },

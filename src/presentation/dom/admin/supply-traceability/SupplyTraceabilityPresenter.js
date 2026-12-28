@@ -157,6 +157,7 @@ const NON_SALE_CAUSES = {
   no_workers: () => html`${noWorkIconHTML} sans travailleurs à la récolte`,
   no_road: () => html`🛣️ sans route`,
   hub_full: (capacity, hub) => html`📦 ${hub} plein${capacity ? ` (plafond ${goodAmount(chainTotalKey, capacity)})` : ''}`,
+  hub_short_staffed: (_capacity, hub) => html`👷 ${hub} : places fermées, faute de bras`,
   good_ceiling: (_capacity, hub) => html`📦 ${hub} : plafond de ce bien atteint`,
   hub_no_money: (_capacity, hub) => html`💰 ${hub} sans de quoi payer`,
   hub_idle: (_capacity, hub) => html`🏚️ ${hub} sans travailleurs`,

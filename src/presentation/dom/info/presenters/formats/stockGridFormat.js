@@ -183,7 +183,7 @@ function shareCells(amounts, cellSize, count) {
 /**
  * @typedef {object} HubStockPlan
  * @property {number} total
- * @property {number} capacity the places open
+ * @property {number} capacity the places of the whole building, the closed ones included: against those open only, an empty hub would read as full
  * @property {number} free
  * @property {number} closed the places closed for lack of workers (`roomByStaff`), but those still taken
  * @property {number} missingHands the workers who would open them
@@ -274,7 +274,7 @@ export function hubStockPlan(view, flowId, lines, planned = false) {
     free,
     closed,
     missingHands: view.missingHands,
-    capacity: view.totalCapacity,
+    capacity: built,
     cellSize,
     columns,
     cells,

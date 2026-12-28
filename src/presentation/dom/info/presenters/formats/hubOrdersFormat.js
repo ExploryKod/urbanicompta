@@ -41,6 +41,7 @@ function stateOf(line, waits, deals, going) {
     if (left > 0) return { tone: 'cut', icon: '↗', text: `${left} en trop` };
     return givenUp > 0 ? { tone: 'quiet', icon: '↩', text: givenUp > 1 ? `${givenUp} accords cèdent la place` : '1 accord cède la place' } : null;
   }
+  if (line.room === 0 && line.closedRoom > 0) return { tone: 'none', icon: '👷', text: 'Places fermées, faute de bras' };
   if (line.rank === null) {
     if (line.held >= line.ceiling) return { tone: 'full', icon: '✓', text: 'Au plafond' };
     return line.room === 0 ? { tone: 'none', icon: '✕', text: 'Plus de place' } : null;

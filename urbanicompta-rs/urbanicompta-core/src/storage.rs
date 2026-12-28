@@ -22,6 +22,8 @@ pub(crate) struct Line<'c> {
     share: i64,
     held: i64,
     room: i64,
+    /// What more could come in with all its workers.
+    closed_room: i64,
 }
 
 fn takes_in(mode: &str) -> bool {
@@ -40,7 +42,7 @@ fn lines_of<'c>(catalog: &'c PriceCatalog, hub: &Building) -> Result<Vec<Line<'c
                 line.goods.push(good);
                 line.deal = deal.or(line.deal);
             }
-            None => lines.push(Line { id, deal, goods: vec![good], mode: String::new(), ranked: false, share: 0, held: 0, room: 0 }),
+            None => lines.push(Line { id, deal, goods: vec![good], mode: String::new(), ranked: false, share: 0, held: 0, room: 0, closed_room: 0 }),
         }
     }
     Ok(lines)
@@ -60,36 +62,58 @@ pub(crate) fn plan<'c>(catalog: &'c PriceCatalog, hub: &Building, stocks: &Stock
     }
     lines.extend(rest);
 
+    for line in &mut lines {
+        line.mode = hub.storage_orders.get(line.id).map_or("accept", |order| &order.mode).to_owned();
+        line.held = line.goods.iter().map(|good| amount_of(stocks, good).max(0)).sum();
+    }
+    // First as if every worker were there: what more would come in then is only short of hands.
+    let closed = hub.closed_room();
+    if closed > 0 {
+        share_out(&mut lines, hub, capacity + closed);
+    }
+    let whole: Vec<i64> = lines.iter().map(|line| line.room).collect();
+    let shortage = share_out(&mut lines, hub, capacity);
+    for (line, whole) in lines.iter_mut().zip(whole) {
+        line.closed_room = if closed > 0 { (whole - line.room).max(0) } else { 0 };
+    }
+    Ok((lines, shortage))
+}
+
+/// Shares a room out among the lines, and returns the places the ranked ones wait for that others still take.
+fn share_out(lines: &mut [Line], hub: &Building, capacity: i64) -> i64 {
     let mut unshared = capacity;
     let mut free = capacity;
-    for line in &mut lines {
-        let order = hub.storage_orders.get(line.id);
-        line.mode = order.map_or("accept", |order| &order.mode).to_owned();
-        let ceiling = capacity * order.map_or(DEFAULT_PERCENT, |order| order.max_percent) / 100;
+    for line in lines.iter_mut() {
+        let ceiling = capacity * hub.storage_orders.get(line.id).map_or(DEFAULT_PERCENT, |order| order.max_percent) / 100;
         line.share = if takes_in(&line.mode) { ceiling } else { 0 };
         if line.ranked {
             line.share = line.share.min(unshared);
             unshared -= line.share;
         }
-        line.held = line.goods.iter().map(|good| amount_of(stocks, good).max(0)).sum();
         free -= line.held;
     }
 
     let mut awaited = 0;
-    for line in &mut lines {
+    for line in lines {
         line.room = if takes_in(&line.mode) { (line.share - line.held).min(free - awaited).max(0) } else { 0 };
         if line.ranked {
             awaited += (line.share - line.held).max(0);
         }
     }
-    Ok((lines, (awaited - free).max(0)))
+    (awaited - free).max(0)
+}
+
+/// How many units of a good a hub can take in now, and how many more it would with all its workers.
+pub(crate) fn rooms_for(catalog: &PriceCatalog, hub: &Building, category: &str, stocks: &Stock) -> Result<(i64, i64), PriceError> {
+    let (lines, _) = plan(catalog, hub, stocks)?;
+    let line = lines.iter().find(|line| line.goods.contains(&category));
+    let line = line.ok_or_else(|| PriceError::new(format!("a {} does not store \"{category}\"", hub.kind)))?;
+    Ok((line.room, line.closed_room))
 }
 
 /// How many units of a good a hub can take in now.
 pub(crate) fn room_for(catalog: &PriceCatalog, hub: &Building, category: &str, stocks: &Stock) -> Result<i64, PriceError> {
-    let (lines, _) = plan(catalog, hub, stocks)?;
-    let line = lines.iter().find(|line| line.goods.contains(&category));
-    Ok(line.ok_or_else(|| PriceError::new(format!("a {} does not store \"{category}\"", hub.kind)))?.room)
+    Ok(rooms_for(catalog, hub, category, stocks)?.0)
 }
 
 /// The mode the player gave the line of a good.

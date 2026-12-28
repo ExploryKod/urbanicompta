@@ -18,7 +18,7 @@ import {
 } from '../../../domain/policies/ResourceRolePolicy.js';
 import { isWithinRange } from '../../../domain/policies/ResourceRangePolicy.js';
 import { isRoadNeedMet } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
-import { hubRoomFor } from '../../../domain/policies/HubStorageOrdersPolicy.js';
+import { closedCapacityOf, hubRoomsFor } from '../../../domain/policies/HubStorageOrdersPolicy.js';
 import { movedAgeBooks } from '../../../domain/policies/StockAgingPolicy.js';
 
 /**
@@ -80,8 +80,10 @@ export class CollectResourceToHub {
     const range = getRangeForRole(hub.type, 'collector') ?? Infinity;
 
     let capacity = remainingHubCapacity(hub.stocks[totalKey], hub.maxStock);
+    const closedCapacity = closedCapacityOf(hub);
     if (capacity <= 0) {
-      return { collected: false, reason: 'hub_full', transfers: [], totalUnits: 0 };
+      const lacksHands = remainingHubCapacity(hub.stocks[totalKey], hub.maxStock + closedCapacity) > 0;
+      return { collected: false, reason: lacksHands ? 'hub_short_staffed' : 'hub_full', transfers: [], totalUnits: 0 };
     }
 
     // What the hub's storage orders let it take: a good it refuses (or is emptying) comes in at no unit, and one
@@ -159,13 +161,15 @@ export class CollectResourceToHub {
         const available = getCategoryAmount(sourceStocks, category);
         waitingAt(category, available);
         // Asked only when there is something to place: a hub is offered many goods a day, most of them at none.
-        const room = available > 0 ? hubRoomFor(hub, category, running) : 0;
+        const { room, closedRoom } = available > 0 ? hubRoomsFor(hub, category, running) : { room: 0, closedRoom: 0 };
         // The hub pays for what it takes, at the price it is traced at: it takes only what its money and its suppliers' credit cover.
         const price = this.pricing.priceBook.sellingPrice(source, category, period);
         if (!(price >= 0)) throw new Error(`[supply] ${source.type} sells ${category} at ${price}: the hub cannot buy it`);
         const wanted = Math.min(available, Math.max(0, capacity), room);
-        // The units the hub's room or its storage orders keep out: the tighter of the two is the cause
-        if (wanted < available) refuse(category, capacity <= 0 || capacity <= room ? 'hub_full' : 'storage_order', available - wanted);
+        // The units kept out: first those its missing workers would let in, then those its room or its storage orders refuse even so, the tighter of the two being the cause.
+        const lackingHands = Math.min(available - wanted, closedRoom);
+        refuse(category, 'hub_short_staffed', lackingHands);
+        refuse(category, capacity + closedCapacity <= room + closedRoom ? 'hub_full' : 'storage_order', available - wanted - lackingHands);
         // An agreement (a trade deal) is no good yet and costs nothing: it is always affordable.
         const amount = price === 0 ? wanted : Math.min(wanted, Math.floor(Math.round(budget * 100) / Math.round(price * 100)));
         if (amount < wanted) {

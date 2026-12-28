@@ -147,7 +147,7 @@ const producerStockSummary = (vm) => ({
 });
 
 const hubStockSummary = (vm) =>
-  vm.hubView ? { tabId: BUILDING_INFO_TAB_IDS.foyer, stocks: [{ title: '📦 Stock', total: vm.hubView.currentTotal, capacity: vm.hubView.totalCapacity }], missing: [] } : null;
+  vm.hubView ? { tabId: BUILDING_INFO_TAB_IDS.foyer, stocks: [{ title: '📦 Stock', total: vm.hubView.currentTotal, capacity: vm.hubView.totalCapacity + vm.hubView.closedCapacity }], missing: [] } : null;
 
 /** The État tab of a building that has nothing but its solidity to say about its state (a house, a generic building): hidden for one with no bar. */
 const SOLIDITY_ONLY_STATE_TAB_SPEC = Object.freeze({

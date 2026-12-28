@@ -426,6 +426,20 @@ export function stockRoomOf(buildingType, workers) {
 }
 
 /**
+ * Whether a hub still takes goods in: 'open'; 'full', every place it was built with is taken; 'closed', it has empty places but too few workers to open them
+ * (`roomByStaff`). A building that is no hub, or that has no ceiling, is 'open'.
+ * @param {{ type: string, stocks: Record<string, number>, maxStock?: number }} view `maxStock`: the room open now
+ * @returns {'open' | 'full' | 'closed'}
+ */
+export function hubRoomStateOf({ type, stocks, maxStock }) {
+  const totalKey = getResourceRoles(type).find((entry) => entry.role === 'hub')?.totalKey;
+  if (totalKey === undefined || !Number.isFinite(maxStock)) return 'open';
+  const held = stocks[totalKey] ?? 0;
+  if (held < maxStock) return 'open';
+  return held < getMaxStockForBuilding(type) ? 'closed' : 'full';
+}
+
+/**
  * The aggregate a good is filed under (e.g. 'wheat' → 'food'), or the good
  * itself when the catalog files it under none — a single-category good is
  * its own total (same rule as ResourceRolePolicy.getTotalKeyForRole).

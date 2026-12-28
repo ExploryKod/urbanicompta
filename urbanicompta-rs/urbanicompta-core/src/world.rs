@@ -237,6 +237,11 @@ impl Building {
         Some(self.room_posts.map_or(built, |posts| built * self.workers.unwrap_or(0).clamp(0, posts) / posts))
     }
 
+    /// The places of a hub its missing workers would open (`closedCapacityOf`, HubStorageOrdersPolicy.js): none in the others.
+    pub fn closed_room(&self) -> i64 {
+        self.max_stock.zip(self.room()).map_or(0, |(built, open)| built - open)
+    }
+
     /// Its explorer's bag, new when it was never opened.
     pub fn bag(&self) -> ExplorerBag {
         self.explorer_bag.clone().unwrap_or(ExplorerBag { meals: 0, groups: 1, ordered: false, ready_on: None })

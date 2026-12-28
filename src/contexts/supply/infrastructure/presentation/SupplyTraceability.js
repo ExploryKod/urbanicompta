@@ -332,10 +332,14 @@ export class SupplyTraceability {
     // The harvest chain is the diet's: what another hub (a goods warehouse) collects is not a harvest sale.
     const suppliedGoods = new Set(getSuppliedCategories());
     const hubResults = [];
+    /** What each of these hubs said of why it did not buy (ProcessHubCollection). */
+    const refusals = [];
     for (const hubResult of allHubResults) {
       const hubRow = await this.supplyBuildingRepository.findRowById(hubResult?.hubId);
       const stores = getResourceRoles(hubRow?.type).find((entry) => entry.role === 'hub')?.categories ?? [];
-      if (stores.some((good) => suppliedGoods.has(good))) hubResults.push(hubResult);
+      if (!stores.some((good) => suppliedGoods.has(good))) continue;
+      hubResults.push(hubResult);
+      if (hubRow.collectionRefusals) refusals.push(hubRow.collectionRefusals);
     }
     if (hubResults.length === 0) return;
     const turn = turnOf(timeInfo);
@@ -355,11 +359,13 @@ export class SupplyTraceability {
       ? 'hub_full'
       : hubResults.some((hubResult) => hubResult.reason === 'hub_not_operational')
         ? 'hub_idle'
-        : hubResults.some((hubResult) => hubResult.reason === 'hub_full')
+        : hubResults.some((hubResult) => hubResult.reason === 'hub_full' || hubResult.reason === 'hub_short_staffed')
           ? 'hub_full'
           : hubResults.some((hubResult) => hubResult.reason === 'no_budget')
             ? 'hub_no_money'
             : 'unknown';
+    // No place taken in for lack of workers to open it is no full hub.
+    const lacksHands = (category) => refusals.some(({ hubReason, goods }) => hubReason === 'hub_short_staffed' || goods[category]?.limits.hub_short_staffed > 0);
 
     const producers = await this.supplyBuildingRepository.findByResourceRole('producer');
     for (const building of producers) {
@@ -372,7 +378,9 @@ export class SupplyTraceability {
           ? 'no_road'
           : (building.stocks?.[category] ?? 0) <= 0
             ? 'no_workers'
-            : hubCause;
+            : hubCause === 'hub_full' && lacksHands(category)
+              ? 'hub_short_staffed'
+              : hubCause;
       await this.traceabilityRepository.recordSaleMissed(
         turn,
         month,

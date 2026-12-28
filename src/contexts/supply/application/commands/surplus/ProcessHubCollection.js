@@ -34,7 +34,7 @@ export class ProcessHubCollection {
   /**
    * What the hub says of why it did not buy what waited: kept on the hub (`collectionRefusals`), good by good, for the supply balance and the hub's own panel. A pass
    * that found goods waiting replaces what was said of them (so an old reason does not outlive the day it stopped holding); a pass outside the buying period says nothing
-   * and leaves the last word standing. The hub's own state (full, not working) is `hubReason`.
+   * and leaves the last word standing. The hub's own state (full, short of hands, not working) is `hubReason`.
    * @param {object} hub
    * @param {{ collected: boolean, reason?: string, refusals?: Record<string, { waiting: number, limits: Record<string, number> }> }} outcome
    * @param {{ turn?: number } | null} period
@@ -45,7 +45,7 @@ export class ProcessHubCollection {
     for (const [category, entry] of Object.entries(outcome.refusals ?? {})) {
       if (entry.waiting > 0) goods[category] = { waiting: entry.waiting, limits: entry.limits, turn: period?.turn ?? null };
     }
-    const hubReason = outcome.reason === 'hub_full' || outcome.reason === 'hub_not_operational' ? outcome.reason : null;
+    const hubReason = ['hub_full', 'hub_short_staffed', 'hub_not_operational'].includes(outcome.reason) ? outcome.reason : null;
     await this.supplyBuildingRepository.updateBuildingFields(hub.id, { collectionRefusals: { hubReason, goods } });
   }
 

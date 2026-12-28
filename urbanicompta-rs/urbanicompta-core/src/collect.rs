@@ -8,7 +8,7 @@ use crate::ages;
 use crate::harvest::is_operational;
 use crate::price::{PriceCatalog, PriceError};
 use crate::serving;
-use crate::storage::room_for;
+use crate::storage::rooms_for;
 use crate::world::{Building, Calendar, World, add, amount_of, distance, matches, take};
 
 /// What a producer asks for a unit, in centimes.
@@ -159,8 +159,9 @@ pub fn collect(
     let max_stock = hub.room().ok_or_else(|| PriceError::new(format!("{hub_id} declares no maxStock")))?;
     let held = amount_of(&hub.stocks, total_key).max(0);
     let mut capacity = (max_stock - held).max(0);
+    let closed = hub.closed_room();
     if capacity <= 0 {
-        return Ok(Collection::nothing("hub_full"));
+        return Ok(Collection::nothing(if max_stock + closed > held { "hub_short_staffed" } else { "hub_full" }));
     }
 
     let mut running = hub.stocks.clone();
@@ -207,17 +208,18 @@ pub fn collect(
             let available = amount_of(&world.buildings[source_id].stocks, category);
             result.waiting(category, available);
             // Asked only when there is something to place: a hub is offered many goods a day, most of them at none.
-            let room = if available > 0 { room_for(catalog, &hub, category, &running)? } else { 0 };
+            let (room, closed_room) = if available > 0 { rooms_for(catalog, &hub, category, &running)? } else { (0, 0) };
             // The hub pays for what it takes: it takes only what its money and its suppliers' credit cover.
             let price = sellers.selling_price(world, source_id, category)?;
             if price < 0 {
                 return Err(PriceError::new(format!("{source_id} sells {category} at {price}: the hub cannot buy it")));
             }
             let wanted = available.min(capacity.max(0)).min(room);
-            if wanted < available {
-                let reason = if capacity <= 0 || capacity <= room { "hub_full" } else { "storage_order" };
-                result.refuse(category, reason, available - wanted);
-            }
+            // First those its missing workers would let in, then those its room or its storage orders refuse even so.
+            let lacking_hands = (available - wanted).min(closed_room);
+            result.refuse(category, "hub_short_staffed", lacking_hands);
+            let reason = if capacity + closed <= room + closed_room { "hub_full" } else { "storage_order" };
+            result.refuse(category, reason, available - wanted - lacking_hands);
             // An agreement costs nothing: it is always affordable.
             let amount = if price == 0 { wanted } else { wanted.min(budget.div_euclid(price)) };
             if amount < wanted {

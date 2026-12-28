@@ -47,6 +47,7 @@ export const HUB_STORAGE_PERCENT_DEFAULT = 30;
  * @property {number} held
  * @property {number} missing what a ranked line still waits for, up to its share
  * @property {number} room what can come in now
+ * @property {number} closedRoom what more could with all its workers: no place is lacking then, only hands
  * @property {number} surplus what it holds beyond its place: over its share, or in the place of a ranked line. Judged on the whole building: a worker who leaves closes places to what
  *   would come in, and puts nothing out
  */
@@ -135,6 +136,23 @@ function sharesIn(room, lines) {
   return { shares, unshared };
 }
 
+/** What can come in for each line. What is free goes to the ranked lines first, in their order: a line finds only what those above it do not wait for. */
+function roomsIn(free, lines, shares) {
+  let awaited = 0;
+  const rooms = lines.map((line, index) => {
+    const left = shares[index].share - line.held;
+    const room = takesIn(line.mode) ? Math.max(0, Math.min(left, free - awaited)) : 0;
+    if (line.rank !== null) awaited += Math.max(0, left);
+    return room;
+  });
+  return { rooms, awaited };
+}
+
+/** The places of a hub its missing workers would open (`roomByStaff`): none in the others. @param {{ type: string, maxStock: number }} hub `maxStock`: the room open now */
+export function closedCapacityOf({ type, maxStock }) {
+  return isRoomByStaff(type) ? Math.max(0, getMaxStockForBuilding(type) - Math.max(0, Math.floor(maxStock))) : 0;
+}
+
 /**
  * How a hub's room is shared out under the player's orders, against what it holds. `maxStock` is the room open now: where its workers open it (`roomByStaff`), a hub may hold more
  * than that (`free` is then below nothing): it keeps it, and takes nothing more in.
@@ -156,21 +174,23 @@ export function planHubStorage(hub, stocks) {
 
   const ordered = [...ranked, ...all.filter((line) => !priority.includes(line.id))].map((line, index) => ({ ...line, ...orders[line.id], rank: index < ranked.length ? index + 1 : null }));
   const open = sharesIn(capacity, ordered);
-  const { shares: builtShares, unshared } = sharesIn(isRoomByStaff(hub.type) ? Math.max(capacity, getMaxStockForBuilding(hub.type)) : capacity, ordered);
+  const built = capacity + closedCapacityOf(hub);
+  const { shares: builtShares, unshared } = sharesIn(built, ordered);
   const lines = ordered.map((line, index) => {
     const held = line.goods.reduce((sum, good) => sum + units(stocks, good), 0);
     return { ...line, ...open.shares[index], held, overCeiling: held > builtShares[index].ceiling };
   });
   const placeOf = (line) => builtShares[lines.indexOf(line)].share;
 
-  const free = capacity - lines.reduce((sum, line) => sum + line.held, 0);
-  // What is free goes to the ranked lines first, in their order: a line finds only what those above it do not wait for.
-  let awaited = 0;
-  for (const line of lines) {
-    line.room = takesIn(line.mode) ? Math.max(0, Math.min(line.share - line.held, free - awaited)) : 0;
+  const heldInAll = lines.reduce((sum, line) => sum + line.held, 0);
+  const free = capacity - heldInAll;
+  const { rooms, awaited } = roomsIn(free, lines, open.shares);
+  const { rooms: builtRooms } = roomsIn(built - heldInAll, lines, builtShares);
+  lines.forEach((line, index) => {
+    line.room = rooms[index];
+    line.closedRoom = Math.max(0, builtRooms[index] - rooms[index]);
     line.missing = line.rank === null ? 0 : Math.max(0, line.share - line.held);
-    awaited += line.missing;
-  }
+  });
 
   // The lines that are not ranked must fit in what the shares leave: a good the hub no longer takes gives its place first, then the tallest.
   const others = lines.filter((line) => line.rank === null);
@@ -190,16 +210,20 @@ export function planHubStorage(hub, stocks) {
 }
 
 /**
- * How many units of a good a hub can take in now.
+ * How many units of a good a hub can take in now (`room`), and how many more it would with all its workers (`closedRoom`).
  * @param {Parameters<typeof planHubStorage>[0]} hub
  * @param {string} good
  * @param {Record<string, number>} stocks
+ * @returns {{ room: number, closedRoom: number }}
  */
-export function hubRoomFor(hub, good, stocks) {
+export function hubRoomsFor(hub, good, stocks) {
   const line = planHubStorage(hub, stocks).lines.find((candidate) => candidate.goods.includes(good));
   if (!line) throw new Error(`[hub storage] a ${hub.type} does not store "${good}"`);
-  return line.room;
+  return { room: line.room, closedRoom: line.closedRoom };
 }
+
+/** @param {Parameters<typeof hubRoomsFor>} args @returns {number} how many units of a good a hub can take in now */
+export const hubRoomFor = (...args) => hubRoomsFor(...args).room;
 
 /**
  * The import deals a hub gives up: an agreement cost nothing, so it never keeps the place a real order of the player asks for. Those of a line over its place go,

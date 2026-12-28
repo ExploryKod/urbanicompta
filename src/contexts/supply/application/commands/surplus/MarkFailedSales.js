@@ -1,7 +1,7 @@
 import { isOperational } from '../../../domain/policies/OperationalGatePolicy.js';
 import { matchesSchedule } from '../../../domain/policies/ResourceSchedulePolicy.js';
 import { isWithinRange } from '../../../domain/policies/ResourceRangePolicy.js';
-import { hubRoomFor } from '../../../domain/policies/HubStorageOrdersPolicy.js';
+import { hubRoomsFor } from '../../../domain/policies/HubStorageOrdersPolicy.js';
 import {
   getAllCategoriesForRole,
   getRangeForRole,
@@ -78,7 +78,7 @@ export class MarkFailedSales {
     return { failed };
   }
 
-  /** Why nothing took it: no hub of its goods within reach, one that was not working, one that was full, one that could not pay for it, or none of these (`unknown`). It never throws: a diagnosis cannot stop the economy. */
+  /** Why nothing took it: no hub of its goods within reach, one that was not working, one that lacked hands to open its places, one that was full, one that could not pay for it, or none of these (`unknown`). It never throws: a diagnosis cannot stop the economy. */
   async #cause(producer, category) {
     const hubs = await this.supplyBuildingRepository.findByResourceRole('collector', [category]);
     const inReach = hubs.filter((hub) => isWithinRange(hub, producer, getRangeForRole(hub.type, 'collector') ?? Infinity));
@@ -89,12 +89,14 @@ export class MarkFailedSales {
     );
     if (working.length === 0) return 'hub_idle';
 
-    const withRoom = working.filter((hub) => (hub.stocks?.[getTotalKeyForRole(hub.type, 'collector')] ?? 0) < hub.maxStock);
-    if (withRoom.length === 0) return 'hub_full';
-
-    // The hub as a whole has room, but each good has its own ceiling (a share of the hub, set by its storage orders).
-    const withRoomForGood = withRoom.filter((hub) => hubRoomFor(hub, category, hub.stocks ?? {}) > 0);
-    if (withRoomForGood.length === 0) return 'good_ceiling';
+    const rooms = working.map((hub) => hubRoomsFor(hub, category, hub.stocks ?? {}));
+    if (!rooms.some(({ room }) => room > 0)) {
+      // Places stand empty, closed for lack of workers.
+      if (rooms.some(({ closedRoom }) => closedRoom > 0)) return 'hub_short_staffed';
+      // A hub that has room as a whole still has a ceiling for each good (a share of the hub, set by its storage orders).
+      const hasRoom = (hub) => (hub.stocks?.[getTotalKeyForRole(hub.type, 'collector')] ?? 0) < hub.maxStock;
+      return working.some(hasRoom) ? 'good_ceiling' : 'hub_full';
+    }
 
     // A hub that had room and a road took only what it could pay (see CollectResourceToHub): it said so on the producer when it left some of its goods. What it could pay is read then, not
     // now: by the time the window has closed the month's settlement has paid its purchases and its money is back.

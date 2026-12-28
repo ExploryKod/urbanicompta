@@ -7,7 +7,7 @@
 import { buildingName, goodAmount, goodLabel } from '../../../shell/CatalogVocabulary.js';
 import { getCollectionRefusalReason, isMoneyRefusal } from '../../../../../shared/resource-catalog/CollectionRefusalCatalog.js';
 import { formatSolidityModel } from './solidityFormat.js';
-import { getMaxStockForBuilding, getResourceRoles, isRoadNeedMet } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
+import { hubRoomStateOf, isRoadNeedMet } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
 import { TimeManager } from '../../../../../shared/time/TimeManager.js';
 import { staffFigureOf } from '../../../../../shared/building-catalog/staffingFigures.js';
 
@@ -79,11 +79,11 @@ function iconAlertGroups(vm) {
   const view = vm.supplyView;
   if (Object.values(view?.activityShortfall ?? {}).some((short) => short === true)) add('Production', '📉', 'Une activité attend une matière qu\'elle n\'a pas pu obtenir');
   if (isThisMonth(view?.lastFailedSale, vm.turn)) add('Ventes', '🚫', 'Des produits sont restés invendus ce mois-ci');
-  const totalKey = getResourceRoles(view?.type).find((entry) => entry.role === 'hub')?.totalKey;
-  // With nobody at work no place is open: the staff's own line says it.
-  if (Number.isFinite(view?.maxStock) && view.maxStock > 0 && totalKey != null && (view.stocks?.[totalKey] ?? 0) >= view.maxStock) {
-    const closed = view.maxStock < getMaxStockForBuilding(view.type);
-    add('Stockage', '📦', closed ? 'Toutes les places ouvertes sont prises : les autres sont fermées, faute de bras' : 'Le stock est plein : plus de place pour de nouveaux produits');
+  const room = view ? hubRoomStateOf(view) : 'open';
+  if (room === 'full') add('Stockage', '📦', 'Le stock est plein : plus de place pour de nouveaux produits');
+  // With nobody employed no place is open: the staff's own line says it.
+  if (room === 'closed' && (view.maxStock > 0 || (row && staffFigureOf(row, 'worker') > 0))) {
+    add('Stockage', '👷', view.maxStock > 0 ? 'Toutes les places ouvertes sont prises : les autres sont fermées, faute de bras' : 'Toutes les places sont fermées : aucun employé n’est en état de travailler');
   }
   return groups;
 }

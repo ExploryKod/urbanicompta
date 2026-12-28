@@ -1,5 +1,5 @@
 import { displayMonthByIndex } from '../../../../composition/supplyTimeLabels.js';
-import { getResourceRoles, getSuppliedCategories } from '../../../../shared/building-catalog/resourceRoleQueries.js';
+import { getMaxStockForBuilding, getResourceRoles, getSuppliedCategories } from '../../../../shared/building-catalog/resourceRoleQueries.js';
 import { staffFigureOf } from '../../../../shared/building-catalog/staffingFigures.js';
 import { buildingName, goodAmount, goodLabel, namesOfBuildings } from '../../shell/CatalogVocabulary.js';
 import { html } from '../../shell/safeHtml.js';
@@ -59,7 +59,6 @@ export class StorageSectionPresenter {
                     x: view.x,
                     y: view.y,
                     stocks: view.stocks,
-                    maxStock: view.maxStock,
                     lastImportDetails: view.lastImportDetails || raw?.lastImportDetails || {},
                     lastExportDetails: raw?.lastExportDetails || {},
                     employees: raw?.employees,
@@ -111,7 +110,8 @@ export class StorageSectionPresenter {
         const hubCategories = getResourceRoles(windmill.type)
             .filter((entry) => entry.role === 'hub')
             .flatMap((entry) => entry.categories);
-        const maxStockLabel = Number.isFinite(windmill.maxStock) ? windmill.maxStock : '∞';
+        // The whole building, the places closed for lack of workers included: an empty granary with nobody in it is not a full one.
+        const maxStockLabel = getMaxStockForBuilding(windmill.type) ?? '∞';
         const isActive = windmill.isActive !== false; // Default to true
         const distributionEnabled = windmill.distributionEnabled !== false; // Default to true
         const commercializeEnabled = windmill.commercializeEnabled !== false; // Default to true

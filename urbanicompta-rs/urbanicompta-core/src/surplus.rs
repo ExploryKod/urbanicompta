@@ -12,7 +12,7 @@ use crate::harvest::is_operational;
 use crate::links::{all_goods, entries, goods, hub_goods, range_of, rebalance, with_role};
 use crate::price::{PriceCatalog, PriceError};
 use crate::serving;
-use crate::storage::{give_up_deals, mode_of, plan, room_for};
+use crate::storage::{give_up_deals, mode_of, plan, room_for, rooms_for};
 use crate::transfer::{move_ages, share_by_expenditure};
 use crate::turn::{Economy, Event, Turn, record};
 use crate::world::{
@@ -322,21 +322,19 @@ fn cause(catalog: &PriceCatalog, world: &World, producer: &Building, category: &
     if working.is_empty() {
         return Ok("hub_idle");
     }
-    let mut with_room = Vec::new();
+    let (mut has_room, mut good_has_room, mut lacks_hands) = (false, false, false);
     for hub in working {
         let (_, total_key) = collector_shape(catalog, &hub.kind)?;
-        if hub.room().is_some_and(|max| amount_of(&hub.stocks, total_key) < max) {
-            with_room.push(hub);
-        }
+        has_room |= hub.room().is_some_and(|max| amount_of(&hub.stocks, total_key) < max);
+        let (room, closed_room) = rooms_for(catalog, hub, category, &hub.stocks)?;
+        good_has_room |= room > 0;
+        lacks_hands |= closed_room > 0;
     }
-    if with_room.is_empty() {
-        return Ok("hub_full");
-    }
-    let mut good_has_room = false;
-    for hub in with_room {
-        good_has_room |= room_for(catalog, hub, category, &hub.stocks)? > 0;
-    }
-    Ok(if !good_has_room {
+    Ok(if !good_has_room && lacks_hands {
+        "hub_short_staffed"
+    } else if !has_room {
+        "hub_full"
+    } else if !good_has_room {
         "good_ceiling"
     } else if producer.unpaid_by_hub {
         "hub_no_money"
@@ -389,7 +387,7 @@ fn record_refusals(world: &mut World, hub_id: &str, outcome: &Collection, turn: 
             goods.insert(category.clone(), (refusal.waiting, refusal.limits.clone(), turn));
         }
     }
-    let hub_reason = outcome.reason.filter(|reason| matches!(*reason, "hub_full" | "hub_not_operational")).map(str::to_owned);
+    let hub_reason = outcome.reason.filter(|reason| matches!(*reason, "hub_full" | "hub_short_staffed" | "hub_not_operational")).map(str::to_owned);
     hub.marks.collection_refusals = Some(CollectionRefusals { hub_reason, goods });
 }
 

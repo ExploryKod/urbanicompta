@@ -5,7 +5,7 @@ import { CollectResourceToHub } from '../../src/contexts/supply/application/comm
 import { HubServing } from '../../src/contexts/supply/application/services/HubServing.js';
 import { hubLinesOf } from '../../src/contexts/supply/domain/policies/HubStorageOrdersPolicy.js';
 import { buildingCatalog } from '../../src/shared/building-catalog/buildingCatalog.js';
-import { getResourceRoles } from '../../src/shared/building-catalog/resourceRoleQueries.js';
+import { getMaxStockForBuilding, getResourceRoles, isRoomByStaff, stockRoomOf } from '../../src/shared/building-catalog/resourceRoleQueries.js';
 import { MONTH_IDS } from '../../src/shared/time/TimeCalendar.js';
 
 /**
@@ -44,10 +44,15 @@ function seeded(seed) {
         if (below(3) === 0) orders[good] = { mode: ['accept', 'refuse', 'fetch', 'empty'][below(4)], maxPercent: 10 * (1 + below(10)) };
       }
       const priority = below(2) === 0 ? [] : hubLinesOf(type).map((line) => line.id).filter(() => below(4) === 0).reverse();
-      return place(type, { maxStock: 40 + below(200), hubStorageOrders: orders, hubStoragePriority: priority });
+      // A granary has the room its workers open: a few of them, so that places stay closed.
+      const worker = 1 + below(2);
+      const room = isRoomByStaff(type) ? { worker, workerNeed: buildingCatalog[type].employment.workerNeed, maxStock: stockRoomOf(type, worker) } : { maxStock: 40 + below(200) };
+      return place(type, { ...room, hubStorageOrders: orders, hubStoragePriority: priority });
     }));
     const sources = typesWith('producer').flatMap((type) => [1, 2].map(() => place(type, {})));
-    const start = structuredClone([...rows.values()]);
+    // The server keeps the room built and the posts that open it, and reads the room open from them.
+    const asServed = (row) => (isRoomByStaff(row.type) ? { ...row, maxStock: getMaxStockForBuilding(row.type), roomPosts: buildingCatalog[row.type].employment.workerNeed } : row);
+    const start = structuredClone([...rows.values()].map(asServed));
     const repository = {
       findById: async (id) => rows.get(id),
       listAllBuildingRows: async () => [...rows.values()],
@@ -89,11 +94,11 @@ function seeded(seed) {
         passes.push({
           period, hubId, budget, prices, changed: changed.splice(0), sourceIds: sourceRefs.map((ref) => ref.instanceId),
           outcome: { reason: outcome.reason ?? null, transfers: outcome.transfers, refusals: outcome.refusals ?? {} },
-          after: structuredClone([hubId, ...sourceRefs.map((ref) => ref.instanceId)].map((id) => rows.get(id))),
+          after: structuredClone([hubId, ...sourceRefs.map((ref) => ref.instanceId)].map((id) => asServed(rows.get(id)))),
         });
       }
     }
-    expect([...reasons]).toEqual(expect.arrayContaining(['collected', 'hub_full', 'storage_order', 'no_budget', 'source_no_road', 'source_sale_window']));
+    expect([...reasons]).toEqual(expect.arrayContaining(['collected', 'hub_full', 'hub_short_staffed', 'storage_order', 'no_budget', 'source_no_road', 'source_sale_window']));
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, JSON.stringify({ start, passes }));
   });
