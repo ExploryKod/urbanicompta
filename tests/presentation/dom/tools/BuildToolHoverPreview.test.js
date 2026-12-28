@@ -1,9 +1,6 @@
 import { describe, expect, test } from '@jest/globals';
 import { drawnBounds } from '../../../../src/presentation/dom/tools/trimmedPicture.js';
-import {
-  resolveToolPreviewProfile,
-  resolveToolPreviewUrl,
-} from '../../../../src/presentation/dom/tools/BuildToolHoverPreview.js';
+import { resolveToolPreviewUrl } from '../../../../src/presentation/dom/tools/BuildToolHoverPreview.js';
 
 test('a picture is cut to what it draws', () => {
   const rgba = new Uint8ClampedArray(5 * 4 * 4);
@@ -23,16 +20,6 @@ describe('BuildToolHoverPreview', () => {
     const url = resolveToolPreviewUrl('Library');
     expect(url).toMatch(/kenney_city-kit-commercial/);
     expect(url).toMatch(/building-d\.png$/);
-  });
-
-  test('uses enlarged upscale profile for city-kit sprites', () => {
-    expect(resolveToolPreviewProfile('Kenney-Suburban-building-type-a')).toBe('city-kit');
-    expect(resolveToolPreviewProfile('Kenney-Commercial-building-a')).toBe('city-kit');
-  });
-
-  test('uses compact profile for high-res isometric previews', () => {
-    expect(resolveToolPreviewProfile('nature:ground_grass')).toBe('high-res');
-    expect(resolveToolPreviewProfile('MacadamRoad-001')).toBe('high-res');
   });
 
   test('resolves editor nature preview URLs', () => {

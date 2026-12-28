@@ -68,37 +68,6 @@ function catalogIcon(toolId) {
 }
 
 /**
- * Kenney city-kit carousel PNGs are 64×64 — show them larger with smooth HTML scaling.
- * Nature / editor isometric PNGs are 512×512 — keep the preview modest.
- *
- * @param {string} toolId
- * @returns {'city-kit' | 'high-res'}
- */
-export function resolveToolPreviewProfile(toolId) {
-  if (BUILDING_ASSETS[toolId]?.geometry?.kit) {
-    return 'city-kit';
-  }
-  return 'high-res';
-}
-
-const PREVIEW_PROFILE_CLASSNAMES = Object.freeze([
-  'build-tool-hover-preview--city-kit',
-  'build-tool-hover-preview--high-res',
-]);
-
-/**
- * @param {string} toolId
- */
-function applyPreviewProfile(toolId) {
-  if (!overlayEl) return;
-  const profile = resolveToolPreviewProfile(toolId);
-  for (const className of PREVIEW_PROFILE_CLASSNAMES) {
-    overlayEl.classList.remove(className);
-  }
-  overlayEl.classList.add(`build-tool-hover-preview--${profile}`);
-}
-
-/**
  * @param {string} toolId
  * @returns {string | null}
  */
@@ -172,8 +141,6 @@ async function drawPicture(toolId, previewUrl) {
 function showBuildToolHoverPreview(toolId, previewUrl) {
   if (!overlayEl || !imageEl) return;
 
-  applyPreviewProfile(toolId);
-
   const price = catalogPrice(toolId);
   if (price !== null && siteKindOf(toolId) !== null) {
     drawTexts(toolId, price, null);
@@ -228,9 +195,6 @@ export function hideBuildToolHoverPreview() {
   visibleToolId = null;
   overlayEl.hidden = true;
   overlayEl.classList.remove('build-tool-hover-preview--visible');
-  for (const className of PREVIEW_PROFILE_CLASSNAMES) {
-    overlayEl.classList.remove(className);
-  }
   overlayEl.setAttribute('aria-hidden', 'true');
 }
 

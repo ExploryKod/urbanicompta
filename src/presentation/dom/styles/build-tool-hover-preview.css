@@ -1,4 +1,4 @@
-/* Center-screen preview when hovering a build-carousel asset */
+/* Center-screen card of a tool of the construction bar, on hover: its picture, its price, what to know before placing it. One look for all of them. */
 
 .build-tool-hover-preview {
   position: fixed;
@@ -27,10 +27,11 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 12px;
   width: fit-content;
   height: fit-content;
-  padding: 4px;
-  border-radius: 8px;
+  padding: 20px;
+  border-radius: 12px;
   background: rgba(255, 255, 255, 0.92);
   border: 1px solid rgba(255, 255, 255, 0.95);
   box-shadow:
@@ -39,17 +40,19 @@
   backdrop-filter: blur(10px);
 }
 
+/* Its width is worked out from what it draws (BuildToolHoverPreview.js); a small screen only caps it. */
 .build-tool-hover-preview__img {
   display: block;
   width: auto;
   height: auto;
+  max-width: min(256px, 67vw);
+  max-height: min(256px, 45vh);
   object-fit: contain;
   user-select: none;
   -webkit-user-drag: none;
 }
 
 .build-tool-hover-preview__price {
-  margin-top: 8px;
   padding: 3px 14px;
   border-radius: 999px;
   font-size: 15px;
@@ -67,7 +70,6 @@
 
 .build-tool-hover-preview__note {
   max-width: min(256px, 67vw);
-  margin-top: 8px;
   font-size: 14px;
   line-height: 1.4;
   text-align: left;
@@ -79,44 +81,10 @@
 }
 
 .build-tool-hover-preview__note p + p {
-  margin-top: 6px;
+  margin-top: 8px;
 }
 
 .build-tool-hover-preview__note[hidden],
 .build-tool-hover-preview__img[hidden] {
   display: none;
-}
-
-.build-tool-hover-preview--city-kit .build-tool-hover-preview__note {
-  color: #f5f6f8;
-}
-
-/* Dark city-kit card — light pill instead of a dark-on-dark chip */
-.build-tool-hover-preview--city-kit .build-tool-hover-preview__price {
-  color: #f5f6f8;
-  background: rgba(255, 255, 255, 0.14);
-}
-
-/* 512×512 isometric / windmill previews — compact center card */
-.build-tool-hover-preview--high-res .build-tool-hover-preview__img {
-  max-width: min(256px, 67vw);
-  max-height: min(256px, 45vh);
-  image-rendering: auto;
-}
-
-/* 64×64 Kenney city-kit sprites — smooth browser upscale (no pixel-crisp rendering). */
-.build-tool-hover-preview--city-kit .build-tool-hover-preview__frame {
-  padding: 12px;
-  background: #2b2b30;
-  border-color: rgba(255, 255, 255, 0.08);
-  box-shadow:
-    0 10px 32px rgba(0, 0, 0, 0.35),
-    0 0 0 1px rgba(255, 255, 255, 0.06);
-}
-
-.build-tool-hover-preview--city-kit .build-tool-hover-preview__img {
-  max-width: min(299px, 77vw);
-  max-height: min(299px, 53vh);
-  image-rendering: auto;
-  -ms-interpolation-mode: bicubic;
 }
