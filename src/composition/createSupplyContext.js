@@ -889,6 +889,11 @@ export function createSupplyContext({
 
     /** Inhabitants lost to famine this month. */
 
+    /** What the city collected, sold and lost of each good over a range of months — see DexieSupplyTraceabilityRepository.sumChainFlows. */
+    readChainFlows(range) {
+      return supplyTraceabilityRepositoryImpl.sumChainFlows(range);
+    },
+
     /** The merchants' sale of an imported good to a warehouse — see SupplyTraceability.recordImportDelivery. */
     async recordImportDelivery(params) {
       return traceability.recordImportDelivery(params);

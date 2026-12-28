@@ -7,7 +7,7 @@ import { deathCountOf } from '../shared/population/MourningPolicy.js';
 import { bagOf, travellerOf } from '../shared/population/ExpeditionPolicy.js';
 import { houseIsOutsideHealth } from '../shared/population/workforceQueries.js';
 import { TimeManager } from '../shared/time/TimeManager.js';
-import { DexieCityTradeRepository } from '../contexts/geography/infrastructure/dexie/DexieCityTradeRepository.js';
+import { TRADE_OPENING } from '../shared/trade-catalog/TradeCatalog.js';
 import { getSharedEventBus } from './sharedEventBus.js';
 import { getOrCreateConstructionContext } from './createConstructionContext.js';
 import { guideHousing } from './housingGuidance.js';
@@ -16,6 +16,7 @@ import { getOrCreateAccountingContext } from './createAccountingContext.js';
 import { getOrCreateEmploymentContext } from './createEmploymentContext.js';
 import { getOrCreateHousingContext } from './createHousingContext.js';
 import { getOrCreateIntelligenceContext } from './createIntelligenceContext.js';
+import { getOrCreateTradeContext } from './createTradeContext.js';
 
 /** What the goals of the city are read from, once a month. @param {number} year */
 async function monthFigures(year) {
@@ -68,8 +69,10 @@ export async function followHouseMoves(time) {
   const construction = getOrCreateConstructionContext();
   await guideHousing({ houses, time, monthStarts: dayInMonth === 1, announce, desk: construction.housingDesk, listRows: () => construction.listAllBuildingRows() });
   const { housing: taxesCollected } = await getOrCreateAccountingContext().getTaxCollection();
-  const trades = (await new DexieCityTradeRepository().getActiveRelations()).length > 0;
-  await guideFirstStages({ houses, rows: await construction.listAllBuildingRows(), time, taxesCollected, trades, month: dayInMonth === 1 ? await monthFigures(year) : null, announce });
+  const rows = await construction.listAllBuildingRows();
+  const opening = await getOrCreateTradeContext().describeOpenings(time);
+  const tradeOpening = opening && { ...opening, staffed: rows.some(({ type, employees }) => type === TRADE_OPENING.building && employees.worker > 0) };
+  await guideFirstStages({ houses, rows, time, taxesCollected, tradeOpening, month: dayInMonth === 1 ? await monthFigures(year) : null, announce });
 
   const settlers = houses.filter(({ type }) => !houseIsOutsideHealth(type));
   const nobodyKnows = settlers.length > 0 && settlers.every(({ pop, booking }) => pop === 0 && !booking) && houses.every((house) => travellerOf(house) === null);

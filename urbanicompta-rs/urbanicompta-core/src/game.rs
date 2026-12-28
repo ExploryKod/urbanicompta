@@ -34,6 +34,7 @@ use crate::ledger::{Chart, Date, Outcome, Request, cash_of, holder_of, record, s
 use crate::month_play::{Closing, MonthPrices, MonthSettings, play_month};
 use crate::price::PriceCatalog;
 use crate::sites::{Site, SiteDay, site_demands, treasury_spent, work_sites};
+use crate::trade_opening::{Grounds, collected_over};
 use crate::turn::{Event, Turn, run};
 use crate::world::World;
 
@@ -420,7 +421,12 @@ impl Game {
         let mut trade = self.trade.clone();
         let mut traded = Traded::default();
         if let (1, Some(state)) = (day.day_in_month, trade.as_mut()) {
-            state.open_new_relations(&self.catalogs, date.month_index).map_err(failed)?;
+            if state.has_strangers(&self.catalogs).map_err(failed)? {
+                let months = self.catalogs["trade"]["TRADE_OPENING"]["exchange"]["collectedMonths"].as_i64().ok_or("the catalog gives no months of collection")?;
+                let collected = collected_over(self.transactions(), date.year * 12 + date.month_index, months).map_err(failed)?;
+                let grounds = Grounds::of(&prices.catalog, &world, collected).map_err(failed)?;
+                state.open_new_relations(&self.catalogs, &grounds, date.month_index, turn).map_err(failed)?;
+            }
         }
         if let (true, Some(state), Some(duties)) = (day.day_in_month == self.days_per_month, trade.as_mut(), &duties) {
             let files = CityFiles { catalogs: &self.catalogs, city: &self.city, transactions: &self.transactions };

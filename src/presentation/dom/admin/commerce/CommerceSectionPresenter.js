@@ -1,7 +1,7 @@
 import { VOLUME_LIMIT_STEP, TRADE_CEASE_WORDING, TRADE_FLOW_WORDING, TRADE_POLICY_REFUSALS, SATISFACTION_FACTOR_WORDING, SATISFACTION_EFFECTS, DIPLOMATIC_GESTURE_REFUSALS } from '../../../../shared/trade-catalog/TradeCatalog.js';
 import { helpSlotHtml, bindStaticHelps } from '../../shell/HelpButton.js';
 import { MONTH_ABBREVS } from '../../../../shared/time/TimeCalendar.js';
-import { goodLabel, unresolvedTerm } from '../../shell/CatalogVocabulary.js';
+import { buildingName, goodLabel, unresolvedTerm } from '../../shell/CatalogVocabulary.js';
 import { formatSatisfaction } from '../../../../shared/trade-catalog/satisfaction.js';
 import { formatEuro } from '../../../../contexts/accounting/presentation/formatMoney.js';
 import { html } from '../../shell/safeHtml.js';
@@ -99,6 +99,29 @@ const calloutHtml = ({ tone, title, content }) => html`<aside class="commerce-ca
   <h5 class="commerce-callout__title">${title}</h5>
   ${content}
 </aside>`;
+
+/** What the city still waits for before it trades with us (TradeOpeningPolicy.js), each condition with where it stands. */
+const openingHtml = ({ homes, building, exchange }) => {
+  const list = (goods) => goods.map(goodLabel).join(', ');
+  const conditions = [
+    { met: homes.met, label: `${homes.count} foyers de « ${buildingName(homes.houseType)} »`, state: `${homes.lived} aujourd’hui` },
+    { met: building.met, label: `« ${buildingName(building.type)} »`, state: building.met ? 'Debout' : 'À bâtir' },
+    {
+      met: exchange.met,
+      label: 'De quoi échanger',
+      state: exchange.met
+        ? [exchange.sells.length > 0 ? `À vendre : ${list(exchange.sells)}` : null, exchange.buys.length > 0 ? `À acheter : ${list(exchange.buys)}` : null].filter(Boolean).join(' · ')
+        : 'Aucun surplus qu’elle achète, aucun manque qu’elle comble',
+    },
+  ];
+  return html`<section class="commerce-panel">
+    <h4 class="commerce-panel__title">Pour commercer avec cette ville</h4>
+    <ul class="commerce-opening">${conditions.map(({ met, label, state }) => html`<li class="commerce-opening__item">
+      <span class="commerce-pill commerce-pill--${met ? 'active' : 'none'}">${met ? 'Fait' : 'Manque'}</span>
+      <span class="commerce-opening__text"><strong>${label}</strong><small>${state}</small></span>
+    </li>`)}</ul>
+  </section>`;
+};
 
 /** What the partner has decreed on us: one chip per good and side, under the callout's title. */
 const partnerEmbargoesHtml = (goods) => html`<ul class="commerce-callout__chips">${goods.map((good) => html`<li class="commerce-chip commerce-chip--${good.flow}">${goodLabel(good.good)} <small>(${TRADE_FLOW_WORDING[good.flow]})</small></li>`)}</ul>`;
@@ -435,7 +458,8 @@ export class CommerceSectionPresenter {
           title: 'Embargo du partenaire',
           content: html`<p class="commerce-callout__text">Il a décrété un embargo : ces échanges sont à l’arrêt jusqu’à son terme.</p>${partnerEmbargoesHtml(partnerEmbargoes)}`,
         }) : ''}
-        ${reading.satisfaction === null ? html`<p class="commerce-empty-state">Aucune relation n’est encore ouverte avec cette ville.</p>` : html`
+        ${reading.opening ? openingHtml(reading.opening) : ''}
+        ${reading.satisfaction === null ? '' : html`
           <div class="commerce-sheet__bars">
             ${relationHtml(reading.relationScore, reading.relationTier)}
             ${satisfactionHtml(reading.satisfaction, reading.satisfactionTier)}

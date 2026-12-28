@@ -19,16 +19,46 @@ function sentenceOf({ status, missing, toFeed, held, gathered, days }) {
   return `De quoi tenir ${many(days, 'jour', 'jours')}.`;
 }
 
-/** What the gatherers do, so that a bar that empties says why; null when there are none and the city does without. */
-function gatheringOf({ gathering: { foragers, idle }, gathered, status }) {
-  if (foragers === 0) return status === 'short' ? 'Personne ne cueille ni ne chasse.' : null;
-  if (idle === foragers) return 'Cueillette et chasse à l’arrêt : plus rien à portée en cette saison.';
-  const meals = gathered.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
-  return `${many(foragers, 'chasseur-cueilleur a rapporté', 'chasseurs-cueilleurs ont rapporté')} ${meals} repas hier${idle > 0 ? `, ${many(idle, 'ne trouve plus rien', 'ne trouvent plus rien')}` : ''}.`;
+/** Why the bar of the gathering will not fill again, or not as fast; null when all goes well, or when there are no gatherers and the city does without. */
+function gatheringTroubleOf({ gathering: { foragers, idle }, wild, status }) {
+  if (foragers === 0) return status === 'short' || wild.meals > 0 ? 'Personne ne cueille ni ne chasse.' : null;
+  if (idle === foragers) return 'À l’arrêt : plus rien à portée en cette saison.';
+  return idle > 0 ? `${many(idle, 'chasseur-cueilleur ne trouve', 'chasseurs-cueilleurs ne trouvent')} plus rien.` : null;
+}
+
+/** A bar and what it says to who cannot see it. @param {string} label @param {ReadonlyArray<{ className: string, width: number }>} parts `width` in percent */
+function barOf(label, parts) {
+  const bar = el('div', 'food-gauge__bar');
+  bar.setAttribute('role', 'img');
+  bar.setAttribute('aria-label', label);
+  bar.append(...parts.map(({ className, width }) => {
+    const part = el('span', className);
+    part.style.width = `${width}%`;
+    return part;
+  }));
+  return bar;
 }
 
 /**
- * The food there is now against the inhabitants to feed, as one wide bar: full when everyone eats tomorrow; the dark part is what is held, the light one what a day of gathering adds. Where the food is stands behind its "?".
+ * How long what was gathered and hunted lasts, on the model of the bar above it: it empties as it is eaten and fills again when more is brought back.
+ * @returns {HTMLElement | null} null when nobody gathers and nothing is left of it
+ */
+function wildGauge(food) {
+  const { wild: { days, fullDays, meals }, gathering } = food;
+  const trouble = gatheringTroubleOf(food);
+  if (gathering.foragers === 0 && meals === 0) return trouble && el('p', 'food-gauge__gatherers', `${CITY_MEAL_WORDS.wild.emoji} ${trouble}`);
+  const left = `${days.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} ${days >= 2 ? 'jours' : 'jour'}`;
+  // A day or less is the day under way: nothing is set aside for tomorrow.
+  const box = el('div', `food-gauge__wild${days > 1 ? '' : ' food-gauge__wild--tight'}`);
+  const head = el('p', 'food-gauge__head');
+  head.append(el('span', '', `${CITY_MEAL_WORDS.wild.emoji} Cueillette et chasse`), el('strong', 'food-gauge__ratio', left));
+  box.append(head, barOf(`La cueillette et la chasse tiennent encore ${left}`, [{ className: 'food-gauge__held', width: Math.min(100, (100 * days) / fullDays) }]));
+  if (trouble) box.append(el('p', 'food-gauge__gatherers', trouble));
+  return box;
+}
+
+/**
+ * The food there is now against the inhabitants to feed, as one wide bar: full when everyone eats tomorrow; the dark part is what is held, the light one what a day of gathering adds. Under it, how long the gathering lasts. Where the food is stands behind its "?".
  * @param {Awaited<ReturnType<import('../../../contexts/supply/application/queries/DescribeFoodAtHand.js').DescribeFoodAtHand['execute']>>} food
  * @returns {HTMLElement | null} null when there is nobody to feed
  */
@@ -43,16 +73,12 @@ export function foodGauge(food) {
     markets: namesOfBuildings('distributor', categories).join(' / '), hubs: namesOfBuildings('hub', categories).join(' / '),
   } }));
   head.append(name, el('strong', 'food-gauge__ratio', `${count(held + gathered)} repas / ${many(toFeed, 'habitant', 'habitants')}`));
-  const bar = el('div', 'food-gauge__bar');
-  bar.setAttribute('role', 'img');
   const share = (meals) => Math.min(100, (100 * meals) / toFeed);
-  bar.setAttribute('aria-label', `${Math.floor(share(held + gathered))} % des repas de demain`);
-  const [stock, wild] = [el('span', 'food-gauge__held'), el('span', 'food-gauge__gathered')];
-  stock.style.width = `${share(held)}%`;
-  wild.style.width = `${share(held + gathered) - share(held)}%`;
-  bar.append(stock, wild);
+  const bar = barOf(`${Math.floor(share(held + gathered))} % des repas de demain`, [
+    { className: 'food-gauge__held', width: share(held) }, { className: 'food-gauge__gathered', width: share(held + gathered) - share(held) },
+  ]);
   box.append(head, bar, el('p', 'food-gauge__sentence', sentenceOf(food)));
-  const gatherers = gatheringOf(food);
-  if (gatherers) box.append(el('p', 'food-gauge__gatherers', `${CITY_MEAL_WORDS.wild.emoji} ${gatherers}`));
+  const gatherers = wildGauge(food);
+  if (gatherers) box.append(gatherers);
   return box;
 }
