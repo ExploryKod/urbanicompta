@@ -111,7 +111,7 @@ describe('Supply — GetBuildingSupplyView', () => {
   test('the activity view is the full view without hubLinks and hasHousesNearby, and scans no table', async () => {
     const repo = new InMemorySupplyBuildingRepository(
       [createSupplyBuildingView({ id: 'Market-Stall-1-1', type: 'Market-Stall-Red', x: 1, y: 1, stocks: { food: 0 } })],
-      {},
+      { 'Market-Stall-1-1': createSupplyBuildingSnapshot({ id: 'Market-Stall-1-1', type: 'Market-Stall-Red' }) },
       [{ id: 'House-Red-2-2', type: 'House-Red', x: 2, y: 2, roads: 1 }]
     );
     let scans = 0;
@@ -127,7 +127,7 @@ describe('Supply — GetBuildingSupplyView', () => {
     scans = 0;
     const activity = await query.executeActivity('Market-Stall-1-1');
 
-    const { hubLinks: _hubLinks, hasHousesNearby: _hasHousesNearby, ...fullWithoutReach } = full;
+    const { hubLinks: _hubLinks, hasHousesNearby: _hasHousesNearby, circuits: _circuits, ...fullWithoutReach } = full;
     expect(activity).toEqual(fullWithoutReach);
     expect(Object.hasOwn(activity, 'hasHousesNearby')).toBe(false);
     expect(scans).toBe(0);
@@ -136,7 +136,7 @@ describe('Supply — GetBuildingSupplyView', () => {
   test('a stall with no house in reach has hasHousesNearby false: a house without a road does not count', async () => {
     const repo = new InMemorySupplyBuildingRepository(
       [createSupplyBuildingView({ id: 'Market-Stall-1-1', type: 'Market-Stall-Red', x: 1, y: 1, stocks: { food: 0 } })],
-      {},
+      { 'Market-Stall-1-1': createSupplyBuildingSnapshot({ id: 'Market-Stall-1-1', type: 'Market-Stall-Red' }) },
       [{ id: 'House-Blue-2-2', type: 'House-Blue', x: 2, y: 2, roads: 0 }]
     );
     const dto = await new GetBuildingSupplyView(repo).execute('Market-Stall-1-1');
@@ -148,7 +148,7 @@ describe('Supply — GetBuildingSupplyView', () => {
   test('a water tank sees a house at the other end of the map: its reach is the catalog\'s, not its neighbours', async () => {
     const repo = new InMemorySupplyBuildingRepository(
       [createSupplyBuildingView({ id: 'WaterTank-0-0', type: 'WaterTank', x: 0, y: 0, stocks: {} })],
-      {},
+      { 'WaterTank-0-0': createSupplyBuildingSnapshot({ id: 'WaterTank-0-0', type: 'WaterTank' }) },
       [{ id: 'House-Red-60-60', type: 'House-Red', x: 60, y: 60, roads: 1 }]
     );
     const dto = await new GetBuildingSupplyView(repo).execute('WaterTank-0-0');

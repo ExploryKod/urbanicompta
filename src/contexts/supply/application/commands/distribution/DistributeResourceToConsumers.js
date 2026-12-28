@@ -10,7 +10,9 @@ import { distributeRoundRobin } from '../../services/RoundRobinDistribution.js';
 import { freshUnitPricer } from '../../services/FreshUnitPricer.js';
 import { matchesSchedule } from '../../../domain/policies/ResourceSchedulePolicy.js';
 import { isLockedForPeriod, buildLockUpdate } from '../../../domain/policies/PeriodLockPolicy.js';
+import { addToLot, circuitsOf, drawFromLots, reconcileLots, takeFromLots } from '../../../domain/policies/HubLotsPolicy.js';
 import {
+  directPurchaseOf,
   getCategoriesForRole,
   getScheduleForRole,
   getTotalKeyForRole,
@@ -70,7 +72,7 @@ export class DistributeResourceToConsumers {
    * @returns {Promise<{
    *   distributed: boolean,
    *   reason?: string,
-   *   transfers: Array<{ consumerId: string, category: string, amount: number }>,
+   *   transfers: Array<{ consumerId: string, category: string, amount: number, circuits?: Record<string, number> }>,
    *   totalUnits: number,
    * }>}
    */
@@ -160,9 +162,43 @@ export class DistributeResourceToConsumers {
     }
 
     await this.supplyBuildingRepository.saveStocks(sourceId, nextSourceStock);
+    if (directPurchaseOf(source.type, categories[0])) await this.#carryLots(source, transfers);
 
     const totalUnits = transfers.reduce((sum, transfer) => sum + transfer.amount, 0);
     return { distributed: true, transfers, totalUnits };
+  }
+
+  /**
+   * Where each unit comes from follows it to the house: the lots of the stall go down, those of the houses go up, and each transfer is told the circuit of its units (`circuits`).
+   * @param {object} source the stall as it was before it handed anything out
+   * @param {Array<{ consumerId: string, category: string, amount: number }>} transfers
+   */
+  async #carryLots(source, transfers) {
+    const stallLots = { ...(source.lots ?? {}) };
+    const received = new Map();
+    for (const transfer of transfers) {
+      const { consumerId, category, amount } = transfer;
+      const before = received.has(category) ? stallLots[category] : reconcileLots(stallLots[category], source.stocks[category]);
+      const takes = drawFromLots(before, amount);
+      stallLots[category] = takeFromLots(before, takes);
+      transfer.circuits = circuitsOf(takes);
+      if (!received.has(category)) received.set(category, new Map());
+      const byConsumer = received.get(category);
+      byConsumer.set(consumerId, [...(byConsumer.get(consumerId) ?? []), ...takes]);
+    }
+    await this.supplyBuildingRepository.updateBuildingFields(source.id, { lots: stallLots });
+
+    for (const consumerId of new Set(transfers.map((transfer) => transfer.consumerId))) {
+      const consumer = await this.supplyBuildingRepository.findById(consumerId);
+      const lots = { ...(consumer.lots ?? {}) };
+      for (const [category, byConsumer] of received) {
+        const takes = byConsumer.get(consumerId);
+        if (!takes) continue;
+        const units = takes.reduce((sum, { amount }) => sum + amount, 0);
+        lots[category] = takes.reduce((into, { key, amount }) => addToLot(into, key, amount), reconcileLots(lots[category], consumer.stocks[category] - units));
+      }
+      await this.supplyBuildingRepository.updateBuildingFields(consumerId, { lots });
+    }
   }
 
   /**

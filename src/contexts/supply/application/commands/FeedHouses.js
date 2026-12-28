@@ -8,7 +8,9 @@ import { consumptionOfMeals, mealDay, mealsOfHouses, packProvisions, portionsIn 
 import { houseIsOutsideHealth } from '../../../../shared/population/workforceQueries.js';
 import { WILD_FOODS } from '../../../../shared/resource-catalog/WildFoodCatalog.js';
 import { compareIds } from '../../../../shared/ordering/compareIds.js';
+import { circuitsOf, drawFromLots, reconcileLots, takeFromLots } from '../../domain/policies/HubLotsPolicy.js';
 import { isWithinRange, manhattanDistance } from '../../domain/policies/ResourceRangePolicy.js';
+import { hasResourceRole } from '../../domain/policies/ResourceRolePolicy.js';
 import { takeCategoryAmount } from '../../domain/value-objects/ResourceStock.js';
 
 /** What the row of a house says of the water its tank gives it (the `outcomeField` of that need). */
@@ -77,9 +79,10 @@ export class FeedHouses {
         touched.add(piece);
         left -= taken;
       }
+      const { lots, circuits } = lotsAfter(row, opened);
       if (Object.keys(opened).length > 0) await this.buildings.saveStocks(id, stocksAfter(row, need, opened));
-      const consumption = consumptionOfMeals({ table, before: row[need.outcomeField] ?? null, goods: need.categories, opened, monthNumber, turn, daysPerMonth });
-      await this.buildings.updateBuildingFields(id, { mealTable: table, [need.outcomeField]: consumption });
+      const consumption = consumptionOfMeals({ table, before: row[need.outcomeField] ?? null, goods: need.categories, opened, circuits, monthNumber, turn, daysPerMonth });
+      await this.buildings.updateBuildingFields(id, { mealTable: table, [need.outcomeField]: consumption, ...(Object.keys(opened).length > 0 ? { lots } : {}) });
       fed.push({ houseId: id, pop: residents.length, taken: consumption.taken, totalKey: need.totalKey });
     }
     for (const { id, stocks } of touched) await this.buildings.updateBuildingFields(id, { stocks });
@@ -89,14 +92,14 @@ export class FeedHouses {
   /**
    * What a house that has eaten can put in its explorer's bag, nothing written: how many meals, up to those the bag waits for, and what the house's row becomes; null when nothing is left.
    * @param {{ house: { type: string, stocks: object, mealTable?: object }, turn: number, daysPerMonth: number, meals: number }} params
-   * @returns {{ meals: number, fields: { mealTable: object, stocks: object } } | null}
+   * @returns {{ meals: number, fields: { mealTable: object, stocks: object, lots: object } } | null}
    */
   static provisionsOf({ house, turn, daysPerMonth, meals }) {
     const need = needOf(house.type);
     if (!need) throw new Error(`[meals] a "${house.type}" has no table: nobody can take provisions from it`);
     const market = need.categories.map((kind) => ({ kind, held: house.stocks[kind] ?? 0 }));
     const packed = packProvisions({ table: house.mealTable ?? null, meals, mealsPerBasket: daysPerMonth, turn, market });
-    return packed && { meals: packed.meals, fields: { mealTable: packed.table, stocks: stocksAfter(house, need, packed.opened) } };
+    return packed && { meals: packed.meals, fields: { mealTable: packed.table, stocks: stocksAfter(house, need, packed.opened), lots: lotsAfter(house, packed.opened).lots } };
   }
 
   /** The hamlet's gatherers, and how many of them find nothing left to take in this season. @param {{ season: string }} params @returns {Promise<{ foragers: number, idle: number }>} */
@@ -178,6 +181,22 @@ const hasWaterInReach = (house, waters) => waters.some((piece) => isWithinRange(
 /** What is left of a house's stocks once it has opened these baskets. */
 const stocksAfter = ({ stocks }, need, opened) =>
   Object.entries(opened).reduce((left, [kind, baskets]) => takeCategoryAmount(left, kind, baskets, need.categories, need.totalKey), stocks);
+
+/**
+ * What is left of the lots of a house once it has opened these baskets, and the circuit each basket came by (HubLotsPolicy.js).
+ * @returns {{ lots: Record<string, Record<string, number>>, circuits: Record<string, Record<string, number>> }}
+ */
+function lotsAfter(house, opened) {
+  const lots = { ...(house.lots ?? {}) };
+  const circuits = {};
+  for (const [kind, baskets] of Object.entries(opened)) {
+    const held = reconcileLots(lots[kind], house.stocks[kind]);
+    const takes = drawFromLots(held, baskets);
+    lots[kind] = takeFromLots(held, takes);
+    circuits[kind] = circuitsOf(takes, { madeHere: hasResourceRole(house.type, 'producer', kind) });
+  }
+  return { lots, circuits };
+}
 
 /** The pieces of nature that hold wild food around a house, the nearest first: one entry per kind of food. */
 function wildFoodInReach(house, nature) {

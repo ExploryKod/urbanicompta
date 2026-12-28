@@ -25,8 +25,13 @@ describe('stock grid', () => {
   });
 
   test('a market has a section per thing it sells, and an amount that is missing throws', () => {
-    const vm = { buildingType: 'Market-Stall-Red', supplyView: {}, stocks: createEmptyStocks() };
-    expect(marketStockSections(vm).map((section) => section.id)).toEqual(['food', 'goods', 'heat', 'light']);
+    const foods = getResourceRoles('Market-Stall-Red').find((entry) => entry.buysFromProducers).categories;
+    const circuits = { ...Object.fromEntries(foods.map((category) => [category, {}])), wheat: { hub: 5, direct: 7 } };
+    const vm = { buildingType: 'Market-Stall-Red', supplyView: { circuits }, stocks: { ...createEmptyStocks(), wheat: 12 } };
+    const sections = marketStockSections(vm);
+    expect(sections.map((section) => section.id)).toEqual(['food', 'goods', 'heat', 'light']);
+    // What came straight from a field is told apart from what went through the granary, the shortest circuit first.
+    expect(sections[0].held[0].origins).toEqual(['Circuit court : 7', 'Grenier : 5']);
     expect(() => marketStockSections({ ...vm, stocks: {} })).toThrow('has no amount');
   });
 

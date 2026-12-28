@@ -114,11 +114,11 @@ fn the_founders_live_the_same_days_as_in_js() {
                     let read = json!({ "id": house, "type": row.kind, "x": 0, "y": 0, "roadCount": 0, "stocks": {}, "mealTable": by_js["fields"]["mealTable"] });
                     (whole(&by_js["meals"]), building_of(&read).1.meal_table.expect("a table"), held(stocks_of(&by_js["fields"]["stocks"])))
                 });
-                assert_eq!(packed.map(|(meals, table, stocks)| (meals, table, held(stocks))), packed_by_js, "the provisions, {at}");
+                assert_eq!(packed.map(|packed| (packed.meals, packed.table, held(packed.stocks))), packed_by_js, "the provisions, {at}");
                 let by_js = &expected["consumption"];
                 assert_eq!(
-                    json!([ate.month, ate.demand as i64, ate.taken, ate.total_unfed, ate.categories_taken, ate.taken_by_category]),
-                    json!([by_js["month"], by_js["demand"], by_js["taken"], by_js["totalUnfed"], by_js["categoriesTaken"], by_js["takenByCategory"]]),
+                    json!([ate.month, ate.demand as i64, ate.taken, ate.total_unfed, ate.categories_taken, ate.taken_by_category, ate.taken_by_circuit]),
+                    json!([by_js["month"], by_js["demand"], by_js["taken"], by_js["totalUnfed"], by_js["categoriesTaken"], by_js["takenByCategory"], by_js["takenByCircuit"]]),
                     "{at}"
                 );
                 assert_eq!(work_percent(&catalog, row.meal_table.as_ref()), Ok(whole(&expected["workPercent"])), "{at}");

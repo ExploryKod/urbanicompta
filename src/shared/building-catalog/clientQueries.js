@@ -151,16 +151,55 @@ export function declaredClientTypes(producerType) {
  * @returns {{ order: string[], disabled: string[] }}
  */
 export function resolveInstanceClientPriorities({ producerType, candidates, saved = null }) {
-  const declaredRank = new Map(declaredClientTypes(producerType).map((type, index) => [type, index]));
-  const derived = [...candidates]
-    .sort((a, b) => {
-      const rankA = declaredRank.get(a.type) ?? declaredRank.size;
-      const rankB = declaredRank.get(b.type) ?? declaredRank.size;
-      return rankA - rankB || compareIds(a.type, b.type) || compareIds(a.id, b.id);
-    })
-    .map((candidate) => candidate.id);
+  return withSaved(defaultOrderOf(producerType, candidates).map(({ id }) => id), saved);
+}
 
+/** The candidates in the order the catalog prefers. */
+function defaultOrderOf(producerType, candidates) {
+  const declaredRank = new Map(declaredClientTypes(producerType).map((type, index) => [type, index]));
+  return [...candidates].sort((a, b) => {
+    const rankA = declaredRank.get(a.type) ?? declaredRank.size;
+    const rankB = declaredRank.get(b.type) ?? declaredRank.size;
+    return rankA - rankB || compareIds(a.type, b.type) || compareIds(a.id, b.id);
+  });
+}
+
+/** The default order as the player's own setting changes it. */
+function withSaved(derived, saved) {
   const savedOrder = (saved?.order ?? []).filter((id) => derived.includes(id));
   const order = [...new Set([...savedOrder, ...derived])];
   return { order, disabled: (saved?.disabled ?? []).filter((id) => derived.includes(id)) };
+}
+
+/** @param {string} category @param {(entry: object) => boolean} matches */
+const typesWith = (category, matches) =>
+  Object.keys(buildingCatalog).filter((type) => getResourceRoles(type).some((entry) => entry.categories.includes(category) && matches(entry)));
+
+/**
+ * The building types that buy a good straight from its producers, with no hub between them (`buysFromProducers`): the short circuit.
+ * @param {string} category
+ * @returns {string[]}
+ */
+export const listDirectBuyerTypes = (category) => typesWith(category, (entry) => entry.role === 'distributor' && Boolean(entry.buysFromProducers));
+
+/** The hub types that collect a good from its producers. @param {string} category @returns {string[]} */
+export const listCollectorTypes = (category) => typesWith(category, (entry) => entry.role === 'collector');
+
+/**
+ * Whom a producer sells a good to first, when some buy it on the spot and a hub keeps it for the others: the hubs take their rank among the clients. Unless the player says otherwise, whoever
+ * buys straight comes first (one middleman less), then the hubs, then the clients the hubs serve. A disabled client gets nothing: a disabled hub does not collect the good from this producer.
+ * @param {object} params
+ * @param {string} params.producerType
+ * @param {string} params.category
+ * @param {ReadonlyArray<{ id: string, type: string }>} params.clients
+ * @param {ReadonlyArray<{ id: string, type: string }>} params.hubs the hubs that collect the good
+ * @param {{ order?: string[], disabled?: string[] } | null | undefined} params.saved
+ * @returns {{ order: string[], disabled: string[] }}
+ */
+export function resolveSaleOrder({ producerType, category, clients, hubs, saved = null }) {
+  const directTypes = listDirectBuyerTypes(category);
+  const ranked = defaultOrderOf(producerType, clients);
+  const lastDirect = ranked.reduce((last, { type }, index) => (directTypes.includes(type) ? index : last), -1);
+  ranked.splice(lastDirect + 1, 0, ...[...hubs].sort((a, b) => compareIds(a.id, b.id)));
+  return withSaved(ranked.map(({ id }) => id), saved);
 }

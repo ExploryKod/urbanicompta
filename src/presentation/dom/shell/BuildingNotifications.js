@@ -22,13 +22,14 @@ import {
   buildingName,
   goodLabel,
   namesOfBuildings,
-  namesOfDependents,
   namesOfNaturalResource,
   unresolvedTerm,
 } from './CatalogVocabulary.js';
 import { confirmModal } from './ConfirmModal.js';
 import { EXPLORER_WORDS } from '../../../shared/population/ImmigrationCatalog.js';
 import { getFoundingCamp } from '../../../shared/gameplay/foundingCamp.js';
+import { chainGapAdvice, chainGapText } from '../../../shared/gameplay/reminderCatalog.js';
+import { chainGapsOf, typesInCity } from '../../../shared/building-catalog/chainGapQueries.js';
 import { showFlashToast } from './flashToast.js';
 import { originOf } from '../info/presenters/formats/houseMovesFormat.js';
 import { formatEuro } from '../../../contexts/accounting/presentation/formatMoney.js';
@@ -65,11 +66,11 @@ export function howToHoldSkill(skill) {
 }
 
 /**
- * The palette of the refusals of a placement: what stops a building says its own words. Each entry names the reason it answers (`reason`: a code
- * or a pattern for a family of codes) and what it says (`say`), from the refused building's own catalog entry where the words depend on it. A new
+ * The palette of the refusals of a placement: what stops a building says its own words. Each entry names the reason it answers (`reason`: a code)
+ * and what it says (`say`), from the refused building's own catalog entry where the words depend on it. A new
  * condition that can stop a construction is one more entry here, and the code that refuses only has to name its reason. `say` is read in a flash: one short
  * sentence; what takes longer to explain is `more`, behind the "?" of the message.
- * @type {ReadonlyArray<{ reason: string | RegExp, say: (building: string, found: RegExpExecArray | null) => string, more?: (building: string, found: RegExpExecArray | null) => string | null }>}
+ * @type {ReadonlyArray<{ reason: string, say: (building: string) => string, more?: (building: string) => string }>}
  */
 const PLACEMENT_REFUSALS = Object.freeze([
   // The ground or the purse.
@@ -107,30 +108,6 @@ const PLACEMENT_REFUSALS = Object.freeze([
     reason: 'building_limit',
     say: (building) => `${getBuildingDefinition(building)?.maxPerHamlet ?? UNRESOLVED_TERM} ${getBuildingDisplayName(building)} au plus par hameau.`,
   },
-  // A neighbouring building the placement needs (`<role>_missing`, `_too_far`, `_full`), put in words from the building's own catalog requirement:
-  // which buildings, how far, how many.
-  {
-    reason: /^([a-z]+)_(missing|too_far|full)$/,
-    say: (building, found) => {
-      const requirement = (getBuildingDefinition(building)?.placementRequires ?? []).find((candidate) => candidate.role === found[1]);
-      if (!requirement) return unresolvedTerm('wording for the placement refusal', found[0]);
-      const names = namesOfBuildings(requirement.role, requirement.categories).join(', ');
-      switch (found[2]) {
-        case 'missing':
-          return `Construisez d'abord : ${names}.`;
-        case 'too_far':
-          return Number.isFinite(requirement.range) ? `${names} trop loin (portée : ${requirement.range} cases).` : `${names} introuvable.`;
-        default:
-          return `Pas assez de : ${names}.`;
-      }
-    },
-    more: (building, found) => {
-      const requirement = (getBuildingDefinition(building)?.placementRequires ?? []).find((candidate) => candidate.role === found[1]);
-      if (!requirement || found[2] !== 'full') return null;
-      // The most of this building the hamlet may hold for each building it needs, wherever they stand (the catalog's `maxPerHub`).
-      return `Chacun suffit pour **${requirement.maxPerHub ?? UNRESOLVED_TERM}** « ${getBuildingDisplayName(building)} » au plus. Construisez-en un autre.`;
-    },
-  },
 ]);
 
 /**
@@ -140,11 +117,9 @@ const PLACEMENT_REFUSALS = Object.freeze([
  * @returns {{ said: string, more: string | null }}
  */
 function translateErrorReason(reason, buildingType) {
-  for (const refusal of PLACEMENT_REFUSALS) {
-    const found = typeof refusal.reason === 'string' ? null : refusal.reason.exec(reason);
-    if (found || refusal.reason === reason) return { said: refusal.say(buildingType, found), more: refusal.more?.(buildingType, found) ?? null };
-  }
-  return { said: unresolvedTerm('wording for the placement refusal', reason), more: null };
+  const refusal = PLACEMENT_REFUSALS.find((candidate) => candidate.reason === reason);
+  if (!refusal) return { said: unresolvedTerm('wording for the placement refusal', reason), more: null };
+  return { said: refusal.say(buildingType), more: refusal.more?.(buildingType) ?? null };
 }
 
 export function showInsufficientFundsNotification(buildingType, price) {
@@ -167,22 +142,15 @@ export function showGenericErrorNotification(buildingType, reason) {
 const withinRange = (range) => (Number.isFinite(range) ? ` à moins de ${range} cases` : '');
 
 /**
- * What a building depends on to be built or to work, from its own catalog entry: another building within reach
- * (`placementRequires`), a natural resource within reach (a producer's `source`), the buildings it draws its
- * supplies from (a recipe input's `from`). One general rule for every building that declares any of them.
+ * What a building depends on to be built or to work, from its own catalog entry: a natural resource within reach
+ * (a producer's `source`), the buildings it draws its supplies from (a recipe input's `from`). One general rule for
+ * every building that declares any of them.
  * @param {string} buildingType
  * @returns {string[]} one line for each, none when the building depends on nothing
  */
 function placementNeedsOf(buildingType) {
   const definition = getBuildingDefinition(buildingType);
   const needs = [];
-
-  for (const requirement of definition?.placementRequires ?? []) {
-    const names = namesOfBuildings(requirement.role, requirement.categories).join(' ou ');
-    // The limit on how many may stand: with room on that building's link, or a fixed number for each building of the role, wherever it stands.
-    const limit = requirement.maxPerHub != null ? ` (${requirement.maxPerHub} ${buildingName(buildingType).toLowerCase()} au plus pour chacun)` : requirement.requiresCapacity ? ' (avec de la place libre)' : '';
-    needs.push(`${names}${withinRange(requirement.range)}${limit}`);
-  }
 
   for (const entry of definition?.resourceRoles ?? []) {
     if (entry.role !== 'producer') continue;
@@ -235,6 +203,17 @@ export function showPlacementNeedsNotification(buildingType) {
 }
 
 /**
+ * Said when the player picks a building whose other end is missing from the city (a market without a granary, a granary without a market): it can be placed
+ * all the same. Once it stands, the bar of reminders goes on saying it while it lasts (reminderCatalog.js).
+ * @param {string} buildingType
+ * @param {{ tiles: object[][] }} city
+ */
+export function showChainGapNotification(buildingType, city) {
+  const gap = chainGapsOf([...new Set([...typesInCity(city), buildingType])]).find(({ type }) => type === buildingType);
+  if (gap) showWarningToast(chainGapAdvice(gap));
+}
+
+/**
  * Why a recipe cannot even reach one of its inputs (see DescribeActivitySupplyAccess.js), in the player's
  * words: which building would fix it — a hub to reach, or an industry to supply it — named from the catalog,
  * never hand-picked here.
@@ -261,16 +240,16 @@ export function showClientPriorityNotification(producerType) {
 }
 
 /**
- * What the demolition of one building does, in the player's words: the people who lose their place, the buildings that go down with it, the debts that are released
+ * What the demolition of one building does, in the player's words: the people who lose their place, the buildings left without a supplier or an outlet, the debts that are released
  * and the ones nothing pays. An empty list means none of these concerns it. Names and labels come from the catalog, amounts from the money format.
  * @param {DemolitionConsequences} consequences
  * @returns {string[]}
  */
-export function demolitionConsequenceLines({ residents, workers, dependents, abandoned, accounts, savingsReturned, dealsLost }) {
+export function demolitionConsequenceLines({ residents, workers, chainGaps, abandoned, accounts, savingsReturned, dealsLost }) {
   const lines = [];
   if (residents > 0) lines.push(residents === 1 ? '1 habitant part.' : `${residents} habitants partent.`);
   if (workers > 0) lines.push(workers === 1 ? '1 ouvrier perd son poste.' : `${workers} ouvriers perdent leur poste.`);
-  for (const dependent of dependents) lines.push(`Détruit avec lui : ${buildingName(dependent.type)} (${dependent.x}, ${dependent.y}).`);
+  for (const gap of chainGaps) lines.push(chainGapText(gap, { afterLoss: true }));
   for (const debt of abandoned) {
     lines.push(`${debt.debtorType ? buildingName(debt.debtorType) : 'Un bâtiment déjà démoli'} lui devait ${formatEuro(debt.amount)} (${debt.label.toLowerCase()}) : dette abandonnée, sans poursuite.`);
   }
@@ -302,7 +281,7 @@ export function demolitionConsequenceLines({ residents, workers, dependents, aba
  * @typedef {object} DemolitionConsequences
  * @property {number} residents Inhabitants who leave (a house).
  * @property {number} workers Workers who lose their place (a workplace).
- * @property {Array<{ type: string, x: number, y: number }>} dependents Buildings that cannot work without it and go down with it (a hub).
+ * @property {import('../../../shared/building-catalog/chainGapQueries.js').ChainGap[]} chainGaps What its loss leaves without a supplier or an outlet (the last granary, the last market).
  * @property {Array<{ debtorType: string | null, label: string, amount: number }>} abandoned Debts owed to it, released (`debtorType` is null when that building is gone too).
  * @property {number} savingsReturned The savings the bank gives back to a house, in euros.
  * @property {number} dealsLost The units of merchant deals of a house that wait in the warehouses and leave with it.
@@ -351,21 +330,6 @@ export function showDemolitionRefusedNotification(buildingType) {
   showFlashToast('warning', `« ${name} » ne se démolit pas.`, {
     title: `« ${name} » ne se démolit pas`,
     message: `C'est ce qui fait de vous un **${getSkillDisplay(OWNER_SKILL).label.toLowerCase()}** et qui ouvre la construction de toutes les autres maisons.`,
-  });
-}
-
-/**
- * A hub was demolished and took down the buildings that depended on it.
- * @param {string} hubType The demolished hub's catalog id.
- * @param {Array<{ x: number, y: number }>} destroyed
- */
-export function showHubCascadeNotification(hubType, destroyed = []) {
-  if (!destroyed.length) return;
-
-  const names = namesOfDependents(hubType).join(', ');
-  showFlashToast('warning', `« ${buildingName(hubType)} » démoli, et ${destroyed.length} autre${destroyed.length > 1 ? 's' : ''} avec lui.`, {
-    title: `Détruits avec « ${buildingName(hubType)} »`,
-    message: `Ils ne pouvaient pas travailler sans lui (${names}) :\n${destroyed.map(({ x, y }) => `- 🏚️ case (${x}, ${y})`).join('\n')}`,
   });
 }
 

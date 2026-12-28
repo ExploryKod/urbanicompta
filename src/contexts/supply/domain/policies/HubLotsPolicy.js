@@ -37,6 +37,55 @@ export function lotKeyMovedThrough(key, hubType) {
   return `${producerId}${VIA_SEPARATOR}${via || hubType}`;
 }
 
+/** What the id of an outside partner (a trade city that delivers an import) starts with, in a lot key. */
+const PARTNER_PREFIX = 'city:';
+
+/**
+ * The circuit a lot came by: `import` (from a trade city), `hub` (through a granary), `direct` (straight from its producer: the short circuit), or `unknown` when nobody can say.
+ * @param {string} key
+ * @returns {'import' | 'hub' | 'direct' | 'unknown'}
+ */
+export function circuitOf(key) {
+  const { producerId, via } = lotOrigin(key);
+  if (producerId.startsWith(PARTNER_PREFIX)) return 'import';
+  if (via) return 'hub';
+  return producerId ? 'direct' : 'unknown';
+}
+
+/**
+ * The units of each circuit in what was taken from lots.
+ * @param {ReadonlyArray<{ key: string, amount: number }>} takes
+ * @param {{ madeHere?: boolean }} [options] `madeHere`: the building makes the good itself, so its unattributed lot is its own output, which went through nobody
+ * @returns {Record<string, number>}
+ */
+export function circuitsOf(takes, { madeHere = false } = {}) {
+  const circuits = {};
+  for (const { key, amount } of takes) {
+    const circuit = madeHere && key === UNATTRIBUTED ? 'direct' : circuitOf(key);
+    circuits[circuit] = (circuits[circuit] ?? 0) + amount;
+  }
+  return circuits;
+}
+
+/**
+ * Which lots `amount` units leave from when nobody chooses (a basket sold to a house, a meal): unit after unit from the largest lot, the first key on a tie, so what leaves is made like what stays.
+ * @param {Record<string, number>} lots
+ * @param {number} amount
+ * @returns {Array<{ key: string, amount: number }>} in key order
+ */
+export function drawFromLots(lots, amount) {
+  const left = { ...lots };
+  const keys = Object.keys(left).sort();
+  const taken = {};
+  for (let units = 0; units < amount; units += 1) {
+    const largest = keys.reduce((best, key) => (left[key] > left[best] ? key : best), keys[0]);
+    if (!(left[largest] > 0)) throw new Error(`[lots] ${amount} units were asked of lots that hold ${units}`);
+    left[largest] -= 1;
+    taken[largest] = (taken[largest] ?? 0) + 1;
+  }
+  return keys.filter((key) => taken[key] > 0).map((key) => ({ key, amount: taken[key] }));
+}
+
 /**
  * Make lots agree with the stock they break down: what the lots miss goes to the unattributed lot, what they
  * overshoot is trimmed (unattributed first, then the other lots in key order).

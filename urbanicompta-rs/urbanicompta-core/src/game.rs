@@ -33,6 +33,7 @@ use crate::journal::Journal;
 use crate::ledger::{Chart, Date, Outcome, Request, cash_of, holder_of, record, state_cash};
 use crate::month_play::{Closing, MonthPrices, MonthSettings, play_month};
 use crate::price::PriceCatalog;
+use crate::serving::Circuits;
 use crate::sites::{Site, SiteDay, site_demands, treasury_spent, work_sites};
 use crate::trade_opening::{Grounds, collected_over};
 use crate::turn::{Event, Turn, run};
@@ -577,28 +578,33 @@ impl Game {
     fn rows_of(&self, events: &[Event], economy: &CityEconomy, world: &World, year: i64, month: i64) -> Result<Vec<Value>, String> {
         let price = |seller: &str, good: &str| economy.selling_price(world, seller, good).map_err(|error| format!("{error:?}"));
         let mut rows = Vec::new();
-        let mut row = |kind: &str, from: &str, to: &str, good: &str, quantity: i64, centimes: i64| {
-            rows.push(json!({
+        // The goods followed from their producer to the house say the circuit of their units.
+        let mut row = |kind: &str, from: &str, to: &str, good: &str, quantity: i64, centimes: i64, circuits: Option<&Circuits>| {
+            let mut row = json!({
                 "transactionType": kind, "fromId": from, "toId": to, "foodType": good,
                 "quantity": quantity, "price": centimes as f64 / 100.0, "year": year, "month": month,
-            }));
+            });
+            if let Some(circuits) = circuits {
+                row["circuits"] = json!(circuits);
+            }
+            rows.push(row);
         };
         for event in events {
             match event {
                 Event::InputPurchase(bought) => {
                     let unit = price(&bought.hub_id, &bought.category)?;
-                    row("hub_to_building", &bought.hub_id, &bought.buyer_id, &bought.category, bought.quantity, unit);
+                    row("hub_to_building", &bought.hub_id, &bought.buyer_id, &bought.category, bought.quantity, unit, None);
                 }
-                Event::HubSale(sale) => row("hub_to_hub", &sale.seller_id, &sale.buyer_id, &sale.category, sale.quantity, sale.unit_price),
+                Event::HubSale(sale) => row("hub_to_hub", &sale.seller_id, &sale.buyer_id, &sale.category, sale.quantity, sale.unit_price, None),
                 Event::Collected { hub_id, transfers } => {
                     for t in transfers {
                         let unit = price(&t.source_id, &t.category)?;
-                        row("source_to_hub", &t.source_id, hub_id, &t.category, t.amount, unit);
+                        row("source_to_hub", &t.source_id, hub_id, &t.category, t.amount, unit, None);
                     }
                 }
                 Event::Restocked { distributor_id, transfers } => {
                     for t in transfers {
-                        row("source_to_distributor", &t.source_id, distributor_id, &t.category, t.amount, t.unit_price);
+                        row("source_to_distributor", &t.source_id, distributor_id, &t.category, t.amount, t.unit_price, t.circuits.as_ref());
                     }
                 }
                 Event::Delivered { distributor_id, transfers } => {
@@ -607,7 +613,7 @@ impl Game {
                             Some(unit) => unit,
                             None => price(distributor_id, &t.category)?,
                         };
-                        row("distributor_to_consumer", distributor_id, &t.consumer_id, &t.category, t.amount, unit);
+                        row("distributor_to_consumer", distributor_id, &t.consumer_id, &t.category, t.amount, unit, t.circuits.as_ref());
                     }
                 }
                 Event::Spoiled { .. } | Event::Consumed { .. } => {}

@@ -10,7 +10,7 @@ import { createSupplyStock } from '../../../src/contexts/supply/domain/value-obj
 import { hasResourceRole, listRoleEntries } from '../../../src/contexts/supply/domain/policies/ResourceRolePolicy.js';
 import { AssignDistributorToHub } from '../../../src/contexts/supply/application/commands/links/AssignDistributorToHub.js';
 import { RebalanceHubAllocations } from '../../../src/contexts/supply/application/commands/links/RebalanceHubAllocations.js';
-import { CascadeDestroyHubDistributors } from '../../../src/contexts/supply/application/commands/links/CascadeDestroyHubDistributors.js';
+import { UnlinkDemolishedHub } from '../../../src/contexts/supply/application/commands/links/UnlinkDemolishedHub.js';
 import { TransferHubToHub } from '../../../src/contexts/supply/application/commands/procurement/TransferHubToHub.js';
 import { referencePriceBook } from '../../helpers/referencePriceBook.js';
 
@@ -97,18 +97,22 @@ describe('Supply — a market with two distributor entries', () => {
     for (const entry of drawsOnWarehouse) expect(late.rows.get('stall')[entry.hubLink.sourceLinkField]).toBe('warehouse');
   });
 
-  test('only the hub a market cannot be placed without takes it down: demolishing the other just unlinks it', async () => {
+  test('a market outlives its hubs: it remembers the next one, or waits for a new one when the last is gone', async () => {
     await assign().execute({ distributorId: 'stall', distributorType: 'Market-Stall-Red', x: 6, y: 3 });
-    const cascade = new CascadeDestroyHubDistributors(repo);
+    const unlink = new UnlinkDemolishedHub(repo);
 
-    expect((await cascade.findDependents({ hubId: 'mill' })).map((d) => d.distributorId)).toEqual(['stall']);
-    expect(await cascade.findDependents({ hubId: 'warehouse' })).toEqual([]);
-
-    const bulldozed = [];
-    await cascade.execute({ hubId: 'warehouse', city: {}, bulldozeBuildingAtTile: async (at) => bulldozed.push(at) });
-    expect(bulldozed).toEqual([]);
+    await unlink.execute({ hubId: 'warehouse' });
     // The market has no reach limit: with its nearest warehouse gone it remembers the next one, however far.
     expect(repo.rows.get('stall').goodsHubId).toBe('far-warehouse');
     expect(repo.rows.get('stall').supplyHubId).toBe('mill');
+
+    const mill = repo.rows.get('mill');
+    await unlink.execute({ hubId: 'mill' });
+    repo.rows.delete('mill');
+    expect(repo.rows.get('stall').supplyHubId).toBeNull();
+
+    repo.rows.set('new-mill', { ...mill, id: 'new-mill', linkedDistributors: [] });
+    await assign().linkWaitingDistributors({ hubId: 'new-mill' });
+    expect(repo.rows.get('stall').supplyHubId).toBe('new-mill');
   });
 });

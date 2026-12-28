@@ -1,5 +1,5 @@
-import { getResourceRoles } from '../building-catalog/resourceRoleQueries.js';
-import { getResourceBaseValue, getServiceCategories } from './ResourceCategoryCatalog.js';
+import { getResourceRoles, shelfLifeMonthsAt } from '../building-catalog/resourceRoleQueries.js';
+import { getResourceBaseValue, getServiceCategories, marketPriceOf, unsoldRiskDiscount } from './ResourceCategoryCatalog.js';
 import { roundToCentime } from '../money/roundToCentime.js';
 import { scaleEuros } from '../money/fixedPoint.js';
 
@@ -48,6 +48,18 @@ export function unitPriceAtStage(sellerStage, category) {
   if (getServiceCategories().includes(category)) return base;
   const stages = STAGE_ORDER.slice(0, STAGE_ORDER.indexOf(sellerStage) + 1);
   return scaleEuros(base, ...stages.map((stage) => 1 + MARGIN_BY_STAGE[stage]));
+}
+
+/**
+ * What a good costs at the shelf once it has gone through the sellers given, from its producer's price: each adds its margin and cuts the risk of its stock going bad, as the price book does,
+ * before the year's scarcity moves it. One seller less on the way is one margin less.
+ * @param {string} category
+ * @param {ReadonlyArray<string>} sellers building types, in the order the good goes through them after its producer
+ * @returns {number} in euros, to the centime
+ */
+export function priceThrough(category, sellers) {
+  const producerPrice = marketPriceOf(category) ?? unitPriceAtStage('producer', category);
+  return sellers.reduce((cost, type) => scaleEuros(priceFromCost(stageOfBuildingType(type), cost), 1 - unsoldRiskDiscount(shelfLifeMonthsAt(type, category))), producerPrice);
 }
 
 /**

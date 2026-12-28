@@ -8,6 +8,7 @@ use crate::ages;
 use crate::harvest::is_operational;
 use crate::price::{PriceCatalog, PriceError};
 use crate::serving;
+use crate::stall::sale_block;
 use crate::storage::rooms_for;
 use crate::world::{Building, Calendar, World, add, amount_of, distance, matches, take};
 
@@ -183,30 +184,22 @@ pub fn collect(
         if sold.is_empty() {
             continue;
         }
-        let sale = entries.iter().find(|entry| !entry["sale"].is_null() && goods(entry).iter().any(|good| categories.contains(good)));
-        let refused = if catalog.definition(&source.kind)?["requiresRoad"] != false && source.road_count <= 0 {
-            Some("source_no_road")
-        } else if range != i64::MAX && distance(&hub, source) > range {
-            Some("source_out_of_range")
-        } else if let Some(entry) = sale
-            && !matches(&entry["sale"]["schedule"], calendar)?
-        {
-            Some("source_sale_window")
-        } else {
-            None
-        };
-        if let Some(reason) = refused {
-            for good in sold {
-                let held = amount_of(&source.stocks, good);
-                result.waiting(good, held);
-                result.refuse(good, reason, held);
-            }
-            continue;
-        }
+        let out_of_range = range != i64::MAX && distance(&hub, source) > range;
 
         for category in sold {
-            let available = amount_of(&world.buildings[source_id].stocks, category);
+            let source = &world.buildings[source_id];
+            let available = serving::sellable(source, category);
             result.waiting(category, available);
+            let refused = match sale_block(catalog, source, category, calendar)? {
+                Some("source_no_road") => Some("source_no_road"),
+                _ if out_of_range => Some("source_out_of_range"),
+                Some(reason) => Some(reason),
+                None => (!serving::sells_to(source, category, hub_id)).then_some("source_refuses"),
+            };
+            if let Some(reason) = refused {
+                result.refuse(category, reason, available);
+                continue;
+            }
             // Asked only when there is something to place: a hub is offered many goods a day, most of them at none.
             let (room, closed_room) = if available > 0 { rooms_for(catalog, &hub, category, &running)? } else { (0, 0) };
             // The hub pays for what it takes: it takes only what its money and its suppliers' credit cover.
@@ -235,10 +228,11 @@ pub fn collect(
             budget -= amount * price;
             *running.entry(category.to_owned()).or_default() += amount;
             let source = world.buildings.get_mut(source_id).expect("the source just read");
+            let held = amount_of(&source.stocks, category);
             take(&mut source.stocks, category, amount, &categories, total_key);
             capacity -= amount;
             let transfer = Transfer { source_id: source_id.to_owned(), category: category.to_owned(), amount };
-            moves.push((transfer.clone(), available));
+            moves.push((transfer.clone(), held));
             result.transfers.push(transfer);
         }
     }

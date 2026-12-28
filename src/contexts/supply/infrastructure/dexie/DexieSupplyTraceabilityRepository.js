@@ -364,8 +364,11 @@ export class DexieSupplyTraceabilityRepository {
     for (let key = fromKey; key <= toKey; key += 1) {
       const rows = await this.#rowsOfMonth(Math.floor(key / MONTHS_PER_YEAR), key % MONTHS_PER_YEAR, [...SOLD_ON_TYPES, 'game_event']);
       for (const row of rows) {
-        if (row.transactionType === 'source_to_hub' || row.transactionType === 'source_to_distributor') add(flows.collected, row.foodType, row.quantity);
-        else if (row.transactionType === 'distributor_to_consumer') add(flows.sold, row.foodType, row.quantity);
+        if (row.transactionType === 'source_to_hub') add(flows.collected, row.foodType, row.quantity);
+        // What a market bought from a hub was counted when the hub collected it: only what came straight from its producer is a producer's sale.
+        else if (row.transactionType === 'source_to_distributor') {
+          if (row.circuits?.direct > 0) add(flows.collected, row.foodType, row.circuits.direct);
+        } else if (row.transactionType === 'distributor_to_consumer') add(flows.sold, row.foodType, row.quantity);
         else if (row.transactionType === 'game_event' && row.event === 'goods_spoiled') {
           if (!row.details?.good) throw new Error(`[traceability] spoilage ${row.id} names no good`);
           add(flows.spoiled, row.details.good, row.quantity);
@@ -397,7 +400,16 @@ export class DexieSupplyTraceabilityRepository {
       const { id: _id, ...first } = group[0];
       const quantity = group.reduce((sum, row) => sum + row.quantity, 0);
       const totalPrice = group.reduce((sum, row) => sum + row.totalPrice, 0);
-      merged.push({ ...first, turn: Math.max(...group.map((row) => row.turn)), quantity, totalPrice, price: quantity > 0 ? totalPrice / quantity : first.price });
+      const circuits = {};
+      for (const row of group) for (const [circuit, units] of Object.entries(row.circuits ?? {})) circuits[circuit] = (circuits[circuit] ?? 0) + units;
+      merged.push({
+        ...first,
+        turn: Math.max(...group.map((row) => row.turn)),
+        quantity,
+        totalPrice,
+        price: quantity > 0 ? totalPrice / quantity : first.price,
+        ...(Object.keys(circuits).length > 0 ? { circuits } : {}),
+      });
       staleIds.push(...group.map((row) => row.id));
     }
     if (merged.length === 0) return { merged: 0, removed: 0 };
@@ -408,7 +420,11 @@ export class DexieSupplyTraceabilityRepository {
     return { merged: merged.length, removed: staleIds.length };
   }
 
-  async recordSourceToDistributor(turn, month, year, source, distributor, foodType, quantity, price) {
+  /**
+   * What a market bought, from a hub or straight from a producer. `circuits`: the units by the circuit they came by (`direct`, `hub`, `import`, `unknown`: HubLotsPolicy.js), for the goods
+   * followed from their producer to the house that eats them.
+   */
+  async recordSourceToDistributor(turn, month, year, source, distributor, foodType, quantity, price, circuits = null) {
     await this.addTransaction(
       turn,
       month,
@@ -418,7 +434,8 @@ export class DexieSupplyTraceabilityRepository {
       distributor,
       foodType,
       quantity,
-      price
+      price,
+      circuits ? { circuits } : {}
     );
   }
 
@@ -443,7 +460,7 @@ export class DexieSupplyTraceabilityRepository {
 
   /**
    * A producer whose harvest no hub bought on a collection turn, and why
-   * (`cause`: no_road, no_workers, hub_full, hub_short_staffed, hub_idle, hub_no_money, good_ceiling, no_hub, unknown).
+   * (`cause`: no_road, no_workers, hub_full, hub_short_staffed, hub_idle, hub_no_money, hub_refused, good_ceiling, no_hub, unknown).
    */
   async recordSaleMissed(turn, month, year, source, foodType, cause) {
     await this.addTransaction(turn, month, year, 'sale_missed', source, null, foodType, 0, 0, { cause });
@@ -464,7 +481,8 @@ export class DexieSupplyTraceabilityRepository {
     await this.addTransaction(turn, month, year, 'hub_to_building', hub, building, foodType, quantity, price);
   }
 
-  async recordDistributorToConsumer(turn, month, year, distributor, consumer, foodType, quantity, price) {
+  /** What a market or a service sold to a house. `circuits`: as in `recordSourceToDistributor`. */
+  async recordDistributorToConsumer(turn, month, year, distributor, consumer, foodType, quantity, price, circuits = null) {
     await this.addTransaction(
       turn,
       month,
@@ -474,7 +492,8 @@ export class DexieSupplyTraceabilityRepository {
       consumer,
       foodType,
       quantity,
-      price
+      price,
+      circuits ? { circuits } : {}
     );
   }
 

@@ -10,6 +10,7 @@ use crate::founders::{explorers_among_founders, foragers_among_founders};
 use crate::links::{entries, goods};
 use crate::people::Citizens;
 use crate::price::{PriceCatalog, PriceError};
+use crate::serving::{self, Circuits, Lots};
 use crate::world::{Building, Drank, MealTable, Outcome, Portions, Stock, World, amount_of, distance, take};
 
 /// The figures of `MealCatalog.js`.
@@ -212,8 +213,30 @@ fn open_basket(market: &[Baskets], opened: &mut Portions, reserve: &mut Portions
     true
 }
 
-/// What a house that has eaten puts in its explorer's bag, `meals` at most (`FeedHouses.provisionsOf`): how many, its table and its stocks then; none when it has no meal left.
-pub fn pack_provisions(catalog: &PriceCatalog, house: &Building, meals: i64, days_per_month: i64, turn: i64) -> Result<Option<(i64, MealTable, Stock)>, PriceError> {
+/// What is left of the lots of a house once it has opened these baskets, and the circuit each basket came by. Read before its stocks are written.
+fn lots_after(catalog: &PriceCatalog, house: &Building, opened: &Portions) -> Result<(BTreeMap<String, Lots>, BTreeMap<String, Circuits>), PriceError> {
+    let (mut lots, mut circuits) = (house.lots.clone(), BTreeMap::new());
+    for (good, baskets) in opened {
+        let mut held = serving::lots_of(house, good);
+        let takes = serving::draw_from(&held, *baskets)?;
+        serving::take_from(&mut held, &takes);
+        lots.insert(good.clone(), held);
+        circuits.insert(good.clone(), serving::circuits_of(&takes, catalog.has_role(&house.kind, "producer", good)?));
+    }
+    Ok((lots, circuits))
+}
+
+/// What a house is once it has filled an explorer's bag: the meals that went, and its own fields then.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Packed {
+    pub meals: i64,
+    pub table: MealTable,
+    pub stocks: Stock,
+    pub lots: BTreeMap<String, Lots>,
+}
+
+/// What a house that has eaten puts in its explorer's bag, `meals` at most (`FeedHouses.provisionsOf`); none when it has no meal left.
+pub fn pack_provisions(catalog: &PriceCatalog, house: &Building, meals: i64, days_per_month: i64, turn: i64) -> Result<Option<Packed>, PriceError> {
     let meal = HungerFigures::of(catalog)?.portions_per_meal;
     let need = entries(catalog, &house.kind, "consumer")?.into_iter().find(|need| need["mealByMeal"] == true);
     let need = need.ok_or_else(|| PriceError::new(format!("a \"{}\" has no table: nobody can take provisions from it", house.kind)))?;
@@ -242,7 +265,8 @@ pub fn pack_provisions(catalog: &PriceCatalog, house: &Building, meals: i64, day
     for (good, baskets) in &opened {
         take(&mut stocks, good, *baskets, &categories, total_key);
     }
-    Ok(Some((count, table, stocks)))
+    let (lots, _) = lots_after(catalog, house, &opened)?;
+    Ok(Some(Packed { meals: count, table, stocks, lots }))
 }
 
 fn immigration_figure(catalog: &PriceCatalog, name: &str) -> Result<i64, PriceError> {
@@ -443,8 +467,21 @@ pub fn feed_houses(catalog: &PriceCatalog, world: &mut World, citizens: &Citizen
         let total_key = need["totalKey"].as_str().ok_or_else(|| PriceError::new("the diet of a house names no totalKey".to_owned()))?;
         let field = need["outcomeField"].as_str().ok_or_else(|| PriceError::new("the diet of a house names no outcomeField".to_owned()))?;
         let house = world.buildings.get_mut(&house_id).expect("a house");
-        // The baskets opened since the month began.
-        let mut taken_by_category = house.outcomes.get(field).filter(|before| before.month == day.month_number).map(|before| before.taken_by_category.clone()).unwrap_or_default();
+        let (lots, circuits) = lots_after(catalog, house, &opened)?;
+        house.lots = lots;
+        // The baskets opened since the month began, and the circuits they came by.
+        let (mut taken_by_category, mut taken_by_circuit) = house
+            .outcomes
+            .get(field)
+            .filter(|before| before.month == day.month_number)
+            .map(|before| (before.taken_by_category.clone(), before.taken_by_circuit.clone()))
+            .unwrap_or_default();
+        for (good, units) in circuits {
+            let taken = taken_by_circuit.entry(good).or_default();
+            for (circuit, baskets) in units {
+                *taken.entry(circuit).or_default() += baskets;
+            }
+        }
         for (good, baskets) in &opened {
             take(&mut house.stocks, good, *baskets, &categories, total_key);
             *taken_by_category.entry(good.clone()).or_default() += baskets;
@@ -457,7 +494,7 @@ pub fn feed_houses(catalog: &PriceCatalog, world: &mut World, citizens: &Citizen
             total_unfed += i64::from(figures.hunger(missed_by(&table, id))?.1);
         }
         let count = table.hunger.len() as i64;
-        let outcome = Outcome { month: day.month_number, demand: count as f64, taken: count - total_unfed, total_unfed, categories_taken, taken_by_category };
+        let outcome = Outcome { month: day.month_number, demand: count as f64, taken: count - total_unfed, total_unfed, categories_taken, taken_by_category, taken_by_circuit };
         house.outcomes.insert(field.to_owned(), outcome);
         house.meal_table = Some(table);
     }

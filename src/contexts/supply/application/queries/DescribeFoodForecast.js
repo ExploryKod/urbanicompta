@@ -1,10 +1,10 @@
 /**
- * Query (CQRS read): what the farms of the city can expect over a year against what its citizens eat and what its granaries can keep (see
+ * Query (CQRS read): what the farms of the city can expect over a year against what its citizens eat and what its granaries and its markets can keep (see
  * FoodForecastPolicy.js). Every figure comes from the catalog and from the buildings standing now: the yield of each farm, the citizens' monthly
- * need, the capacity and the per-good ceiling of each working granary (its storage orders). Read-only, nothing is persisted.
+ * need, the capacity and the per-good ceiling of each working granary (its storage orders), what the markets buy straight. Read-only, nothing is persisted.
  */
 import { isOperational, staffingShare } from '../../domain/policies/OperationalGatePolicy.js';
-import { getCategoriesForRole, listRoleEntries } from '../../domain/policies/ResourceRolePolicy.js';
+import { directPurchaseOf, getCategoriesForRole, listRoleEntries } from '../../domain/policies/ResourceRolePolicy.js';
 import { getShelfLifeMonths } from '../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
 import { hubRoomFor } from '../../domain/policies/HubStorageOrdersPolicy.js';
 import { foodForecastOf } from '../../domain/policies/FoodForecastPolicy.js';
@@ -62,6 +62,21 @@ export class DescribeFoodForecast {
         const lifeMonths = getShelfLifeMonths(category) * (granaryEntry?.shelfLifeFactor ?? 1);
         byCategory[category] = (byCategory[category] ?? 0) + Math.floor(room * Math.min(1, lifeMonths / MONTHS_PER_YEAR));
       }
+    }
+
+    // A market that buys straight from the fields keeps food too: its share of the stall for each good, and no more than what is eaten before it goes bad.
+    const markets = (await this.supplyBuildingRepository.findByResourceRole('distributor', supplied)).filter((market) =>
+      isOperational({ type: market.type, roadCount: market.roadCount, worker: market.worker, workerNeed: market.workerNeed })
+    );
+    for (const category of Object.keys(plantedByCategory)) {
+      const stalls = markets.reduce((sum, { type }) => {
+        const direct = directPurchaseOf(type, category);
+        const stall = listRoleEntries(type, 'distributor').find(({ categories }) => categories.includes(category));
+        return direct ? sum + Math.floor(stall.maxStock * direct.maxShare) : sum;
+      }, 0);
+      const kept = Math.min(stalls, Math.floor(demand * Math.min(1, getShelfLifeMonths(category) / MONTHS_PER_YEAR)));
+      byCategory[category] = (byCategory[category] ?? 0) + kept;
+      total += kept;
     }
 
     return { farms: farms.length, idleFarms, ...foodForecastOf({ harvestByCategory, plantedByCategory, demand, storage: { byCategory, total } }) };

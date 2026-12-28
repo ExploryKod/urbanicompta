@@ -6,6 +6,7 @@ import { journalCodeOf } from '../shared/accounting-catalog/PcgJournalCatalog.js
 import { getOrCreateCitizenRegistry } from './citizenRegistry.js';
 import { requireActiveHamletId } from '../core/persistence/hamlet/hamletSession.js';
 import { getOrCreateAccountingContext } from './createAccountingContext.js';
+import { getOrCreateSupplyContext } from './createSupplyContext.js';
 import { recordDeaths } from './gameplayMortalityState.js';
 import { listResidentialTypes } from '../shared/building-identity/index.js';
 import { TimeManager } from '../shared/time/TimeManager.js';
@@ -110,6 +111,7 @@ export async function applyServerDay(day) {
   });
   // Only after the commit: the memory never holds a line the disk refused.
   for (const { row, id } of written) sessionLedgerBuffer.appendPersisted(row, id);
+  getOrCreateSupplyContext().noteServerPurchases(day.turn, day.deliveries);
 
   for (const [cause, count] of Object.entries(day.deaths)) if (count > 0) recordDeaths(count, cause);
 }

@@ -33,7 +33,9 @@ const monthKeyOf = (period) => (period.year || 0) * MONTHS_PER_YEAR + (period.mo
  *   farm of cabbages earns less than a farm of wheat, a stall less than a granary. A stock is still valued at cost (`stockUnitCost`), not at this price.
  * - A service no producer makes (a school's lessons) is priced at its base value, outside the chain.
  *
- * What has no cost to read yet keeps the reference chain: a building with no delivery in the window values its stock at the opening cost, a producer
+ * A market that starts selling a good is priced on what it pays for it this very month (`noteDelivery`): a stall supplied straight from the fields is cheaper from its first day.
+ *
+ * What has no cost to read yet keeps the reference chain: a building with no delivery at all values its stock at the opening cost, a producer
  * with no workforce declared (a house's own business, until it pays a wage) or a good with no reference value sells at the reference chain's price.
  *
  * A month's costs are read once, when the month opens (`ensure(period)`); `sellingPrice(building, category, period)` is then a plain lookup of that
@@ -54,7 +56,7 @@ export class PriceBook {
     if (typeof loadProducerCosting !== 'function') throw new Error('[supply] the price book needs the producers\' costing (loadProducerCosting): without wages and upkeep a producer\'s price is not its cost');
     this.sumInflowCosts = sumInflowCosts;
     this.loadProducerCosting = loadProducerCosting;
-    /** @type {Map<number, { averageCosts: Map<string, number>, hubCostByGood: Map<string, number>, costing: object, standardCosts: Map<string, number | null>, scarcity: Map<string, number> }>} */
+    /** @type {Map<number, { averageCosts: Map<string, number>, boughtNow: Map<string, { quantity: number, amount: number }>, hubCostByGood: Map<string, number>, costing: object, standardCosts: Map<string, number | null>, scarcity: Map<string, number> }>} */
     this.months = new Map();
   }
 
@@ -79,12 +81,47 @@ export class PriceBook {
       }
     }
     const hubCostByGood = new Map([...hubTotals].map(([category, total]) => [category, roundToCentime(total.amount / total.quantity)]));
-    this.months.set(key, { averageCosts, hubCostByGood, costing: await this.loadProducerCosting(), standardCosts: new Map(), scarcity: await this.loadScarcity(period) });
+    const boughtNow = new Map((await this.sumInflowCosts({ fromKey: key, toKey: key }))
+      .filter((row) => row.stage === 'distributor')
+      .map((row) => [`${row.buyerId}|${row.category}`, { quantity: row.quantity, amount: row.amount }]));
+    this.months.set(key, { averageCosts, boughtNow, hubCostByGood, costing: await this.loadProducerCosting(), standardCosts: new Map(), scarcity: await this.loadScarcity(period) });
     // Only the latest months are kept, but never the one just prepared: a past month asked for (a year read back) is older than the kept ones and would delete itself,
     // leaving `sellingPrice` to find it missing right after `ensure` returned.
     for (const dropped of [...this.months.keys()].sort((a, b) => a - b).slice(0, -MONTHS_KEPT)) {
       if (dropped !== key) this.months.delete(dropped);
     }
+  }
+
+  /**
+   * A market bought goods this month. It only counts for a good it had not bought over the months before: its price is then what it has just paid, straight from the field or from a granary.
+   * @param {{ year?: number, monthIndex?: number }} period a month prepared with `ensure`
+   * @param {{ buyerId: string, category: string, quantity: number, amount: number }} delivery `amount` in euros
+   */
+  noteDelivery(period, { buyerId, category, quantity, amount }) {
+    const { boughtNow } = this.#stateOf(period, 'the delivery of a market');
+    const key = `${buyerId}|${category}`;
+    const before = boughtNow.get(key) ?? { quantity: 0, amount: 0 };
+    boughtNow.set(key, { quantity: before.quantity + quantity, amount: before.amount + amount });
+  }
+
+  /** Whether a month was prepared (`ensure`): one that was not reads its deliveries from the log when it opens. @param {{ year?: number, monthIndex?: number }} period */
+  isOpen(period) {
+    return this.months.has(monthKeyOf(period));
+  }
+
+  #stateOf(period, what) {
+    const state = this.months.get(monthKeyOf(period));
+    if (!state) throw new Error(`[supply] the price book was asked ${what} for a month that was not prepared (ensure): year ${period.year}, month ${period.monthIndex}`);
+    return state;
+  }
+
+  /** What a unit cost a building that resells it: the average of the past months, of this month for a good it is only starting to sell, or the reference chain before any delivery. */
+  #paidCost(state, building, stage, category) {
+    const key = `${building.id}|${category}`;
+    const past = state.averageCosts.get(key);
+    if (past !== undefined) return past;
+    const now = state.boughtNow.get(key);
+    return now ? roundToCentime(now.amount / now.quantity) : openingUnitCost(stage, category);
   }
 
   /** The price a warehouse sells a good at, as a producer's input: what the warehouses paid for it plus their margin, the reference chain before any delivery. */
@@ -121,15 +158,14 @@ export class PriceBook {
    * @returns {number} the unit cost HT, in euros
    */
   stockUnitCost(building, category, period) {
-    const state = this.months.get(monthKeyOf(period));
-    if (!state) throw new Error(`[supply] the price book was asked ${building.type}'s stock cost for a month that was not prepared (ensure): year ${period.year}, month ${period.monthIndex}`);
+    const state = this.#stateOf(period, `${building.type}'s stock cost`);
     const stage = stageOfBuildingType(building.type);
     const makesIt = getResourceRoles(building.type).some((entry) => entry.role === 'producer' && entry.categories.includes(category));
     if (stage === 'producer' || makesIt) {
       const cost = getResourceBaseValue(category) > 0 ? this.#standardCost(state, building.type, category) : null;
       return cost === null ? unitPriceAtStage('producer', category) : cost;
     }
-    return state.averageCosts.get(`${building.id}|${category}`) ?? openingUnitCost(stage, category);
+    return this.#paidCost(state, building, stage, category);
   }
 
   /**
@@ -165,8 +201,7 @@ export class PriceBook {
    * @returns {number} the unit price HT, in euros
    */
   sellingPrice(building, category, period) {
-    const state = this.months.get(monthKeyOf(period));
-    if (!state) throw new Error(`[supply] the price book was asked ${building.type}'s price for a month that was not prepared (ensure): year ${period.year}, month ${period.monthIndex}`);
+    const state = this.#stateOf(period, `${building.type}'s price`);
     const stage = stageOfBuildingType(building.type);
     const makesIt = getResourceRoles(building.type).some((entry) => entry.role === 'producer' && entry.categories.includes(category));
     if (getServiceCategories().includes(category) && !makesIt) return unitPriceAtStage(stage, category);
@@ -177,7 +212,7 @@ export class PriceBook {
       const cost = getResourceBaseValue(category) > 0 ? this.#standardCost(state, building.type, category) : null;
       return cost === null ? unitPriceAtStage(stage, category) : this.#withUnsoldRisk(building, category, priceFromCost('producer', cost));
     }
-    const cost = state.averageCosts.get(`${building.id}|${category}`) ?? openingUnitCost(stage, category);
+    const cost = this.#paidCost(state, building, stage, category);
     const price = this.#withUnsoldRisk(building, category, priceFromCost(stage, cost));
     // At the shelf, the price follows supply and demand: a good that is short sells dearer, one that is plentiful cheaper (ScarcityCatalog.js). The stages before it do not,
     // so the factor is applied once and the middlemen's margin is what a shortage pays.

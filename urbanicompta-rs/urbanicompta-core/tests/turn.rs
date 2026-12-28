@@ -11,7 +11,7 @@ use urbanicompta_core::collect::Sellers;
 use urbanicompta_core::distribute::Households;
 use urbanicompta_core::harvest::Conditions;
 use urbanicompta_core::price::{PriceCatalog, PriceError};
-use urbanicompta_core::serving::Market;
+use urbanicompta_core::serving::{Circuits, Market};
 use urbanicompta_core::turn::{Economy, Event, Turn, run};
 use urbanicompta_core::world::{Building, Calendar, HubTransfer, StorageOrder, World};
 use urbanicompta_core::{links, surplus};
@@ -76,6 +76,14 @@ impl Economy for Drawn<'_> {
     }
 }
 
+/// A transfer of a good followed to the house says the circuits of its units; the JS leaves the field out of the others.
+fn with_circuits(mut transfer: Value, circuits: Option<&Circuits>) -> Value {
+    if let Some(circuits) = circuits {
+        transfer["circuits"] = json!(circuits);
+    }
+    transfer
+}
+
 fn traced(event: &Event) -> Value {
     match event {
         Event::Spoiled { building_id, category, quantity } => {
@@ -93,11 +101,11 @@ fn traced(event: &Event) -> Value {
             .collect::<Vec<_>>()}),
         Event::Restocked { distributor_id, transfers } => json!({"type": "restocked", "distributor": distributor_id, "transfers": transfers
             .iter()
-            .map(|t| json!({"sourceId": t.source_id, "category": t.category, "amount": t.amount, "unitPrice": t.unit_price}))
+            .map(|t| with_circuits(json!({"sourceId": t.source_id, "category": t.category, "amount": t.amount, "unitPrice": t.unit_price}), t.circuits.as_ref()))
             .collect::<Vec<_>>()}),
         Event::Delivered { distributor_id, transfers } => json!({"type": "delivered", "distributor": distributor_id, "transfers": transfers
             .iter()
-            .map(|t| json!({"consumerId": t.consumer_id, "category": t.category, "amount": t.amount, "unitPrice": t.unit_price}))
+            .map(|t| with_circuits(json!({"consumerId": t.consumer_id, "category": t.category, "amount": t.amount, "unitPrice": t.unit_price}), t.circuits.as_ref()))
             .collect::<Vec<_>>()}),
         Event::Consumed { house_id, need } => json!({"type": "consumed", "house": house_id, "need": need}),
     }
@@ -143,11 +151,8 @@ fn a_turn_does_what_the_js_does() {
             }
             "hub" => {
                 let gone = text(step, "gone");
-                let doomed = links::cascade(&catalog, &mut world, gone).expect("cascaded");
-                assert_eq!(doomed, names(&step["dependents"]), "{at}");
-                for id in doomed.iter().map(String::as_str).chain([gone]) {
-                    world.buildings.remove(id);
-                }
+                links::unlink_hub(&catalog, &mut world, gone).expect("unlinked");
+                world.buildings.remove(gone);
                 let (id, placed) = building_of(&step["placed"]);
                 world.buildings.insert(id.clone(), placed);
                 links::link_waiting(&catalog, &mut world, &id).expect("linked");

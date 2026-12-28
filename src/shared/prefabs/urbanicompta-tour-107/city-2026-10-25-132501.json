@@ -1859,6 +1859,7 @@
     },
     {
       "instanceId": "a3f6b1b2-a108-4489-8d83-65619d408211",
+      "lots": { "wheat": { "|Windmill-001": 6 } },
       "type": "Market-Stall-Red",
       "category": "construction",
       "stocks": {
@@ -2043,6 +2044,7 @@
     },
     {
       "instanceId": "d811803e-7b5a-4e62-8b71-9cc118b25fd6",
+      "lots": { "wheat": { "|Windmill-001": 6 } },
       "type": "House-Mayor",
       "livedInSince": 0,
       "category": "construction",
@@ -2134,6 +2136,11 @@
         ],
         "takenByCategory": {
           "wheat": 6
+        },
+        "takenByCircuit": {
+          "wheat": {
+            "hub": 6
+          }
         }
       },
       "lastGoodsConsumptionMonth": 22,
@@ -3357,6 +3364,7 @@
     },
     {
       "instanceId": "bf89cd9d-90c5-4019-8fce-7e02d72867d8",
+      "lots": { "wheat": { "|Windmill-001": 12 } },
       "type": "House-Blue",
       "livedInSince": 0,
       "category": "construction",
@@ -3449,6 +3457,11 @@
         ],
         "takenByCategory": {
           "wheat": 12
+        },
+        "takenByCircuit": {
+          "wheat": {
+            "hub": 12
+          }
         }
       },
       "lastGoodsConsumptionMonth": 22,
@@ -3785,6 +3798,7 @@
     },
     {
       "instanceId": "eca7d0ba-6c5c-4b36-8d58-be13a5b6c1c4",
+      "lots": { "wheat": { "|Windmill-001": 12 } },
       "type": "House-Red",
       "livedInSince": 0,
       "category": "construction",
@@ -3893,6 +3907,11 @@
         ],
         "takenByCategory": {
           "wheat": 12
+        },
+        "takenByCircuit": {
+          "wheat": {
+            "hub": 12
+          }
         }
       },
       "lastGoodsConsumptionMonth": 22,
@@ -4628,7 +4647,8 @@
         "taken": 0,
         "totalUnfed": 6,
         "categoriesTaken": [],
-        "takenByCategory": {}
+        "takenByCategory": {},
+        "takenByCircuit": {}
       },
       "lastGoodsConsumptionMonth": 22,
       "lastGoodsConsumption": {
@@ -4956,6 +4976,7 @@
     },
     {
       "instanceId": "60c28a45-10cd-42a6-9a5a-5978b811d2e1",
+      "lots": { "wheat": { "|Windmill-001": 12 } },
       "type": "House-Red",
       "livedInSince": 0,
       "category": "construction",
@@ -5063,6 +5084,11 @@
         ],
         "takenByCategory": {
           "wheat": 12
+        },
+        "takenByCircuit": {
+          "wheat": {
+            "hub": 12
+          }
         }
       },
       "lastGoodsConsumptionMonth": 22,
@@ -5231,6 +5257,7 @@
     },
     {
       "instanceId": "2cb16220-1c03-44cc-812e-a06f5c176d48",
+      "lots": { "wheat": { "|Windmill-001": 12 } },
       "type": "House-Red",
       "livedInSince": 0,
       "category": "construction",
@@ -5338,6 +5365,11 @@
         ],
         "takenByCategory": {
           "wheat": 12
+        },
+        "takenByCircuit": {
+          "wheat": {
+            "hub": 12
+          }
         }
       },
       "lastGoodsConsumptionMonth": 22,
@@ -5711,6 +5743,7 @@
     },
     {
       "instanceId": "4b7424ba-d5b3-457b-90bf-ffe800df176d",
+      "lots": { "wheat": { "|Windmill-001": 12 } },
       "type": "House-Purple",
       "livedInSince": 0,
       "category": "construction",
@@ -5803,6 +5836,11 @@
         ],
         "takenByCategory": {
           "wheat": 12
+        },
+        "takenByCircuit": {
+          "wheat": {
+            "hub": 12
+          }
         }
       },
       "lastGoodsConsumptionMonth": 22,

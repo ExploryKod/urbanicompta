@@ -13,7 +13,10 @@ import { movedAgeBooks } from '../../../domain/policies/StockAgingPolicy.js';
 import { fairShares } from '../../services/RoundRobinDistribution.js';
 import { freshUnitPricer } from '../../services/FreshUnitPricer.js';
 import { shareByExpenditure } from '../../../domain/policies/ExpenditureSharePolicy.js';
+import { circuitsOf, lotKeyMovedThrough } from '../../../domain/policies/HubLotsPolicy.js';
+import { askOfHub } from '../../../domain/policies/StallStockPolicy.js';
 import {
+  directPurchaseOf,
   getCategoriesForRole,
   getScheduleForRole,
   getTotalKeyForRole,
@@ -58,7 +61,7 @@ export class TransferHubToHub {
    * @returns {Promise<{
    *   transferred: boolean,
    *   reason?: string,
-   *   transfers: Array<{ sourceId: string, category: string, amount: number, unitPrice: number }>,
+   *   transfers: Array<{ sourceId: string, category: string, amount: number, unitPrice: number, circuits?: Record<string, number> }>, `circuits`: the units by the circuit they came by, for the goods followed to the house
    *   totalUnits: number,
    * }>}
    */
@@ -85,11 +88,14 @@ export class TransferHubToHub {
     // What ends the whole draw, whichever hub is next: the target's own state, or its demand met.
     const settled = new Set(['target_not_found', 'not_transfer_period', 'target_not_operational', 'no_demand', 'target_full']);
     const transfers = [];
+    const drawn = {};
     let firstRefusal = null;
     for (const source of sources) {
-      const outcome = await this.#run({ ...params, sourceId: source.id });
-      if (outcome.transferred) transfers.push(...outcome.transfers);
-      else {
+      const outcome = await this.#run({ ...params, sourceId: source.id, drawn });
+      if (outcome.transferred) {
+        transfers.push(...outcome.transfers);
+        for (const { category, amount } of outcome.transfers) drawn[category] = (drawn[category] ?? 0) + amount;
+      } else {
         firstRefusal ??= outcome;
         if (settled.has(outcome.reason)) break;
       }
@@ -115,7 +121,8 @@ export class TransferHubToHub {
     await this.supplyBuildingRepository.updateBuildingFields(targetId, { transferRefusal: { reason: outcome.reason, category, turn: period?.turn ?? null } });
   }
 
-  async #run({ targetId, period, demand, category, sourceId: drawnFrom }) {
+  /** `drawn`: what the hubs before this one gave for the same demand, by good. */
+  async #run({ targetId, period, demand, category, sourceId: drawnFrom, drawn = {} }) {
     const target = await this.supplyBuildingRepository.findById(targetId);
     if (!target) {
       return { transferred: false, reason: 'target_not_found', transfers: [], totalUnits: 0 };
@@ -178,7 +185,16 @@ export class TransferHubToHub {
     let sourceStock = createResourceStock(source.stocks, sourceCategories, sourceTotalKey);
     let targetStock = createResourceStock(target.stocks, categories, totalKey);
 
-    const wanted = Math.max(0, demand - targetStock[totalKey]);
+    // A target that also buys straight from the producers may hold a lot of one harvest: it still asks for the variety its houses eat (StallStockPolicy.js).
+    const direct = directPurchaseOf(target.type, categories[0]) !== null;
+    const { wanted, asks } = direct
+      ? askOfHub({
+        demand,
+        held: categories.map((good) => getCategoryAmount(targetStock, good) - (drawn[good] ?? 0)),
+        offered: categories.map((good) => getCategoryAmount(sourceStock, good)),
+        drawn: Object.values(drawn).reduce((sum, units) => sum + units, 0),
+      })
+      : { wanted: Math.max(0, demand - targetStock[totalKey]), asks: categories.map(() => true) };
     if (!(wanted > 0)) {
       return { transferred: false, reason: 'no_demand', transfers: [], totalUnits: 0 };
     }
@@ -191,13 +207,13 @@ export class TransferHubToHub {
     // What this client may take of each good depends on who delivered it and who else is waiting (see HubServing).
     const turn = period?.turn ?? 0;
     const asking = Math.min(wanted, targetCapacity);
-    const available = await Promise.all(categories.map((category) => this.hubServing.availableTo(source, category, target.id, turn)));
+    const available = await Promise.all(categories.map((category, index) => (asks[index] ? this.hubServing.availableTo(source, category, target.id, turn) : 0)));
     await this.priceBook.ensure(period);
     const unitPriceOf = freshUnitPricer({ seller: source, stock: sourceStock, priceBook: this.priceBook, period: { ...period, turn } });
     const budget = await this.purchasingPower({ buyerId: target.id, period });
     const { amounts, spent } = shareByExpenditure({ caps: available, units: asking, priceOf: (index, nth) => unitPriceOf(categories[index], nth), budget });
     // How its ask would split over the goods, unconstrained: what it leaves on the table for those ranked below.
-    const desired = fairShares(categories.map((category) => getCategoryAmount(sourceStock, category)), asking);
+    const desired = fairShares(categories.map((category, index) => (asks[index] ? getCategoryAmount(sourceStock, category) : 0)), asking);
 
     const transfers = [];
     // Each unit keeps its age on the way (see StockAgingPolicy.js): the oldest units of the source go first.
@@ -221,9 +237,10 @@ export class TransferHubToHub {
       transfers.push({ sourceId, category, amount, unitPrice: roundToCentime(spent[index] / amount) });
     });
 
+    const lotsTaken = new Map();
     for (const [index, category] of categories.entries()) {
       if (desired[index] <= 0 && !(amounts[index] > 0)) continue;
-      await this.hubServing.take({ hubId: sourceId, category, client: target.id, amount: amounts[index], turn });
+      lotsTaken.set(category, await this.hubServing.take({ hubId: sourceId, category, client: target.id, amount: amounts[index], turn }));
       await this.hubServing.recordDemand({
         hubId: sourceId,
         category,
@@ -244,6 +261,14 @@ export class TransferHubToHub {
 
     await this.supplyBuildingRepository.saveStocks(sourceId, sourceStock);
     await this.supplyBuildingRepository.saveStocks(targetId, targetStock);
+    // Where each unit comes from follows it to the target, and is written on the trace.
+    if (direct) {
+      for (const transfer of transfers) {
+        const takes = lotsTaken.get(transfer.category);
+        transfer.circuits = circuitsOf(takes.map(({ key, amount }) => ({ key: lotKeyMovedThrough(key, source.type), amount })));
+        await this.hubServing.depositFromHub({ buildingId: targetId, category: transfer.category, takes, hubType: source.type });
+      }
+    }
     if (sourceBook !== source.stockAges) await this.supplyBuildingRepository.updateBuildingFields(sourceId, { stockAges: sourceBook });
     if (targetBook !== target.stockAges) await this.supplyBuildingRepository.updateBuildingFields(targetId, { stockAges: targetBook });
     // The pace at which the hub is drawn down: what left it this month, all its targets together.

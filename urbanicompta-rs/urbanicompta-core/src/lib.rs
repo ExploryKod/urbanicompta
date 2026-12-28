@@ -58,6 +58,7 @@ pub mod rules;
 pub mod savings;
 pub mod serving;
 pub mod sites;
+pub mod stall;
 pub mod statements;
 mod storage;
 pub mod surplus;

@@ -96,7 +96,8 @@ describe('a day of a house', () => {
     expect(workPercentOf(null)).toBe(100);
     expect(workPercentOf(tableOf([2, 5, 15]))).toBe(50);
     const table = { ...tableOf([2, 5, 15]), lastEaten: { wheat: 38, carrot: 34 } };
-    expect(consumptionOfMeals({ table, before: { month: 4, takenByCategory: { wheat: 2 } }, goods: ['wheat', 'carrot'], opened: { wheat: 1 }, monthNumber: 4, turn: 40, daysPerMonth: 5 }))
-      .toEqual({ month: 4, demand: 3, taken: 1, totalUnfed: 2, categoriesTaken: ['wheat'], takenByCategory: { wheat: 3 } });
+    const before = { month: 4, takenByCategory: { wheat: 2 }, takenByCircuit: { wheat: { direct: 1, hub: 1 } } };
+    expect(consumptionOfMeals({ table, before, goods: ['wheat', 'carrot'], opened: { wheat: 1 }, circuits: { wheat: { direct: 1 } }, monthNumber: 4, turn: 40, daysPerMonth: 5 }))
+      .toEqual({ month: 4, demand: 3, taken: 1, totalUnfed: 2, categoriesTaken: ['wheat'], takenByCategory: { wheat: 3 }, takenByCircuit: { wheat: { direct: 2, hub: 1 } } });
   });
 });

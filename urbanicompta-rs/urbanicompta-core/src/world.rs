@@ -9,7 +9,7 @@ use crate::ages::Batches;
 use crate::depots::DepotStaff;
 use crate::price::PriceError;
 use crate::rates::MONTHS_PER_YEAR;
-use crate::serving::{ClientSetting, Demand, Lots};
+use crate::serving::{Circuits, ClientSetting, Demand, Lots};
 
 /// Whole units by category and by aggregate.
 pub type Stock = BTreeMap<String, i64>;
@@ -321,7 +321,9 @@ pub struct Marks {
     pub failed_sale: Option<FailedSale>,
     pub carry_over: Option<CarryOver>,
     pub last_collection: Option<Stock>,
-    pub sales_to_hub: Vec<SaleToHub>,
+    pub sales_to_hub: Vec<Sale>,
+    /// Its sales straight to a market, one line a good and a market.
+    pub sales_to_distributor: Vec<Sale>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -347,12 +349,12 @@ pub struct CarryOver {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct SaleToHub {
+pub struct Sale {
     pub year: i64,
     pub category: String,
     pub quantity: i64,
     pub count: i64,
-    pub hub_id: String,
+    pub buyer_id: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -363,6 +365,8 @@ pub struct Outcome {
     pub total_unfed: i64,
     pub categories_taken: Vec<String>,
     pub taken_by_category: BTreeMap<String, i64>,
+    /// The same units by the circuit they came by, for the goods followed from their producer; empty for the others.
+    pub taken_by_circuit: BTreeMap<String, Circuits>,
 }
 
 /// What a consumer missed of one need over a month, the last day counted apart so that a later pass of that day replaces it.

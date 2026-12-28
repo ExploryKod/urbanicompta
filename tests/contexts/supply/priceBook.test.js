@@ -1,6 +1,6 @@
 import { describe, test, expect } from '@jest/globals';
 import { PriceBook } from '../../../src/contexts/supply/application/services/PriceBook.js';
-import { MARGIN_BY_STAGE, unitPriceAtStage } from '../../../src/shared/resource-catalog/ValueChainCatalog.js';
+import { MARGIN_BY_STAGE, priceThrough, unitPriceAtStage } from '../../../src/shared/resource-catalog/ValueChainCatalog.js';
 import { getGoodCategories, marketPriceOf, unsoldRiskDiscount } from '../../../src/shared/resource-catalog/ResourceCategoryCatalog.js';
 import { shelfLifeMonthsAt } from '../../../src/contexts/supply/domain/policies/ResourceRolePolicy.js';
 import { scaleEuros } from '../../../src/shared/money/fixedPoint.js';
@@ -23,6 +23,20 @@ const ready = async (inflows, producerCosting) => {
 };
 
 describe('PriceBook — prices built on the cost of the stock', () => {
+  // What the dépêche of the granary tells the player (reserveStory.js) is what the shelf asks.
+  test('a crop bought straight from the field is sold cheaper than through a granary, at the prices the player is told', async () => {
+    const granary = { id: 'granary-1', type: 'Windmill-001' };
+    const shelfPriceAfterPaying = async (paid) => (await ready([{ buyerId: market.id, category: 'wheat', stage: 'distributor', quantity: 100, amount: 100 * paid }])).sellingPrice(market, 'wheat', period);
+    const fieldPrice = (await ready([])).sellingPrice(farm, 'wheat', period);
+    const granaryPrice = (await ready([{ buyerId: granary.id, category: 'wheat', stage: 'hub', quantity: 100, amount: 100 * fieldPrice }])).sellingPrice(granary, 'wheat', period);
+
+    const direct = await shelfPriceAfterPaying(fieldPrice);
+    const throughGranary = await shelfPriceAfterPaying(granaryPrice);
+    expect(direct).toBeLessThan(throughGranary);
+    expect(direct).toBe(priceThrough('wheat', [market.type]));
+    expect(throughGranary).toBe(priceThrough('wheat', [granary.type, market.type]));
+  });
+
   test('with no delivery in the window, a warehouse values its stock at the reference chain (the opening cost)', async () => {
     const book = await ready([]);
 

@@ -124,7 +124,7 @@ describe('Supply — raw-material producer and its natural resource', () => {
     const inRange = [{ id: 't', type: 'Tree-Sapin', x: 10, y: 10 + RANGE }];
     const outOfRange = [{ id: 't', type: 'Tree-Sapin', x: 10, y: 10 + RANGE + 1 }];
     const check = (naturalCandidates) =>
-      canPlaceBuildingAt({ x: 10, y: 10, buildingType: 'Lumberjack', candidates: [], naturalCandidates });
+      canPlaceBuildingAt({ x: 10, y: 10, buildingType: 'Lumberjack', naturalCandidates });
 
     expect(check(inRange).ok).toBe(true);
     expect(check(outOfRange)).toEqual({ ok: false, reason: 'natural_resource_missing' });

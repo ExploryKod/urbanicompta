@@ -484,18 +484,15 @@ const HOUSE_RESOURCE_ROLES = [
 
 /** Stock ceiling of every market stall: one month of the citizens the farms of one hub feed. */
 const MARKET_MAX_STOCK = FARMS_PER_HUB * CITIZENS_FED_PER_FARM * CITIZEN_MONTHLY_NEED;
-/**
- * Tiles between a market and the silos it draws on: none (Infinity). Any granary of the hamlet can feed any market, the nearest first (HubPriorityPolicy.js); what limits the markets
- * is how many there are of them (`MARKETS_PER_SILO`), not how far they stand.
- */
-const MARKET_SILO_PLACEMENT_RANGE = Infinity;
+/** Tiles between a market and the silos it draws on: no limit. Any granary of the hamlet can feed any market, the nearest first (HubPriorityPolicy.js). */
+const MARKET_SILO_RANGE = Infinity;
+/** The share of a stall one good bought straight from the fields may fill: a stall is never full of a single harvest, so the granary can still bring the other foods. First value, to tune by playing. */
+const MARKET_DIRECT_SHARE = 0.5;
 /**
  * Among granaries equally near a market, the one lying in the first of these orientations (seen from the market, north toward smaller `y`, east toward larger `x`) is drawn on
  * first (HubPriorityPolicy.js). Every orientation, once: a catalog that forgets one throws.
  */
 const MARKET_HUB_DIRECTION_ORDER = ['south-east', 'south-west', 'north-east', 'north-west', 'south', 'east', 'west', 'north'];
-/** Markets that may stand for each granary, however far apart: one granary feeds a market, and a market may draw on every granary in reach. */
-const MARKETS_PER_SILO = 1;
 
 const MARKET_RESOURCE_ROLES = [{
   role: 'distributor',
@@ -504,9 +501,12 @@ const MARKET_RESOURCE_ROLES = [{
   totalKey: DIET_TOTAL_KEY,
   maxStock: MARKET_MAX_STOCK,
   schedule: { unit: 'always' },
+  // It also buys straight from the producers while they sell, with no granary between them: the short circuit, one margin less (BuyFromProducers.js). A granary keeps what a stall cannot.
+  buysFromProducers: { range: Infinity, maxShare: MARKET_DIRECT_SHARE },
   // Which hubs it draws on: every hub of these goods within this range, the nearest first (then by `directionOrder`), the next when the nearest is empty; its own field remembers
   // the first of them. `selection: 'nearest'` makes the link capacity-free: a granary is not limited to a number of markets.
-  hubLink: { sourceLinkField: 'supplyHubId', range: MARKET_SILO_PLACEMENT_RANGE, selection: 'nearest', directionOrder: MARKET_HUB_DIRECTION_ORDER },
+  // `vital`: a market is built without a granary and a granary without a market, but the player is warned (chainGapQueries.js).
+  hubLink: { sourceLinkField: 'supplyHubId', range: MARKET_SILO_RANGE, selection: 'nearest', directionOrder: MARKET_HUB_DIRECTION_ORDER, vital: true },
 },
 // The goods it also stocks and hands out, drawn from a warehouse: one more entry, nothing more. Give a
 // market other `categories`, a different `hubTypes` (catalog ids of the only hubs it may use) or drop this
@@ -540,9 +540,6 @@ const MARKET_RESOURCE_ROLES = [{
   schedule: { unit: 'always' },
   hubLink: { sourceLinkField: 'lightHubId', range: MARKET_WAREHOUSE_RANGE, hubTypes: ['Warehouse'], selection: 'nearest', directionOrder: MARKET_HUB_DIRECTION_ORDER },
 }];
-const MARKET_PLACEMENT_REQUIRES = [
-  { role: 'hub', categories: [...SUPPLIED_GOODS], range: MARKET_SILO_PLACEMENT_RANGE, maxPerHub: MARKETS_PER_SILO, directionOrder: MARKET_HUB_DIRECTION_ORDER },
-];
 
 export const BUILDING_ECONOMY = {
   ...KENNEY_BUILDING_CATALOG_ENTRIES,
@@ -1084,17 +1081,13 @@ export const BUILDING_ECONOMY = {
 
   // Markets: one placeable market. requiredSkill: 'vente-alimentaire' (merchants' tier-1 skill).
   'Market-Stall-Red': {
-    placementNotice: true,
     displayName: 'Marché',
     construction: { price: 10, category: 'markets' },
     employment: { sector: 2, workerNeed: 2, permanentPosts: 1, inhabitantsPerPost: 60, requiredSkill: 'vente-alimentaire' },
     // Unlimited reach (2026-09-11, same reasoning as the water tank below) — a
     // debugging aid so a house's food access is never confounded by tile
-    // distance while chasing other bugs; `placementRequires`'s hub range
-    // just below is a DIFFERENT mechanic (construction placement gating,
-    // not service reach) and is deliberately left untouched.
+    // distance while chasing other bugs.
     resourceRoles: MARKET_RESOURCE_ROLES,
-    placementRequires: MARKET_PLACEMENT_REQUIRES,
   },
 
   // Bank (2026-10-08): a merchants' workplace that produces and stores nothing — it holds and lends money,

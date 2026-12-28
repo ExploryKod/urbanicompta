@@ -6,7 +6,8 @@
  * isBuying / isCollecting are gated by OperationalGatePolicy (route + staff).
  */
 import { isOperational } from '../../domain/policies/OperationalGatePolicy.js';
-import { hasResourceRole, getConsumptionModeForRole, getResourceRoles, listRoleEntries, requireRangeForRole } from '../../domain/policies/ResourceRolePolicy.js';
+import { circuitsOf, reconcileLots } from '../../domain/policies/HubLotsPolicy.js';
+import { directPurchaseOf, hasResourceRole, getConsumptionModeForRole, getResourceRoles, listRoleEntries, requireRangeForRole } from '../../domain/policies/ResourceRolePolicy.js';
 import { findBuildingsWithRoleInRange } from '../../domain/policies/ResourceRangePolicy.js';
 
 export class GetBuildingSupplyView {
@@ -86,6 +87,8 @@ export class GetBuildingSupplyView {
         noFarmsNearby: view.noSourcesNearby,
         marketTooFar: view.distributorTooFar,
         ...(withReach && {
+          // The circuit each unit of what it buys from the producers and the hubs came by.
+          circuits: circuitsHeldBy(snapshot),
           // Which hub each thing it distributes is drawn from (or none), as the catalog's hub links resolved it.
           hubLinks: await this.#resolveHubLinks(view.type, snapshot),
           // Whether a house it serves stands within the reach its catalog gives it (infinite for a stall or a tank), road-connected, as the cycle asks.
@@ -186,6 +189,19 @@ export function classifySupplyKind(type) {
   if (hasResourceRole(type, 'consumer')) return 'house';
   if (hasResourceRole(type, 'producer')) return 'farm';
   return 'other';
+}
+
+/**
+ * What a market holds of each good it can buy straight from the producers, by the circuit it came by (`circuitsOf`). The other goods are not followed.
+ * @param {object} market its snapshot
+ * @returns {Record<string, Record<string, number>>}
+ */
+function circuitsHeldBy(market) {
+  const goods = listRoleEntries(market.type, 'distributor').flatMap(({ categories }) => categories).filter((category) => directPurchaseOf(market.type, category));
+  return Object.fromEntries(goods.map((category) => [
+    category,
+    circuitsOf(Object.entries(reconcileLots(market.lots?.[category], market.stocks[category])).map(([key, amount]) => ({ key, amount }))),
+  ]));
 }
 
 /** The id of the step a producer's cycle awaits, or null when it has no cycle. */

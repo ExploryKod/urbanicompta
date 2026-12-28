@@ -157,6 +157,19 @@ export class HubServing {
   }
 
   /**
+   * A market drew goods from a hub: the lots they left (see `take`) come to it, told to come through that hub. Call it once the stock is written.
+   * @param {{ buildingId: string, category: string, takes: ReadonlyArray<{ key: string, amount: number }>, hubType: string }} params
+   */
+  async depositFromHub({ buildingId, category, takes, hubType }) {
+    const amount = takes.reduce((sum, take) => sum + take.amount, 0);
+    if (amount === 0) return;
+    const building = await this.supplyBuildingRepository.findById(buildingId);
+    let lots = reconcileLots(building.lots?.[category], building.stocks[category] - amount);
+    for (const { key, amount: units } of takes) lots = addToLot(lots, lotKeyMovedThrough(key, hubType), units);
+    await this.supplyBuildingRepository.updateBuildingFields(buildingId, { lots: { ...(building.lots ?? {}), [category]: lots } });
+  }
+
+  /**
    * Goods move from one hub to another: the lots that carry them move too, so that where the goods came from
    * (and the priorities that go with it) is not lost. Call it BEFORE the stocks are written: the receiving hub's
    * lots are brought in step with the stock it still holds.

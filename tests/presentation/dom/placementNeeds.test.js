@@ -3,12 +3,6 @@ import { describePlacementNeeds, describeActivitySupplyGap } from '../../../src/
 
 // What the player is told when picking a building to place, read from that building's own catalog entry.
 describe('describePlacementNeeds', () => {
-  test('a building that needs another in reach says which, how far, and how many may stand for each', () => {
-    expect(describePlacementNeeds('Market-Stall-Red')).toBe(
-      'Marché requiert : Grenier (1 marché au plus pour chacun).'
-    );
-  });
-
   test('a raw-material producer names the natural resource it draws on', () => {
     const message = describePlacementNeeds('Lumberjack');
     expect(message).toContain('Bûcheron requiert : ');

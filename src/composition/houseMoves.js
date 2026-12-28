@@ -12,6 +12,7 @@ import { getSharedEventBus } from './sharedEventBus.js';
 import { getOrCreateConstructionContext } from './createConstructionContext.js';
 import { guideHousing } from './housingGuidance.js';
 import { guideFirstStages } from './cityStages.js';
+import { isTutorialMode } from '../shared/gameplay/gameMode.js';
 import { getOrCreateAccountingContext } from './createAccountingContext.js';
 import { getOrCreateEmploymentContext } from './createEmploymentContext.js';
 import { getOrCreateHousingContext } from './createHousingContext.js';
@@ -72,7 +73,7 @@ export async function followHouseMoves(time) {
   const rows = await construction.listAllBuildingRows();
   const opening = await getOrCreateTradeContext().describeOpenings(time);
   const tradeOpening = opening && { ...opening, staffed: rows.some(({ type, employees }) => type === TRADE_OPENING.building && employees.worker > 0) };
-  await guideFirstStages({ houses, rows, time, taxesCollected, tradeOpening, month: dayInMonth === 1 ? await monthFigures(year) : null, announce });
+  await guideFirstStages({ houses, rows, time, tutorial: isTutorialMode(), taxesCollected, tradeOpening, month: dayInMonth === 1 ? await monthFigures(year) : null, announce });
 
   const settlers = houses.filter(({ type }) => !houseIsOutsideHealth(type));
   const nobodyKnows = settlers.length > 0 && settlers.every(({ pop, booking }) => pop === 0 && !booking) && houses.every((house) => travellerOf(house) === null);

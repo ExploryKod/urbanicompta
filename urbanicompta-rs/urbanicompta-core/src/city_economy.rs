@@ -304,6 +304,8 @@ impl Economy for CityEconomy<'_> {
             Event::Restocked { distributor_id, transfers } => {
                 for transfer in transfers {
                     self.buy(distributor_id, &transfer.category, transfer.amount * transfer.unit_price)?;
+                    let units = transfer.amount as f64;
+                    self.prices.book.note_delivery(self.prices.period, distributor_id, &transfer.category, units, units * (transfer.unit_price as f64 / 100.0))?;
                 }
             }
             // A good is paid on delivery: the house pays the shelf price, the seller receives it without the VAT. A service is billed later.

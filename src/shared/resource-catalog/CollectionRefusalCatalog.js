@@ -18,6 +18,7 @@ export const COLLECTION_REFUSAL_REASONS = Object.freeze({
   source_no_road: reason('seller', '🛣️', "le producteur n'a pas de route"),
   source_out_of_range: reason('seller', '📏', 'le producteur est trop loin'),
   source_sale_window: reason('seller', '📅', 'le producteur ne vend pas ce mois-ci : sa période de vente est fermée'),
+  source_refuses: reason('seller', '✋', 'le producteur ne lui vend pas ce produit : ses clients sont réglés ainsi'),
   // What a market says of why it did not buy from the hub that feeds it (see TransferHubToHub.js): `buyer` is the market, `seller` the hub
   target_full: reason('buyer', '📦', 'plus de place dans son stock'),
   target_not_operational: reason('buyer', '⛔', 'il ne fonctionne pas (pas de route ou pas assez de personnel)'),

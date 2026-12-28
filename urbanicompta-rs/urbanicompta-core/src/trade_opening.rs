@@ -59,15 +59,21 @@ fn text<'v>(value: &'v Value, what: &str) -> Result<&'v str, PriceError> {
 pub fn collected_over(deliveries: &[Value], month_key: i64, months: i64) -> Result<Units, PriceError> {
     let mut received = Units::new();
     for row in deliveries {
-        if !matches!(row["transactionType"].as_str(), Some("source_to_hub" | "source_to_distributor")) {
+        let wrong = || PriceError::new(format!("a delivery is missing a figure: {row}"));
+        // What a market bought from a hub was counted when the hub collected it: only what came straight from its producer is a producer's sale.
+        let units = match row["transactionType"].as_str() {
+            Some("source_to_hub") => row["quantity"].as_i64().ok_or_else(wrong)?,
+            Some("source_to_distributor") => row["circuits"]["direct"].as_i64().unwrap_or(0),
+            _ => 0,
+        };
+        if units == 0 {
             continue;
         }
-        let wrong = || PriceError::new(format!("a delivery is missing a figure: {row}"));
         let month = row["year"].as_i64().ok_or_else(wrong)? * 12 + row["month"].as_i64().ok_or_else(wrong)?;
         if month >= month_key || month < month_key - months {
             continue;
         }
-        *received.entry(row["foodType"].as_str().ok_or_else(wrong)?.to_owned()).or_default() += row["quantity"].as_i64().ok_or_else(wrong)?;
+        *received.entry(row["foodType"].as_str().ok_or_else(wrong)?.to_owned()).or_default() += units;
     }
     Ok(received)
 }

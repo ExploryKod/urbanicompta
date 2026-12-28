@@ -17,18 +17,18 @@ export class ProcessHubCollection {
    * @param {import('../../ports/SupplyBuildingRepository.js').SupplyBuildingRepository} supplyBuildingRepository
    * @param {import('./CollectResourceToHub.js').CollectResourceToHub} collectResourceToHub
    * @param {import('./SetHubCollectingFlag.js').SetHubCollectingFlag} setHubCollectingFlag
-   * @param {import('./MarkSourceCollectedByHub.js').MarkSourceCollectedByHub} markSourceCollectedByHub
+   * @param {import('../../services/ProducerSales.js').ProducerSales} producerSales what each producer keeps of its sale
    */
   constructor(
     supplyBuildingRepository,
     collectResourceToHub,
     setHubCollectingFlag,
-    markSourceCollectedByHub
+    producerSales
   ) {
     this.supplyBuildingRepository = supplyBuildingRepository;
     this.collectResourceToHub = collectResourceToHub;
     this.setHubCollectingFlag = setHubCollectingFlag;
-    this.markSourceCollectedByHub = markSourceCollectedByHub;
+    this.producerSales = producerSales;
   }
 
   /**
@@ -140,32 +140,10 @@ export class ProcessHubCollection {
     for (const transfer of outcome.transfers) {
       const category = transfer.category;
 
-      await this.markSourceCollectedByHub.execute({
-        sourceId: transfer.sourceId,
-        collected: true,
-      });
-
       if (lastCollection[category] != null) {
         lastCollection[category] += transfer.amount;
       }
-
-      // What the Activité tab shows next to "Produit fini" ("Collecté"): when this good actually
-      // left the producer for a hub, and how much — "Produit fini" alone cannot say whether a
-      // pile of stock is fresh or has been sitting uncollected for a long time.
-      const source = await this.supplyBuildingRepository.findById(transfer.sourceId);
-      await this.supplyBuildingRepository.updateBuildingFields(transfer.sourceId, {
-        activityCollected: {
-          ...(source?.activityCollected ?? {}),
-          [category]: { amount: transfer.amount, turn: period?.turn ?? null },
-        },
-      });
-
-      await this.supplyBuildingRepository.recordSourceSaleToHub(transfer.sourceId, {
-        year: collectionYear,
-        productType: category,
-        quantity: transfer.amount,
-        hubId,
-      });
+      await this.producerSales.record({ sourceId: transfer.sourceId, category, amount: transfer.amount, year: collectionYear, period, hubId });
     }
 
     await this.supplyBuildingRepository.saveHubLastCollection(

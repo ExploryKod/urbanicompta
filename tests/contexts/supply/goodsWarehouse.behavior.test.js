@@ -12,6 +12,7 @@ import { hasResourceRole } from '../../../src/contexts/supply/domain/policies/Re
 import { getMaxStockForBuilding } from '../../../src/shared/building-catalog/resourceRoleQueries.js';
 import { CollectResourceToHub } from '../../../src/contexts/supply/application/commands/surplus/CollectResourceToHub.js';
 import { SetHubCollectingFlag } from '../../../src/contexts/supply/application/commands/surplus/SetHubCollectingFlag.js';
+import { ProducerSales } from '../../../src/contexts/supply/application/services/ProducerSales.js';
 import { MarkSourceCollectedByHub } from '../../../src/contexts/supply/application/commands/surplus/MarkSourceCollectedByHub.js';
 import { MarkHubCollectingSchedule } from '../../../src/contexts/supply/application/commands/surplus/MarkHubCollectingSchedule.js';
 import { ResetSourcesCollectedFlag } from '../../../src/contexts/supply/application/commands/surplus/ResetSourcesCollectedFlag.js';
@@ -75,7 +76,7 @@ function cycleOver(repo) {
     repo,
     new CollectResourceToHub(repo, new HubServing(repo), { priceBook: referencePriceBook, purchasingPower: async () => Infinity }),
     new SetHubCollectingFlag(repo),
-    new MarkSourceCollectedByHub(repo)
+    new ProducerSales(repo, new MarkSourceCollectedByHub(repo))
   );
   return new RunHubSurplusCycle(repo, new MarkHubCollectingSchedule(repo), new ResetSourcesCollectedFlag(repo), process);
 }

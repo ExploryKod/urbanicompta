@@ -12,7 +12,7 @@ import { hungerStagesOf, longestHunger } from '../shared/population/HouseMealPol
 import { groupGrantsSkill, houseIsOutsideHealth } from '../shared/population/workforceQueries.js';
 
 /** The workplaces those who build for nothing can put up ahead of the people: the first yard, then the first of each vital building. */
-const FIRST_WORKPLACES = Object.freeze([...Object.keys(SITE_KIND_BY_TYPE).filter((type) => SITE_KIND_BY_TYPE[type] === 'yard'), FIRST_TANK, FIRST_CHAIN.granary, FIRST_CHAIN.market, FIRST_CHAIN.field]);
+const FIRST_WORKPLACES = Object.freeze([...Object.keys(SITE_KIND_BY_TYPE).filter((type) => SITE_KIND_BY_TYPE[type] === 'yard'), FIRST_TANK, FIRST_CHAIN.field, FIRST_CHAIN.market, FIRST_CHAIN.granary]);
 
 const worksFor = (houseType) => (type) => skillsAskedBy(type).some((skill) => groupGrantsSkill(houseType, skill));
 
@@ -89,12 +89,13 @@ function readGoals({ houses, rows, time, tradeOpening, month }) {
  * @param {ReadonlyArray<object>} city.houses the dwellings of the hamlet, the founders' included, after the moves of the day
  * @param {ReadonlyArray<{ type: string, employees?: object }>} city.rows the buildings that stand
  * @param {number} city.time
+ * @param {boolean} city.tutorial whether the tutorial guides this game
  * @param {boolean} city.taxesCollected whether a founder collects the taxes
  * @param {object | null} city.tradeOpening the cities that start to trade today (readGoals), null when none does
  * @param {object | null} city.month the figures of the month just closed (readGoals), null on the other days
  * @returns {Array<{ milestoneId: string, occurrence?: string | number, params?: object }>}
  */
-export function readCityStages({ houses, rows, time, taxesCollected, tradeOpening, month }) {
+export function readCityStages({ houses, rows, time, tutorial, taxesCollected, tradeOpening, month }) {
   const told = readGoals({ houses, rows, time, tradeOpening, month });
   const stands = (type) => rows.some((row) => row.type === type);
   const ill = houses.filter(({ outbreak }) => outbreak?.since === time);
@@ -121,7 +122,11 @@ export function readCityStages({ houses, rows, time, taxesCollected, tradeOpenin
   const people = homes.reduce((sum, { pop }) => sum + pop, 0);
   const paid = [...earners.values()].reduce((sum, count) => sum + count, 0);
   const hungryWorkers = homes.some(({ id, mealTable }) => earners.has(id) && longestHunger(mealTable) > 0);
-  if (!stands(FIRST_CHAIN.market) && (2 * paid >= people || hungryWorkers)) told.push({ milestoneId: 'first-chain', params: { paid, people, chain: Object.values(FIRST_CHAIN) } });
+  if (!stands(FIRST_CHAIN.market) && (2 * paid >= people || hungryWorkers)) told.push({ milestoneId: 'first-chain', params: { paid, people, chain: FIRST_CHAIN } });
+  // The tutorial tells it with its own step ('reserve').
+  if (!tutorial && stands(FIRST_CHAIN.field) && rows.some((row) => row.type === FIRST_CHAIN.market && earnersOf([row]).size > 0)) {
+    told.push({ milestoneId: 'granary-needed', params: { chain: FIRST_CHAIN, granaryStands: stands(FIRST_CHAIN.granary) } });
+  }
   if (!taxesCollected && homes.filter(({ id }) => earners.has(id)).length > 1) told.push({ milestoneId: 'wages-without-collector' });
   return told;
 }

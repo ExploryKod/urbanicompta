@@ -11,7 +11,8 @@ use crate::distribute::fair_shares;
 use crate::harvest::is_operational;
 use crate::links::{Requirement, goods, range_of, rank_hubs, with_role};
 use crate::price::{PriceCatalog, PriceError};
-use crate::serving;
+use crate::serving::{self, Circuits};
+use crate::stall::{ask_of_hub, direct_purchase};
 use crate::turn::Economy;
 use crate::world::{Calendar, Stock, World, add, amount_of, matches, normalise, take};
 
@@ -22,6 +23,8 @@ pub struct Moved {
     pub amount: i64,
     /// What a unit was paid on average, in centimes.
     pub unit_price: i64,
+    /// The units by the circuit they came by, for the goods followed from their producer to the house.
+    pub circuits: Option<Circuits>,
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -104,7 +107,8 @@ struct Pull<'a> {
 }
 
 impl Pull<'_> {
-    fn from(&self, world: &mut World, economy: &impl Economy, source_id: Option<&str>) -> Result<Draw, PriceError> {
+    /// `drawn`: what the hubs before this one gave for the same demand, by good.
+    fn from(&self, world: &mut World, economy: &impl Economy, source_id: Option<&str>, drawn: &Stock) -> Result<Draw, PriceError> {
         let Pull { catalog, calendar, target_id, entry, .. } = *self;
         let Some(target) = world.buildings.get(target_id).cloned() else {
             return Ok(Draw::nothing("target_not_found"));
@@ -146,7 +150,15 @@ impl Pull<'_> {
         let mut target_stock: Stock = target.stocks.clone();
         normalise(&mut target_stock, &categories, total_key);
 
-        let wanted = (self.demand - target_stock[total_key]).max(0);
+        // A target that also buys straight from the producers may hold a lot of one harvest: it still asks for the variety its houses eat.
+        let direct = direct_purchase(entry)?.is_some();
+        let (wanted, asks) = if direct {
+            let held: Vec<i64> = categories.iter().map(|good| amount_of(&target_stock, good) - amount_of(drawn, good)).collect();
+            let offered: Vec<i64> = categories.iter().map(|good| amount_of(&source_stock, good)).collect();
+            ask_of_hub(self.demand, &held, &offered, drawn.values().sum())
+        } else {
+            ((self.demand - target_stock[total_key]).max(0), vec![true; categories.len()])
+        };
         if wanted <= 0 {
             return Ok(Draw::nothing("no_demand"));
         }
@@ -159,8 +171,8 @@ impl Pull<'_> {
         let turn = calendar.turn;
         let asking = wanted.min(room);
         let mut available = Vec::with_capacity(categories.len());
-        for category in &categories {
-            available.push(serving::available_to(catalog, world, economy, source_id, category, target_id, turn)?);
+        for (category, asked) in categories.iter().zip(&asks) {
+            available.push(if *asked { serving::available_to(catalog, world, economy, source_id, category, target_id, turn)? } else { 0 });
         }
         // The price and the ages of each good, as they stand before anything leaves.
         let mut pricing: BTreeMap<&str, (i64, ages::Batches)> = BTreeMap::new();
@@ -179,7 +191,8 @@ impl Pull<'_> {
         let budget = economy.purchasing_power(target_id)?;
         let (amounts, spent) = share_by_expenditure(&available, asking, price_of, budget)?;
         // How its ask would split over the goods, unconstrained: what it leaves on the table for those ranked below.
-        let desired = fair_shares(&categories.iter().map(|category| amount_of(&source_stock, category)).collect::<Vec<_>>(), asking);
+        let stocked = categories.iter().zip(&asks).map(|(category, asked)| if *asked { amount_of(&source_stock, category) } else { 0 });
+        let desired = fair_shares(&stocked.collect::<Vec<_>>(), asking);
 
         let mut draw = Draw::default();
         for (index, category) in categories.iter().enumerate() {
@@ -196,13 +209,15 @@ impl Pull<'_> {
                 category: (*category).to_owned(),
                 amount,
                 unit_price: (2 * spent[index] + amount) / (2 * amount),
+                circuits: None,
             });
         }
+        let mut lots_taken = BTreeMap::new();
         for (index, category) in categories.iter().enumerate() {
             if desired[index] <= 0 && amounts[index] <= 0 {
                 continue;
             }
-            serving::take(catalog, world, economy, source_id, category, target_id, amounts[index], turn)?;
+            lots_taken.insert(*category, serving::take(catalog, world, economy, source_id, category, target_id, amounts[index], turn)?);
             serving::record_demand(world, source_id, category, target_id, turn, desired[index].max(amounts[index]), amounts[index])?;
         }
 
@@ -218,6 +233,12 @@ impl Pull<'_> {
         }
         let units: i64 = amounts.iter().sum();
         world.buildings.get_mut(target_id).expect("the target").stocks = target_stock;
+        // Where each unit comes from follows it to the target.
+        if direct {
+            for moved in &mut draw.transfers {
+                moved.circuits = Some(serving::deposit_from_hub(world, target_id, &moved.category, &lots_taken[moved.category.as_str()], &source.kind)?);
+            }
+        }
         let source = world.buildings.get_mut(source_id).expect("the source");
         source.stocks = source_stock;
         // The pace at which the hub is drawn down: what left it this month, all its targets together.
@@ -267,11 +288,17 @@ pub fn transfer(
                 // What ends the whole draw, whichever hub is next: the target's own state, or its demand met.
                 let settled = ["target_not_found", "not_transfer_period", "target_not_operational", "no_demand", "target_full"];
                 let mut transfers = Vec::new();
+                let mut drawn = Stock::new();
                 let mut refusal = None;
                 for source in sources {
-                    let drawn = pull.from(world, economy, Some(&source))?;
-                    match drawn.reason {
-                        None => transfers.extend(drawn.transfers),
+                    let draw = pull.from(world, economy, Some(&source), &drawn)?;
+                    match draw.reason {
+                        None => {
+                            for Moved { category, amount, .. } in &draw.transfers {
+                                *drawn.entry(category.clone()).or_default() += amount;
+                            }
+                            transfers.extend(draw.transfers);
+                        }
                         Some(reason) => {
                             refusal = refusal.or(Some(reason));
                             if settled.contains(&reason) {
@@ -283,7 +310,7 @@ pub fn transfer(
                 Draw { reason: if transfers.is_empty() { refusal } else { None }, transfers }
             }
         }
-        _ => pull.from(world, economy, None)?,
+        _ => pull.from(world, economy, None, &Stock::new())?,
     };
 
     // Only what is worth saying is kept: a purchase that went through clears what was said.

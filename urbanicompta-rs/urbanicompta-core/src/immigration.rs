@@ -11,7 +11,7 @@ use crate::founders::explorers_among_founders;
 use crate::housing::{Leaver, TENT_LEVEL, activity_access, max_population, moves, requirement};
 use crate::journal::Journal;
 use crate::ledger::{Chart, Date, LedgerError, Outcome, Request, cash_of, must_record, record};
-use crate::meals::{exploring, pack_provisions};
+use crate::meals::{Packed, exploring, pack_provisions};
 use crate::mortgages::Books;
 use crate::people::{Citizen, Citizens, house_ids, is_invalid, noble_level, set_population};
 use crate::price::{PriceCatalog, PriceError};
@@ -394,7 +394,7 @@ pub fn send_explorers(catalog: &PriceCatalog, world: &mut World, citizens: &Citi
         if let Some(traveller) = traveller {
             if bag.lacking(days_per_group) > 0 {
                 packed = pack_provisions(catalog, house, bag.lacking(days_per_group), day.days_per_month, turn)?;
-                bag.meals += packed.as_ref().map_or(0, |(meals, ..)| *meals);
+                bag.meals += packed.as_ref().map_or(0, |packed| packed.meals);
             }
             if bag.lacking(days_per_group) > 0 {
                 wait = Some("food");
@@ -427,8 +427,8 @@ pub fn send_explorers(catalog: &PriceCatalog, world: &mut World, citizens: &Citi
         }
         bag.ready_on = if wait == Some("order") { bag.ready_on.or(Some(turn)) } else { None };
         let house = world.buildings.get_mut(id).expect("a house");
-        if let Some((_, table, stocks)) = packed {
-            (house.meal_table, house.stocks) = (Some(table), stocks);
+        if let Some(Packed { table, stocks, lots, .. }) = packed {
+            (house.meal_table, house.stocks, house.lots) = (Some(table), stocks, lots);
         }
         if bag != before {
             house.explorer_bag = Some(bag);

@@ -1,8 +1,9 @@
 import { wildFoodOf } from '../../../shared/resource-catalog/WildFoodCatalog.js';
 import { seasonItIsLostIn } from '../../../shared/resource-catalog/WildFoodPolicy.js';
+import { CIRCUITS, requireCircuit } from '../../../shared/resource-catalog/CircuitCatalog.js';
 import { buildingCatalog, getBuildingDefinition } from '../../../shared/building-catalog/index.js';
 import { GROWTH_MONTHS, harvestMonthOf } from '../../../shared/building-catalog/openPosts.js';
-import { getResourceRoles, typesHoldingRole } from '../../../shared/building-catalog/resourceRoleQueries.js';
+import { typesHoldingRole } from '../../../shared/building-catalog/resourceRoleQueries.js';
 import { BUILDING_KIND_HOUSE, resolveBuildingKind } from '../../../shared/building-identity/BuildingKind.js';
 import { companiesOf, companyNameOf } from '../../../shared/building-catalog/buildingCompanies.js';
 import { BUILDING_ASSETS } from '../../three/assets/buildingAssets.js';
@@ -97,6 +98,19 @@ export function namesOfBuildings(role, categories, { houses = true } = {}) {
 }
 
 /**
+ * The circuits some units of a good came by, in words, the shortest first ("Circuit court : 12", "Grenier : 8").
+ * @param {string} category
+ * @param {Record<string, number>} units by circuit (CircuitCatalog)
+ * @returns {string[]}
+ */
+export function circuitTexts(category, units) {
+  for (const circuit of Object.keys(units)) requireCircuit(circuit);
+  return Object.entries(CIRCUITS)
+    .filter(([circuit]) => units[circuit] > 0)
+    .map(([circuit, { label }]) => `${label ?? namesOfBuildings('hub', [category]).join(' / ')} : ${units[circuit]}`);
+}
+
+/**
  * The names of the natural resources of one kind (the trees that are "wood"), as the catalog names them.
  * @param {string} resource A `naturalResource` kind, e.g. 'wood'.
  * @returns {string[]}
@@ -110,25 +124,6 @@ export function namesOfNaturalResource(resource) {
     ),
   ];
   return names.length > 0 ? names : [unresolvedTerm('natural resource name', resource)];
-}
-
-/**
- * The names of the buildings whose placement needs a hub of this type (a market needs the windmill): what
- * goes with it when it is demolished.
- * @param {string} hubType
- * @returns {string[]}
- */
-export function namesOfDependents(hubType) {
-  const stored = getResourceRoles(hubType).find((entry) => entry.role === 'hub')?.categories ?? [];
-  const names = Object.entries(buildingCatalog)
-    .filter(([, definition]) =>
-      (definition.placementRequires ?? []).some(
-        (requirement) => requirement.role === 'hub' && requirement.categories.some((category) => stored.includes(category))
-      )
-    )
-    .map(([type]) => buildingName(type));
-  const distinct = [...new Set(names)];
-  return distinct.length > 0 ? distinct : [unresolvedTerm('building depending on a hub', hubType)];
 }
 
 /** @param {string} category @returns {string} A good's name, e.g. "Blé". */

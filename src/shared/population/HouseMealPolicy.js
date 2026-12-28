@@ -287,14 +287,20 @@ export function packProvisions({ table, meals, market, mealsPerBasket, turn }) {
 
 /**
  * What a house says of its food (`lastConsumption`): the unfed are those who do not eat enough (`unfed`, HUNGER_STAGES), the variety is that of the market's foods eaten over a month's days, and the
- * baskets are those opened since the month began.
- * @param {{ table: MealTable, before: { month: number, takenByCategory: Record<string, number> } | null, goods: ReadonlyArray<string>, opened: Record<string, number>, monthNumber: number, turn: number, daysPerMonth: number }} params
+ * baskets are those opened since the month began (`takenByCategory`), and by the circuit they came by (`takenByCircuit`: straight from the field, through a granary, imported).
+ * @param {{ table: MealTable, before: { month: number, takenByCategory: Record<string, number>, takenByCircuit: Record<string, Record<string, number>> } | null, goods: ReadonlyArray<string>, opened: Record<string, number>, circuits: Record<string, Record<string, number>>, monthNumber: number, turn: number, daysPerMonth: number }} params
  */
-export function consumptionOfMeals({ table, before, goods, opened, monthNumber, turn, daysPerMonth }) {
+export function consumptionOfMeals({ table, before, goods, opened, circuits, monthNumber, turn, daysPerMonth }) {
   const stages = hungerStagesOf(table);
   const totalUnfed = stages.filter(({ unfed }) => unfed).length;
-  const takenByCategory = before?.month === monthNumber ? { ...before.takenByCategory } : {};
+  const sameMonth = before?.month === monthNumber;
+  const takenByCategory = sameMonth ? { ...before.takenByCategory } : {};
   for (const [kind, baskets] of Object.entries(opened)) add(takenByCategory, kind, baskets);
+  const takenByCircuit = sameMonth ? structuredClone(before.takenByCircuit) : {};
+  for (const [kind, byCircuit] of Object.entries(circuits)) {
+    takenByCircuit[kind] ??= {};
+    for (const [circuit, baskets] of Object.entries(byCircuit)) add(takenByCircuit[kind], circuit, baskets);
+  }
   return {
     month: monthNumber,
     demand: stages.length,
@@ -302,5 +308,6 @@ export function consumptionOfMeals({ table, before, goods, opened, monthNumber, 
     totalUnfed,
     categoriesTaken: goods.filter((kind) => table.lastEaten[kind] > turn - daysPerMonth),
     takenByCategory: Object.fromEntries(Object.entries(takenByCategory).sort(byName)),
+    takenByCircuit: Object.fromEntries(Object.entries(takenByCircuit).sort(byName)),
   };
 }

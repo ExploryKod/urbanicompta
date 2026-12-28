@@ -1,5 +1,5 @@
 import { buildingCatalog, getBuildingDefinition } from './buildingCatalog.js';
-import { RESOURCE_CATEGORY_PRESENTATION } from '../resource-catalog/ResourceCategoryCatalog.js';
+import { RESOURCE_CATEGORY_PRESENTATION, getShelfLifeMonths } from '../resource-catalog/ResourceCategoryCatalog.js';
 
 /**
  * Catalog-derived questions about goods and stocks that MORE THAN ONE
@@ -367,6 +367,18 @@ export function getAnnualSupplyEntry(buildingType) {
       entry.periodLock?.unit === 'year' &&
       entry.categories.some((category) => supplied.has(category))
   );
+}
+
+/**
+ * How many months a good keeps in the stock of a building: its own life, times the `shelfLifeFactor` of the hub role that keeps it (1 where there is none: a field, a stall). A seller's price carries
+ * the risk of that span (see unsoldRiskDiscount).
+ * @param {string} buildingType
+ * @param {string} category
+ * @returns {number} `Infinity` for a good that never goes bad
+ */
+export function shelfLifeMonthsAt(buildingType, category) {
+  const factor = getResourceRoles(buildingType).find((entry) => entry.role === 'hub' && entry.categories.includes(category))?.shelfLifeFactor ?? 1;
+  return getShelfLifeMonths(category) * factor;
 }
 
 /**

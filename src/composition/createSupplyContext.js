@@ -9,13 +9,15 @@ import { MarkFailedSales } from '../contexts/supply/application/commands/surplus
 import { HubServing } from '../contexts/supply/application/services/HubServing.js';
 import { TransferHubToHub } from '../contexts/supply/application/commands/procurement/TransferHubToHub.js';
 import { DistributeResourceToConsumers } from '../contexts/supply/application/commands/distribution/DistributeResourceToConsumers.js';
+import { BuyFromProducers } from '../contexts/supply/application/commands/surplus/BuyFromProducers.js';
+import { ProducerSales } from '../contexts/supply/application/services/ProducerSales.js';
 import { CollectResourceToHub } from '../contexts/supply/application/commands/surplus/CollectResourceToHub.js';
 import { UpdateConsumerDistributorReach } from '../contexts/supply/application/commands/distribution/UpdateConsumerDistributorReach.js';
 import { UpdateDistributorHubLink } from '../contexts/supply/application/commands/procurement/UpdateDistributorHubLink.js';
 import { RebalanceHubAllocations } from '../contexts/supply/application/commands/links/RebalanceHubAllocations.js';
 import { AssignDistributorToHub } from '../contexts/supply/application/commands/links/AssignDistributorToHub.js';
 import { DetachDistributorFromHub } from '../contexts/supply/application/commands/links/DetachDistributorFromHub.js';
-import { CascadeDestroyHubDistributors } from '../contexts/supply/application/commands/links/CascadeDestroyHubDistributors.js';
+import { UnlinkDemolishedHub } from '../contexts/supply/application/commands/links/UnlinkDemolishedHub.js';
 import { MarkHubCollectingSchedule } from '../contexts/supply/application/commands/surplus/MarkHubCollectingSchedule.js';
 import { ResetSourcesCollectedFlag } from '../contexts/supply/application/commands/surplus/ResetSourcesCollectedFlag.js';
 import { SetHubCollectingFlag } from '../contexts/supply/application/commands/surplus/SetHubCollectingFlag.js';
@@ -84,7 +86,6 @@ import { getGoodCategories, getResourceBaseValue, getServiceCategories } from '.
 import { getSharedEventBus } from './sharedEventBus.js';
 import {
   hasResourceRole,
-  getPlacementRequirements,
   getAllCategoriesForRole,
   getMaxStockForBuilding,
   listRoleEntries,
@@ -177,9 +178,7 @@ export function createSupplyContext({
     supplyBuildingRepositoryImpl,
     rebalanceHubAllocations
   );
-  const cascadeDestroyHubDistributors = new CascadeDestroyHubDistributors(
-    supplyBuildingRepositoryImpl
-  );
+  const unlinkDemolishedHub = new UnlinkDemolishedHub(supplyBuildingRepositoryImpl);
   // Every seller's price is built on what its stock cost (see PriceBook): the traceability logs the transfers at it, the houses pay it.
   // The climate of the years (YearClimate.js): a crop yields what its year lets it.
   const yearClimate = new YearClimate({ repository: new ClimateRepository('climate'), random: Math.random });
@@ -298,11 +297,12 @@ export function createSupplyContext({
   const runProducerCommand = new RunResourceCommandForRole(supplyBuildingRepositoryImpl, produceResource);
   const consumeResource = new ConsumeResource(supplyBuildingRepositoryImpl);
   const runConsumerCommand = new RunResourceCommandForRole(supplyBuildingRepositoryImpl, consumeResource);
+  const producerSales = new ProducerSales(supplyBuildingRepositoryImpl, markSourceCollectedByHub, hubServing);
   const processHubCollection = new ProcessHubCollection(
     supplyBuildingRepositoryImpl,
     collectResourceToHub,
     setHubCollectingFlag,
-    markSourceCollectedByHub
+    producerSales
   );
   const runHubSurplusCycle = new RunHubSurplusCycle(
     supplyBuildingRepositoryImpl,
@@ -321,7 +321,8 @@ export function createSupplyContext({
       purchasingPower: purchasingPowerOf,
       recordHubSale: (sale) => traceability.recordHubSale(sale),
     }),
-    new GiveUpDeals(supplyBuildingRepositoryImpl, hubServing)
+    new GiveUpDeals(supplyBuildingRepositoryImpl, hubServing),
+    new BuyFromProducers(supplyBuildingRepositoryImpl, hubServing, { priceBook, purchasingPower: purchasingPowerOf }, producerSales)
   );
   const traceability = new SupplyTraceability({
     supplyTraceabilityRepository: supplyTraceabilityRepositoryImpl,
@@ -341,13 +342,13 @@ export function createSupplyContext({
         traceability.recordHubToDistributorTransfers(
           timeInfo,
           distributorId,
-          transfers.map((t) => ({ hubId: t.sourceId, category: t.category, amount: t.amount, unitPrice: t.unitPrice }))
+          transfers.map((t) => ({ hubId: t.sourceId, category: t.category, amount: t.amount, unitPrice: t.unitPrice, circuits: t.circuits }))
         ),
       onDistribute: async (distributorId, transfers, timeInfo) => {
         await traceability.recordDistributorToConsumerTransfers(
           timeInfo,
           distributorId,
-          transfers.map((t) => ({ houseId: t.consumerId, category: t.category, amount: t.amount, unitPrice: t.unitPrice }))
+          transfers.map((t) => ({ houseId: t.consumerId, category: t.category, amount: t.amount, unitPrice: t.unitPrice, circuits: t.circuits }))
         );
         // Each unit of a GOOD is paid when it is delivered: one purchase per house and good, at the chain's
         // final price (TTC, extracted here). A service is not a good: it is a prestation, priced HT with the
@@ -485,7 +486,6 @@ export function createSupplyContext({
     transferHubToHub,
     assignDistributorToHub,
     detachDistributorFromHub,
-    cascadeDestroyHubDistributors,
     rebalanceHubAllocations,
     distributeResourceToConsumers,
     collectResourceToHub,
@@ -505,7 +505,6 @@ export function createSupplyContext({
     listHubSupplyViewsQuery,
     listSupplyStockSnapshotsQuery,
     hasResourceRole,
-    getPlacementRequirements,
 
     async assignDistributorToHub({ distributorId, distributorType, x, y }) {
       return assignDistributorToHub.execute({ distributorId, distributorType, x, y });
@@ -520,7 +519,6 @@ export function createSupplyContext({
       return detachDistributorFromHub.execute({ distributorId });
     },
 
-    /** What demolishing this hub would take down, for the player to confirm before it happens. */
     /** The units of deals a merchant house has waiting in the warehouses (they leave with it). */
     async countMerchantDeals({ houseId }) {
       return discardMerchantDeals.count({ houseId });
@@ -530,12 +528,9 @@ export function createSupplyContext({
       return discardMerchantDeals.execute({ houseId });
     },
 
-    async previewHubCascade({ hubId }) {
-      return cascadeDestroyHubDistributors.findDependents({ hubId });
-    },
-
-    async cascadeDestroyHubDistributors({ hubId, city, bulldozeBuildingAtTile }) {
-      return cascadeDestroyHubDistributors.execute({ hubId, city, bulldozeBuildingAtTile });
+    /** Before a hub is demolished: the buildings that drew on it forget it, or remember the next one in their reach. */
+    async unlinkDemolishedHub({ hubId }) {
+      return unlinkDemolishedHub.execute({ hubId });
     },
 
     async initializeHubLinks({ hubId }) {
@@ -910,6 +905,19 @@ export function createSupplyContext({
     async sellingPriceOf(building, category, period) {
       await priceBook.ensure(period);
       return priceBook.sellingPrice(building, category, period);
+    },
+
+    /**
+     * What the markets bought on a day the server played, once it is in the log: the prices shown are then those the server sells at.
+     * @param {number} turn
+     * @param {ReadonlyArray<{ transactionType: string, toId: string, foodType: string, quantity: number, price: number }>} deliveries the day's rows, `price` in euros a unit
+     */
+    noteServerPurchases(turn, deliveries) {
+      const period = getTimeInfo(turn);
+      if (!priceBook.isOpen(period)) return;
+      for (const { transactionType, toId, foodType, quantity, price } of deliveries) {
+        if (transactionType === 'source_to_distributor') priceBook.noteDelivery(period, { buyerId: toId, category: foodType, quantity, amount: quantity * price });
+      }
     },
 
     /**

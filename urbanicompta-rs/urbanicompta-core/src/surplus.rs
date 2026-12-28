@@ -12,11 +12,12 @@ use crate::harvest::is_operational;
 use crate::links::{all_goods, entries, goods, hub_goods, range_of, rebalance, with_role};
 use crate::price::{PriceCatalog, PriceError};
 use crate::serving;
+use crate::stall::{Buyer, buy_from_producers, note_sale};
 use crate::storage::{give_up_deals, mode_of, plan, room_for, rooms_for};
 use crate::transfer::{move_ages, share_by_expenditure};
 use crate::turn::{Economy, Event, Turn, record};
 use crate::world::{
-    Building, Calendar, CarryOver, CollectionRefusals, FailedSale, HubTransfer, SaleToHub, Stock, World, add, amount_of, distance, matches, take,
+    Building, Calendar, CarryOver, CollectionRefusals, FailedSale, HubTransfer, Stock, World, add, amount_of, distance, matches, take,
 };
 
 fn error(message: String) -> PriceError {
@@ -279,7 +280,7 @@ fn mark_failed_sales(catalog: &PriceCatalog, world: &mut World, calendar: &Calen
         }
         let mut unsold: Vec<&str> = Vec::new();
         for good in windows.iter().flat_map(|entry| goods(entry)) {
-            if collected.contains(good) && !unsold.contains(&good) && amount_of(&producer.stocks, good) > 0 {
+            if collected.contains(good) && !unsold.contains(&good) && serving::sellable(&producer, good) > 0 {
                 unsold.push(good);
             }
         }
@@ -287,7 +288,7 @@ fn mark_failed_sales(catalog: &PriceCatalog, world: &mut World, calendar: &Calen
             Some(category) => Some(FailedSale {
                 year: calendar.year,
                 month_index: calendar.month_index,
-                units: unsold.iter().map(|good| amount_of(&producer.stocks, good)).sum(),
+                units: unsold.iter().map(|good| serving::sellable(&producer, good)).sum(),
                 cause: cause(catalog, world, &producer, category)?.to_owned(),
             }),
             None => None,
@@ -307,11 +308,16 @@ fn cause(catalog: &PriceCatalog, world: &World, producer: &Building, category: &
     for id in with_role(catalog, world, "collector", Some(&[category]))? {
         let hub = &world.buildings[&id];
         if distance(hub, producer) <= collector_range(catalog, &hub.kind)? {
-            in_reach.push(hub);
+            in_reach.push((id, hub));
         }
     }
     if in_reach.is_empty() {
         return Ok("no_hub");
+    }
+    // The player keeps the good from every hub that could take it.
+    let in_reach: Vec<&Building> = in_reach.into_iter().filter(|(id, _)| serving::sells_to(producer, category, id)).map(|(_, hub)| hub).collect();
+    if in_reach.is_empty() {
+        return Ok("hub_refused");
     }
     let mut working = Vec::new();
     for hub in in_reach {
@@ -425,24 +431,7 @@ fn process_collection(
         if let Some(amount) = last.get_mut(&transfer.category) {
             *amount += transfer.amount;
         }
-        let Some(source) = world.buildings.get_mut(&transfer.source_id) else { continue };
-        source.marks.collected_by_hub = true;
-        source.marks.activity_collected.insert(transfer.category.clone(), (transfer.amount, calendar.turn));
-        let sales = &mut source.marks.sales_to_hub;
-        match sales.iter_mut().find(|sale| sale.year == calendar.year && sale.category == transfer.category) {
-            Some(sale) => {
-                sale.quantity += transfer.amount;
-                sale.count += 1;
-            }
-            None => sales.push(SaleToHub {
-                year: calendar.year,
-                category: transfer.category.clone(),
-                quantity: transfer.amount,
-                count: 1,
-                hub_id: hub_id.to_owned(),
-            }),
-        }
-        sales.retain(|sale| sale.year == calendar.year);
+        note_sale(catalog, world, calendar, &transfer.source_id, &transfer.category, transfer.amount, Buyer::Hub(hub_id))?;
     }
 
     // The hub's old goods are told from this year's harvest: what it held is kept once a year, what comes in is added up.
@@ -464,7 +453,7 @@ fn process_collection(
     Ok(outcome.transfers)
 }
 
-/// The first good a producer has in stock that one of these hubs collects.
+/// The first good a producer has to sell that one of these hubs collects and that the player lets it have.
 fn collected_category<'c>(
     catalog: &'c PriceCatalog,
     world: &World,
@@ -472,12 +461,13 @@ fn collected_category<'c>(
     hubs: &[String],
 ) -> Result<Option<&'c str>, PriceError> {
     for good in entries(catalog, &source.kind, "producer")?.into_iter().flat_map(goods) {
-        if amount_of(&source.stocks, good) <= 0 {
+        if serving::sellable(source, good) <= 0 {
             continue;
         }
         for hub in hubs {
             if let Some(role) = collector_role(catalog, &world.buildings[hub].kind)?
                 && goods(role).contains(&good)
+                && serving::sells_to(source, good, hub)
             {
                 return Ok(Some(good));
             }
@@ -504,13 +494,13 @@ fn best_hub(
     {
         return Ok(None);
     }
-    let untried: Vec<String> = hubs.iter().filter(|hub| tried.is_none_or(|tried| !tried.contains(*hub))).cloned().collect();
+    let untried: Vec<String> = hubs.iter().filter(|hub| tried.is_none_or(|tried| !tried.contains(*hub)) && serving::sells_to(source, category, hub)).cloned().collect();
     let in_reach = |hub: &Building| Ok(distance(hub, source) <= collector_range(catalog, &hub.kind)?);
     Ok(destinations(catalog, world, &untried, category, source, in_reach)?.into_iter().next().map(|(hub, _)| hub))
 }
 
 /// One turn of the hubs: failed sales, emptying, flags, and in a collection period each producer sells to the best hub, what it could not
-/// take going on to the next. Tells the sales between hubs as they are made, and returns what each hub that collected bought.
+/// take going on to the next. Tells the sales between hubs and those straight to the markets as they are made, and returns what each hub that collected bought.
 pub fn run_surplus(
     catalog: &PriceCatalog,
     world: &mut World,
@@ -532,6 +522,7 @@ pub fn run_surplus(
     if collecting.is_empty() {
         mark_collecting_schedule(catalog, world, calendar)?;
         reset_collected(catalog, world, calendar, true, false)?;
+        buy_from_producers(catalog, world, economy, turn, &[], events)?;
         return Ok(Vec::new());
     }
     reset_collected(catalog, world, calendar, true, true)?;
@@ -539,10 +530,13 @@ pub fn run_surplus(
         for id in with_role(catalog, world, "producer", None)? {
             let marks = &mut world.buildings.get_mut(&id).expect("a producer").marks;
             marks.sales_to_hub.retain(|sale| sale.year == calendar.year);
+            marks.sales_to_distributor.retain(|sale| sale.year == calendar.year);
         }
         reset_collected(catalog, world, calendar, false, false)?;
     }
     mark_collecting_schedule(catalog, world, calendar)?;
+    // The short circuit first: the hubs collect what is left.
+    buy_from_producers(catalog, world, economy, turn, &collecting, events)?;
 
     let mut pending = sources(catalog, world)?;
     let mut tried: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();

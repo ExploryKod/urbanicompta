@@ -98,7 +98,7 @@ fn age_stocks(
 }
 
 /// The buildings with a consumer role for one of these goods, their road met, within `range` of a building.
-fn consumers_around(catalog: &PriceCatalog, world: &World, at: &str, wanted: &[&str], range: i64) -> Result<Vec<String>, PriceError> {
+pub(crate) fn consumers_around(catalog: &PriceCatalog, world: &World, at: &str, wanted: &[&str], range: i64) -> Result<Vec<String>, PriceError> {
     let origin = &world.buildings[at];
     let mut found = Vec::new();
     for (id, building) in &world.buildings {

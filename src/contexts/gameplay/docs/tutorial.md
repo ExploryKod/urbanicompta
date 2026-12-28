@@ -1,6 +1,6 @@
 # Gameplay — the tutorial
 
-The tutorial teaches the first steps of a solid economy, one instruction at a time (road, builders' yard, water tank, houses, field, granary, market, workers): the work
+The tutorial teaches the first steps of a solid economy, one instruction at a time (road, builders' yard, water tank, houses, field, market, workers, granary): the work
 comes before the people (`docs/gameplay/FIRST_STAGES.md`).
 It is **Gameplay's**: the script and the rule that advances it. The instruction reaches the player as a **dépêche of category `tutorial`**, filed by
 **Intelligence**.
@@ -60,8 +60,8 @@ the catalog) is greyed out and does nothing until a dépêche of the tutorial un
 answers `allowed` (the start tools plus what the dépêches written so far unlock, or null once the script is over); that set is read once from what Intelligence
 filed (`wasAnnounced`) and then grows as a dépêche is written, never recomputed at each look. The presentation applies it through
 `ButtonStateManager.restrict`, which also reaches the buttons the build bar creates later. Today: the road (step `road`), the builders' yard (`yard`), the water tank (`tank`), the artisans' and the scholars' houses (`houses`), the field
-(`farms`), the market and the granary (`trade-chain`), the merchants' house
-(`merchants-needed`, when the market or the granary shows the no-work sprite). `workers-needed` is the general rule of the groups of inhabitants, for a shortage of
+(`farms`), the market (`trade-chain`), the merchants' house
+(`merchants-needed`, when the market or the granary shows the no-work sprite), the granary (step `reserve`, once the market works: why it is needed, what it costs, whom the fields serve first). `workers-needed` is the general rule of the groups of inhabitants, for a shortage of
 any other building (whatever the step); it unlocks nothing.
 
 ## Objective counter

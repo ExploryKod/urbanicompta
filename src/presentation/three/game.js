@@ -31,7 +31,7 @@ import { getEditorMapRepository } from '../../composition/editorMapRepository.js
 import { createScene } from './scene.js';
 import { createCity, clearCityTiles, initializeEditorCityTiles } from './city.js';
 import { syncEmploymentAfterBuildingChange } from '../../composition/syncEmploymentAfterBuildingChange.js';
-import { syncSupplyLinksAfterBuildingChange } from '../../composition/syncSupplyLinksAfterBuildingChange.js';
+import { hasSupplyLinks, syncSupplyLinksAfterBuildingChange } from '../../composition/syncSupplyLinksAfterBuildingChange.js';
 import { isConfirmedBeforeDemolition, previewDemolitionLiquidation } from '../../composition/constructionTreasuryBridge.js';
 import { resolveGetTimeInfo } from '../../composition/gameTimeBridge.js';
 import { getSharedEventBus } from '../../composition/sharedEventBus.js';
@@ -78,6 +78,7 @@ import { syncSessionHud } from '../../composition/syncSessionHud.js';
 import { recordDeaths, resetCumulativeDeaths } from '../../composition/gameplayMortalityState.js';
 import { PENDING_DEATHS_KEY } from '../../core/persistence/saves/gameSnapshot.js';
 import { computeBuildingReach, listPlacedBuildings } from '../../shared/building-catalog/buildingReach.js';
+import { chainGapsOf, typesInCity } from '../../shared/building-catalog/chainGapQueries.js';
 import { buildingCatalog, getBuildingDefinition, isUndemolishable } from '../../shared/building-catalog/buildingCatalog.js';
 import { BUILDING_ASSETS } from './assets/buildingAssets.js';
 import { roadGradeOf, roadToolOf, skillToBuildRoad } from '../../shared/building-catalog/roadQueries.js';
@@ -134,7 +135,7 @@ import { popupManager } from '../dom/shell/PopupManager.js';
 import {
   showInsufficientFundsNotification,
   showGenericErrorNotification,
-  showHubCascadeNotification,
+  showChainGapNotification,
   confirmDemolition,
   showDemolitionRefusedNotification,
   showClientPriorityNotification,
@@ -609,7 +610,6 @@ export function createGame(gameStore, assetManager, citySize = null) {
       await syncSupplyLinksAfterBuildingChange({
         supply,
         construction: constructionApi,
-        city,
         event: 'placed',
         buildingType,
         instanceId: result.instanceId,
@@ -721,7 +721,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
     } else {
       await syncEmploymentAfterBuildingChange(scene, city, buildingType);
       void advanceTutorialAfterPlacement();
-      await syncSupplyLinksAfterBuildingChange({ supply, construction: constructionApi, city, event: 'placed', buildingType, instanceId, x, y });
+      await syncSupplyLinksAfterBuildingChange({ supply, construction: constructionApi, event: 'placed', buildingType, instanceId, x, y });
       await refreshPlacementPresentation();
       await syncSessionHud({ housing, employment, gameUI, includeEmployment: true });
     }
@@ -1302,7 +1302,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
     await syncEmploymentAfterBuildingChange(scene, city, (workplace ?? changes[changes.length - 1]).buildingType);
     for (const change of changes) {
       if (change.event !== 'placed' || !change.instanceId) continue;
-      await syncSupplyLinksAfterBuildingChange({ supply, construction: constructionApi, city, ...change });
+      await syncSupplyLinksAfterBuildingChange({ supply, construction: constructionApi, ...change });
     }
     await refreshPlacementPresentation();
     await syncSessionHud({ housing, employment, gameUI, includeEmployment: true });
@@ -2045,7 +2045,6 @@ export function createGame(gameStore, assetManager, citySize = null) {
           await syncSupplyLinksAfterBuildingChange({
             supply,
             construction: constructionApi,
-            city,
             event: 'placed',
             buildingType,
             instanceId,
@@ -2170,24 +2169,26 @@ export function createGame(gameStore, assetManager, citySize = null) {
   }
 
   /**
-   * What demolishing this building brings down, for the question the player is asked first: the people who leave or lose their place, the buildings that cannot work
-   * without it, the debts released and the ones nothing pays. Read, nothing is changed.
+   * What demolishing this building brings down, for the question the player is asked first: the people who leave or lose their place, the buildings left without a
+   * supplier or an outlet, the debts released and the ones nothing pays. Read, nothing is changed.
    * @param {{ type: string, instanceId: string | null }} building
    * @returns {Promise<import('../dom/shell/BuildingNotifications.js').DemolitionConsequences>}
    */
   async function consequencesOfDemolition({ type, instanceId }) {
     if (!instanceId) {
-      return { residents: 0, workers: 0, dependents: [], abandoned: [], accounts: [], savingsReturned: 0, dealsLost: 0 };
+      return { residents: 0, workers: 0, chainGaps: [], abandoned: [], accounts: [], savingsReturned: 0, dealsLost: 0 };
     }
     const row = await constructionApi.getBuildingById(instanceId);
     const isHouse = Boolean(getBuildingDefinition(type)?.residentialGroup);
-    const dependents = supply.hasResourceRole(type, 'hub') ? await supply.previewHubCascade({ hubId: instanceId }) : [];
+    const gapsNow = chainGapsOf(typesInCity(city));
+    const chainGaps = chainGapsOf(typesInCity(city, { without: instanceId }))
+      .filter((gap) => !gapsNow.some((known) => known.type === gap.type && known.gap === gap.gap));
     const books = await previewDemolitionLiquidation({ instanceId, buildingType: type });
     const placed = listPlacedBuildings(city).buildings;
     return {
       residents: isHouse ? (row?.pop ?? 0) : 0,
       workers: row ? staffFigureOf(row, 'worker') : 0,
-      dependents: dependents.map(({ type: dependentType, x, y }) => ({ type: dependentType, x, y })),
+      chainGaps,
       abandoned: books.abandoned.map((debt) => ({
         debtorType: placed.find((candidate) => candidate.instanceId === debt.debtorId)?.type ?? null,
         label: debt.label,
@@ -2200,7 +2201,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
   }
 
   /**
-   * Demolish the building on each tile (one that already went down with a neighbour is skipped), then bring the city
+   * Demolish the building on each tile (one that is gone by then is skipped), then bring the city
    * up to date once. Before anything goes, the player is asked once for the whole selection, with what each building brings
    * down (or that it brings down nothing); the roads and the nature, which bring down nothing, are not asked about. "No"
    * spares the whole selection.
@@ -2278,14 +2279,12 @@ export function createGame(gameStore, assetManager, citySize = null) {
   }
 
   /**
-   * What was built in construction mode is not digested yet (links to a hub, people placed): a demolition that cascades through the hubs, or that
+   * What was built in construction mode is not digested yet (links to a hub, people placed): a demolition that moves the links of a hub, or that
    * asks what it brings down, reads the city as it is once they are.
    * @param {ReadonlyArray<{ type: string }>} buildings
    */
   async function settleBeforeDemolition(buildings) {
-    if (pendingChanges.length > 0 && buildings.some(
-      ({ type }) => isConfirmedBeforeDemolition(type) || supply.hasResourceRole(type, 'hub') || supply.getPlacementRequirements(type).length > 0,
-    )) {
+    if (pendingChanges.length > 0 && buildings.some(({ type }) => isConfirmedBeforeDemolition(type) || hasSupplyLinks(type))) {
       await settlePendingChanges();
     }
   }
@@ -2302,19 +2301,14 @@ export function createGame(gameStore, assetManager, citySize = null) {
     for (const { x, y, instanceId: removedInstanceId } of buildings) {
       const tile = city.tiles[x][y];
       if (!tile?.buildingId) {
-        // It already went down with a neighbour.
+        // It went down while the player was reading.
         continue;
       }
-      const isHub = supply.hasResourceRole(tile.buildingId, 'hub');
-      const hasPlacementRequirements = supply.getPlacementRequirements(tile.buildingId).length > 0;
-
       const removedType = tile.buildingId;
-      let cascadeOutcome = null;
-      if ((isHub || hasPlacementRequirements) && removedInstanceId) {
-        cascadeOutcome = await syncSupplyLinksAfterBuildingChange({
+      if (hasSupplyLinks(removedType) && removedInstanceId) {
+        await syncSupplyLinksAfterBuildingChange({
           supply,
           construction: constructionApi,
-          city,
           event: 'bulldozed',
           buildingType: removedType,
           instanceId: removedInstanceId,
@@ -2350,9 +2344,6 @@ export function createGame(gameStore, assetManager, citySize = null) {
         demolishedChanges.push({ event: 'bulldozed', buildingType: buildingId, instanceId: removedInstanceId, x, y });
         if (isLimitedBuilding(buildingId)) limitedDemolished = true;
         await recordBuildingHistory('demolished', { id: removedInstanceId, type: buildingId, x, y });
-      }
-      if (cascadeOutcome?.destroyed?.length) {
-        showHubCascadeNotification(removedType, cascadeOutcome.destroyed);
       }
     }
 
@@ -3238,6 +3229,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
       if (toolChanged && isActivePlacementTool(toolId)) {
         const placingType = resolvePlacementBuildingId(toolId);
         showPlacementNeedsNotification(placingType);
+        if (!isEditorMode()) showChainGapNotification(placingType, city);
         // A producer whose goods have clients says where the player sets who it serves first, once placed.
         showClientPriorityNotification(placingType);
       }

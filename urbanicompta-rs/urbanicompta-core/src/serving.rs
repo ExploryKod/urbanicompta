@@ -44,8 +44,73 @@ fn origin(key: &str) -> (&str, &str) {
     (parts.next().unwrap_or(""), parts.next().unwrap_or(""))
 }
 
+/// The key of goods that leave a hub: told to have come through it, or through the first one they went through.
+fn moved_through(key: &str, hub_kind: &str) -> String {
+    let (producer_id, via) = origin(key);
+    format!("{producer_id}{VIA}{}", if via.is_empty() { hub_kind } else { via })
+}
+
+/// Units by the circuit they came by (`circuitOf`, HubLotsPolicy.js): `direct` from their producer, `hub`, `import`, or `unknown`.
+pub type Circuits = BTreeMap<String, i64>;
+
+/// What the id of a trade city starts with, in a lot key.
+const PARTNER_PREFIX: &str = "city:";
+
+fn circuit_of(key: &str) -> &'static str {
+    let (producer_id, via) = origin(key);
+    if producer_id.starts_with(PARTNER_PREFIX) {
+        "import"
+    } else if !via.is_empty() {
+        "hub"
+    } else if producer_id.is_empty() {
+        "unknown"
+    } else {
+        "direct"
+    }
+}
+
+/// The units of each circuit in what was taken. `made_here`: the building makes the good itself, so its unattributed lot is its own output, which went through nobody.
+pub(crate) fn circuits_of(takes: &[(String, i64)], made_here: bool) -> Circuits {
+    let mut circuits = Circuits::new();
+    for (key, amount) in takes {
+        let circuit = if made_here && key == UNATTRIBUTED { "direct" } else { circuit_of(key) };
+        *circuits.entry(circuit.to_owned()).or_default() += amount;
+    }
+    circuits
+}
+
+/// Which lots the units leave from when nobody chooses: unit after unit from the largest, the first key on a tie.
+pub(crate) fn draw_from(lots: &Lots, amount: i64) -> Result<Vec<(String, i64)>, PriceError> {
+    let mut left = lots.clone();
+    let mut taken = Lots::new();
+    for units in 0..amount {
+        let mut largest: Option<(&String, &mut i64)> = None;
+        for (key, held) in &mut left {
+            if largest.as_ref().is_none_or(|(_, most)| *held > **most) {
+                largest = Some((key, held));
+            }
+        }
+        let Some((key, held)) = largest.filter(|(_, held)| **held > 0) else {
+            return Err(PriceError::new(format!("{amount} units were asked of lots that hold {units}")));
+        };
+        *held -= 1;
+        *taken.entry(key.clone()).or_default() += 1;
+    }
+    Ok(taken.into_iter().collect())
+}
+
+/// The units a building made itself and may sell (`sellableOf`): what was delivered to it keeps the lot it came with.
+pub(crate) fn sellable(producer: &Building, category: &str) -> i64 {
+    lots_of(producer, category).get(UNATTRIBUTED).copied().unwrap_or(0)
+}
+
+/// Whether the player lets this buyer have the good of this producer.
+pub(crate) fn sells_to(producer: &Building, category: &str, buyer_id: &str) -> bool {
+    producer.client_priorities.get(category).is_none_or(|saved| !saved.disabled.iter().any(|id| id == buyer_id))
+}
+
 /// Make lots agree with the stock they break down: what they miss is nobody's, what they overshoot is trimmed, nobody's first.
-fn reconcile(lots: Option<&Lots>, stock: i64) -> Lots {
+pub(crate) fn reconcile(lots: Option<&Lots>, stock: i64) -> Lots {
     let stock = stock.max(0);
     let mut next: Lots = lots.into_iter().flatten().filter(|(_, amount)| **amount > 0).map(|(k, v)| (k.clone(), *v)).collect();
     let mut sum: i64 = next.values().sum();
@@ -112,19 +177,13 @@ fn client_types<'c>(catalog: &'c PriceCatalog, category: &str) -> Result<BTreeSe
 
 /// The order a producer serves its client instances in, and those it does not serve.
 #[derive(Debug, Default)]
-struct Priority {
-    order: Vec<String>,
-    disabled: BTreeSet<String>,
+pub(crate) struct Priority {
+    pub(crate) order: Vec<String>,
+    pub(crate) disabled: BTreeSet<String>,
 }
 
-fn priority_of(
-    catalog: &PriceCatalog,
-    world: &World,
-    market: &impl Market,
-    producer_id: &str,
-    producer: &Building,
-    category: &str,
-) -> Result<Priority, PriceError> {
+/// The building types that may have the good of this producer, and whether it goes to them alone (`eligibleClientTypes`).
+fn eligible_types<'c>(catalog: &'c PriceCatalog, producer: &Building, category: &str) -> Result<(BTreeSet<&'c str>, bool), PriceError> {
     let saved = producer.client_priorities.get(category);
     let entry = catalog.roles(&producer.kind)?.iter().find(|role| {
         role["role"] == "producer" && role["categories"].as_array().is_some_and(|list| list.iter().any(|good| good == category))
@@ -160,19 +219,60 @@ fn priority_of(
         }
         types = restricted;
     }
+    Ok((types, clients_only))
+}
 
-    // The catalog's declared order of client types first (over every good the producer makes), then type, then id.
-    let mut declared: BTreeMap<&str, usize> = BTreeMap::new();
-    let mut declared_count = 0;
-    let producer_entries = catalog.roles(&producer.kind)?.iter().filter(|role| role["role"] == "producer");
+/// The rank the catalog gives a client type of a producer (over every good it makes); those it does not list come after.
+fn declared_rank<'c>(catalog: &'c PriceCatalog, producer_kind: &str) -> Result<impl Fn(&str) -> usize + use<'c>, PriceError> {
+    let mut declared: BTreeMap<&'c str, usize> = BTreeMap::new();
+    let producer_entries = catalog.roles(producer_kind)?.iter().filter(|role| role["role"] == "producer");
     for (index, kind) in producer_entries.flat_map(|role| role["clients"].as_array().into_iter().flatten()).enumerate() {
         if let Some(kind) = kind.as_str() {
             declared.insert(kind, index);
         }
-        declared_count = declared.len();
     }
-    let rank = |kind: &str| declared.get(kind).copied().unwrap_or(declared_count);
+    Ok(move |kind: &str| declared.get(kind).copied().unwrap_or(declared.len()))
+}
 
+/// The default order as the player's own setting changes it: a saved id that is no candidate is dropped, a candidate never saved comes last.
+fn with_saved(derived: &[String], saved: Option<&ClientSetting>) -> Priority {
+    let known: BTreeSet<&str> = derived.iter().map(String::as_str).collect();
+    let mut order = Vec::new();
+    let mut placed = BTreeSet::new();
+    let chosen = saved.into_iter().flat_map(|setting| &setting.order).filter(|id| known.contains(id.as_str()));
+    for id in chosen.chain(derived) {
+        if placed.insert(id.as_str()) {
+            order.push(id.clone());
+        }
+    }
+    let disabled =
+        saved.into_iter().flat_map(|setting| &setting.disabled).filter(|id| known.contains(id.as_str())).cloned().collect();
+    Priority { order, disabled }
+}
+
+/// Whom a producer sells a good to first on the spot (`resolveSaleOrder`): the markets that buy straight from it, `(kind, id)`, then the hubs that collect it, unless the player says otherwise.
+pub(crate) fn sale_order(catalog: &PriceCatalog, producer: &Building, category: &str, markets: &[(&str, &str)], hubs: &[&str]) -> Result<Priority, PriceError> {
+    let (types, _) = eligible_types(catalog, producer, category)?;
+    let rank = declared_rank(catalog, &producer.kind)?;
+    let mut ranked: Vec<(usize, &str, &str)> = markets.iter().filter(|(kind, _)| types.contains(kind)).map(|(kind, id)| (rank(kind), *kind, *id)).collect();
+    ranked.sort_unstable();
+    let mut collecting = hubs.to_vec();
+    collecting.sort_unstable();
+    let derived: Vec<String> = ranked.into_iter().map(|(.., id)| id).chain(collecting).map(str::to_owned).collect();
+    Ok(with_saved(&derived, producer.client_priorities.get(category)))
+}
+
+fn priority_of(
+    catalog: &PriceCatalog,
+    world: &World,
+    market: &impl Market,
+    producer_id: &str,
+    producer: &Building,
+    category: &str,
+) -> Result<Priority, PriceError> {
+    let (types, clients_only) = eligible_types(catalog, producer, category)?;
+    // The catalog's declared order of client types first, then type, then id.
+    let rank = declared_rank(catalog, &producer.kind)?;
     let mut candidates: Vec<(usize, String, String)> = world
         .buildings
         .iter()
@@ -185,19 +285,7 @@ fn priority_of(
     }
     candidates.sort();
     let derived: Vec<String> = candidates.into_iter().map(|(_, _, id)| id).collect();
-    let known: BTreeSet<&str> = derived.iter().map(String::as_str).collect();
-
-    let mut order = Vec::new();
-    let mut placed = BTreeSet::new();
-    let chosen = saved.into_iter().flat_map(|setting| &setting.order).filter(|id| known.contains(id.as_str()));
-    for id in chosen.chain(&derived) {
-        if placed.insert(id.as_str()) {
-            order.push(id.clone());
-        }
-    }
-    let disabled =
-        saved.into_iter().flat_map(|setting| &setting.disabled).filter(|id| known.contains(id.as_str())).cloned().collect();
-    Ok(Priority { order, disabled })
+    Ok(with_saved(&derived, producer.client_priorities.get(category)))
 }
 
 /// What every other client still wants of a good at this turn.
@@ -348,6 +436,21 @@ pub fn deposit(
     Ok(())
 }
 
+/// A market drew goods from a hub: the lots they left come to it, told to come through that hub. Call it once the stock is written. Returns the circuits of the units.
+pub fn deposit_from_hub(world: &mut World, buyer_id: &str, category: &str, takes: &[(String, i64)], hub_kind: &str) -> Result<Circuits, PriceError> {
+    let moved: Vec<(String, i64)> = takes.iter().map(|(key, amount)| (moved_through(key, hub_kind), *amount)).collect();
+    let amount: i64 = moved.iter().map(|(_, units)| units).sum();
+    if amount > 0 {
+        let buyer = hub_mut(world, buyer_id)?;
+        let mut lots = reconcile(buyer.lots.get(category), amount_of(&buyer.stocks, category) - amount);
+        for (key, units) in &moved {
+            *lots.entry(key.clone()).or_default() += units;
+        }
+        buyer.lots.insert(category.to_owned(), lots);
+    }
+    Ok(circuits_of(&moved, false))
+}
+
 /// The lots of goods going from one hub to another, so where they came from is not lost. Call it before the stocks are written.
 pub fn move_lots(
     world: &mut World,
@@ -376,10 +479,7 @@ pub fn move_lots(
     }
     let mut to_lots = lots_of(&to, category);
     for (key, units) in &moved {
-        // They arrive told to come through the hub they left, or the first one they went through.
-        let (producer_id, via) = origin(key);
-        let through = if via.is_empty() { from.kind.as_str() } else { via };
-        *to_lots.entry(format!("{producer_id}{VIA}{through}")).or_default() += units;
+        *to_lots.entry(moved_through(key, &from.kind)).or_default() += units;
     }
     take_from(&mut from_lots, &moved);
     hub_mut(world, from_id)?.lots.insert(category.to_owned(), from_lots);

@@ -1,6 +1,7 @@
 //! The prices the chain sells at, built on what each stage's goods cost it (`PriceBook.js`, `StandardUnitCostPolicy.js`), the factor of
 //! supply and demand at the shelf (`ScarcityPolicy.js`) and the freshness of a unit (`FreshnessPricePolicy.js`). Amounts are in centimes.
 
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use crate::money::{scale, to_centimes};
@@ -44,6 +45,8 @@ pub struct Costing {
 #[derive(Debug)]
 struct Month {
     average_costs: BTreeMap<(String, String), i64>,
+    /// What the markets bought this month, `(units, euros)` by buyer and good: it costs what they had not bought over the months before.
+    bought_now: RefCell<BTreeMap<(String, String), (f64, f64)>>,
     hub_cost_by_good: BTreeMap<String, i64>,
     costing: Costing,
     scarcity: BTreeMap<String, f64>,
@@ -90,7 +93,7 @@ impl PriceBook {
         }
         let hub_cost_by_good =
             hub_totals.into_iter().map(|(category, (quantity, amount))| (category.to_owned(), to_centimes(amount / quantity))).collect();
-        self.months.insert(key, Month { average_costs, hub_cost_by_good, costing, scarcity });
+        self.months.insert(key, Month { average_costs, bought_now: RefCell::default(), hub_cost_by_good, costing, scarcity });
         // Only the latest months are kept, but never the one just opened.
         let extra = self.months.len().saturating_sub(MONTHS_KEPT);
         let dropped: Vec<u32> = self.months.keys().take(extra).copied().filter(|month| *month != key).collect();
@@ -103,6 +106,27 @@ impl PriceBook {
         self.months
             .get(&period.key())
             .ok_or_else(|| PriceError::new(format!("the month {} of year {} was not opened", period.month_index, period.year)))
+    }
+
+    /// A market bought goods this month (`noteDelivery`); `amount` in euros.
+    pub fn note_delivery(&self, period: Period, buyer_id: &str, category: &str, quantity: f64, amount: f64) -> Result<(), PriceError> {
+        let mut bought = self.month(period)?.bought_now.borrow_mut();
+        let sum = bought.entry((buyer_id.to_owned(), category.to_owned())).or_default();
+        sum.0 += quantity;
+        sum.1 += amount;
+        Ok(())
+    }
+
+    /// What a unit cost a building that resells it: the average of the past months, of this month for a good it is only starting to sell, or the reference chain before any delivery.
+    fn paid_cost(catalog: &PriceCatalog, month: &Month, stage: Stage, building_id: &str, category: &str) -> Result<i64, PriceError> {
+        let key = (building_id.to_owned(), category.to_owned());
+        if let Some(cost) = month.average_costs.get(&key) {
+            return Ok(*cost);
+        }
+        match month.bought_now.borrow().get(&key) {
+            Some((quantity, amount)) => Ok(to_centimes(amount / quantity)),
+            None => catalog.opening_unit_cost(stage, category),
+        }
     }
 
     /// The cost of one unit a producer makes, `None` when its type declares no workforce.
@@ -149,10 +173,7 @@ impl PriceBook {
             let cost = if catalog.base_value(category)? > 0 { Self::standard_cost(catalog, month, building_type, category)? } else { None };
             return cost.map_or_else(|| catalog.unit_price_at_stage(Stage::Producer, category), Ok);
         }
-        match month.average_costs.get(&(building_id.to_owned(), category.to_owned())) {
-            Some(cost) => Ok(*cost),
-            None => catalog.opening_unit_cost(stage, category),
-        }
+        Self::paid_cost(catalog, month, stage, building_id, category)
     }
 
     /// The unit price before tax a building sells a good or a service at.
@@ -188,10 +209,7 @@ impl PriceBook {
                 None => catalog.unit_price_at_stage(stage, category),
             };
         }
-        let cost = match month.average_costs.get(&(building_id.to_owned(), category.to_owned())) {
-            Some(cost) => *cost,
-            None => catalog.opening_unit_cost(stage, category)?,
-        };
+        let cost = Self::paid_cost(catalog, month, stage, building_id, category)?;
         let price = with_risk(catalog.price_from_cost(stage, cost)?)?;
         // At the shelf the price follows supply and demand, once: the stages before do not.
         if stage != Stage::Distributor {

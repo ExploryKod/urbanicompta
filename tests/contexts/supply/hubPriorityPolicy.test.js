@@ -3,6 +3,7 @@
  */
 import { describe, test, expect } from '@jest/globals';
 import { DIRECTIONS, assertDirectionOrder, directionOf, rankHubsByPriority } from '../../../src/contexts/supply/domain/policies/HubPriorityPolicy.js';
+import { rankRequirementCandidates } from '../../../src/contexts/supply/domain/policies/PlacementRequirementPolicy.js';
 import { BUILDING_ECONOMY } from '../../../src/shared/asset-economy/buildingEconomy.js';
 
 describe('directionOf', () => {
@@ -47,11 +48,17 @@ describe('rankHubsByPriority', () => {
   });
 });
 
+test('a hub no road reaches serves nobody', () => {
+  const mill = (roadCount) => ({ id: 'w1', type: 'Windmill-001', x: 1, y: 0, roadCount, linkedDistributors: [] });
+  const requirement = { role: 'hub', categories: ['wheat'], range: 5 };
+  expect(rankRequirementCandidates({ x: 0, y: 0 }, [mill(0)], requirement)).toEqual([]);
+  expect(rankRequirementCandidates({ x: 0, y: 0 }, [mill(1)], requirement)).toHaveLength(1);
+});
+
 describe('the market\'s links in the catalog', () => {
-  test('declare an order of every orientation, the same on the placement and on the draw', () => {
+  test('declare an order of every orientation', () => {
     const market = BUILDING_ECONOMY['Market-Stall-Red'];
     const food = market.resourceRoles.find((role) => role.hubLink?.selection === 'nearest');
     expect(assertDirectionOrder(food.hubLink.directionOrder)).toBeTruthy();
-    expect(market.placementRequires[0].directionOrder).toEqual(food.hubLink.directionOrder);
   });
 });

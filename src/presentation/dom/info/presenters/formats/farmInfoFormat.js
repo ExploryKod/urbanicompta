@@ -5,6 +5,7 @@
 import { getBuildingDefinition } from '../../../../../shared/building-catalog/index.js';
 import { html } from '../../../shell/safeHtml.js';
 import { getResourceRoles } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
+import { CIRCUITS } from '../../../../../shared/resource-catalog/CircuitCatalog.js';
 import { buildingName, goodAmount, goodLabel, namesOfBuildings } from '../../../shell/CatalogVocabulary.js';
 import { formatWorkplaceEmployeesPanel } from './workplaceEmployeesFormat.js';
 import { staffingStatusLine } from './staffingReasonFormat.js';
@@ -101,13 +102,15 @@ export function formatFarmTradeModel(vm) {
   /** @type {import('../../buildingInfoTypes.js').InfoKvRow[]} */
   const saleRows = [];
   if (currentYearMarketSales.length > 0) {
-    saleRows.push({ label: `Ventes · ${buyers()}`, value: `${currentYearMarketSales.length} vente(s)` });
-    for (const sale of currentYearMarketSales) {
-      const subtext = `${sale.monthName || `Mois ${sale.month + 1}`} - Tour ${sale.turn}: ${goodAmount(sale.productType, sale.quantity)}`;
+    // A line is one good sold to one buyer: the player reads the good, whoever bought it.
+    const sold = [...new Set(currentYearMarketSales.map((sale) => sale.productType))];
+    saleRows.push({ label: `${CIRCUITS.direct.label} · ${buyers()}`, value: `${sold.length} type(s) de produit` });
+    for (const good of sold) {
+      const sales = currentYearMarketSales.filter((sale) => sale.productType === good);
       saleRows.push({
-        label: `  → ${productLabel(sale.productType)}`,
-        value: goodAmount(sale.productType, sale.quantity),
-        subtext,
+        label: `  → ${productLabel(good)}`,
+        value: goodAmount(good, sales.reduce((sum, sale) => sum + sale.quantity, 0)),
+        subtext: `${sales.reduce((sum, sale) => sum + sale.count, 0)} vente(s) cette année`,
       });
     }
   }

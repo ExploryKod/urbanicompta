@@ -9,6 +9,8 @@ use crate::book::PriceBook;
 use crate::collect::Sellers;
 use crate::harvest::is_operational;
 use crate::price::{PriceCatalog, PriceError};
+use crate::serving::{self, Circuits, Lots};
+use crate::stall::direct_purchase;
 use crate::world::{
     Building, Calendar, CutOff, Missed, Outcome, ShortfallMonth, Shortfalls, World, add, amount_of, matches, normalise, take,
 };
@@ -29,6 +31,8 @@ pub struct Handed {
     pub amount: i64,
     /// What the unit was paid, in centimes; `None` for a service.
     pub unit_price: Option<i64>,
+    /// The units by the circuit they came by, for the goods followed from their producer to the house.
+    pub circuits: Option<Circuits>,
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -77,7 +81,7 @@ fn consumer_role<'c>(catalog: &'c PriceCatalog, kind: &str, category: Option<&st
 }
 
 /// What a consumer uses in one period: its inhabitants times the amount of its need.
-fn demand_of(building: &Building, need: &Value) -> f64 {
+pub(crate) fn demand_of(building: &Building, need: &Value) -> f64 {
     building.inhabitants.max(0) as f64 * need["amount"].as_f64().unwrap_or(0.0)
 }
 
@@ -250,6 +254,7 @@ pub fn distribute(
                 category: category.to_owned(),
                 amount: 1,
                 unit_price: Some(price),
+                circuits: None,
             });
             units -= 1;
             taken += 1;
@@ -268,7 +273,36 @@ pub fn distribute(
         return Ok(result);
     }
     world.buildings.get_mut(source_id).expect("the source").stocks.extend(source_stock);
+    if direct_purchase(entry)?.is_some() {
+        carry_lots(world, source_id, &source, &mut result.transfers)?;
+    }
     Ok(result)
+}
+
+/// Where each unit comes from follows it to the house: the lots of the stall go down, those of the houses go up, and each transfer is told its circuits. `source`: the stall before it
+/// handed anything out.
+fn carry_lots(world: &mut World, source_id: &str, source: &Building, transfers: &mut [Handed]) -> Result<(), PriceError> {
+    let mut stall: BTreeMap<&str, Lots> = BTreeMap::new();
+    let mut received: BTreeMap<(&str, &str), Vec<(String, i64)>> = BTreeMap::new();
+    for Handed { consumer_id, category, amount, circuits, .. } in transfers {
+        let lots = stall.entry(category).or_insert_with(|| serving::lots_of(source, category));
+        let takes = serving::draw_from(lots, *amount)?;
+        serving::take_from(lots, &takes);
+        *circuits = Some(serving::circuits_of(&takes, false));
+        received.entry((consumer_id, category)).or_default().extend(takes);
+    }
+    let kept = &mut world.buildings.get_mut(source_id).expect("the source").lots;
+    kept.extend(stall.into_iter().map(|(category, lots)| (category.to_owned(), lots)));
+    for ((consumer_id, category), takes) in received {
+        let consumer = world.buildings.get_mut(consumer_id).expect("a consumer just served");
+        let units: i64 = takes.iter().map(|(_, amount)| amount).sum();
+        let mut lots = serving::reconcile(consumer.lots.get(category), amount_of(&consumer.stocks, category) - units);
+        for (key, amount) in takes {
+            *lots.entry(key).or_default() += amount;
+        }
+        consumer.lots.insert(category.to_owned(), lots);
+    }
+    Ok(())
 }
 
 /// A service: no stock anywhere, each house reached is marked served for the period.
@@ -360,7 +394,7 @@ fn serve(
             house.served_by.insert(category.to_owned(), source_id.to_owned());
         }
         used += people;
-        result.transfers.push(Handed { consumer_id: id.clone(), category: category.to_owned(), amount: 1, unit_price: None });
+        result.transfers.push(Handed { consumer_id: id.clone(), category: category.to_owned(), amount: 1, unit_price: None, circuits: None });
     }
     if result.transfers.is_empty() {
         result.reason = Some("nothing_distributed");
@@ -429,6 +463,7 @@ pub fn consume(
             total_unfed: (demand - taken as f64).ceil().max(0.0) as i64,
             categories_taken,
             taken_by_category,
+            taken_by_circuit: BTreeMap::new(),
         },
     );
     Ok(None)

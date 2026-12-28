@@ -7,6 +7,7 @@ import {
   isRoadNeedMet,
 } from '../../../../shared/building-catalog/resourceRoleQueries.js';
 import { isOperational } from '../../domain/policies/OperationalGatePolicy.js';
+import { sellsTo } from '../../domain/policies/ProducerSalePolicy.js';
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
 
 /**
@@ -98,46 +99,24 @@ export class SupplyTraceability {
         },
         transfer.category,
         transfer.amount,
-        transfer.unitPrice
+        transfer.unitPrice,
+        transfer.circuits
       );
+      this.priceBook.noteDelivery(timeInfo, { buyerId: distributorId, category: transfer.category, quantity: transfer.amount, amount: transfer.amount * transfer.unitPrice });
     }
   }
 
   /**
+   * What the markets bought straight from the producers, at the producers' price: the short circuit.
    * @param {object} timeInfo
-   * @param {string} distributorId
-   * @param {object[]} transfers
+   * @param {ReadonlyArray<{ distributorId: string, transfers: ReadonlyArray<{ sourceId: string, category: string, amount: number, unitPrice: number, circuits: Record<string, number> }> }>} purchases
    */
-  async recordSourceToDistributorTransfers(timeInfo, distributorId, transfers = []) {
-    if (transfers.length === 0) return;
-
-    const distributorData = await this.supplyBuildingRepository.findRowById(distributorId);
-    if (!distributorData) return;
-    await this.priceBook.ensure(timeInfo);
-
-    for (const transfer of transfers) {
-      const sourceData = await this.supplyBuildingRepository.findRowById(transfer.sourceId);
-      if (!sourceData) continue;
-
-      await this.traceabilityRepository.recordSourceToDistributor(
-        turnOf(timeInfo),
-        timeInfo.monthIndex || 0,
-        timeInfo.year || 0,
-        {
-          id: transfer.sourceId,
-          x: sourceData.x,
-          y: sourceData.y,
-          type: sourceData.type,
-        },
-        {
-          id: distributorId,
-          x: distributorData.x,
-          y: distributorData.y,
-          type: distributorData.type,
-        },
-        transfer.category,
-        transfer.amount,
-        this.priceBook.sellingPrice(sourceData, transfer.category, timeInfo)
+  async recordDirectPurchases(timeInfo, purchases) {
+    for (const { distributorId, transfers } of purchases) {
+      await this.recordHubToDistributorTransfers(
+        timeInfo,
+        distributorId,
+        transfers.map(({ sourceId, ...transfer }) => ({ ...transfer, hubId: sourceId }))
       );
     }
   }
@@ -179,7 +158,8 @@ export class SupplyTraceability {
         transfer.category,
         transfer.amount,
         // A good is traced at the price its house paid for that unit; a service (a flag, nothing to pay on the spot) at its seller's price.
-        transfer.unitPrice ?? this.priceBook.sellingPrice(distributorData, transfer.category, timeInfo)
+        transfer.unitPrice ?? this.priceBook.sellingPrice(distributorData, transfer.category, timeInfo),
+        transfer.circuits
       );
     }
   }
@@ -326,9 +306,10 @@ export class SupplyTraceability {
    * harvested (unstaffed during the season), a hub with no room left, or a
    * hub that cannot work.
    * @param {object} timeInfo
-   * @param {Array<{ hubId?: string, collected?: boolean, reason?: string, transfers?: Array<{ sourceId: string, category: string, amount: number }> }>} hubResults
+   * @param {Array<{ hubId?: string, collected?: boolean, reason?: string, transfers?: Array<{ sourceId: string, category: string, amount: number }> }>} allHubResults
+   * @param {ReadonlyArray<{ transfers: ReadonlyArray<{ sourceId: string }> }>} direct what the markets bought straight from the producers
    */
-  async recordHarvestSales(timeInfo, allHubResults = []) {
+  async recordHarvestSales(timeInfo, allHubResults = [], direct = []) {
     // The harvest chain is the diet's: what another hub (a goods warehouse) collects is not a harvest sale.
     const suppliedGoods = new Set(getSuppliedCategories());
     const hubResults = [];
@@ -345,7 +326,8 @@ export class SupplyTraceability {
     const turn = turnOf(timeInfo);
     const month = timeInfo.monthIndex || 0;
     const year = timeInfo.year || 0;
-    const soldIds = new Set();
+    // Sold straight to a market is sold: the hub that found nothing left is no missed sale.
+    const soldIds = new Set(direct.flatMap(({ transfers }) => transfers.map(({ sourceId }) => sourceId)));
 
     for (const hubResult of hubResults) {
       if (!hubResult?.transfers?.length) continue;
@@ -378,9 +360,11 @@ export class SupplyTraceability {
           ? 'no_road'
           : (building.stocks?.[category] ?? 0) <= 0
             ? 'no_workers'
-            : hubCause === 'hub_full' && lacksHands(category)
-              ? 'hub_short_staffed'
-              : hubCause;
+            : hubResults.length > 0 && hubResults.every(({ hubId }) => !sellsTo(building, category, hubId))
+              ? 'hub_refused'
+              : hubCause === 'hub_full' && lacksHands(category)
+                ? 'hub_short_staffed'
+                : hubCause;
       await this.traceabilityRepository.recordSaleMissed(
         turn,
         month,

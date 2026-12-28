@@ -4,7 +4,7 @@ import { isStableCity, readCityStages } from '../../src/composition/cityStages.j
 
 // The dépêches of the first stages (docs/gameplay/FIRST_STAGES.md): what the city is told depends on who works, who does not, and what stands.
 const tent = (id, type, more = {}) => ({ id, type, level: 0, pop: 6, mealTable: { hunger: {} }, departures: {}, ...more });
-const told = (city) => readCityStages({ time: 9, taxesCollected: false, rows: [], tradeOpening: null, month: null, ...city }).map(({ milestoneId }) => milestoneId);
+const told = (city) => readCityStages({ time: 9, tutorial: false, taxesCollected: false, rows: [], tradeOpening: null, month: null, ...city }).map(({ milestoneId }) => milestoneId);
 
 describe('the first stages of a city', () => {
   test('people settled with no work for them are told of, until a workplace stands', () => {
@@ -17,6 +17,16 @@ describe('the first stages of a city', () => {
     const houses = [tent('a', 'House-Purple'), tent('b', 'House-Purple', { departures: { jobless: { count: 99 } } })];
     const rows = [{ type: 'WaterTank', employees: { workerSources: { a: 6 } } }];
     expect(told({ houses, rows })).toEqual(['first-wages', 'homes-without-wage', 'first-chain']);
+  });
+
+  test('once a market sells what the fields give, the granary is told of: the month without grain, the two prices, whom the fields serve first', () => {
+    const houses = [tent('a', 'House-Blue')];
+    const rows = [{ type: 'Farm-Wheat' }, { type: 'Market-Stall-Red', employees: { workerSources: { a: 1 } } }];
+    const [stage] = readCityStages({ houses, rows, time: 9, tutorial: false, taxesCollected: false, tradeOpening: null, month: null }).filter(({ milestoneId }) => milestoneId === 'granary-needed');
+    const { body, action } = milestoneDraft(stage.milestoneId, stage.params);
+    for (const word of ['août', 'janvier', '1,69', '2,03', '« Clients »']) expect(body).toContain(word);
+    expect(action.toolId).toBe('Windmill-001');
+    expect(readCityStages({ houses, rows, time: 9, tutorial: true, taxesCollected: false, tradeOpening: null, month: null }).map(({ milestoneId }) => milestoneId)).not.toContain('granary-needed');
   });
 
   test('a city past its tents hears of an illness only', () => {

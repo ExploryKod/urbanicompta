@@ -17,7 +17,7 @@ import {
   getTotalKeyForRole,
 } from '../../../domain/policies/ResourceRolePolicy.js';
 import { isWithinRange } from '../../../domain/policies/ResourceRangePolicy.js';
-import { isRoadNeedMet } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
+import { affordableUnits, saleBlockOf, sellableOf, sellsTo } from '../../../domain/policies/ProducerSalePolicy.js';
 import { closedCapacityOf, hubRoomsFor } from '../../../domain/policies/HubStorageOrdersPolicy.js';
 import { movedAgeBooks } from '../../../domain/policies/StockAgingPolicy.js';
 
@@ -139,27 +139,19 @@ export class CollectResourceToHub {
       ];
       if (sourceCategories.length === 0) continue;
 
-      // What keeps a producer's stock from being bought at all: its road, the hub's reach, its own sale window. Each unit it holds is told as refused for that reason.
-      const refusedAll = (reason) => {
-        for (const category of sourceCategories) {
-          const held = getCategoryAmount(source.stocks, category);
-          waitingAt(category, held);
-          refuse(category, reason, held);
-        }
-      };
-      if (!isRoadNeedMet(source.type, source.roadCount)) { refusedAll('source_no_road'); continue; }
-      if (range !== Infinity && !isWithinRange(hub, source, range)) { refusedAll('source_out_of_range'); continue; }
-      // A producer that declares its own `sale` window sells only inside it (its cycle is done by then).
-      const sale = getResourceRoles(source.type).find(
-        (entry) => entry.role === 'producer' && entry.sale && entry.categories.some((c) => categories.includes(c))
-      )?.sale;
-      if (sale && !matchesSchedule(sale.schedule, period)) { refusedAll('source_sale_window'); continue; }
-
       let sourceStocks = source.stocks;
       let tookAny = false;
       for (const category of sourceCategories) {
-        const available = getCategoryAmount(sourceStocks, category);
+        const available = sellableOf(source, category);
         waitingAt(category, available);
+        // What keeps a producer's good from being bought at all: its road, the hub's reach, its own sale window, the player who does not let this hub have it.
+        const outOfReach = range !== Infinity && !isWithinRange(hub, source, range);
+        const block = saleBlockOf(source, category, period);
+        const refusal = block === 'source_no_road' ? block : outOfReach ? 'source_out_of_range' : block ?? (sellsTo(source, category, hubId) ? null : 'source_refuses');
+        if (refusal) {
+          refuse(category, refusal, available);
+          continue;
+        }
         // Asked only when there is something to place: a hub is offered many goods a day, most of them at none.
         const { room, closedRoom } = available > 0 ? hubRoomsFor(hub, category, running) : { room: 0, closedRoom: 0 };
         // The hub pays for what it takes, at the price it is traced at: it takes only what its money and its suppliers' credit cover.
@@ -171,7 +163,7 @@ export class CollectResourceToHub {
         refuse(category, 'hub_short_staffed', lackingHands);
         refuse(category, capacity + closedCapacity <= room + closedRoom ? 'hub_full' : 'storage_order', available - wanted - lackingHands);
         // An agreement (a trade deal) is no good yet and costs nothing: it is always affordable.
-        const amount = price === 0 ? wanted : Math.min(wanted, Math.floor(Math.round(budget * 100) / Math.round(price * 100)));
+        const amount = affordableUnits({ wanted, budget, price });
         if (amount < wanted) {
           shortOfMoney = true;
           unpaidSourceIds.add(sourceId);
@@ -180,10 +172,11 @@ export class CollectResourceToHub {
         if (amount <= 0) continue;
         budget = roundToCentime(budget - amount * price);
         running[category] = (running[category] ?? 0) + amount;
+        const sourceStock = getCategoryAmount(sourceStocks, category);
         sourceStocks = takeCategoryAmount(sourceStocks, category, amount, categories, totalKey);
         capacity -= amount;
         transfers.push({ sourceId, category, amount });
-        ageMoves.push({ source, category, amount, sourceStock: available });
+        ageMoves.push({ source, category, amount, sourceStock });
         tookAny = true;
       }
       if (tookAny) {

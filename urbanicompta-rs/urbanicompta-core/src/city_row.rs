@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 use crate::depots::{Crew, DepotStaff};
 use crate::serving::{ClientSetting, Demand};
 use crate::world::{
-    Awaiting, Ban, Booking, Building, CarryOver, CollectionRefusals, Crisis, CutOff, CycleState, Deaths, Drank, Expedition, ExplorerBag, FailedSale, HarvestWork, MealTable, HubLink, InputsTaken, Marks, Missed, Move, Outbreak, Outcome, SaleToHub,
+    Awaiting, Ban, Booking, Building, CarryOver, CollectionRefusals, Crisis, CutOff, CycleState, Deaths, Drank, Expedition, ExplorerBag, FailedSale, HarvestWork, MealTable, HubLink, InputsTaken, Marks, Missed, Move, Outbreak, Outcome, Sale,
     HubTransfer, ShortfallMonth, Shortfalls, StorageOrder,
 };
 
@@ -98,19 +98,24 @@ fn marks_of(row: &Value) -> Marks {
             harvested: map_of(&kept["harvested"], whole),
         }),
         last_collection: given(row, "lastCollection").map(|last| map_of(last, whole)),
-        sales_to_hub: row["salesToHub"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(|sale| SaleToHub {
-                year: whole(&sale["year"]),
-                category: text(sale, "productType").to_owned(),
-                quantity: whole(&sale["quantity"]),
-                count: whole(&sale["count"]),
-                hub_id: text(sale, "hubId").to_owned(),
-            })
-            .collect(),
+        sales_to_hub: sales_of(&row["salesToHub"], "hubId"),
+        sales_to_distributor: sales_of(&row["salesToDistributor"], "distributorId"),
     }
+}
+
+fn sales_of(sales: &Value, buyer: &str) -> Vec<Sale> {
+    sales
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|sale| Sale {
+            year: whole(&sale["year"]),
+            category: text(sale, "productType").to_owned(),
+            quantity: whole(&sale["quantity"]),
+            count: whole(&sale["count"]),
+            buyer_id: text(sale, buyer).to_owned(),
+        })
+        .collect()
 }
 
 /// The level of a house, 0 being a tent: one that says none is refused, never read as a tent. What is no house has no level, and nothing reads the 0 it holds.
@@ -208,6 +213,7 @@ pub fn building_of(row: &Value) -> (String, Building) {
                     total_unfed: whole(&value["totalUnfed"]),
                     categories_taken: names(&value["categoriesTaken"]),
                     taken_by_category: map_of(&value["takenByCategory"], whole),
+                    taken_by_circuit: map_of(&value["takenByCircuit"], |circuits| map_of(circuits, whole)),
                 };
                 (field.clone(), outcome)
             })

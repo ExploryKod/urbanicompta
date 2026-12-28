@@ -30,7 +30,7 @@ export class RunMonthlyResourceCycle {
    * @param {import('../commands/distribution/UpdateConsumerDistributorReach.js').UpdateConsumerDistributorReach} updateDistributorReach
    * @param {import('../commands/surplus/RunHubSurplusCycle.js').RunHubSurplusCycle} runHubSurplusCycle
    * @param {import('../commands/RunResourceCommandForRole.js').RunResourceCommandForRole} runConsumerCommand
-   * @param {{ recordHouseConsumptions: Function, recordChainStates: Function, recordPopulationStates: Function, recordHarvestSales: Function, recordHubCollections: Function }} traceability
+   * @param {{ recordHouseConsumptions: Function, recordChainStates: Function, recordPopulationStates: Function, recordHarvestSales: Function, recordHubCollections: Function, recordDirectPurchases: Function }} traceability
    * @param {{ supplyBuildingRepository: import('../ports/SupplyBuildingRepository.js').SupplyBuildingRepository, recordSpoilage: (loss: { period: object, building: object, category: string, quantity: number }) => Promise<void> }} aging
    *   what ages the stocks each tick: the buildings to read and write, and the trace of what goes bad
    * @param {object} config
@@ -116,8 +116,10 @@ export class RunMonthlyResourceCycle {
 
     const surplus = await this.runHubSurplusCycle.execute(timeContext);
 
+    // What the markets bought straight from the producers came first: the hubs collected what was left.
+    await this.traceability.recordDirectPurchases(timeInfo, surplus.direct);
     await this.traceability.recordHubCollections(timeInfo, surplus.hubs);
-    await this.traceability.recordHarvestSales(timeInfo, surplus.hubs);
+    await this.traceability.recordHarvestSales(timeInfo, surplus.hubs, surplus.direct);
     lap('hubCollection');
 
     await this.runCityResourceCycle.execute({

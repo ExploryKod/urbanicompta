@@ -196,6 +196,10 @@ pub fn open_prices(
         costing(catalogs, &catalog, pay)?,
         scarcity(catalogs, &catalog, world, harvest)?,
     );
+    let now = (period.key(), period.key());
+    for bought in inflows(rows, &goods(catalogs)?, now)?.iter().filter(|bought| bought.stage == Stage::Distributor) {
+        book.note_delivery(period, &bought.buyer_id, &bought.category, bought.quantity, bought.amount).map_err(|error| format!("{error:?}"))?;
+    }
     Ok(Prices { catalog, book, period })
 }
 

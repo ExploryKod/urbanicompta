@@ -34,7 +34,10 @@ fn the_partners_open_as_in_js() {
 #[test]
 fn what_was_collected_is_read_over_the_closed_months_only() {
     let row = |month: i64, kind: &str| json!({ "transactionType": kind, "foodType": "wheat", "quantity": 5, "year": 1, "month": month });
-    let rows = [row(0, "source_to_hub"), row(3, "source_to_hub"), row(3, "hub_to_building"), row(4, "source_to_hub")];
-    assert_eq!(collected_over(&rows, 16, 12).expect("units").get("wheat"), Some(&10));
+    // A market bought 5 units: 2 straight from the field, 3 from the granary that had collected them.
+    let mut market = row(0, "source_to_distributor");
+    market["circuits"] = json!({ "direct": 2, "hub": 3 });
+    let rows = [row(0, "source_to_hub"), row(3, "source_to_hub"), row(3, "hub_to_building"), row(4, "source_to_hub"), market];
+    assert_eq!(collected_over(&rows, 16, 12).expect("units").get("wheat"), Some(&12));
     assert_eq!(collected_over(&rows, 16, 2).expect("units").get("wheat"), Some(&5));
 }

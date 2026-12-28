@@ -4,6 +4,7 @@ import { BUILDING_KIND_HOUSE, resolveBuildingKind } from '../shared/building-ide
 import { houseHoldsSkill } from '../shared/population/workforceQueries.js';
 import { OWNER_SKILL } from '../shared/population/socialCategoryCatalog.js';
 import { houseLevelOf } from '../shared/building-identity/houseLevel.js';
+import { chainGapsOf, typesInCity } from '../shared/building-catalog/chainGapQueries.js';
 import { getOrCreateAccountingContext } from './createAccountingContext.js';
 
 /**
@@ -36,6 +37,7 @@ export async function gatherReminderFacts({ city, rentDebts, activeToolId, openi
     otherHousesPlaced,
     rentDebtors: rentDebts.debtors,
     rentDebtTotal: rentDebts.total,
+    chainGaps: chainGapsOf(typesInCity(city)).filter(({ lacking }) => !lacking.includes(activeToolId)),
   };
 }
 

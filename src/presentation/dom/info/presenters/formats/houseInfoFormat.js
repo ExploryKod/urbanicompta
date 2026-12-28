@@ -24,7 +24,7 @@ import { HEALTH_SICK_BELOW } from '../../../../../shared/population/HealthFactor
 import { HUNGER_CAUSES } from '../../../../../shared/population/HungerCauseCatalog.js';
 import { HUNGER_STAGES } from '../../../../../shared/population/MealCatalog.js';
 import { hungerByStage } from '../../../../../shared/population/HouseMealPolicy.js';
-import { buildingIconHtml, buildingName, goodIcon, goodLabel, goodUnit } from '../../../shell/CatalogVocabulary.js';
+import { buildingIconHtml, buildingName, circuitTexts, goodIcon, goodLabel, goodUnit } from '../../../shell/CatalogVocabulary.js';
 import {
   getConsumerEntries,
   getQuantityConsumerEntry,
@@ -277,8 +277,11 @@ function foodNeed(entry, vm) {
       const kept = table ? formatNumber(meals(held, kind)) : NO_MEAL_YET;
       const wild = WILD_FOODS[kind];
       const reserve = wild ? `Réserve : ${kept} (se garde ${wild.keepsDays} jours)` : `Réserve : ${kept}${baskets > 0 ? ` + ${baskets} panier${baskets > 1 ? 's' : ''}` : ''}`;
+      const bought = circuitTexts(kind, vm.lastConsumption?.takenByCircuit[kind] ?? {});
       return {
-        kind, icon: goodIcon(kind), label, met: (table?.eaten[kind] ?? 0) > 0, valueText: eaten, detailText: reserve,
+        kind, icon: goodIcon(kind), label, met: (table?.eaten[kind] ?? 0) > 0, valueText: eaten,
+        // The baskets opened since the month began, by the circuit they came by.
+        detailText: bought.length > 0 ? `${reserve}. Paniers du mois : ${bought.join(', ')}` : reserve,
         ariaLabel: table ? `${label} : ${eaten} repas au dernier jour. ${reserve}` : `${label} : pas encore de repas`,
       };
     }),

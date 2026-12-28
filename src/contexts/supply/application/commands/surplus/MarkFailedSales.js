@@ -2,6 +2,7 @@ import { isOperational } from '../../../domain/policies/OperationalGatePolicy.js
 import { matchesSchedule } from '../../../domain/policies/ResourceSchedulePolicy.js';
 import { isWithinRange } from '../../../domain/policies/ResourceRangePolicy.js';
 import { hubRoomsFor } from '../../../domain/policies/HubStorageOrdersPolicy.js';
+import { sellableOf, sellsTo } from '../../../domain/policies/ProducerSalePolicy.js';
 import {
   getAllCategoriesForRole,
   getRangeForRole,
@@ -58,12 +59,12 @@ export class MarkFailedSales {
       // whenever THAT one category happened to be empty (e.g. no wood chain built in this city).
       const unsoldCategories = [
         ...new Set(entries.flatMap((entry) => entry.categories.filter((c) => collected.includes(c)))),
-      ].filter((category) => (producer.stocks?.[category] ?? 0) > 0);
+      ].filter((category) => sellableOf(producer, category) > 0);
 
       // `unpaidByHub` (set by CollectResourceToHub when a hub could not pay for what a producer offered) is the window's own: it ends with it.
       const fields = { saleWindowOpen: false, unpaidByHub: false };
       if (unsoldCategories.length > 0) {
-        const units = unsoldCategories.reduce((sum, category) => sum + (producer.stocks?.[category] ?? 0), 0);
+        const units = unsoldCategories.reduce((sum, category) => sum + sellableOf(producer, category), 0);
         fields.lastFailedSale = {
           year: period.year ?? 0,
           monthIndex: period.monthIndex ?? null,
@@ -78,13 +79,16 @@ export class MarkFailedSales {
     return { failed };
   }
 
-  /** Why nothing took it: no hub of its goods within reach, one that was not working, one that lacked hands to open its places, one that was full, one that could not pay for it, or none of these (`unknown`). It never throws: a diagnosis cannot stop the economy. */
+  /** Why nothing took it: no hub of its goods within reach, one the player keeps it from, one that was not working, one that lacked hands to open its places, one that was full, one that could not pay for it, or none of these (`unknown`). It never throws: a diagnosis cannot stop the economy. */
   async #cause(producer, category) {
     const hubs = await this.supplyBuildingRepository.findByResourceRole('collector', [category]);
     const inReach = hubs.filter((hub) => isWithinRange(hub, producer, getRangeForRole(hub.type, 'collector') ?? Infinity));
     if (inReach.length === 0) return 'no_hub';
+    // The player keeps the good from every hub that could take it (the ✕ of the producer's Clients tab).
+    const allowed = inReach.filter((hub) => sellsTo(producer, category, hub.id));
+    if (allowed.length === 0) return 'hub_refused';
 
-    const working = inReach.filter((hub) =>
+    const working = allowed.filter((hub) =>
       isOperational({ type: hub.type, roadCount: hub.roadCount, worker: hub.worker, workerNeed: hub.workerNeed })
     );
     if (working.length === 0) return 'hub_idle';

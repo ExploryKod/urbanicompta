@@ -10,6 +10,7 @@
  */
 
 import { getFoundingCamp } from '../../../../shared/gameplay/foundingCamp.js';
+import { reserveStory } from '../../../../shared/gameplay/reserveStory.js';
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
 import { SKILL_CATALOG } from '../../../../shared/population/skillCatalog.js';
 import { lowestHouseTierForWorkers } from '../../../../shared/population/workforceQueries.js';
@@ -349,12 +350,22 @@ const MILESTONE_DRAFTS = {
       quietAfterFirst: true,
     };
   },
+  // The market lives straight from the fields: why a granary, what a basket then costs, and whom the fields serve first (reserveStory.js; the tutorial tells it with its own step).
+  'granary-needed': ({ chain, granaryStands }) => ({
+    ...told('guidance', { title: 'Tenir jusqu’à la prochaine récolte', body: reserveStory(chain), teaser: 'Les étals ne seront pas toujours pleins…' }),
+    ...(granaryStands ? {} : { action: { kind: 'buildTool', toolId: chain.granary } }),
+  }),
   'first-chain': ({ paid, people, chain }) => told('guidance', {
     title: 'Qui va encore chercher à manger ?',
     body: [
       `**${paid}** de vos **${people}** habitants ${paid > 1 ? 'ont' : 'a'} un emploi payé. Ils ne chassent plus et ne cueillent plus : la nourriture sauvage ne suffira bientôt pas.`,
-      `## La première chaîne\n${chain.map((type, at) => `- ${['🌾', '📦', '🛒'][at]} **${getBuildingDefinition(type).displayName}**`).join('\n')}`,
-      'La récolte ne vient qu’**une fois l’an** : commencez par la terre. Vos fondateurs peuvent bâtir les premiers.',
+      [
+        '## La première chaîne',
+        `- 🌾 **${getBuildingDefinition(chain.field).displayName}** : sa récolte ne vient qu’une fois l’an, commencez par là`,
+        `- 🛒 **${getBuildingDefinition(chain.market).displayName}** : il achète directement aux champs, au meilleur prix`,
+        `- 📦 **${getBuildingDefinition(chain.granary).displayName}**, plus tard : il garde la récolte d’une année à l’autre`,
+      ].join('\n'),
+      'Vos fondateurs peuvent bâtir les premiers.',
       '> supplyBalance : Ce que la ville produit et mange\n> storage : Ce que gardent ses greniers',
     ],
     teaser: 'Les paniers rentrent à moitié vides…',

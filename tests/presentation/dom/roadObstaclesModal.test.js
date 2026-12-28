@@ -3,7 +3,7 @@
  */
 import { askRoadObstacles, obstacleConsequences } from '../../../src/presentation/dom/construction/roadObstaclesModal.js';
 
-const nothing = { residents: 0, workers: 0, dependents: [], abandoned: [], accounts: [], savingsReturned: 0, dealsLost: 0 };
+const nothing = { residents: 0, workers: 0, chainGaps: [], abandoned: [], accounts: [], savingsReturned: 0, dealsLost: 0 };
 const house = { kind: 'building', key: 'building:h1', x: 3, y: 4, type: 'House-Red', row: {}, consequences: { ...nothing, residents: 6 } };
 const tree = { kind: 'nature', key: 'nature:5,4', x: 5, y: 4, type: 'Tree-Chene', stocks: { wood: 100, game: 0 } };
 

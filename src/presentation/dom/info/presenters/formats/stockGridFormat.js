@@ -5,7 +5,7 @@
 
 import { getResourceRoles } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
 import { getResourceCategoryColors, getResourceCategoryPresentation, goodOfDeal } from '../../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
-import { buildingName, goodAmount, goodIcon, goodLabel } from '../../../shell/CatalogVocabulary.js';
+import { buildingName, circuitTexts, goodAmount, goodIcon, goodLabel } from '../../../shell/CatalogVocabulary.js';
 
 /** The most cells a full stock is cut into: a grid that is still read at a glance on a phone. */
 export const MAX_CELLS = 24;
@@ -121,7 +121,12 @@ export function marketStockSections(vm) {
         id: totalKey,
         title: `${goodIcon(totalKey)} ${goodLabel(totalKey)}`,
         capacity: entry.maxStock,
-        goods: entry.categories.map((category) => ({ category, amount: vm.stocks[category] })),
+        goods: entry.categories.map((category) => ({
+          category,
+          amount: vm.stocks[category],
+          // Straight from a producer, through a hub or from abroad: told for the goods the market can buy in more than one way.
+          origins: entry.buysFromProducers ? circuitTexts(category, vm.supplyView.circuits[category]) : [],
+        })),
       });
     });
 }

@@ -153,7 +153,7 @@ function balanceCardHtml(balance, hunger) {
       ].filter(Boolean).join(' '),
     ),
     blockHtml(`observed`, `Ce qui s'est passé, ${balance.months} derniers mois`, [
-      figureHtml('Vendu par les producteurs aux stocks', units(balance.observed.collected)),
+      figureHtml('Vendu par les producteurs', units(balance.observed.collected)),
       figureHtml('Perdu par avarie', units(balance.observed.spoiled), balance.observed.spoiled > 0 ? 'warn' : ''),
       figureHtml('Livré aux maisons', units(balance.observed.sold)),
     ]),

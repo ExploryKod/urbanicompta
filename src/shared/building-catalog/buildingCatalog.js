@@ -201,11 +201,15 @@
  *   "does any hub role happen to exist for this category" so a later gameplay change (a different
  *   building playing hub, a producer switching destination) is a catalog edit, never new code — read by
  *   GetClientPriorityBoardForBuilding.js (Clients-tab message) and marketInfoFormat.js (État-tab label).
+ * @property {{ range: number, maxShare: number }} [buysFromProducers] On a 'distributor': it also buys its goods straight from their producers while they sell, with no hub between
+ *   them (the short circuit). `range`: Manhattan tiles to a producer (`Infinity`: anywhere); `maxShare`: the share of its `maxStock` one good bought so may fill. The producer sells first
+ *   to whoever ranks first among its clients, a hub being one of them (resolveSaleOrder in clientQueries.js). What such an entry sells is followed from its producer to the house that eats it
+ *   (HubLotsPolicy.js). See BuyFromProducers.js.
  * @property {number} [emptyRate] On a 'hub' role: units of a good it gives to the other hubs per tick when its order
  *   for that good is "empty" (see EmptyHubGoods.js). Required on any hub that can be ordered to empty.
  * @property {string} [outcomeField] On a 'quantity' 'consumer' role: the row field its outcome (units wanted, taken,
  *   unfed) is filed under — one per need, so a building using up several things keeps each outcome apart.
- * @property {{ sourceLinkField?: string, range?: number, hubTypes?: string[], linksField?: string, linkTargetIdField?: string, allocationField?: string }} [hubLink]
+ * @property {{ sourceLinkField?: string, range?: number, hubTypes?: string[], vital?: boolean, linksField?: string, linkTargetIdField?: string, allocationField?: string }} [hubLink]
  *   Hub-to-distributor link storage field names for this role — the
  *   'distributor' side declares `sourceLinkField` (which of its own fields
  *   points at its assigned hub); the 'hub' side declares `linksField`/
@@ -221,17 +225,15 @@
  *   to its own hub, in its own `sourceLinkField`.
  *   `selection: 'nearest'` (with `directionOrder`, every orientation once) lifts the hub's `linkCapacity` for this link: the distributor draws on EVERY hub in range, the nearest first
  *   (then by the order of orientations), the next when the nearest has not enough (TransferHubToHub); `sourceLinkField` keeps the first of them.
+ *   `vital: true`: the distributor is worth little without such a hub, and such a hub without a distributor: nothing is refused, the player is warned (chainGapQueries.js).
  *
- * @typedef {Object} PlacementRequirement
- * @property {ResourceRoleKind} role Role another, already-placed building must
- *   hold (e.g. 'hub') for this placement to be allowed.
+ * @typedef {Object} HubRequirement What a building must be to serve a distributor's link (built from its `hubLink`).
+ * @property {ResourceRoleKind} role Role the building must hold ('hub').
  * @property {string[]} categories Which of that role's categories satisfy it.
  * @property {number} [range] Manhattan tiles to search within. Omitted means
  *   anywhere in the city (no distance limit).
  * @property {boolean} [requiresCapacity] When true, the found building must
  *   also have room under its own `linkCapacity` (not already at its cap).
- * @property {number} [maxPerHub] However many buildings of the role stand (in range or not), this building may be placed only up to `maxPerHub` times each:
- *   a market for each granary. Placement counts them (`placedCount`); the link has no capacity of its own (see `hubLink.selection`).
  * @property {ReadonlyArray<string>} [directionOrder] Among hubs equally near, the order of orientations that decides which one is the owner (HubPriorityPolicy.js).
  *
  * @typedef {Object} BuildingDefinition
@@ -272,10 +274,6 @@
  *   (one building of the catalog declares it).
  * @property {string[]} [requiresPlaced] Building types that must already be placed in the hamlet before this one can be
  *   (every house waits for the mayor's house). Omitted/empty means unconstrained.
- * @property {PlacementRequirement[]} [placementRequires] One or more other
- *   buildings that must already be placed (and, if `requiresCapacity`, have
- *   room) before this building can be placed at all — e.g. a market can't be
- *   placed without a windmill hub in range. Omitted/empty means unconstrained.
  */
 
 import { BUILDING_ECONOMY } from '../asset-economy/buildingEconomy.js';

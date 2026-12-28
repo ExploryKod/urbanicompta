@@ -81,6 +81,9 @@ export function summarizeChain(transactions, year) {
     } else if (t.transactionType === 'source_to_hub' && t.quantity > 0) {
       soldFarms.add(t.fromId || t.fromCoords);
       activeHubs.add(t.toId || t.toCoords);
+    } else if (t.transactionType === 'source_to_distributor' && t.circuits?.direct > 0) {
+      // Straight to a market: the farm sold, through no hub.
+      soldFarms.add(t.fromId || t.fromCoords);
     } else if (t.transactionType === 'sale_missed') {
       missedCause.set(t.fromId || t.fromCoords, t.cause);
     }
@@ -160,6 +163,7 @@ const NON_SALE_CAUSES = {
   hub_short_staffed: (_capacity, hub) => html`👷 ${hub} : places fermées, faute de bras`,
   good_ceiling: (_capacity, hub) => html`📦 ${hub} : plafond de ce bien atteint`,
   hub_no_money: (_capacity, hub) => html`💰 ${hub} sans de quoi payer`,
+  hub_refused: (_capacity, hub) => html`✋ ${hub} écarté de leurs clients`,
   hub_idle: (_capacity, hub) => html`🏚️ ${hub} sans travailleurs`,
   no_hub: (_capacity, hub) => html`❌ pas de ${hub}`,
   demolished: () => html`🚧 démolie avant la vente`,

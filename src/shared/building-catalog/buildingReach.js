@@ -133,9 +133,7 @@ export function computeBuildingReach(origin, buildings, roadTiles) {
           reach(other, 'in');
         }
       } else if (entry.role === 'hub') {
-        // A hub is drawn on by the buildings whose placement or recipe names a hub of its goods.
-        const drawsOnHub = (from) => from.role === 'hub' && distance <= (from.range ?? Infinity) &&
-          (from.categories == null || sharesCategory(from.categories, entry.categories));
+        // A hub is drawn on by the buildings whose link or recipe names a hub of its goods.
         const linkedByOther = getResourceRoles(other.type).some(
           (candidate) =>
             candidate.role === 'distributor' && candidate.hubLink?.range != null && distance <= candidate.hubLink.range &&
@@ -143,10 +141,9 @@ export function computeBuildingReach(origin, buildings, roadTiles) {
             sharesCategory(candidate.categories, entry.categories)
         );
         if (linkedByOther) reach(other, 'out');
-        const requirements = getBuildingDefinition(other.type)?.placementRequires ?? [];
         const inputs = getResourceRoles(other.type).flatMap(inputSourcesOf)
           .filter((from) => from.category == null || entry.categories.includes(from.category));
-        if (requirements.some(drawsOnHub) || inputs.some(drawsOnHub)) reach(other, 'out');
+        if (inputs.some((from) => from.role === 'hub' && distance <= (from.range ?? Infinity))) reach(other, 'out');
       }
     }
 
@@ -167,17 +164,6 @@ export function computeBuildingReach(origin, buildings, roadTiles) {
           if (manhattan(origin, other) > fromRange) continue;
           if (entriesFor(other.type, from.role, from.category ? [from.category] : entry.categories).length) reach(other, 'in');
         }
-      }
-    }
-  }
-
-  // What the building itself must be near to be placed (a market needs a hub in range).
-  for (const requirement of getBuildingDefinition(origin.type)?.placementRequires ?? []) {
-    const range = requirement.range ?? Infinity;
-    if (Number.isFinite(range)) widestFiniteRange = Math.max(widestFiniteRange, range);
-    for (const other of others) {
-      if (manhattan(origin, other) <= range && entriesFor(other.type, requirement.role, requirement.categories).length) {
-        reach(other, 'in');
       }
     }
   }

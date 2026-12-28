@@ -19,11 +19,36 @@ import { OWNER_SKILL } from '../population/socialCategoryCatalog.js';
  *   otherHousesPlaced: boolean,
  *   rentDebtors: number,
  *   rentDebtTotal: number,
- * }} ReminderFacts `openingOver`: the game's opening (the dépêches that guide the player) is over; `placingOwnerHouse`: the owner's house is the tool in hand
+ *   chainGaps: import('../building-catalog/chainGapQueries.js').ChainGap[],
+ * }} ReminderFacts `openingOver`: the game's opening (the dépêches that guide the player) is over; `placingOwnerHouse`: the owner's house is the tool in hand;
+ *   `chainGaps`: the links missing from the supply chain, but for the one the tool in hand would close
  * @typedef {{ euro: (amount: number) => string }} ReminderWords the money's words, given by the screen
  */
 
 const mayorHouse = () => getBuildingDefinition('House-Mayor').displayName;
+
+/** The two ends of a missing link, by their names in the catalog. @param {import('../building-catalog/chainGapQueries.js').ChainGap} gap */
+const endsOf = ({ type, lacking }) => ({
+  here: `« ${getBuildingDefinition(type).displayName} »`,
+  missing: lacking.map((one) => `« ${getBuildingDefinition(one).displayName} »`).join(' ou '),
+});
+
+/**
+ * A link missing from the supply chain, in one sentence.
+ * @param {import('../building-catalog/chainGapQueries.js').ChainGap} gap
+ * @param {{ afterLoss?: boolean }} [options] `afterLoss`: said of what a demolition would leave
+ */
+export function chainGapText(gap, { afterLoss = false } = {}) {
+  const { here, missing } = endsOf(gap);
+  const lacks = afterLoss ? 'n’aura plus de' : 'n’a pas de';
+  return gap.gap === 'no-hub' ? `${here} achète aux champs mais ${lacks} ${missing} : pas de réserve entre deux récoltes.` : `${here} ${lacks} ${missing} pour vendre ce qu’il garde.`;
+}
+
+/** The same, said before the building is placed: what will be needed besides. @param {import('../building-catalog/chainGapQueries.js').ChainGap} gap */
+export function chainGapAdvice(gap) {
+  const { here, missing } = endsOf(gap);
+  return gap.gap === 'no-hub' ? `${here} achète aux champs ; pour une réserve entre deux récoltes, prévoyez aussi ${missing}.` : `Prévoyez aussi ${missing}, pour vendre ce que garde ${here}.`;
+}
 
 /** @type {ReadonlyArray<{ id: string, when: (facts: ReminderFacts) => boolean, text: (facts: ReminderFacts, words: ReminderWords) => string }>} */
 export const REMINDERS = Object.freeze([
@@ -38,6 +63,11 @@ export const REMINDERS = Object.freeze([
     // Right after it is placed the house is empty, which is normal: it is a problem once other houses stand and it still has no residents.
     when: (facts) => facts.ownerHousePlaced && facts.otherHousesPlaced && !facts.ownerHouseHasResidents,
     text: () => `Le campement (${mayorHouse()}) attend ses habitants : sans ${getSkillDisplay(OWNER_SKILL).label.toLowerCase()} ni ${FOUNDER_POSTS[TAX_COLLECTOR_POST].label.toLowerCase()}, ni loyers ni impôts.`,
+  },
+  {
+    id: 'chain-gap',
+    when: (facts) => facts.openingOver && facts.chainGaps.length > 0,
+    text: (facts) => facts.chainGaps.map((gap) => chainGapText(gap)).join(' '),
   },
   {
     id: 'rent-debt',

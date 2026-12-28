@@ -2,9 +2,12 @@ import {
   deliversDirectlyToHouses,
   eligibleClientTypes,
   listClientTypes,
+  listCollectorTypes,
+  listDirectBuyerTypes,
   onlyClientTypesOf,
   producedCategories,
   resolveInstanceClientPriorities,
+  resolveSaleOrder,
 } from '../../../../shared/building-catalog/clientQueries.js';
 
 /**
@@ -81,13 +84,15 @@ export class GetClientPriorityBoardForBuilding {
         ...externalClients.map((client) => ({ ...client, x: null, y: null })),
       ];
 
-      const { order, disabled } = resolveInstanceClientPriorities({
-        producerType: producer.type,
-        candidates,
-        saved,
-      });
+      // A good some buy straight from this producer: the hubs that collect it are clients too, ranked with the others (see resolveSaleOrder).
+      const hubTypes = listDirectBuyerTypes(category).length > 0 ? listCollectorTypes(category) : [];
+      const hubs = rows.filter((row) => hubTypes.includes(row.type)).map((row) => ({ id: row.id, type: row.type, x: row.x, y: row.y, label: null }));
 
-      const byId = new Map(candidates.map((candidate) => [candidate.id, candidate]));
+      const { order, disabled } = hubTypes.length > 0
+        ? resolveSaleOrder({ producerType: producer.type, category, clients: candidates, hubs, saved })
+        : resolveInstanceClientPriorities({ producerType: producer.type, candidates, saved });
+
+      const byId = new Map([...candidates, ...hubs].map((candidate) => [candidate.id, candidate]));
       return {
         category,
         isCustom: Boolean(saved),

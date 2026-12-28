@@ -70,6 +70,7 @@ fn outcome(outcome: &Outcome) -> Value {
     json!({
         "month": outcome.month, "demand": outcome.demand, "taken": outcome.taken, "totalUnfed": outcome.total_unfed,
         "categoriesTaken": outcome.categories_taken, "takenByCategory": outcome.taken_by_category,
+        "takenByCircuit": outcome.taken_by_circuit,
     })
 }
 
@@ -135,7 +136,9 @@ fn fields(building: &Building, is_house: bool) -> Map<String, Value> {
     }));
     put("carryOver", marks.carry_over.as_ref().map_or(Value::Null, |kept| json!({ "year": kept.year, "stocks": kept.stocks, "harvested": kept.harvested })));
     put("lastCollection", marks.last_collection.as_ref().map_or(Value::Null, |last| json!(last)));
-    put("salesToHub", marks.sales_to_hub.iter().map(|sale| json!({ "year": sale.year, "productType": sale.category, "quantity": sale.quantity, "count": sale.count, "hubId": sale.hub_id })).collect());
+    for (field, sales, buyer) in [("salesToHub", &marks.sales_to_hub, "hubId"), ("salesToDistributor", &marks.sales_to_distributor, "distributorId")] {
+        put(field, sales.iter().map(|sale| json!({ "year": sale.year, "productType": sale.category, "quantity": sale.quantity, "count": sale.count, buyer: sale.buyer_id })).collect());
+    }
     // A tent is a house of level 0.
     if is_house {
         put("level", json!(building.level));

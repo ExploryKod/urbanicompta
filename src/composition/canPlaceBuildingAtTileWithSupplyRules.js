@@ -3,7 +3,6 @@ import { canPlaceBuildingAt } from '../contexts/supply/domain/policies/Placement
 import { getBuildingDefinition } from '../shared/building-catalog/buildingCatalog.js';
 import { isRoadType, roadToolOf, skillToBuildRoad } from '../shared/building-catalog/roadQueries.js';
 import {
-  getSupplyPlacementHubs,
   getSupplyPlacementNaturalResources,
   hamletHoldsSkill,
 } from '../contexts/supply/infrastructure/presentation/SupplyPlacementIndex.js';
@@ -24,11 +23,6 @@ function placedCountsOf(city, { ordered }) {
   const counts = new Map();
   for (const type of instances.values()) counts.set(type, (counts.get(type) ?? 0) + 1);
   return counts;
-}
-
-/** Whether the type's placement requirement limits how many may stand for each hub (`maxPerHub`): only then is the hamlet scanned for how many stand. */
-function limitedPerHub(buildingType) {
-  return (getBuildingDefinition(buildingType)?.placementRequires ?? []).some((requirement) => requirement.maxPerHub != null);
 }
 
 /**
@@ -61,10 +55,9 @@ function builderSkillRefusal({ city, x, y, buildingType }) {
 }
 
 /**
- * Footprint + supply placement-requirement gate (sync, for ghost preview).
- * Generic — driven by the building's own `placementRequires` catalog fact
- * (see buildingCatalog.js / PlacementRequirementPolicy.js), not a hardcoded
- * "is this a market" check. A type with no requirement just passes through.
+ * Footprint, the catalog's limits and the natural resources a building needs (sync, for ghost preview).
+ * No building waits for another to supply it: a market is placed without a granary, the player is
+ * only warned (chainGapQueries.js).
  *
  * @param {object} params
  * @param {{ size: number, tiles: object[][] }} params.city
@@ -72,7 +65,7 @@ function builderSkillRefusal({ city, x, y, buildingType }) {
  * @param {number} params.y
  * @param {string} params.buildingType
  * @param {Record<string, { gridSize?: number }>} params.assetCatalog
- * @returns {{ ok: boolean, reason?: string, gridSize: number, ownerWindmillId?: string }}
+ * @returns {{ ok: boolean, reason?: string, gridSize: number }}
  */
 export function canPlaceBuildingAtTileWithSupplyRules(params) {
   const base = canPlaceBuildingAtTile(params);
@@ -88,26 +81,11 @@ export function canPlaceBuildingAtTileWithSupplyRules(params) {
   const skillRefusal = builderSkillRefusal(params);
   if (skillRefusal) return { ...base, ok: false, reason: skillRefusal };
 
-  const requirementCheck = canPlaceBuildingAt({
+  const supplyCheck = canPlaceBuildingAt({
     x: params.x,
     y: params.y,
     buildingType: params.buildingType,
-    candidates: getSupplyPlacementHubs(),
     naturalCandidates: getSupplyPlacementNaturalResources(),
-    placedCount: limitedPerHub(params.buildingType) ? (placedCountsOf(params.city, { ordered: true }).get(params.buildingType) ?? 0) : undefined,
   });
-
-  if (!requirementCheck.ok) {
-    return {
-      ...base,
-      ok: false,
-      reason: requirementCheck.reason,
-    };
-  }
-
-  return {
-    ...base,
-    ok: true,
-    ownerWindmillId: requirementCheck.ownerId,
-  };
+  return supplyCheck.ok ? base : { ...base, ok: false, reason: supplyCheck.reason };
 }

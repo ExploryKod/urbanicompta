@@ -1,4 +1,5 @@
 import { entryRoadTool, listRoadTools } from '../../../../shared/building-catalog/roadQueries.js';
+import { reserveStory } from '../../../../shared/gameplay/reserveStory.js';
 import { TOAST_PRIORITIES } from '../policies/TutorialProgressPolicy.js';
 
 /** How long a reminder toast stays on screen, in milliseconds. */
@@ -145,7 +146,7 @@ export const TUTORIAL_STEPS = Object.freeze([
     reminder: { after: 20, every: 30, duration: REMINDER_MS, text: `Vos habitants ont besoin de champs : posez des « {building:Farm-Wheat} ».` },
     news: {
       title: 'La première chaîne',
-      body: `Plus vos habitants ont de **salaires**, moins ils ont de temps pour **chasser et cueillir**. Il faut une nourriture qui se produit, se garde et se vend : « {building:Farm-Wheat} », puis « {building:Windmill-001} », puis « {building:Market-Stall-Red} ».\n\n`
+      body: `Plus vos habitants ont de **salaires**, moins ils ont de temps pour **chasser et cueillir**. Il faut une nourriture qui se produit et se vend : « {building:Farm-Wheat} », puis « {building:Market-Stall-Red} », qui achète **directement aux champs**.\n\n`
         + `Commencez par la terre : posez {farms:3*House-Red/Farm-Wheat} « {building:Farm-Wheat} » pour les nourrir. Un champ n'a pas besoin de `
         + `route, mais il lui faut des travailleurs ayant la compétence « {skill:fermier} » : les habitants de vos maisons « {building:House-Red} » `
         + `les fourniront. Il ne donne sa récolte qu'une fois l'an.\n\n`
@@ -156,44 +157,49 @@ export const TUTORIAL_STEPS = Object.freeze([
     },
   },
   {
-    // The wait for the harvest: the market and the granary, recommended by a dispatch below and chosen from the build menu.
-    // No house is asked for: the merchants' one is what they need, and the player finds out when the market and the granary lack workers ('merchants-needed').
+    // The wait for the harvest: the market, recommended by a dispatch below and chosen from the build menu. It buys straight from the fields: the granary comes later ('reserve').
+    // No house is asked for: the merchants' one is what it needs, and the player finds out when the market lacks workers ('merchants-needed').
     id: 'trade',
     delay: 0,
     counter: {
       after: { news: 'trade-chain' },
-      label: '{building:Market-Stall-Red} et {building:Windmill-001}',
-      items: [{ type: 'Market-Stall-Red', atLeast: 1 }, { type: 'Windmill-001', atLeast: 1 }],
-      highlight: ['constructionMode', 'construction', 'merchants', 'tool:Market-Stall-Red', 'tool:Windmill-001'],
+      label: '{building:Market-Stall-Red}',
+      items: [{ type: 'Market-Stall-Red', atLeast: 1 }],
+      highlight: ['constructionMode', 'construction', 'merchants', 'tool:Market-Stall-Red'],
     },
-    done: [{ built: 'Market-Stall-Red' }, { built: 'Windmill-001' }],
-    reminder: {
-      after: 60,
-      every: 40,
-      duration: REMINDER_MS,
-      text: `Avant la vente, il vous reste à poser « {building:Market-Stall-Red} » et « {building:Windmill-001} ».`,
-    },
+    done: [{ built: 'Market-Stall-Red' }],
+    reminder: { after: 60, every: 40, duration: REMINDER_MS, text: `Avant la vente, il vous reste à poser « {building:Market-Stall-Red} ».` },
     news: null,
   },
   {
-    // Nothing to say: the dépêche comes from the shortage itself ('workers-needed', or 'merchants-needed' for the market and the granary), the toasts tell when each building has its workers.
+    // Nothing to say: the dépêche comes from the shortage itself ('workers-needed', or 'merchants-needed' for the market), the toasts tell when each building has its workers.
     id: 'staff-the-chain',
     delay: 0,
     reminder: { after: 40, every: 60, duration: REMINDER_MS, text: `Un bâtiment sans travailleurs s’arrête. Il manque peut-être des maisons.` },
-    done: [{ foodCovered: 'staffed' }, { staffed: 'Windmill-001' }, { staffed: 'Market-Stall-Red' }],
+    done: [{ staffed: 'Farm-Wheat' }, { staffed: 'Market-Stall-Red' }],
     news: null,
+  },
+  {
+    // The market sells: what a city that lives straight from its fields lacks, what the granary costs, and how each field ranks its buyers. Outside the tutorial the stages of the city tell the
+    // same story ('granary-needed', cityStages.js).
+    id: 'reserve',
+    delay: 3,
+    unlocks: ['Windmill-001'],
+    counter: { after: null, label: '{building:Windmill-001}', items: [{ type: 'Windmill-001', atLeast: 1 }], highlight: ['constructionMode', 'construction', 'merchants', 'tool:Windmill-001'] },
+    done: [{ foodCovered: 'staffed' }, { staffed: 'Windmill-001' }],
+    reminder: { after: 40, every: 60, duration: REMINDER_MS, text: `Sans « {building:Windmill-001} », rien ne reste entre deux récoltes.` },
+    news: {
+      title: 'Tenir jusqu’à la prochaine récolte',
+      body: reserveStory({ field: 'Farm-Wheat', market: 'Market-Stall-Red', granary: 'Windmill-001' }).join('\n\n'),
+      teaser: 'Les étals ne seront pas toujours pleins…',
+      blocking: false,
+      action: { kind: 'buildTool', toolId: 'Windmill-001' },
+    },
   },
 ]);
 
-/**
- * The sale's chain lacks hands: the market AND the granary stand, and one of them shows the no-work sprite. 'merchants-needed' says it, and
- * 'workers-needed' leaves that case to it (a lone granary without workers is still the general case of 'workers-needed').
- */
-const SALE_CHAIN_LACKS_HANDS = Object.freeze([
-  { built: 'Market-Stall-Red' },
-  { built: 'Windmill-001' },
-  { noWork: ['Market-Stall-Red', 'Windmill-001'] },
-]);
+/** The sale's chain lacks hands: the market stands, and it or the granary shows the no-work sprite. 'merchants-needed' says it, and 'workers-needed' leaves that case to it. */
+const SALE_CHAIN_LACKS_HANDS = Object.freeze([{ built: 'Market-Stall-Red' }, { noWork: ['Market-Stall-Red', 'Windmill-001'] }]);
 
 /** The field the tutorial speaks of: its harvest month is the one the `harvest` condition waits for. */
 export const TUTORIAL_FIELD = 'Farm-Wheat';
@@ -244,21 +250,21 @@ export const TUTORIAL_DISPATCHES = Object.freeze([
     },
   },
   {
-    // Soon after the fields: what to place to keep and sell the harvest, before the merchants are called. No button: the player picks them in the build menu.
+    // Soon after the fields: what to place to sell the harvest, before the merchants are called. No button: the player picks it in the build menu.
     id: 'trade-chain',
     step: 'trade',
     delay: 10,
-    unlocks: ['Market-Stall-Red', 'Windmill-001'],
+    unlocks: ['Market-Stall-Red'],
     news: {
       title: 'Préparer la vente',
-      body: `La récolte doit être stockée puis vendue. Choisissez dans la barre de construction : « {building:Market-Stall-Red} » pour vendre `
-        + `et « {building:Windmill-001} » pour garder la récolte.\n\n`
+      body: `La récolte doit être vendue. Posez « {building:Market-Stall-Red} » : il l'achètera **directement aux champs**, sans intermédiaire. `
+        + `C'est le **circuit court**, le moins cher pour vos habitants.\n\n`
         + `**Les fermiers vous ont peut-être déjà alerté** des risques : restez attentif. Faites un clic droit sur un « {building:Farm-Wheat} », `
         + `puis ouvrez l'onglet **« Messages »**.\n\n`
-        + `N'appelez les « {building:House-Blue} » qu'**une fois ces deux bâtiments debout** : avant, ils n'auraient aucun travail.`,
+        + `N'appelez les « {building:House-Blue} » qu'**une fois « {building:Market-Stall-Red} » debout** : avant, ils n'auraient aucun travail.`,
       teaser: 'Les négociants se préparent à la moisson…',
       blocking: false,
-      illustrations: ['Market-Stall-Red', 'Windmill-001'],
+      illustrations: ['Market-Stall-Red'],
       image: {
         src: '/tuto/messages.png',
         alt: 'L’onglet « Messages » d’un champ de blé : trop de champs, conservation insuffisante faute de grenier, impayés',
@@ -293,7 +299,7 @@ export const TUTORIAL_DISPATCHES = Object.freeze([
     },
   },
   {
-    // Once the market and the granary both stand and one of them has shown the no-work sprite for a whole turn (see 'workers-needed'): who is missing, and
+    // Once the market stands and has shown the no-work sprite for a whole turn (see 'workers-needed'): who is missing, and
     // the button that puts the merchants' house in hand. Tied to the 'trade' step: it is said once that step is reached. It unlocks the merchants' house, greyed out until now.
     id: 'merchants-needed',
     step: 'trade',
@@ -302,12 +308,9 @@ export const TUTORIAL_DISPATCHES = Object.freeze([
     unlocks: ['House-Blue'],
     news: {
       title: 'Il manque des commerçants',
-      // Either building can be the one lacking hands (the player may have placed only one): the text says what each asks, never that both wait.
-      body: `Un bâtiment du commerce attend ses travailleurs. « {building:Market-Stall-Red} » demande des habitants ayant la compétence `
-        + `{skillicon:vente-alimentaire} « {skill:vente-alimentaire} », « {building:Windmill-001} » la compétence {skillicon:stockage-alimentaire} `
-        + `« {skill:stockage-alimentaire} » : seuls les « {building:House-Blue} » les ont.\n\n`
-        + `Une maison entière peut travailler dans « {building:Windmill-001} » : **chaque employé y ouvre des places de stockage**.\n\n`
-        + `**Il vous faut plus de commerçants.**`,
+      body: `« {building:Market-Stall-Red} » attend ses travailleurs. Il demande des habitants ayant la compétence {skillicon:vente-alimentaire} « {skill:vente-alimentaire} » : `
+        + `seuls les « {building:House-Blue} » l'ont.\n\n`
+        + `**Il vous faut des commerçants.**`,
       teaser: 'Les étals restent vides…',
       blocking: false,
       action: { kind: 'buildTool', toolId: 'House-Blue' },
@@ -345,7 +348,7 @@ export const TUTORIAL_DISPATCHES = Object.freeze([
     },
   },
   {
-    // The last one: once the market and the granary have been explained ('trade-chain' read, so they are unlocked) and the market has fed the houses, what the
+    // The last one: once the market has been explained ('trade-chain' read, so it is unlocked) and the market has fed the houses, what the
     // houses still lack to evolve — the medical care — and the building that gives it. It is staffed by scholars (the skill is theirs from their first level).
     // It unlocks the doctor, whose button the dépêche offers: nothing before it can place one.
     id: 'doctor-needed',
@@ -463,8 +466,8 @@ export const TUTORIAL_TOASTS = Object.freeze([
     text: `Pour construire un bâtiment, cliquez sur le bouton en forme de maison de la barre du bas.`,
   },
   {
-    // As soon as the dépêche of the sale ('trade-chain') is closed: where to click to reach the market and the granary. The button that opens the build bar
-    // pulses, then the merchants' pill (the carousel of the market and the granary) once the player has clicked it. The toast waits for the dépêche to be closed.
+    // As soon as the dépêche of the sale ('trade-chain') is closed: where to click to reach the market. The button that opens the build bar
+    // pulses, then the merchants' pill (the carousel of the market) once the player has clicked it. The toast waits for the dépêche to be closed.
     id: 'trade-build-hint',
     priority: TOAST_PRIORITIES.instruction,
     duration: TOAST_LONG_MS,
@@ -473,7 +476,7 @@ export const TUTORIAL_TOASTS = Object.freeze([
     unless: [{ built: 'Market-Stall-Red' }],
     delay: 0,
     highlight: ['constructionMode', 'construction', 'merchants'],
-    text: `« {building:Market-Stall-Red} » et « {building:Windmill-001} » sont sous la pastille « {building:House-Blue} ».`,
+    text: `« {building:Market-Stall-Red} » est sous la pastille « {building:House-Blue} ».`,
   },
   {
     // A little before the dépêche of the sale ('trade-chain', 10 turns after the step is reached): the wait is a good time to stop the clock. It says only
@@ -533,8 +536,8 @@ export const TUTORIAL_TOASTS = Object.freeze([
     delay: 0,
     duration: TOAST_MS,
     kind: 'success',
-    when: [{ built: 'Market-Stall-Red' }, { built: 'Windmill-001' }],
-    text: `Bravo ! « {building:Market-Stall-Red} » et « {building:Windmill-001} » sont posés.`,
+    when: [{ built: 'Market-Stall-Red' }],
+    text: `Bravo ! « {building:Market-Stall-Red} » est posé : il achètera directement aux champs.`,
   },
   {
     id: 'chain-reached',

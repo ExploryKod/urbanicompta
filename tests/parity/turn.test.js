@@ -5,6 +5,7 @@ import { createSupplyContext } from './turnCycle.js';
 import { hubLinesOf } from '../../src/contexts/supply/domain/policies/HubStorageOrdersPolicy.js';
 import { buildingCatalog } from '../../src/shared/building-catalog/buildingCatalog.js';
 import { getResourceRoles, getSuppliedCategories, listQuantityConsumerNeeds } from '../../src/shared/building-catalog/resourceRoleQueries.js';
+import { listDirectBuyerTypes } from '../../src/shared/building-catalog/clientQueries.js';
 import { depositKindsOf } from '../../src/shared/building-catalog/depositQueries.js';
 import { getMaxStockForBuilding } from '../../src/contexts/supply/domain/policies/ResourceRolePolicy.js';
 import { TRADE_CATALOG } from '../../src/shared/trade-catalog/TradeCatalog.js';
@@ -41,7 +42,7 @@ const hash = (text) => [...text].reduce((value, char) => (value * 31 + char.char
     useDaysPerMonthForTests(DAYS);
     const warned = jest.spyOn(console, 'warn').mockImplementation(() => {});
     const failed = jest.spyOn(console, 'error');
-    const below = seeded(5);
+    const below = seeded(7);
     const rows = new Map();
     const taken = new Set();
     let next = 0;
@@ -77,6 +78,14 @@ const hash = (text) => [...text].reduce((value, char) => (value * 31 + char.char
       if (nature.includes(type)) continue;
       const copies = has(type, 'hub') ? 2 : has(type, 'consumer') && !has(type, 'distributor') ? 3 : getResourceRoles(type).length > 0 ? 2 : 0;
       for (let each = 0; each < copies; each += 1) place(type);
+    }
+    // Some producers rank a granary before the markets that buy straight from them, others sell it nothing.
+    for (const row of rows.values()) {
+      for (const good of new Set(getResourceRoles(row.type).filter((entry) => entry.role === 'producer').flatMap((entry) => entry.categories))) {
+        const hub = [...rows.values()].find((one) => getResourceRoles(one.type).some((entry) => entry.role === 'collector' && entry.categories.includes(good)));
+        const choice = listDirectBuyerTypes(good).length > 0 && hub ? below(4) : 3;
+        if (choice < 2) row.clientPriorityByGood = { ...row.clientPriorityByGood, [good]: { order: choice === 0 ? [hub.id] : [], disabled: choice === 1 ? [hub.id] : [] } };
+      }
     }
 
     let now = 0;
@@ -130,18 +139,13 @@ const hash = (text) => [...text].reduce((value, char) => (value * 31 + char.char
           steps.push({ kind: 'distributor', gone: gone.id, placed: row, ...changes() });
         } else if (kind === 'hub') {
           const gone = pick((row) => (row.linkedDistributors?.length ?? 0) > 0) ?? pick((row) => has(row.type, 'hub'));
-          const dependents = (await supply.cascadeDestroyHubDistributors.findDependents({ hubId: gone.id })).map((each) => each.distributorId);
-          await supply.cascadeDestroyHubDistributors.execute({
-            hubId: gone.id,
-            city: null,
-            bulldozeBuildingAtTile: async ({ x, y }) => [...rows.values()].filter((row) => row.x === x && row.y === y).forEach((row) => rows.delete(row.id)),
-          });
+          if ((gone.linkedDistributors?.length ?? 0) > 0) seen.add('unlinked');
+          await supply.unlinkDemolishedHub.execute({ hubId: gone.id });
           rows.delete(gone.id);
           const id = place(gone.type);
           const row = structuredClone(rows.get(id));
           await supply.assignDistributorToHub.linkWaitingDistributors({ hubId: id });
-          if (dependents.length > 0) seen.add('cascade');
-          steps.push({ kind: 'hub', gone: gone.id, dependents, placed: row, ...changes() });
+          steps.push({ kind: 'hub', gone: gone.id, placed: row, ...changes() });
         } else if (kind === 'merchant') {
           const houses = new Set([...rows.values()].flatMap((hub) => Object.entries(hub.lots ?? {}).filter(([good]) => dealGoods.has(good)).flatMap(([, lots]) => Object.keys(lots).map((key) => key.split('|')[0]))));
           const gone = pick((row) => houses.has(row.id));
@@ -170,6 +174,10 @@ const hash = (text) => [...text].reduce((value, char) => (value * 31 + char.char
       events = [];
       await supply.run(period);
       events.forEach((event) => seen.add(event.type));
+      // What a house ate is told by its circuit: straight from a field, or through a granary.
+      for (const { type, transfers } of events) {
+        if (type === 'delivered') for (const { circuits } of transfers) Object.keys(circuits ?? {}).forEach((circuit) => seen.add(`sold ${circuit}`));
+      }
       for (const row of rows.values()) {
         if (row.transferRefusal) seen.add('refusal');
         if (row.lastFailedSale) seen.add('failedSale');
@@ -179,7 +187,7 @@ const hash = (text) => [...text].reduce((value, char) => (value * 31 + char.char
       steps.push({ kind: 'turn', period, events, ...changes() });
     }
     expect(failed).not.toHaveBeenCalled();
-    const awaited = ['spoiled', 'input', 'collected', 'restocked', 'delivered', 'consumed', 'refusal', 'failedSale', 'moving', 'transferBlocked', 'transferUnpaid', 'hubSale', 'cascade', 'deals'];
+    const awaited = ['spoiled', 'input', 'collected', 'restocked', 'delivered', 'consumed', 'refusal', 'failedSale', 'moving', 'transferBlocked', 'transferUnpaid', 'hubSale', 'unlinked', 'deals', 'sold direct', 'sold hub'];
     expect(awaited.filter((what) => !seen.has(what))).toEqual([]);
     warned.mockRestore();
     mkdirSync(dirname(file), { recursive: true });

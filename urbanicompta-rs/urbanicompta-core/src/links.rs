@@ -1,5 +1,5 @@
 //! Which hubs a distributor draws on (`AssignDistributorToHub.js`, `DetachDistributorFromHub.js`, `RebalanceHubAllocations.js`,
-//! `CascadeDestroyHubDistributors.js`), the order they are drawn in (`HubPriorityPolicy.js`) and who is in reach of whom.
+//! `UnlinkDemolishedHub.js`), the order they are drawn in (`HubPriorityPolicy.js`) and who is in reach of whom.
 
 use std::collections::BTreeSet;
 
@@ -296,47 +296,10 @@ pub fn detach(catalog: &PriceCatalog, world: &mut World, distributor_id: &str) -
     Ok(())
 }
 
-/// The distributors linked to a hub that could not have been placed without it.
-pub fn dependents(catalog: &PriceCatalog, world: &World, hub_id: &str) -> Result<Vec<String>, PriceError> {
-    let Some(hub) = world.buildings.get(hub_id) else { return Ok(Vec::new()) };
-    let hub_categories = hub_goods(catalog, &hub.kind)?;
-    let mut found = Vec::new();
-    for link in &hub.linked {
-        let Some(distributor) = world.buildings.get(&link.distributor_id) else { continue };
-        let requirement = catalog.definition(&distributor.kind)?["placementRequires"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .find(|needed| needed["role"] == "hub" && goods(needed).iter().any(|good| hub_categories.contains(good)));
-        let Some(needed) = requirement else { continue };
-        // Only a requirement with no capacity of its own can be served by another hub.
-        let served = if needed["maxPerHub"].is_null() {
-            false
-        } else {
-            let others: Vec<String> = with_role(catalog, world, "hub", None)?.into_iter().filter(|id| id != hub_id).collect();
-            let requirement = Requirement {
-                categories: goods(needed),
-                range: if needed["range"].is_null() { None } else { Some(range_of(&needed["range"])?) },
-                requires_capacity: needed["requiresCapacity"] == true,
-                direction_order: &needed["directionOrder"],
-            };
-            !rank_hubs(catalog, world, distributor, &others, &requirement)?.is_empty()
-        };
-        if !served {
-            found.push(link.distributor_id.clone());
-        }
-    }
-    Ok(found)
-}
-
-/// Before a hub is removed. Returns the distributors to demolish with it; the others forget it.
-pub fn cascade(catalog: &PriceCatalog, world: &mut World, hub_id: &str) -> Result<Vec<String>, PriceError> {
-    let doomed = dependents(catalog, world, hub_id)?;
+/// Before a hub is removed: the distributors linked to it forget it, or remember the next one in their reach. They all stay.
+pub fn unlink_hub(catalog: &PriceCatalog, world: &mut World, hub_id: &str) -> Result<(), PriceError> {
     let links = world.buildings.get(hub_id).map(|hub| hub.linked.clone()).unwrap_or_default();
     for link in links {
-        if doomed.contains(&link.distributor_id) {
-            continue;
-        }
         let Some(distributor) = world.buildings.get(&link.distributor_id).cloned() else { continue };
         for entry in entries(catalog, &distributor.kind, "distributor")? {
             let Some(field) = link_field(entry).filter(|field| distributor.links.get(*field).is_some_and(|kept| kept == hub_id)) else {
@@ -373,5 +336,5 @@ pub fn cascade(catalog: &PriceCatalog, world: &mut World, hub_id: &str) -> Resul
     if let Some(hub) = world.buildings.get_mut(hub_id) {
         hub.linked.clear();
     }
-    Ok(doomed)
+    Ok(())
 }

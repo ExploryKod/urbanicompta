@@ -7,6 +7,7 @@ import { createSupplyBuildingSnapshot } from '../../../src/contexts/supply/domai
 import { createSupplyStock } from '../../../src/contexts/supply/domain/value-objects/SupplyStock.js';
 import { CollectResourceToHub } from '../../../src/contexts/supply/application/commands/surplus/CollectResourceToHub.js';
 import { SetHubCollectingFlag } from '../../../src/contexts/supply/application/commands/surplus/SetHubCollectingFlag.js';
+import { ProducerSales } from '../../../src/contexts/supply/application/services/ProducerSales.js';
 import { MarkSourceCollectedByHub } from '../../../src/contexts/supply/application/commands/surplus/MarkSourceCollectedByHub.js';
 import { MarkHubCollectingSchedule } from '../../../src/contexts/supply/application/commands/surplus/MarkHubCollectingSchedule.js';
 import { ResetSourcesCollectedFlag } from '../../../src/contexts/supply/application/commands/surplus/ResetSourcesCollectedFlag.js';
@@ -166,7 +167,7 @@ describe('Supply — windmill surplus cycle', () => {
 
     const collect = new CollectResourceToHub(repo, null, { priceBook: referencePriceBook, purchasingPower: async () => Infinity });
     const setCollecting = new SetHubCollectingFlag(repo);
-    const markSold = new MarkSourceCollectedByHub(repo);
+    const markSold = new ProducerSales(repo, new MarkSourceCollectedByHub(repo));
     const process = new ProcessHubCollection(
       repo,
       collect,

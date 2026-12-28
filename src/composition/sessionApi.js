@@ -34,7 +34,6 @@ import {
 } from './canPlaceBuildingAtTileWithSupplyRules.js';
 import {
   hasResourceRole,
-  getPlacementRequirements,
 } from '../contexts/supply/domain/policies/ResourceRolePolicy.js';
 import { getDevelopmentReading, getHudPopulationScopeSnapshot } from './hudPopulationAggregates.js';
 import { isRoadBuildingType } from '../contexts/construction/domain/policies/FootprintAvailabilityPolicy.js';
@@ -286,7 +285,6 @@ export function createSupplySessionApi(supply) {
     resetClientPriorityForBuilding: (buildingId, category) => supply.resetClientPriorityForBuilding(buildingId, category),
     setClientsOnlyForBuilding: (buildingId, category, scope) => supply.setClientsOnlyForBuilding(buildingId, category, scope),
     hasResourceRole: (buildingType, role, category) => hasResourceRole(buildingType, role, category),
-    getPlacementRequirements: (buildingType) => getPlacementRequirements(buildingType),
   });
 }
 

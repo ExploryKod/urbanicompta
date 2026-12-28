@@ -3,7 +3,7 @@ import { formatHouseNeedCards } from '../../../../src/presentation/dom/info/pres
 
 const houseOf = (extra) => ({
   buildingType: 'House-Red', buildingPop: 6, houseLevel: 2, buildingRow: {}, periodKey: 3, servedFlags: { doctor: 3 }, outcomes: {},
-  lastConsumption: { taken: 3, demand: 6, month: 3, takenByCategory: {} },
+  lastConsumption: { taken: 3, demand: 6, month: 3, takenByCategory: {}, takenByCircuit: {} },
   houseMeals: { table: { fresh: {}, reserve: {}, eaten: {}, drank: { clean: 600, raw: 0, juice: 0 }, thirst: 0 } },
   ...extra,
 });

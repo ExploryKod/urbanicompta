@@ -15,8 +15,9 @@ d'abord, et les fondateurs ne savaient bâtir que des tentes et un dépôt.
 | 1. Le campement | On chasse, on cueille, on boit l'eau des mares. Personne n'a de salaire. | L'eau brute rend malade |
 | 2. Le travail d'avance | Les fondateurs bâtissent le dépôt, la citerne, puis les tentes | Personne ne connaît le hameau : il faut un explorateur |
 | 3. Les premiers salaires | Dépôt et citerne paient, presque entièrement avec le trésor | Le trésor ne se remplit pas, et il reste moins de cueilleurs |
-| 4. La première chaîne | Champ, grenier, marché, puis les commerçants | Les ventes font vivre des entreprises |
-| 5. Les cotisations | Un percepteur et des salariés : les allocations deviennent possibles | La ville peut réduire ses aides |
+| 4. La première chaîne | Champ, marché, puis les commerçants : le marché achète directement aux champs | La récolte ne tient pas jusqu'à la suivante |
+| 5. La réserve | Le grenier garde la récolte et fournit le marché toute l'année | Les ventes font vivre des entreprises |
+| 6. Les cotisations | Un percepteur et des salariés : les allocations deviennent possibles | La ville peut réduire ses aides |
 
 ## Bâtir d'avance (`SITE_KINDS`, `ConstructionSiteCatalog.js`)
 
@@ -30,11 +31,32 @@ l'ordre des priorités de l'écran Travail, sans choisir chantier par chantier.
 
 À niveau égal, les maisons donnent **un travailleur chacune à leur tour**. Chaque foyer garde ainsi des salariés et des cueilleurs. Le niveau le plus bas reste servi d'abord.
 
+## Le circuit court : le marché achète aux champs (`buysFromProducers`)
+
+Un marché n'a pas besoin d'un grenier pour vendre. Pendant le mois de vente d'un champ, il lui achète directement, au prix du producteur. Rien n'oblige à bâtir un grenier : **ce sont les saisons qui le rendent
+nécessaire**, et non une règle de construction.
+
+- **Pourquoi le grenier finit par s'imposer** : un champ vend un mois par an, le marché n'a que 240 places pour la nourriture et n'en donne que la moitié à une même denrée (`MARKET_DIRECT_SHARE`), et le blé ne s'y garde
+  que 6 mois, contre 24 au grenier. Les denrées fragiles se perdent encore plus vite.
+- **Ce que ça coûte** : un intermédiaire de moins, donc moins cher. L'écart est la marge du grenier (`priceThrough`, `ValueChainCatalog.js`) : le blé
+  revient à 1,69 € environ en circuit court, à 2,03 € par le grenier, avant l'effet de la rareté.
+- **Combien le marché achète** (`StallStockPolicy.js`, `stall.rs`) : ce que les maisons mangeront avant que la denrée ne se gâte, jamais plus. Au grenier, il ne demande que les denrées qui lui manquent.
+- **Qui est servi d'abord** : une seule liste par champ, celle de l'onglet Clients, où le grenier est un client comme les autres. Par défaut, les marchés puis le grenier. Le joueur peut inverser l'ordre ou écarter
+  l'un des deux (`resolveSaleOrder`). Un grenier classé avant un marché prend tout tant qu'il a de la place et de quoi payer.
+- **La provenance suit la denrée jusqu'au repas** (`CircuitCatalog.js`) : `direct`, `hub` (passée par un grenier), `import` ou `unknown`. Elle se lit sur le lot (`circuitOf`). Elle est gardée sur chaque livraison
+  (`circuits`, table de traçabilité) et sur ce que mange chaque maison (`lastConsumption.takenByCircuit`), pour de futures statistiques ou une préférence d'achat. Le joueur la voit dans le stock du marché, les
+  ressources d'une maison et les ventes d'un champ.
+- **Pour une autre denrée** : ajouter `buysFromProducers` à l'entrée du distributeur dans `buildingEconomy.js`. Elle doit être mangée repas par repas (vérifié par `shortCircuit.test.js`), sinon sa provenance se perdrait.
+- **Comment le joueur l'apprend** : l'étape `reserve` du tutoriel, ou la dépêche `granary-needed` dans une partie libre. Le texte est commun (`reserveStory.js`) et ses mois et ses prix viennent des catalogues.
+
 ## Le grenier : une maison entière y travaille (`roomByStaff`)
 
-Le grenier ouvre **6 postes** dès sa construction, soit une maison de commerçants : ils ne partent plus faute d'emploi en attendant le marché, qui demande un grenier pour être bâti. Chaque employé présent ouvre une
+Le grenier ouvre **6 postes** dès sa construction, soit une maison de commerçants : ils ne partent plus faute d'emploi en attendant le marché. Chaque employé présent ouvre une
 part égale des places (`stockRoomOf`, `resourceRoleQueries.js` ; côté serveur, `Building::room`) : 480 places chacun, 2 880 à six. Un malade n'en ouvre pas.
 
+- **Le marché et le grenier se bâtissent l'un sans l'autre**, dans n'importe quel ordre et en n'importe quel nombre. Rien n'est refusé, le joueur est averti (`chainGapQueries.js`, lien `vital` du catalogue) : un marché
+  sans grenier n'a pas de réserve entre deux récoltes, un grenier sans marché n'a pas de débouché. C'est dit en choisissant le bâtiment, dans la barre des rappels tant que cela dure, et avant de démolir le dernier de l'un ou de
+  l'autre. Un chantier compte comme un bâtiment. Démolir un grenier ne détruit plus ses marchés : ils se fournissent dans un autre, ou attendent le prochain.
 - **Rien n'est perdu quand un employé part** : le grenier garde ce qu'il contient, mais n'accepte plus rien tant qu'il dépasse ses places ouvertes. Ce qu'il garde ainsi n'est jamais dit « en trop ».
 - Les plafonds par denrée (en %) se calculent sur les places ouvertes : une seule denrée ne remplit pas un petit grenier.
 - L'onglet Stockage dessine tout le bâtiment : les places fermées ont leur couleur, le signe des sans-emploi, et la légende dit combien d'employés manquent.
@@ -106,7 +128,7 @@ tombent malades mais n'en meurent pas. L'eau filtrée arrête tout.
 
 ## Ce que le joueur en lit
 
-- **Tutoriel** : routes, dépôt, citerne, deux maisons d'artisans et une de savants, champs, grenier et marché, puis les commerçants (`TutorialCatalog.js`).
+- **Tutoriel** : routes, dépôt, citerne, deux maisons d'artisans et une de savants, champs, marché, commerçants, puis le grenier (`TutorialCatalog.js`).
 - **Dépêches des stades** (`src/composition/cityStages.js`) : premiers salaires, eau qui rend malade, première chaîne à lancer, foyers jaloux de leurs voisins, maison sans travail pour elle, salaires sans percepteur.
   Sauf la maladie, elles ne parlent qu'à une ville qui a encore des tentes.
 - **Les moments clés** (même fichier), dans l'ordre où une ville les rencontre :
@@ -114,6 +136,7 @@ tombent malades mais n'en meurent pas. L'eau filtrée arrête tout.
 | Dépêche | Quand | Ce qu'elle ouvre |
 |---|---|---|
 | `starting-fortune` | Avant le premier jour : les premières actions, dans l'ordre | Travail |
+| `granary-needed` | Un champ et un marché qui emploie (hors tutoriel, qui a son étape `reserve`) : le mois où la récolte manquera, les deux prix, qui les champs servent d'abord | |
 | `stable-city` | Un champ, un grenier et un marché qui emploient, deux foyers salariés, personne au degré « Faim » ou pire (fondateurs compris), personne qui veut partir (`isStableCity`) | Finances, Commerce, Taxes, Services, Bâtiments et ville |
 | `first-trade` | Une première ville voisine se met à commercer (voir ci-dessous) ; la dépêche liste ce qui peut se vendre et s’acheter | Commerce, Douanes, Prix, Marché |
 | `trade-opens` | D’autres villes s’y mettent plus tard | Commerce |

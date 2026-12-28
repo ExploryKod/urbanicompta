@@ -1,4 +1,4 @@
-import { buildingCatalog, getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
+import { buildingCatalog } from '../../../../shared/building-catalog/buildingCatalog.js';
 import { getShelfLifeMonths } from '../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
 import { shelfLifeTurnsOf } from './StockAgingPolicy.js';
 import { matchesSchedule } from './ResourceSchedulePolicy.js';
@@ -9,6 +9,7 @@ import {
   getResourceStockShape,
   getMaxStockForBuilding,
   stockRoomOf,
+  shelfLifeMonthsAt,
   getCategoriesForTotalKey,
   getTotalKeyForCategory,
 } from '../../../../shared/building-catalog/resourceRoleQueries.js';
@@ -23,7 +24,7 @@ import {
  * ceiling) live in shared/building-catalog/resourceRoleQueries.js and are
  * re-exported here so Supply keeps a single import point.
  */
-export { getResourceRoles, getAllCategoriesForRole, getResourceStockShape, getMaxStockForBuilding, stockRoomOf };
+export { getResourceRoles, getAllCategoriesForRole, getResourceStockShape, getMaxStockForBuilding, stockRoomOf, shelfLifeMonthsAt };
 
 /**
  * The categories and aggregate a stock write about `category` must use, so that the right total stays in sync: the entry's own `totalKey` when it
@@ -150,14 +151,6 @@ export function getLinkCapacityForRole(buildingType, role) {
 
 /**
  * @param {string} buildingType
- * @returns {import('../../../../shared/building-catalog/buildingCatalog.js').PlacementRequirement[]}
- */
-export function getPlacementRequirements(buildingType) {
-  return getBuildingDefinition(buildingType)?.placementRequires ?? [];
-}
-
-/**
- * @param {string} buildingType
  * @param {import('../../../../shared/building-catalog/buildingCatalog.js').ResourceRoleKind} role
  * @param {string} [category] Disambiguates when this role appears more than once.
  * @param {'quantity' | 'flag'} [consumption] Disambiguates by consumption mode.
@@ -178,6 +171,21 @@ export function getPeriodLockForRole(buildingType, role, category, consumption) 
  */
 export function getHubLinkForRole(buildingType, role, category) {
   return findRoleEntry(buildingType, role, { category })?.hubLink;
+}
+
+/**
+ * How a distributor buys a good straight from its producers (see `buysFromProducers` in buildingCatalog.js), or null when it only has its hubs. The goods bought so are also the ones
+ * followed from their producer to the house that eats them.
+ * @param {string} buildingType
+ * @param {string} category
+ * @returns {{ range: number, maxShare: number } | null}
+ */
+export function directPurchaseOf(buildingType, category) {
+  const entry = listRoleEntries(buildingType, 'distributor').find(({ categories }) => categories.includes(category));
+  const direct = entry?.buysFromProducers;
+  if (!direct) return null;
+  if (!(direct.range >= 0) || !(direct.maxShare > 0 && direct.maxShare <= 1)) throw new Error(`[ResourceRolePolicy] "${buildingType}" buys ${category} from its producers with no range or no share of its stock (maxShare, above 0 and up to 1) in buildingEconomy.js`);
+  return direct;
 }
 
 /**
@@ -226,18 +234,6 @@ export function shelfLifeTurnsAt(buildingType, category, daysPerMonth) {
   const factor = listRoleEntries(buildingType, 'hub').find((hub) => hub.categories.includes(category))?.shelfLifeFactor ?? 1;
   return shelfLifeTurnsOf({ shelfLifeMonths: getShelfLifeMonths(category), factor, daysPerMonth });
 }
-
-/**
- * The same life in months, before the calendar turns it into days: the span a seller's stock keeps a good, which its price carries the risk of (see unsoldRiskDiscount).
- * @param {string} buildingType
- * @param {string} category
- * @returns {number} `Infinity` for a good that never goes bad
- */
-export function shelfLifeMonthsAt(buildingType, category) {
-  const factor = listRoleEntries(buildingType, 'hub').find((hub) => hub.categories.includes(category))?.shelfLifeFactor ?? 1;
-  return getShelfLifeMonths(category) * factor;
-}
-
 
 /** @type {Map<string, { unit: string, values?: ReadonlyArray<string> }>} the derived collection schedules (the catalog does not change while the game runs) */
 const collectionSchedules = new Map();

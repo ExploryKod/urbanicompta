@@ -10,7 +10,9 @@ import { RunResourceCommandForRole } from '../../src/contexts/supply/application
 import { RebalanceHubAllocations } from '../../src/contexts/supply/application/commands/links/RebalanceHubAllocations.js';
 import { AssignDistributorToHub } from '../../src/contexts/supply/application/commands/links/AssignDistributorToHub.js';
 import { DetachDistributorFromHub } from '../../src/contexts/supply/application/commands/links/DetachDistributorFromHub.js';
-import { CascadeDestroyHubDistributors } from '../../src/contexts/supply/application/commands/links/CascadeDestroyHubDistributors.js';
+import { UnlinkDemolishedHub } from '../../src/contexts/supply/application/commands/links/UnlinkDemolishedHub.js';
+import { ProducerSales } from '../../src/contexts/supply/application/services/ProducerSales.js';
+import { BuyFromProducers } from '../../src/contexts/supply/application/commands/surplus/BuyFromProducers.js';
 import { CollectResourceToHub } from '../../src/contexts/supply/application/commands/surplus/CollectResourceToHub.js';
 import { DiscardMerchantDeals } from '../../src/contexts/supply/application/commands/surplus/DiscardMerchantDeals.js';
 import { EmptyHubGoods } from '../../src/contexts/supply/application/commands/surplus/EmptyHubGoods.js';
@@ -29,7 +31,7 @@ import { lotOrigin } from '../../src/contexts/supply/domain/policies/HubLotsPoli
 import { TRADE_CATALOG } from '../../src/shared/trade-catalog/TradeCatalog.js';
 
 /** The building table in memory, writing what the game's repository writes. */
-function repositoryOver(rows) {
+export function repositoryOver(rows) {
   const copy = (row) => (row ? structuredClone(row) : null);
   const put = (id, fields) => {
     if (rows.has(id)) rows.set(id, { ...rows.get(id), ...structuredClone(fields) });
@@ -63,9 +65,17 @@ function repositoryOver(rows) {
       else sales.push({ year, productType, quantity, count: 1, hubId });
       put(id, { salesToHub: sales.filter((sale) => sale.year === year) });
     },
+    recordSourceSaleToDistributor: async (id, { year, productType, quantity, distributorId }) => {
+      const sales = structuredClone(rows.get(id).salesToDistributor ?? []).filter((sale) => sale.year === year);
+      const same = sales.find((sale) => sale.productType === productType && sale.distributorId === distributorId);
+      if (same) Object.assign(same, { quantity: same.quantity + quantity, count: same.count + 1 });
+      else sales.push({ year, productType, quantity, count: 1, distributorId });
+      put(id, { salesToDistributor: sales });
+    },
     resetSourceSalesForYear: async (year) => {
+      const ofYear = (sales) => (sales ?? []).filter((sale) => sale.year === year);
       for (const row of [...rows.values()].filter((each) => hasResourceRole(each.type, 'producer'))) {
-        put(row.id, { salesToHub: (row.salesToHub ?? []).filter((sale) => sale.year === year) });
+        put(row.id, { salesToHub: ofYear(row.salesToHub), salesToDistributor: ofYear(row.salesToDistributor) });
       }
     },
   };
@@ -87,11 +97,12 @@ export function createSupplyContext({ rows, money, priceBook, purchasingPower, s
   const rebalance = new RebalanceHubAllocations(repository);
   const assignDistributorToHub = new AssignDistributorToHub(repository, rebalance);
   const collect = new CollectResourceToHub(repository, hubServing, { priceBook, purchasingPower });
+  const producerSales = new ProducerSales(repository, new MarkSourceCollectedByHub(repository), hubServing);
   const surplus = new RunHubSurplusCycle(
     repository,
     new MarkHubCollectingSchedule(repository),
     new ResetSourcesCollectedFlag(repository),
-    new ProcessHubCollection(repository, collect, new SetHubCollectingFlag(repository), new MarkSourceCollectedByHub(repository)),
+    new ProcessHubCollection(repository, collect, new SetHubCollectingFlag(repository), producerSales),
     { execute: async ({ hubId }) => rebalance.execute({ hubId, categories: getCategoriesForRole(rows.get(hubId).type, 'hub') }) },
     new MarkFailedSales(repository),
     new EmptyHubGoods(repository, hubServing, {
@@ -100,6 +111,7 @@ export function createSupplyContext({ rows, money, priceBook, purchasingPower, s
       recordHubSale: async ({ sellerId, buyerId, category, quantity, unitPrice }) => events().push({ type: 'hubSale', seller: sellerId, buyer: buyerId, category, quantity, unitPrice: Math.round(unitPrice * 100) }),
     }),
     new GiveUpDeals(repository, hubServing),
+    new BuyFromProducers(repository, hubServing, { priceBook, purchasingPower }, producerSales),
   );
   const hubLink = new UpdateDistributorHubLink(repository);
   const city = new RunCityResourceCycle(repository, new DistributeResourceToConsumers(repository, money, priceBook, serviceQueue), null, {
@@ -121,6 +133,9 @@ export function createSupplyContext({ rows, money, priceBook, purchasingPower, s
     recordChainStates: async () => {},
     recordPopulationStates: async () => {},
     recordHarvestSales: async () => {},
+    recordDirectPurchases: async (_time, purchases) => {
+      for (const { distributorId, transfers } of purchases) events().push({ type: 'restocked', distributor: distributorId, transfers: centimes(transfers) });
+    },
     recordHubCollections: async (_time, hubs) => {
       for (const hub of hubs ?? []) if (hub.collected) events().push({ type: 'collected', hub: hub.hubId, transfers: hub.transfers });
     },
@@ -146,7 +161,7 @@ export function createSupplyContext({ rows, money, priceBook, purchasingPower, s
   return {
     assignDistributorToHub,
     detachDistributorFromHub: new DetachDistributorFromHub(repository, rebalance),
-    cascadeDestroyHubDistributors: new CascadeDestroyHubDistributors(repository),
+    unlinkDemolishedHub: new UnlinkDemolishedHub(repository),
     discardMerchantDeals: new DiscardMerchantDeals({
       supplyBuildingRepository: repository,
       hubServing,

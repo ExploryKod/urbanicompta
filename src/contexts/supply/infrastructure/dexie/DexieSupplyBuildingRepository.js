@@ -378,28 +378,14 @@ export class DexieSupplyBuildingRepository {
   }
 
   async recordSourceSaleToDistributor(sourceId, sale) {
-    const sourceData = await this.#getRow(sourceId);
-    if (!sourceData) return;
-
-    const salesToDistributor = sourceData.salesToDistributor || [];
-    const salesToHub = sourceData.salesToHub || [];
-    const currentYear = sale.year ?? 0;
-
-    salesToDistributor.push({
-      year: currentYear,
-      month: sale.month ?? 0,
-      monthName: sale.monthName || '',
-      turn: sale.turn ?? 0,
-      productType: sale.productType,
-      quantity: sale.quantity,
-      distributorId: sale.distributorId,
-    });
-
-    const filteredSales = salesToDistributor.filter((entry) => entry.year === currentYear);
-
-    await this.#putFields(sourceId, {
-      salesToDistributor: filteredSales,
-      salesToHub,
-    });
+    const row = await this.#getRow(sourceId);
+    if (!row) return;
+    const { year, productType, quantity, distributorId } = sale;
+    // One line per good, buyer and year, as the sales to a hub.
+    const sales = (row.salesToDistributor ?? []).filter((entry) => entry.year === year);
+    const same = sales.find((entry) => entry.productType === productType && entry.distributorId === distributorId);
+    if (same) Object.assign(same, { quantity: same.quantity + quantity, count: same.count + 1 });
+    else sales.push({ year, productType, quantity, count: 1, distributorId });
+    await this.#putFields(sourceId, { salesToDistributor: sales });
   }
 }

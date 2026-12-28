@@ -1,7 +1,7 @@
 import { MONTH_IDS, MONTHS_PER_YEAR } from '../time/TimeCalendar.js';
 
 /** The one month a crop's schedule names, 0 for January. @param {{ unit: string, values: ReadonlyArray<string> }} schedule */
-function monthOf({ unit, values }) {
+export function monthOf({ unit, values }) {
   const month = unit === 'month' && values.length === 1 ? MONTH_IDS.indexOf(values[0]) : -1;
   if (month < 0) throw new Error(`[crop calendar] a crop is harvested and sold in one month of the calendar, got ${unit} ${values}`);
   return month;
