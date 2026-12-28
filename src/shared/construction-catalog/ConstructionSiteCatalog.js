@@ -127,8 +127,14 @@ export const SITE_KIND_BY_TYPE = Object.freeze({
 /** What filters the water. */
 export const FIRST_TANK = 'WaterTank';
 
-/** The first food a city produces, keeps and sells, in the order it is built: the field, the granary, the market. */
-export const FIRST_CHAIN = Object.freeze({ field: 'Farm-Wheat', granary: 'Windmill-001', market: 'Market-Stall-Red' });
+/** The first food a city produces, sells and keeps, in the order it is built: the field, the market, the granary. */
+export const FIRST_CHAIN = Object.freeze({ field: 'Farm-Wheat', market: 'Market-Stall-Red', granary: 'Windmill-001' });
+
+/**
+ * The first workplaces of a city, each after what it needs to exist: the yard that builds the others, the water, then the food. The dépêches and the construction bar follow this order.
+ * @type {ReadonlyArray<string>}
+ */
+export const FIRST_WORKPLACES = Object.freeze([...Object.keys(SITE_KIND_BY_TYPE).filter((type) => SITE_KIND_BY_TYPE[type] === 'yard'), FIRST_TANK, ...Object.values(FIRST_CHAIN)]);
 
 /** Why a site did not move on the last day played. */
 export const SITE_WAITS = Object.freeze({

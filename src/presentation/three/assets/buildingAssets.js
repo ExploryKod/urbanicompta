@@ -97,6 +97,7 @@ import { cropCycleGraphicsOf, cropStagesOf, fieldAsset } from './fieldAssets.js'
  * @type {Readonly<Record<string, string>>}
  */
 export const BUILDING_THEME_COLORS = Object.freeze({
+  sites: '#b45f06',
   pottery: '#c1440e',
   wood: '#8b5a2b',
   mining: '#5f6b73',
@@ -118,6 +119,7 @@ export const BUILDING_THEME_COLORS = Object.freeze({
 
 /** What the construction bar writes over a theme's group. A theme with no entry here throws where the group is drawn (CompactToolbar.js). @type {Readonly<Record<string, string>>} */
 export const BUILDING_THEME_LABELS = Object.freeze({
+  sites: 'Chantiers',
   pottery: 'Poterie',
   wood: 'Bois',
   mining: 'Mines',
@@ -2856,7 +2858,7 @@ export const BUILDING_ASSETS = Object.freeze({
       displayColor: null,
     },
     button: {
-      theme: 'wood',
+      theme: 'sites',
       editorGroup: null,
       label: 'Dépôt de chantier',
       tooltip: 'Dépôt de chantier',

@@ -20,6 +20,7 @@ import { BUILDING_ASSETS, BUILDING_THEME_COLORS } from '../../three/assets/build
 import { NATURE_ASSETS } from '../../three/assets/natureAssets.js';
 import { TERRAIN_ASSETS } from '../../three/assets/terrainAssets.js';
 import { toolbarGroupOf } from '../../three/assets/buildingCategories.js';
+import { FIRST_WORKPLACES } from '../../../shared/construction-catalog/ConstructionSiteCatalog.js';
 import { EDITOR_TOOLS_BY_CATEGORY } from '../../../shared/editor-catalog/editorKenneyCatalog.js';
 import { plotToolClusters } from '../../../shared/land-catalog/plotTools.js';
 import { raw, html } from '../shell/safeHtml.js';
@@ -68,16 +69,22 @@ function catalogButton(toolId) {
  * updates on the next dev-server reload, no other file to touch.
  *
  * The bar draws the clusters side by side — a tight inner gap within one, a larger outer gap
- * between clusters (see CompactToolbar.js's renderTools). A house has no theme: it is a cluster of its own, always the first.
+ * between clusters (see CompactToolbar.js's renderTools). A house has no theme: it is a cluster of its own, always the first. Then come the first workplaces of a city
+ * (`FIRST_WORKPLACES`), what must exist before the rest first, their theme with them; the others keep the order of the catalogs.
  * @param {string} group
  * @returns {string[][]}
  */
 function catalogClustersByGroup(group) {
   const isHouse = (id) => Boolean(getBuildingDefinition(id)?.residentialGroup);
+  const rankOf = (id) => {
+    if (isHouse(id)) return -1;
+    const rank = FIRST_WORKPLACES.indexOf(id);
+    return rank < 0 ? FIRST_WORKPLACES.length : rank;
+  };
   const ids = Object.entries(ASSET_CATALOG)
     .filter(([id, entry]) => entry.button && (BUILDING_ASSETS[id] ? toolbarGroupOf(id) : entry.button.group) === group)
     .map(([id]) => id)
-    .sort((a, b) => Number(isHouse(b)) - Number(isHouse(a)));
+    .sort((a, b) => rankOf(a) - rankOf(b));
   const order = [];
   const buckets = new Map();
   ids.forEach((id, index) => {
