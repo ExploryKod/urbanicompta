@@ -419,6 +419,8 @@ export function createScene(_gameStore, assetManager, deps) {
         if (document.getElementById('tutorial-panel')?.classList.contains('visible')) return true;
         if (document.getElementById('objectives-panel')?.classList.contains('visible')) return true;
         if (loaderManager.isShowing()) return true;
+        // A question is waiting for its answer (ConfirmModal.js): Enter presses its button, it does not build behind it
+        if (document.querySelector('.confirm-modal.active')) return true;
         return false;
     }
 
@@ -457,6 +459,8 @@ export function createScene(_gameStore, assetManager, deps) {
     // The finger on screen is dragging out a road / a row of houses or fields (the game decides, see `preferPlacementPaintDrag`): it anchors on touch start,
     // stretches while it moves, and on release the game keeps the plan to be confirmed instead of laying it at once.
     let touchPainting = false;
+    // A second finger landed: the gesture moves the map until every finger is lifted, and lifting them neither selects nor places anything.
+    let touchMovesCamera = false;
     // The tile in focus comes from the finger (touch) and not from the mouse: the frame loop must not replace it by what lies under the mouse, which a
     // touch screen never moves (the ghost would be wiped one frame after the finger put it down). Any real mouse move gives the focus back to the mouse.
     let focusDrivenByTouch = false;
@@ -2691,6 +2695,7 @@ function onTouchStart(event) {
     
     // Handle object selection for single touch
     if (event.touches.length === 1) {
+        touchMovesCamera = false;
         const touch = event.touches[0];
         touchStartPos = { x: touch.clientX, y: touch.clientY };
         touchStartObject = raycastTouchClient(touch.clientX, touch.clientY);
@@ -2711,7 +2716,12 @@ function onTouchStart(event) {
         // But we still need to prevent default behavior (scrolling)
         event.preventDefault();
     } else if (event.touches.length === 2) {
-        // Multi-touch: always allow camera handling (pinch to zoom)
+        // Multi-touch: always allow camera handling (pinch to zoom). The first finger was not a tap nor a drag of the tool after all.
+        touchMovesCamera = true;
+        if (touchPainting) {
+            touchPainting = false;
+            this.onTouchPaintAbandon();
+        }
         camera.onTouchStart(event);
         cameraTouchInitialized = true;
     } else {
@@ -2812,7 +2822,9 @@ function onTouchEnd(event) {
         });
     } else if (
         // Tap (no pan) — or placement drag release: place / anchor at finger tile.
-        event.changedTouches
+        // Fingers that moved the map select and place nothing as they lift.
+        !touchMovesCamera
+        && event.changedTouches
         && event.changedTouches.length > 0
         && (placementDrag || !touchHasMoved)
     ) {
@@ -3059,6 +3071,8 @@ function onTouchEnd(event) {
         preferPlacementPaintDrag: undefined,
         onPlacementTouchDrag: undefined,
         onTouchPaintEnd: undefined,
+        // Touch: a second finger landed, what the first had begun to drag out is given up
+        onTouchPaintAbandon: undefined,
         /**
          * Switch to select behavior (toolbar + activeToolId). Orthogonal to map mode (editor / solo).
          * @type {(() => void) | undefined}

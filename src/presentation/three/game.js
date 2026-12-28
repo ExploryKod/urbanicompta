@@ -81,7 +81,18 @@ import { computeBuildingReach, listPlacedBuildings } from '../../shared/building
 import { buildingCatalog, getBuildingDefinition, isUndemolishable } from '../../shared/building-catalog/buildingCatalog.js';
 import { BUILDING_ASSETS } from './assets/buildingAssets.js';
 import { roadGradeOf, roadToolOf, skillToBuildRoad } from '../../shared/building-catalog/roadQueries.js';
-import { planRoadPaint, plotsAlongPath, roadLevelsMeet, roadPathBetween, roadPiecesFrom, slopeAxisSides, turnedSides } from './placement/roadPaintPlanner.js';
+import {
+  extendRoadRoute,
+  isRoadRoutePoint,
+  planRoadPaint,
+  plotsAlongPath,
+  roadLevelsMeet,
+  roadPathBetween,
+  roadPiecesFrom,
+  slopeAxisSides,
+  startRoadRoute,
+  turnedSides,
+} from './placement/roadPaintPlanner.js';
 import { resolveFootprint } from '../../shared/asset-footprint/resolveFootprint.js';
 import {
   BEHAVIOR_MODE,
@@ -163,6 +174,9 @@ import {
   clampGridTile,
 } from './placement/placementKeyboardNudge.js';
 import { prefersTouchPlacementFlow } from './touchPlacementInput.js';
+import { cityWithoutObstacleAt, roadObstacleAt } from '../../contexts/construction/application/queries/ReadRoadObstacles.js';
+import { askRoadObstacles } from '../dom/construction/roadObstaclesModal.js';
+import { getEditorStackObjectsAt } from './editor/editorNatureLayout.js';
 import { canPlaceBuildingAtTileWithSupplyRules } from '../../composition/canPlaceBuildingAtTileWithSupplyRules.js';
 import { isRoadBuildingType } from '../../composition/constructionCatalog.js';
 import { createPlacementRotationHud } from './placement/placementRotationHud.js';
@@ -235,13 +249,18 @@ export function createGame(gameStore, assetManager, citySize = null) {
   let game;
 
   /**
-   * Cesar III road drag (click + hold): the road is an L from where the player pressed to the cursor, shown before
-   * it is laid and laid on release, each tile with the piece and turn that fit its neighbours.
+   * The road tool, in two gestures that show the road before it is laid, each tile with the piece and turn that fit its neighbours:
+   * - point by point: a click puts a point, the next ones carry the road on to where they are, and a click on one of the points lays it all;
+   * - Cesar III drag (click + hold): the road is an L from where the player pressed to the cursor, laid on release.
+   * `active`: the button (or the finger) is down. `route`: the points put so far (null: none). `path`: all that is planned, the stretch to the `cursor` included.
    */
   let roadPaint = {
     active: false,
     anchor: null,
     axis: null,
+    /** @type {import('./placement/roadPaintPlanner.js').RoadRoute | null} */
+    route: null,
+    cursor: null,
     path: [],
     placedCount: 0,
     busy: false,
@@ -317,7 +336,8 @@ export function createGame(gameStore, assetManager, citySize = null) {
 
   /**
    * Touch/tablet: a road or a row of houses / fields was dragged out and the finger has lifted. The plan stays previewed, and the button of the bar below
-   * (confirm only: the pieces and their turn are chosen by the plan, there is nothing to turn or to change) lays it. A new drag replaces it.
+   * (confirm only: the pieces and their turn are chosen by the plan, there is nothing to turn or to change) lays it. A new drag replaces a row of plots; it
+   * carries a road on, as a tap does (`roadPaint.route`).
    */
   let touchPaintPending = false;
 
@@ -664,6 +684,11 @@ export function createGame(gameStore, assetManager, citySize = null) {
   async function cancelSites(ids) {
     const sites = (await constructionApi.listSites()).filter((site) => ids.includes(site.id));
     if (sites.length === 0 || !(await confirmSiteCancellation(sites))) return;
+    await giveUpSites(sites);
+  }
+
+  /** The player has agreed to lose these sites. @param {ReadonlyArray<{ id: string, type: string }>} sites */
+  async function giveUpSites(sites) {
     for (const { id } of sites) {
       // (a site may have been finished while the player was reading)
       if ((await constructionApi.listSites()).some((site) => site.id === id)) await constructionApi.cancelSite({ city, id, turn: time });
@@ -1045,6 +1070,8 @@ export function createGame(gameStore, assetManager, citySize = null) {
       placementRotationHud?.hide();
       scene.placementGhost?.clear?.();
       touchPendingPlacement = null;
+      // The points of a road belong to the map being left
+      cancelRoadPaint();
 
       setActiveHamletId(hamletId);
       clearCityTiles(city);
@@ -1111,26 +1138,31 @@ export function createGame(gameStore, assetManager, citySize = null) {
     },
     onConfirm: async () => {
       if (touchPaintPending) {
-        // The dragged plan is laid (the commit puts the bar away)
-        await commitRoadPaint();
-        await commitHousePaint();
+        // The plan is laid, which puts the bar away; a road given up keeps its points and its bar
+        if (roadPaint.route) await layRoadRoute();
+        else await commitHousePaint();
         return;
       }
-      if (!touchPendingPlacement) {
-        return;
-      }
-      const { x, y, buildingType, rotationStep, gridSize } = touchPendingPlacement;
-      touchPendingPlacement = null;
-      placementRotationHud?.hide();
-      scene.placementGhost.clear();
-      const placed = await finalizeBuildingPlacement(x, y, buildingType, rotationStep);
-      if (placed) {
-        placementGhostSession.suppressGhostAtFootprint(x, y, gridSize);
-      } else {
-        placementGhostSession.sync(scene.focusedObject);
-      }
+      await confirmTouchPlacement();
     },
   });
+
+  /** The ghost that was waiting is built, with the shape and the turn it was given. */
+  async function confirmTouchPlacement() {
+    if (!touchPendingPlacement) {
+      return;
+    }
+    const { x, y, buildingType, rotationStep, gridSize } = touchPendingPlacement;
+    touchPendingPlacement = null;
+    placementRotationHud?.hide();
+    scene.placementGhost.clear();
+    const placed = await finalizeBuildingPlacement(x, y, buildingType, rotationStep);
+    if (placed) {
+      placementGhostSession.suppressGhostAtFootprint(x, y, gridSize);
+    } else {
+      placementGhostSession.sync(scene.focusedObject);
+    }
+  }
 
   /**
    * Before placing: what the building under the ghost WOULD reach, lit as in range mode — so the
@@ -1181,6 +1213,10 @@ export function createGame(gameStore, assetManager, citySize = null) {
         };
       }
       // The same gate as the placement itself (footprint, then the catalog's limits and requirements): blue says the click will place, red that it will not
+      if (isRoadBuildingType(params.buildingType) && roadObstacleAt(params.city, params)) {
+        // A road goes through what the player agrees to lose: the building there does not stop it
+        return canPlaceHere({ ...params, city: cityWithoutObstacleAt(params.city, params) });
+      }
       return canPlaceHere(params);
     },
     getGroundElevation: (x, y, width, depth) => scene.resolveGroundElevation(x, y, width, depth),
@@ -1471,8 +1507,9 @@ export function createGame(gameStore, assetManager, citySize = null) {
   }
 
   /**
-   * What the drag would lay: each tile of the L with its piece and turn, cut at the first tile that cannot take a
-   * road (a road does not jump an obstacle). `valid` is what would be laid, `blocked` the rest of the path.
+   * What the plan would lay: each tile of its path with its piece and turn, cut at the first tile that can take no
+   * road whatever is destroyed (the water, a cliff, the mayor's house). `valid` is what would be laid, `blocked` the rest of the path. A tile of `valid`
+   * that holds something to destroy first carries it (`obstacle`): the player is asked before the road is laid.
    */
   function planRoadDrag() {
     const drawnTool = roadToolOf(activeToolId);
@@ -1491,8 +1528,9 @@ export function createGame(gameStore, assetManager, citySize = null) {
     const blocked = [];
     for (const step of plan) {
       const inCity = step.x >= 0 && step.y >= 0 && step.x < city.size && step.y < city.size;
+      const obstacle = blocked.length === 0 && inCity ? roadObstacleAt(city, step) : null;
       const placement = blocked.length === 0 && inCity ? canPlaceHere({
-        city,
+        city: obstacle ? cityWithoutObstacleAt(city, step) : city,
         x: step.x,
         y: step.y,
         buildingType: step.buildingId,
@@ -1500,53 +1538,299 @@ export function createGame(gameStore, assetManager, citySize = null) {
         rotationStep: step.rotationStep,
       }) : null;
       const fits = placement?.ok === true;
-      // The tile before it is not built yet: the two must meet at the same height all the same
-      const before = valid[valid.length - 1];
+      // The tile the path comes from is not built yet: the two must meet at the same height all the same (none before the first tile)
+      const before = step.from;
       const meets = !fits || !before
         || roadLevelsMeet(before, step, city.tiles[before.x]?.[before.y]?.relief, city.tiles[step.x]?.[step.y]?.relief);
-      if (fits && meets) valid.push(step);
+      if (fits && meets) valid.push(obstacle ? { ...step, obstacle } : step);
       // Why the road stops here, for the player (the first tile outside the city: no room)
       else blocked.push({ ...step, reason: placement?.reason ?? 'area_not_available' });
     }
     return { valid, blocked };
   }
 
-  function showRoadDragPreview() {
-    const { valid, blocked } = planRoadDrag();
-    scene.roadPaintPreview.show({ valid, blocked });
+  /** What stands in the way of the steps of a road, each obstacle once however many of its tiles the road crosses. */
+  function obstaclesOf(steps) {
+    return [...new Map(steps.filter((step) => step.obstacle).map(({ obstacle }) => [obstacle.key, obstacle])).values()];
   }
 
-  /** The player let go of the road tool, or of Escape: nothing is laid. */
+  /** Every tile an obstacle covers: a building goes down whole, not by the part under the road. */
+  function tilesOfObstacle({ kind, id, x, y }) {
+    if (kind === 'building') return tilesOfBuildingAt(x, y);
+    if (kind === 'site') return tilesOfSite(shownSites.find((site) => site.id === id));
+    return [{ x, y }];
+  }
+
+  /**
+   * The road planned, on the map: what it would destroy is violet, whole; with points, what a click on one of them would lay is green, and the stretch that
+   * follows the cursor is amber.
+   */
+  function showRoadPlan() {
+    const plan = planRoadDrag();
+    const { route } = roadPaint;
+    const keyOf = ({ x, y }) => `${x},${y}`;
+    const sacrificed = obstaclesOf(plan.valid).flatMap(tilesOfObstacle);
+    const lost = new Set(sacrificed.map(keyOf));
+    const valid = plan.valid.filter((step) => !lost.has(keyOf(step)));
+    const blocked = plan.blocked.filter((step) => !lost.has(keyOf(step)));
+    const chosen = route ? new Set(route.path.map(keyOf)) : null;
+    scene.roadPaintPreview.show({
+      valid: chosen ? valid.filter((step) => chosen.has(keyOf(step))) : valid,
+      area: chosen ? valid.filter((step) => !chosen.has(keyOf(step))) : [],
+      blocked,
+      sacrificed,
+      points: route ? route.points : [],
+    });
+  }
+
+  /** What the player is told of an obstacle before it is lost. Read, nothing is changed. @param {import('../../contexts/construction/domain/policies/RoadObstaclePolicy.js').RoadObstacle} obstacle */
+  async function factsOfObstacle({ kind, key, id, type, x, y }) {
+    if (kind === 'building') {
+      return {
+        kind, key, x, y, type,
+        row: await constructionApi.getBuildingById(id),
+        consequences: isConfirmedBeforeDemolition(type) ? await consequencesOfDemolition({ type, instanceId: id }) : null,
+      };
+    }
+    if (kind === 'site') {
+      const site = (await constructionApi.listSites()).find((one) => one.id === id);
+      if (!site) throw new Error(`[roads] the tile (${x}, ${y}) names a construction site that is not in the hamlet: ${id}`);
+      return { kind, key, x, y, site };
+    }
+    const prop = getEditorStackObjectsAt(x, y).find((piece) => piece.assetId.startsWith('nature-prop:'));
+    if (!prop) throw new Error(`[roads] the tile (${x}, ${y}) is said to be obstructed, and no piece of nature stands on it`);
+    const { type: pieceType } = propRecordSpec(prop.assetId);
+    // (the editor has no hamlet records: its pieces hold nothing yet)
+    if (isEditorMode()) return { kind, key, x, y, type: pieceType, stocks: {} };
+    const record = await constructionApi.findBuildingAtTile({ x, y });
+    const row = record ? await constructionApi.getBuildingById(record.instanceId) : null;
+    if (!row?.stocks) throw new Error(`[roads] the piece of nature at (${x}, ${y}) has no record, or no stocks, in the hamlet`);
+    return { kind, key, x, y, type: pieceType, stocks: row.stocks };
+  }
+
+  /** The obstacles the player has agreed to lose go, as under the eraser. @param {ReadonlyArray<import('../../contexts/construction/domain/policies/RoadObstaclePolicy.js').RoadObstacle>} obstacles */
+  async function clearRoadObstacles(obstacles) {
+    const of = (kind) => obstacles.filter((obstacle) => obstacle.kind === kind);
+    if (of('site').length > 0) await giveUpSites(of('site'));
+    if (of('nature').length > 0) await clearNatureAt(of('nature'));
+    if (of('building').length > 0) await demolishBuildings(of('building').map(({ x, y, id, type }) => ({ x, y, instanceId: id, type })));
+  }
+
+  /** A tile that already is that piece, turned that way, is left alone (and not paid twice); another piece of road is replaced, at its full price. */
+  function isAlreadyLaid({ x, y, buildingId, rotationStep }) {
+    const tile = city.tiles[x][y];
+    return tile.buildingId === buildingId && (tile.placementRotationStep ?? 0) === ((rotationStep % 4) + 4) % 4;
+  }
+
+  /**
+   * Asks what the road may destroy, and destroys it.
+   * @param {ReadonlyArray<object>} steps what the road would lay
+   * @returns {Promise<ReadonlyArray<object> | null>} what it lays now that the way is clear, without the tiles of what is spared; null when the player gives it up
+   */
+  async function openTheWay(steps) {
+    const obstacles = obstaclesOf(steps);
+    if (obstacles.length === 0) return steps;
+    await settleBeforeDemolition(obstacles.filter(({ kind }) => kind === 'building'));
+    const facts = [];
+    for (const obstacle of obstacles) facts.push(await factsOfObstacle(obstacle));
+    const sacrificed = await askRoadObstacles(facts);
+    if (sacrificed === null) return null;
+    const kept = steps.filter((step) => !step.obstacle || sacrificed.has(step.obstacle.key));
+    if (sacrificed.size > 0) {
+      // Nothing is destroyed for a road the city cannot pay
+      const price = kept
+        .filter((step) => !isAlreadyLaid(step))
+        .reduce((sum, { buildingId }) => {
+          const piecePrice = buildingPlacementCatalog[buildingId]?.price;
+          if (typeof piecePrice !== 'number') throw new Error(`[roads] the catalog gives no price for "${buildingId}"`);
+          return sum + piecePrice;
+        }, 0);
+      if (price > 0 && (await sessionApi.accounting.getSpendableFunds()).funds < price) {
+        showInsufficientFundsNotification(activeToolId, price);
+        return null;
+      }
+      await clearRoadObstacles(obstacles.filter(({ key }) => sacrificed.has(key)));
+    }
+    return kept;
+  }
+
+  /** The player let go of the road tool, or of Escape: nothing is laid, and the points put are forgotten. */
   function cancelRoadPaint() {
     dropTouchPaintPending();
     roadPaint.active = false;
     roadPaint.anchor = null;
     roadPaint.axis = null;
+    roadPaint.route = null;
+    roadPaint.cursor = null;
     roadPaint.path = [];
     scene.roadPaintPreview.clear();
   }
 
-  /** The button is released: lay the road that was previewed, then bring the city up to date once. */
-  async function commitRoadPaint() {
-    if (!roadPaint.active || roadPaint.busy) {
+  /** The points put so far wait for the next one, or for a click on one of them. */
+  function holdRoadRoute({ points, path }) {
+    roadPaint.active = false;
+    roadPaint.route = { points, path };
+    roadPaint.path = path;
+    roadPaint.axis = null;
+    roadPaint.cursor = points[points.length - 1];
+    showRoadPlan();
+  }
+
+  /** The cursor is on another tile (null: off the map): the road planned goes there, from the last point put, or from where the player pressed. */
+  function aimRoad(tile) {
+    if (tile?.x === roadPaint.cursor?.x && tile?.y === roadPaint.cursor?.y) {
+      return;
+    }
+    roadPaint.cursor = tile;
+    const { route } = roadPaint;
+    if (route && (!tile || isRoadRoutePoint(route, tile))) {
+      // On a point: nothing more than what a click there would lay
+      roadPaint.path = route.path;
+    } else if (route) {
+      const { path, axis } = extendRoadRoute(route, tile, roadPaint.axis);
+      roadPaint.path = path;
+      roadPaint.axis = axis;
+    } else {
+      const { cells, axis } = roadPathBetween(roadPaint.anchor, tile, roadPaint.axis);
+      roadPaint.path = cells;
+      roadPaint.axis = axis;
+    }
+    showRoadPlan();
+  }
+
+  /** The button (or the finger) goes down on a tile, whether it will be a click or a drag. */
+  function pressRoad(tile) {
+    roadPaint.active = true;
+    if (roadPaint.route) {
+      aimRoad(tile);
+      return;
+    }
+    roadPaint.anchor = tile;
+    roadPaint.axis = null;
+    roadPaint.cursor = tile;
+    roadPaint.path = [tile];
+    showRoadPlan();
+  }
+
+  /** The button is released: a drag lays its L, a click puts a point, and a click on a point lays the road that goes through them all. */
+  async function releaseRoadPaint() {
+    if (!roadPaint.active) {
+      return;
+    }
+    roadPaint.active = false;
+    const { route, anchor, cursor, path } = roadPaint;
+    if (route) {
+      if (isRoadRoutePoint(route, cursor)) await layRoadRoute();
+      else holdRoadRoute(extendRoadRoute(route, cursor, roadPaint.axis));
+      return;
+    }
+    if (path.length > 1) {
+      // The road before it is still being laid: this one waits with its two ends as points, instead of being lost
+      if (roadPaint.busy) holdRoadRoute({ points: [anchor, cursor], path });
+      else await layRoad();
+      return;
+    }
+    // A road may start on a slope whatever the shape in hand: the next point decides the piece
+    const [refused] = planRoadDrag().blocked;
+    if (refused && refused.reason !== 'ground_slope_direction') {
+      cancelRoadPaint();
+      showGenericErrorNotification(activeToolId, refused.reason);
+      return;
+    }
+    holdRoadRoute(startRoadRoute(anchor));
+  }
+
+  /** Touch: a road tile whose shape and turn were being chosen becomes the first point of a road, as the finger goes on elsewhere. */
+  function takeGhostIntoRoute() {
+    const { x, y } = touchPendingPlacement;
+    cancelTouchPendingPlacement();
+    roadPaint.route = startRoadRoute({ x, y });
+    const tile = roadPaint.cursor;
+    roadPaint.cursor = null;
+    aimRoad(tile);
+  }
+
+  /** Touch: the road waits with the bar beside its last point (confirm only). */
+  function awaitRoadConfirmation() {
+    touchPaintPending = true;
+    const { x, y } = roadPaint.cursor;
+    placementRotationHud?.show({ x, y, gridSize: 1, canSelectMesh: false, canRotate: false });
+  }
+
+  /**
+   * The finger lifted with a road tool. The first tap is the ordinary touch flow ('single': one tile, its shape and its turn to choose); any tile after it is a
+   * point of a road, as with the mouse, which waits for a tap on one of its points or for the confirm button ('pending').
+   * @returns {Promise<'single' | 'pending' | 'none'>}
+   */
+  async function releaseTouchRoad() {
+    const { cursor, anchor, path } = roadPaint;
+    if (!roadPaint.route && touchPendingPlacement) {
+      if (path.length === 1 && cursor.x === touchPendingPlacement.x && cursor.y === touchPendingPlacement.y) {
+        cancelRoadPaint();
+        await confirmTouchPlacement();
+        return 'none';
+      }
+      takeGhostIntoRoute();
+    }
+    roadPaint.active = false;
+    const { route } = roadPaint;
+    if (route && isRoadRoutePoint(route, cursor)) {
+      await layRoadRoute();
+      return 'none';
+    }
+    if (!route && path.length === 1) {
+      cancelRoadPaint();
+      return 'single';
+    }
+    const { valid, blocked } = planRoadDrag();
+    if (!route && valid.length === 0) {
+      // Nothing of the drag can be laid (all red): there is nothing to confirm, the player is told why and the ghost stays free to move
+      cancelRoadPaint();
+      showGenericErrorNotification(activeToolId, blocked[0].reason);
+      return 'none';
+    }
+    holdRoadRoute(route ? extendRoadRoute(route, cursor, roadPaint.axis) : { points: [anchor, cursor], path });
+    awaitRoadConfirmation();
+    return 'pending';
+  }
+
+  /** The road that goes through the points is laid, without the stretch that followed the cursor. */
+  async function layRoadRoute() {
+    roadPaint.path = roadPaint.route.path;
+    await layRoad();
+  }
+
+  /** Lays the road planned, then brings the city up to date once. While another is still being laid, nothing is done and the points stay. */
+  async function layRoad() {
+    if (roadPaint.busy) {
       return;
     }
     roadPaint.busy = true;
     try {
       const { valid, blocked } = planRoadDrag();
-      cancelRoadPaint();
-      roadPaint.placedCount = 0;
-
       // Not one tile could take a road (where the drag began, something is in the way): say so.
       if (valid.length === 0 && blocked.length > 0) {
+        cancelRoadPaint();
         showGenericErrorNotification(activeToolId, blocked[0].reason);
         return;
       }
 
-      for (const step of valid) {
-        const tile = city.tiles[step.x][step.y];
-        // A tile that already is that piece, turned that way, is left alone (and not paid twice).
-        if (tile.buildingId === step.buildingId && (tile.placementRotationStep ?? 0) === ((step.rotationStep % 4) + 4) % 4) {
+      const steps = await openTheWay(valid);
+      if (steps === null) {
+        // Given up: the points stay, for the player to go round
+        if (roadPaint.route) {
+          holdRoadRoute(roadPaint.route);
+          if (usesTouchPlacementRotationFlow(activeToolId)) awaitRoadConfirmation();
+        } else {
+          cancelRoadPaint();
+        }
+        return;
+      }
+      cancelRoadPaint();
+      roadPaint.placedCount = 0;
+
+      for (const step of steps) {
+        if (isAlreadyLaid(step)) {
           continue;
         }
         if ((await placeRoadTile(step.x, step.y, step)) === 'fail') {
@@ -1575,17 +1859,6 @@ export function createGame(gameStore, assetManager, citySize = null) {
     } finally {
       roadPaint.busy = false;
     }
-  }
-
-  /** The cursor moved: the L is redrawn from where the player pressed. */
-  function dragRoadToward(x, y) {
-    if (!roadPaint.active || !isRoadBuildingType(activeToolId)) {
-      return;
-    }
-    const { cells, axis } = roadPathBetween(roadPaint.anchor, { x, y }, roadPaint.axis);
-    roadPaint.path = cells;
-    roadPaint.axis = axis;
-    showRoadDragPreview();
   }
 
   /** A tool whose building takes a plot of the player's land (a house, a field): it can be dragged out like a road. */
@@ -1936,8 +2209,49 @@ export function createGame(gameStore, assetManager, citySize = null) {
   async function demolishTiles(targets) {
     const siteIds = new Set(targets.map(({ x, y }) => city.tiles[x][y].site?.id).filter(Boolean));
     if (siteIds.size > 0) await cancelSites([...siteIds]);
-    // What the map set on the grid (trees, rocks, bushes...) is cleared too: it costs nothing and brings nothing down. Each piece is a record of the hamlet:
-    // the record goes with it, so what it held (the wood of a tree...) goes down in the figures the game counts.
+    await clearNatureAt(targets);
+
+    // The buildings the targets stand for, each once (a large one covers several tiles); the ones the catalog forbids to demolish are refused here, before anything is touched.
+    const buildings = [];
+    const seen = new Set();
+    for (const target of targets) {
+      const tile = city.tiles[target.x][target.y];
+      if (!tile?.buildingId) {
+        continue;
+      }
+      const instanceId = target.instanceId ?? tile.instanceId ?? null;
+      const key = instanceId ?? `${target.x},${target.y}`;
+      if (seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      if (isUndemolishable(tile.buildingId)) {
+        showDemolitionRefusedNotification(tile.buildingId);
+        continue;
+      }
+      buildings.push({ x: target.x, y: target.y, instanceId, type: tile.buildingId });
+    }
+
+    await settleBeforeDemolition(buildings);
+    const asked = buildings.filter((building) => isConfirmedBeforeDemolition(building.type));
+    if (asked.length > 0) {
+      const entries = [];
+      for (const building of asked) {
+        entries.push({ type: building.type, x: building.x, y: building.y, ...(await consequencesOfDemolition(building)) });
+      }
+      if (!(await confirmDemolition(entries))) {
+        return;
+      }
+    }
+    await demolishBuildings(buildings);
+  }
+
+  /**
+   * What the map set on the grid (trees, rocks, bushes...) is cleared: it costs nothing and brings nothing down. Each piece is a record of the hamlet:
+   * the record goes with it, so what it held (the wood of a tree...) goes down in the figures the game counts.
+   * @param {ReadonlyArray<{ x: number, y: number }>} targets
+   */
+  async function clearNatureAt(targets) {
     let clearedProps = 0;
     let clearedRecords = 0;
     for (const target of targets) {
@@ -1961,47 +2275,26 @@ export function createGame(gameStore, assetManager, citySize = null) {
       // includeEmployment also redraws the pop-details resources (the nature tab counts what the records hold)
       await syncSessionHud({ housing, employment, gameUI, includeEmployment: true });
     }
+  }
 
-    // The buildings the targets stand for, each once (a large one covers several tiles); the ones the catalog forbids to demolish are refused here, before anything is touched.
-    const buildings = [];
-    const seen = new Set();
-    for (const target of targets) {
-      const tile = city.tiles[target.x][target.y];
-      if (!tile?.buildingId) {
-        continue;
-      }
-      const instanceId = target.instanceId ?? tile.instanceId ?? null;
-      const key = instanceId ?? `${target.x},${target.y}`;
-      if (seen.has(key)) {
-        continue;
-      }
-      seen.add(key);
-      if (isUndemolishable(tile.buildingId)) {
-        showDemolitionRefusedNotification(tile.buildingId);
-        continue;
-      }
-      buildings.push({ x: target.x, y: target.y, instanceId, type: tile.buildingId });
-    }
-
-    const asked = buildings.filter((building) => isConfirmedBeforeDemolition(building.type));
-    // What was built in construction mode is not digested yet (links to a hub, people placed): a demolition that cascades through the hubs, or that
-    // asks what it brings down, reads the city as it is once they are.
-    const touchesSupply = buildings.some(
-      (building) => supply.hasResourceRole(building.type, 'hub') || supply.getPlacementRequirements(building.type).length > 0,
-    );
-    if (pendingChanges.length > 0 && (asked.length > 0 || touchesSupply)) {
+  /**
+   * What was built in construction mode is not digested yet (links to a hub, people placed): a demolition that cascades through the hubs, or that
+   * asks what it brings down, reads the city as it is once they are.
+   * @param {ReadonlyArray<{ type: string }>} buildings
+   */
+  async function settleBeforeDemolition(buildings) {
+    if (pendingChanges.length > 0 && buildings.some(
+      ({ type }) => isConfirmedBeforeDemolition(type) || supply.hasResourceRole(type, 'hub') || supply.getPlacementRequirements(type).length > 0,
+    )) {
       await settlePendingChanges();
     }
-    if (asked.length > 0) {
-      const entries = [];
-      for (const building of asked) {
-        entries.push({ type: building.type, x: building.x, y: building.y, ...(await consequencesOfDemolition(building)) });
-      }
-      if (!(await confirmDemolition(entries))) {
-        return;
-      }
-    }
+  }
 
+  /**
+   * The player has agreed to lose these buildings: each goes with its books closed, then the city is brought up to date once.
+   * @param {ReadonlyArray<{ x: number, y: number, instanceId: string | null, type: string }>} buildings
+   */
+  async function demolishBuildings(buildings) {
     let lastBuildingId = null;
     let demolished = 0;
     let limitedDemolished = false;
@@ -2267,9 +2560,8 @@ export function createGame(gameStore, assetManager, citySize = null) {
       return;
     }
 
-    // A finger that starts a new drag gives up the plan that was waiting, whatever the tile it presses (a red one included): the ghost follows again
-    if (touchPaint && (touchPaintPending || roadPaint.active || housePaint.active)) {
-      cancelRoadPaint();
+    // A finger that starts a new drag gives up the plots that were waiting, whatever the tile it presses (a red one included): the ghost follows again
+    if (touchPaint && housePaint.active) {
       cancelHousePaint();
     }
 
@@ -2386,11 +2678,21 @@ export function createGame(gameStore, assetManager, citySize = null) {
         }
       }
 
-      // A tap elsewhere while a ghost waits moves it there: the waiting one is given up, this tile takes its place
-      cancelTouchPendingPlacement();
-
-      // A finger that drags out a road (touchPaint) takes the paint path below, like the mouse; a plain tap keeps the touch flow (shape and turn to choose)
+      // A finger on a road tool (touchPaint) takes the path below, like the mouse; its first tap comes back here (shape and turn to choose, see `releaseTouchRoad`)
       if (usesTouchPlacementRotationFlow(activeToolId) && !touchPaint) {
+        // A mouse in touch mode, with a tile or a road waiting: its click is a point, as a tap
+        if (roadPaint.route || touchPendingPlacement) {
+          pressRoad({ x, y });
+          await releaseTouchRoad();
+          return;
+        }
+        // Something to destroy is there: the tile is the first point of a road, and the player is asked once it is confirmed
+        if (roadObstacleAt(city, { x, y })) {
+          holdRoadRoute(startRoadRoute({ x, y }));
+          showRoadPlan();
+          awaitRoadConfirmation();
+          return;
+        }
         const tile = city.tiles[x][y];
         const canOverwriteRoad = !tile?.buildingId || isRoadBuildingType(tile.buildingId);
         if (!canOverwriteRoad) {
@@ -2416,13 +2718,8 @@ export function createGame(gameStore, assetManager, citySize = null) {
         return;
       }
 
-      // Desktop: Cesar III — the press anchors, dragging draws the L, letting go lays it (touch: letting go keeps it, the button of the bar lays it).
-      dropTouchPaintPending();
-      roadPaint.active = true;
-      roadPaint.anchor = { x, y };
-      roadPaint.axis = null;
-      roadPaint.path = [{ x, y }];
-      showRoadDragPreview();
+      // What it does is known once let go: see `releaseRoadPaint` (the mouse) and `releaseTouchRoad` (the finger)
+      pressRoad({ x, y });
     } else if (!tile.buildingId) {
       if (infoObjectOverlay.classList.contains('active')) {
         closeBuildingInfoOverlay(infoObjectOverlay);
@@ -2520,19 +2817,19 @@ export function createGame(gameStore, assetManager, citySize = null) {
     if (dragsHouses) {
       dragHousesToward(x, y);
     } else {
-      dragRoadToward(x, y);
+      aimRoad({ x, y });
     }
     placementGhostSession.sync(focusedObject);
   };
 
   scene.onRoadPaintEnd = async () => {
-    await commitRoadPaint();
+    await releaseRoadPaint();
     await commitHousePaint();
     await commitErasePaint();
     await commitPlotPaint();
   };
 
-  // Touch (Mode tactile): one finger on a road tool, or on a house / field, drags the plan out like the mouse does (it replaces a plan or a ghost waiting).
+  // Touch (Mode tactile): one finger on a road tool, or on a house / field, drags the plan out like the mouse does (plots replace the ones waiting, a road goes on).
   scene.preferPlacementPaintDrag = () => usesTouchPlacementRotationFlow(activeToolId)
     && resolveActiveBehaviorMode() === BEHAVIOR_MODE.BUILD
     && (isRoadBuildingType(activeToolId) || isPlotDragTool(activeToolId));
@@ -2540,29 +2837,45 @@ export function createGame(gameStore, assetManager, citySize = null) {
   /**
    * The finger lifted after a drag. A single tile is the ordinary touch flow ('single': it has its shape and its turn to choose). Several tiles are kept as a
    * plan ('pending'): previewed as dragged, to be laid by the confirm button, which has nothing to turn here since each piece fits its neighbours by itself.
-   * @returns {'single' | 'pending' | 'none'}
+   * A road also takes the taps that follow as its points (`releaseTouchRoad`).
+   * @returns {Promise<'single' | 'pending' | 'none'>}
    */
   scene.onTouchPaintEnd = async () => {
-    const paint = roadPaint.active ? roadPaint : (housePaint.active ? housePaint : null);
-    if (!paint) {
+    if (roadPaint.active) {
+      return releaseTouchRoad();
+    }
+    if (!housePaint.active) {
       return 'none';
     }
-    if (paint.path.length <= 1) {
-      cancelRoadPaint();
+    if (housePaint.path.length <= 1) {
       cancelHousePaint();
       return 'single';
     }
     // Nothing of the plan can be laid (all red): there is nothing to confirm, the player is told why and the ghost stays free to move
-    const layable = roadPaint.active ? planRoadDrag().valid.length : planHouseDrag().valid.length;
-    if (layable === 0) {
-      await commitRoadPaint();
+    if (planHouseDrag().valid.length === 0) {
       await commitHousePaint();
       return 'none';
     }
     touchPaintPending = true;
-    const last = paint.path[paint.path.length - 1];
+    const last = housePaint.path[housePaint.path.length - 1];
     placementRotationHud?.show({ x: last.x, y: last.y, gridSize: 1, canSelectMesh: false, canRotate: false });
     return 'pending';
+  };
+
+  // A second finger landed: the player moves the map. What the first finger had begun is given up, and the points of a road stay as they were.
+  scene.onTouchPaintAbandon = () => {
+    if (housePaint.active) {
+      cancelHousePaint();
+    }
+    if (!roadPaint.active) {
+      return;
+    }
+    if (roadPaint.route) {
+      holdRoadRoute(roadPaint.route);
+      awaitRoadConfirmation();
+    } else {
+      cancelRoadPaint();
+    }
   };
 
   scene.onPlacementHover = (focusedObject) => {
@@ -2574,6 +2887,10 @@ export function createGame(gameStore, assetManager, citySize = null) {
     if (touchPendingPlacement || touchPaintPending) {
       return;
     }
+    if (roadPaint.route && !roadPaint.active) {
+      const { x, y } = focusedObject?.userData ?? {};
+      aimRoad(typeof x === 'number' && typeof y === 'number' ? { x, y } : null);
+    }
     placementGhostSession.sync(focusedObject);
   };
 
@@ -2582,7 +2899,11 @@ export function createGame(gameStore, assetManager, citySize = null) {
   scene.preferPlacementTouchDrag = () => resolveActiveBehaviorMode() === BEHAVIOR_MODE.BUILD;
 
   // The finger drags: the ghost that was anchored (with its bar) is picked up and follows it, green or red as before it was anchored; letting go anchors it again.
-  scene.onPlacementTouchDrag = () => cancelTouchPendingPlacement();
+  // With a road tool the tile stays where it is, and the finger carries the road on from it.
+  scene.onPlacementTouchDrag = () => {
+    if (touchPendingPlacement && roadPaint.active) takeGhostIntoRoute();
+    else cancelTouchPendingPlacement();
+  };
 
   /**
    * Build mode: R is reserved for the placement ghost (camera R is blocked).
@@ -2653,11 +2974,14 @@ export function createGame(gameStore, assetManager, citySize = null) {
       if (!tile) {
         return false;
       }
-      void scene.onObjectSelected?.({
+      // The key is a click: pressed, then released (a road puts a point, a house is placed)
+      void scene.onObjectSelected({
         userData: { x: tile.x, y: tile.y },
         info: '',
         name: activeToolId,
-      });
+      })
+        .then(() => scene.onRoadPaintEnd())
+        .catch((error) => console.error('[game] Enter could not place:', error));
       return true;
     }
 
@@ -2697,7 +3021,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
     // Release may happen outside the canvas — still end camera drag / road paint
     scene.onMouseUp?.(event);
     if (roadPaint.active) {
-      void commitRoadPaint();
+      void releaseRoadPaint();
     }
     if (housePaint.active) {
       void commitHousePaint();
@@ -2925,12 +3249,11 @@ export function createGame(gameStore, assetManager, citySize = null) {
       } else if (isEditorNatureTool(toolId)) {
         void getKenneyNaturePropAdapter().ensurePropLoaded(toolId);
       }
-      if (!isRoadBuildingType(toolId) && roadPaint.active) {
+      // The points of a road, like a plan waiting for its confirmation, do not outlive the tool they were put with
+      if (toolChanged && (roadPaint.active || roadPaint.route)) {
         cancelRoadPaint();
       }
-      // A plan waiting for its confirmation does not outlive the tool it was dragged with
       if (touchPaintPending && toolChanged) {
-        cancelRoadPaint();
         cancelHousePaint();
       }
       if (housePaint.active && !isPlotDragTool(toolId)) {
@@ -2943,7 +3266,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
         cancelPlotPaint();
       }
       // The eraser's hover light must not stay on the map once another tool is in hand (a paint in progress keeps its own preview).
-      if (!roadPaint.active && !housePaint.active && !erasePaint.active && !plotPaint.active) {
+      if (!roadPaint.active && !roadPaint.route && !housePaint.active && !erasePaint.active && !plotPaint.active) {
         scene.roadPaintPreview.clear();
       }
     },

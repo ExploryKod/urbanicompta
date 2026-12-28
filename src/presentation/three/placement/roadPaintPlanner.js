@@ -151,6 +151,42 @@ export function roadPathBetween(start, end, previousAxis = null) {
 }
 
 /**
+ * A road drawn point by point: the places the player clicked, and the tiles it goes through from the first to the last, in order (a tile it goes
+ * through twice is there twice).
+ * @typedef {{ points: Array<{ x: number, y: number }>, path: Array<{ x: number, y: number }> }} RoadRoute
+ */
+
+/**
+ * @param {{ x: number, y: number }} tile
+ * @returns {RoadRoute}
+ */
+export function startRoadRoute(tile) {
+  return { points: [{ x: tile.x, y: tile.y }], path: [{ x: tile.x, y: tile.y }] };
+}
+
+/**
+ * The route with one more point: an L from its last point to the tile.
+ * @param {RoadRoute} route
+ * @param {{ x: number, y: number }} tile
+ * @param {'x' | 'y' | null} [previousAxis] see `roadPathBetween`
+ * @returns {RoadRoute & { axis: 'x' | 'y' | null }}
+ */
+export function extendRoadRoute(route, tile, previousAxis = null) {
+  const { cells, axis } = roadPathBetween(route.points[route.points.length - 1], tile, previousAxis);
+  return { points: [...route.points, { x: tile.x, y: tile.y }], path: [...route.path, ...cells.slice(1)], axis };
+}
+
+/**
+ * Whether the tile is one of the points clicked (clicking one again lays the road).
+ * @param {RoadRoute} route
+ * @param {{ x: number, y: number }} tile
+ * @returns {boolean}
+ */
+export function isRoadRoutePoint(route, tile) {
+  return route.points.some((point) => point.x === tile.x && point.y === tile.y);
+}
+
+/**
  * The drag of a building that takes a plot (a house): along the path the player drew, the origin of each plot
  * that does not overlap the one before — as many as fit end to end, none adapted to its neighbours. The first
  * plot is where the player pressed.
@@ -179,31 +215,40 @@ function sideToward(from, to) {
 }
 
 /**
- * The piece and turn of every tile of a path.
+ * The piece and turn of every tile of a path, each tile once: a path drawn point by point may go through a tile again, which then joins all the sides it
+ * goes through (a tee, a cross).
  *
  * @param {object} params
- * @param {Array<{ x: number, y: number }>} params.path The L, in order.
+ * @param {Array<{ x: number, y: number }>} params.path The tiles, in order, each next to the one before.
  * @param {(x: number, y: number) => ReadonlyArray<{ id: string, sides: string[] }>} params.piecesAt The pieces a tile takes: those of the road being
  *   drawn, or of the better road already there, which keeps its surface and only changes shape.
  * @param {(x: number, y: number) => string[]} params.existingSides The sides the road already on a tile reaches
  *   (empty when there is none): they are kept, so crossing a road makes a tee or a cross.
- * @returns {Array<{ x: number, y: number, buildingId: string, rotationStep: number } | { x: number, y: number, single: true }>}
- *   A single-tile path has no direction of its own: it is returned as `{ single: true }` for the player's own choice.
+ * @returns {Array<{ x: number, y: number, from: { x: number, y: number } | null, buildingId: string, rotationStep: number } | { x: number, y: number, single: true }>}
+ *   `from`: the tile the path comes from when it first reaches this one (null for the first). A single-tile path has no direction of its own: it is
+ *   returned as `{ single: true }` for the player's own choice.
  */
 export function planRoadPaint({ path, piecesAt, existingSides }) {
   if (path.length === 1) return [{ x: path[0].x, y: path[0].y, single: true }];
 
-  return path.map((cell, index) => {
-    const sides = new Set(existingSides(cell.x, cell.y));
+  /** @type {Map<string, { x: number, y: number, from: { x: number, y: number } | null, sides: Set<string> }>} */
+  const steps = new Map();
+  path.forEach((cell, index) => {
     const previous = path[index - 1];
     const next = path[index + 1];
+    const key = `${cell.x},${cell.y}`;
+    if (!steps.has(key)) steps.set(key, { x: cell.x, y: cell.y, from: previous ?? null, sides: new Set(existingSides(cell.x, cell.y)) });
+    const { sides } = steps.get(key);
     if (previous) sides.add(sideToward(cell, previous));
     if (next) sides.add(sideToward(cell, next));
+  });
+
+  return [...steps.values()].map(({ x, y, from, sides }) => {
     // An end of the path runs on straight, in the direction of the drag, instead of stopping short with a cap.
     if (sides.size === 1) sides.add(OPPOSITE[[...sides][0]]);
 
-    const piece = pieceForSides([...sides], piecesAt(cell.x, cell.y));
+    const piece = pieceForSides([...sides], piecesAt(x, y));
     if (!piece) throw new Error(`[roadPaintPlanner] no road piece reaches ${[...sides].join('+')}`);
-    return { x: cell.x, y: cell.y, ...piece };
+    return { x, y, from, ...piece };
   });
 }

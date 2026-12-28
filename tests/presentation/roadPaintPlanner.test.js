@@ -2,12 +2,15 @@ import { describe, test, expect } from '@jest/globals';
 import { listRoadTools, roadToolOf } from '../../src/shared/building-catalog/roadQueries.js';
 import { BUILDING_ASSETS } from '../../src/presentation/three/assets/buildingAssets.js';
 import {
+  extendRoadRoute,
+  isRoadRoutePoint,
   planRoadPaint,
   pieceForSides,
   roadLevelsMeet,
   roadPathBetween,
   roadPiecesFrom,
   slopeAxisSides,
+  startRoadRoute,
   turnedSides,
 } from '../../src/presentation/three/placement/roadPaintPlanner.js';
 
@@ -93,6 +96,28 @@ describe('adaptive road drag', () => {
       existingSides: (x, y) => (x === 1 && y === 1 ? ['east', 'west'] : []),
     });
     expect(sidesOf(joining[1])).toEqual(['east', 'north', 'west']);
+  });
+
+  test('a road drawn point by point goes through each point, and a tile it goes through twice is laid once, with all its sides', () => {
+    // East to (4, 2), south to (4, 4), west to (2, 4), then north through the first stretch, up to (2, 0)
+    const route = [{ x: 4, y: 2 }, { x: 4, y: 4 }, { x: 2, y: 4 }, { x: 2, y: 0 }]
+      .reduce((drawn, point) => extendRoadRoute(drawn, point), startRoadRoute({ x: 0, y: 2 }));
+    expect(route.points).toHaveLength(5);
+    expect(isRoadRoutePoint(route, { x: 4, y: 4 })).toBe(true);
+    expect(isRoadRoutePoint(route, { x: 3, y: 2 })).toBe(false);
+    route.path.slice(1).forEach((cell, index) => {
+      const before = route.path[index];
+      expect(Math.abs(cell.x - before.x) + Math.abs(cell.y - before.y)).toBe(1);
+    });
+
+    const plan = planRoadPaint({ path: route.path, piecesAt, existingSides: none });
+    const at = (x, y) => plan.filter((step) => step.x === x && step.y === y);
+    expect(at(2, 2)).toHaveLength(1);
+    expect(sidesOf(at(2, 2)[0])).toEqual(['east', 'north', 'south', 'west']);
+    expect(at(2, 2)[0].from).toEqual({ x: 1, y: 2 });
+    // The tile after the crossing comes from the crossing, not from the last tile laid before it
+    expect(at(2, 1)[0].from).toEqual({ x: 2, y: 2 });
+    expect(sidesOf(at(4, 2)[0])).toEqual(['south', 'west']);
   });
 
   test('a single tile leaves the piece and the turn to the player', () => {

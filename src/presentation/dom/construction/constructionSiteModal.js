@@ -152,12 +152,15 @@ export async function showConstructionSite(site, freeBuilders) {
   return asked;
 }
 
+/** What giving up works loses, in the player's words. @param {number} billed euros already billed */
+export const siteLossText = (billed) => `${billed > 0 ? `Le travail déjà facturé est **perdu** : **${formatEuro(billed)}**. Le reste du devis ne sera pas demandé.\n\n` : ''}Les matériaux pas encore utilisés vont aux autres chantiers qui en manquent ; sans autre chantier, ils sont **perdus**.`;
+
 /** @param {ReadonlyArray<ConstructionSite>} sites @returns {Promise<boolean>} */
 export function confirmSiteCancellation(sites) {
   const billed = sites.reduce((sum, site) => sum + billedOf(site), 0) / 100;
   return confirmModal({
     title: sites.length > 1 ? `Annuler ${sites.length} chantiers ?` : 'Annuler ce chantier ?',
-    message: `${billed > 0 ? `Le travail déjà facturé est **perdu** : **${formatEuro(billed)}**. Le reste du devis ne sera pas demandé.\n\n` : ''}Les matériaux pas encore utilisés vont aux autres chantiers qui en manquent ; sans autre chantier, ils sont **perdus**.`,
+    message: siteLossText(billed),
     items: sites.length > 1 ? sites.map((site) => `${siteName(site)} (${sitePercent(site)} %)`) : [],
     confirmLabel: 'Annuler le chantier',
     cancelLabel: 'Continuer les travaux',

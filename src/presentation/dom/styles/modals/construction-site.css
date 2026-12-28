@@ -30,3 +30,110 @@
   flex: 1 1 auto;
   min-height: 44px;
 }
+
+/* What stands in the way of a road (roadObstaclesModal.js): one line each, whatever the width, a thin divider between two. */
+
+.road-obstacles {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+
+.road-obstacle + .road-obstacle {
+  border-top: 1px solid rgba(29, 34, 40, 0.12);
+}
+
+.road-obstacle__line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+}
+
+.road-obstacle__icon {
+  flex: 0 0 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.road-obstacle__icon svg,
+.road-obstacle__icon img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+/* The name gives way first: cut with an ellipsis, whole in its tooltip. */
+.road-obstacle__name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.road-obstacle__place {
+  flex: 0 0 auto;
+  margin-right: auto;
+  font-size: 0.85rem;
+  opacity: 0.7;
+  white-space: nowrap;
+}
+
+/* (its touch area reaches 9px around it: see .help-btn) */
+.road-obstacle__line .help-btn {
+  flex: 0 0 auto;
+  position: relative;
+  margin: 0 10px;
+}
+
+.road-obstacle__destroy {
+  flex: 0 0 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  appearance: none;
+  background: transparent;
+  color: rgba(29, 34, 40, 0.55);
+  cursor: pointer;
+}
+
+.road-obstacle__destroy svg {
+  width: 20px;
+  height: 20px;
+}
+
+.road-obstacle__destroy:hover {
+  background: rgba(29, 34, 40, 0.08);
+}
+
+.road-obstacle__destroy[aria-pressed='true'] {
+  background: #c62828;
+  color: #fff;
+}
+
+.road-obstacle--spared .road-obstacle__icon,
+.road-obstacle--spared .road-obstacle__name {
+  opacity: 0.55;
+}
+
+.road-obstacle__details {
+  padding: 0 0 12px 36px;
+  font-size: 0.93rem;
+  line-height: 1.45;
+}
+
+@media (max-width: 480px) {
+  .road-obstacle__details {
+    padding-left: 0;
+  }
+}

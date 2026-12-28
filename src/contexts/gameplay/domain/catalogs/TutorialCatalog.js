@@ -55,9 +55,10 @@ export const TUTORIAL_STEPS = Object.freeze([
     news: {
       title: 'Des routes pour la cité',
       body: `Vos bâtiments communiquent par les **routes** : **tracez-en quatre**. Cliquez sur le bouton de route, à côté du bouton en forme de maison, `
-        + `puis faites glisser la souris : la forme de chaque case se choisit toute seule.\n\n`
+        + `puis sur chaque endroit où la route doit passer : le chemin prévu s'éclaire. **Cliquez de nouveau sur l'un de ces points** pour la poser. `
+        + `La forme de chaque case se choisit toute seule.\n\n`
         + `« {building:DirtPath-001} » est **gratuit**. Avec des **fonds** et des « {building:House-Red} », vous pourrez le remplacer par « {building:StonePath-001} », puis par « {building:MacadamRoad-001} » quand ils auront évolué.\n\n`
-        + `Pour poser **une seule case**, la touche **S** change sa forme, et la touche **R** la tourne. Voici les formes possibles :`,
+        + `Pour poser **une seule case**, cliquez deux fois dessus : la touche **S** change sa forme, et la touche **R** la tourne. Voici les formes possibles :`,
       teaser: 'Les bâtisseurs réclament des chemins…',
       blocking: false,
       action: { kind: 'buildTool', toolId: entryRoadTool() },

@@ -266,7 +266,7 @@ export function showClientPriorityNotification(producerType) {
  * @param {DemolitionConsequences} consequences
  * @returns {string[]}
  */
-function demolitionConsequenceLines({ residents, workers, dependents, abandoned, accounts, savingsReturned, dealsLost }) {
+export function demolitionConsequenceLines({ residents, workers, dependents, abandoned, accounts, savingsReturned, dealsLost }) {
   const lines = [];
   if (residents > 0) lines.push(residents === 1 ? '1 habitant part.' : `${residents} habitants partent.`);
   if (workers > 0) lines.push(workers === 1 ? '1 ouvrier perd son poste.' : `${workers} ouvriers perdent leur poste.`);
@@ -311,6 +311,9 @@ function demolitionConsequenceLines({ residents, workers, dependents, abandoned,
  *   depositsGuaranteed: number, refinancingLost: number }>} accounts What the liquidation of each of its accounts does (see LiquidateDemolishedBuilding.preview).
  */
 
+/** Said of a loss that brings nothing down with it. */
+export const NO_DEMOLITION_CONSEQUENCE = 'Aucune conséquence pour l\'emploi, la population ni les comptes.';
+
 /**
  * Asked before the buildings of a selection are demolished, one question for all of them: for each, what it brings down, or that it brings down nothing. The
  * accounting part is the accounting's own preview of what the demolition writes, so the player reads what will really be done. "No" spares the whole selection
@@ -321,18 +324,17 @@ function demolitionConsequenceLines({ residents, workers, dependents, abandoned,
 export function confirmDemolition(entries) {
   const linesOf = entries.map(demolitionConsequenceLines);
   const single = entries.length === 1;
-  const none = 'aucune conséquence pour l\'emploi, la population ni les comptes';
   return confirmModal({
     title: single ? `Démolir « ${buildingName(entries[0].type)} » ?` : `Démolir ${entries.length} bâtiments ?`,
     message: linesOf.some((lines) => lines.length > 0)
       ? 'Voici ce que cette démolition provoque :'
-      : `Cette démolition n'a ${none}.`,
+      : NO_DEMOLITION_CONSEQUENCE,
     // One building: each consequence is a line. Several: each building is a line with its name in bold, then what it brings down, one consequence per line.
     items: single
       ? linesOf[0]
       : entries.map((entry, index) => ({
         label: `${buildingName(entry.type)} (${entry.x}, ${entry.y})`,
-        text: linesOf[index].join('\n') || `${none.charAt(0).toUpperCase()}${none.slice(1)}.`,
+        text: linesOf[index].join('\n') || NO_DEMOLITION_CONSEQUENCE,
       })),
     confirmLabel: 'Démolir',
     cancelLabel: 'Annuler',
