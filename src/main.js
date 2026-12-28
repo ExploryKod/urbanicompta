@@ -1,3 +1,6 @@
+// First: the desktop application's log hears what the modules below say.
+import './presentation/dom/shell/playLog.js'
+import { initUpdateNotice } from './presentation/dom/shell/updateNotice.js'
 import { registerAppFunction } from './composition/sessionShell.js'
 
 import { initPWA } from './pwa.js'
@@ -14,6 +17,7 @@ if (import.meta.env.DEV) {
 }
 
 initPWA()
+initUpdateNotice()
 
 /**
  * Positions the legend buttons container based on the toolbar width

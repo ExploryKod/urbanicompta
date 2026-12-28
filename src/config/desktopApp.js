@@ -10,6 +10,9 @@ export const ONLINE_GAME_URL = 'https://urbanicompta.fr';
 /** Dispatched on `window` by the application when the player closes it: a page that holds something unsaved prevents it and asks. */
 export const CLOSE_REQUESTED = 'urbanicompta:close-requested';
 
+/** Dispatched on `window` when a new version waits for the application to close; `detail` is its number. */
+export const UPDATE_READY = 'urbanicompta:update-ready';
+
 async function askWindow(method, path, body) {
   const response = await fetch(`/urbanicompta-shell/${path}`, { method, body: body === undefined ? undefined : JSON.stringify(body) });
   if (!response.ok) throw new Error(`[desktop] ${path}: ${await response.text()}`);
@@ -18,6 +21,9 @@ async function askWindow(method, path, body) {
 
 /** Closes the application, with no question. */
 export const quitDesktopApp = () => askWindow('POST', 'quit');
+
+/** Closes the window as its cross does: a game that is open asks first what to do of it. */
+export const closeDesktopWindow = () => askWindow('POST', 'close');
 
 /** Which build is running: two of them may carry the same version, never the same date. */
 export async function describeDesktopBuild() {
@@ -33,3 +39,12 @@ export const setDesktopGraphics = (graphics) => askWindow('PUT', 'settings', { g
 
 /** Shows the folder of the saved games in the system's file manager. */
 export const openSavesFolder = () => askWindow('POST', 'saves-folder');
+
+/** Shows the folder of the logs and of the player's notes. */
+export const openLogFolder = () => askWindow('POST', 'log-folder');
+
+/** Has the window take a picture of itself, kept for the note that follows. */
+export const takeNotePicture = () => askWindow('POST', 'note-picture');
+
+/** @param {{ text: string, date: string, screen: string }} note written with the picture taken before it */
+export const writeNote = (note) => askWindow('POST', 'notes', note);

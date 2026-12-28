@@ -47,6 +47,17 @@
   border-radius: 8px;
 }
 
+.saves-dialog textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 140px;
+  padding: 10px;
+  border: 1px solid #c5ccd6;
+  border-radius: 8px;
+  font: inherit;
+  resize: vertical;
+}
+
 /* Less is more: a button is a plain fill, with no edge; only a field keeps its outline (it is where one types). */
 .saves-dialog button {
   padding: 0 14px;

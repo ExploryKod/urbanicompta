@@ -9,9 +9,11 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { BrowserWindow, Menu, app, dialog, protocol, session, shell } from 'electron';
-import { configFolder, createLog, createSettings, dataFolder, stateFolder } from './appFiles.mjs';
+import { configFolder, createSettings, dataFolder, stateFolder } from './appFiles.mjs';
 import { createLocalGame } from './localGame.mjs';
+import { createLog, createNotes, pageLine } from './playLog.mjs';
 import { siteFile } from './siteFiles.mjs';
+import { watchUpdates } from './updateSignal.mjs';
 
 const HOME = 'app://urbanicompta/';
 /** How long a page may take to say whether it lets the window close, in ms. */
@@ -54,10 +56,14 @@ if (settings.get().graphics === 'nvidia' && !withNvidia) {
 }
 
 function run() {
-  const log = createLog(join(stateFolder(name), 'urbanicompta.log'));
+  const logFolder = stateFolder(name);
+  const journal = createLog(logFolder, `${name} ${version} built ${builtAt}, Electron ${process.versions.electron}, ${process.platform} ${process.getSystemVersion()}, graphics: ${withNvidia ? 'nvidia' : 'system'}`);
+  const { log } = journal;
+  const notes = createNotes(join(logFolder, 'notes'), version);
   process.on('uncaughtException', (error) => {
     log(`[window] ${error.stack}`);
-    dialog.showErrorBox('Urbanicompta s’est arrêté', `${error.message}\n\nLe détail est dans ${join(stateFolder(name), 'urbanicompta.log')}`);
+    journal.end();
+    dialog.showErrorBox('Urbanicompta s’est arrêté', `${error.message}\n\nLe détail est dans ${journal.file}`);
     app.exit(1);
   });
   const game = createLocalGame({ program: join(resources, process.platform === 'win32' ? 'urbanicompta-local.exe' : 'urbanicompta-local'), catalogs: join(resources, 'urbanicompta-catalogs.json'), database: join(savesFolder, 'urbanicompta.db'), log });
@@ -75,12 +81,22 @@ function run() {
     }
   }
 
+  async function showFolder(folder) {
+    mkdirSync(folder, { recursive: true });
+    const problem = await shell.openPath(folder);
+    return problem ? new Response(problem, { status: 500 }) : json({});
+  }
+
   async function askWindow(request, what) {
     switch (`${request.method} ${what}`) {
       case 'POST quit':
         leaving = true;
         // Once the page has its answer.
         setImmediate(() => app.quit());
+        return json({});
+      case 'POST close':
+        // As the window's own cross: the page asks what to do of its game first.
+        setImmediate(() => window.close());
         return json({});
       case 'GET about':
         return json({ version, builtAt });
@@ -92,10 +108,18 @@ function run() {
         settings.set({ graphics, trying: false });
         return json({});
       }
-      case 'POST saves-folder': {
-        mkdirSync(savesFolder, { recursive: true });
-        const problem = await shell.openPath(savesFolder);
-        return problem ? new Response(problem, { status: 500 }) : json({});
+      case 'POST saves-folder':
+        return showFolder(savesFolder);
+      case 'POST log-folder':
+        return showFolder(logFolder);
+      case 'POST note-picture':
+        notes.hold((await window.webContents.capturePage()).toPNG());
+        return json({});
+      case 'POST notes': {
+        const note = await request.json();
+        notes.write(note);
+        log(`[play] note: ${note.text}`, { date: note.date, everyTime: true });
+        return json({});
       }
       default:
         return new Response(`the window does not know "${request.method} ${what}"`, { status: 404 });
@@ -121,7 +145,10 @@ function run() {
     window.focus();
   });
   app.on('window-all-closed', () => app.quit());
-  app.on('will-quit', () => game.stop());
+  app.on('will-quit', () => {
+    game.stop();
+    journal.end();
+  });
 
   app.whenReady().then(() => {
     Menu.setApplicationMenu(null);
@@ -132,6 +159,11 @@ function run() {
     const allowed = ['fullscreen', 'pointerLock', 'clipboard-sanitized-write'];
     session.defaultSession.setPermissionRequestHandler((_page, permission, decide) => decide(allowed.includes(permission)));
     window = openWindow(log);
+    watchUpdates(logFolder, (next) => {
+      log(`[window] version ${next} waits for the game to close`);
+      window.webContents.executeJavaScript(`window.dispatchEvent(new CustomEvent('urbanicompta:update-ready', { detail: ${JSON.stringify(String(next))} }))`)
+        .catch((error) => log(`[window] the update could not be told: ${error.message}`));
+    });
   });
 }
 
@@ -163,8 +195,9 @@ function openWindow(log) {
     return { action: 'deny' };
   });
 
-  page.on('console-message', ({ level, message, sourceId, lineNumber }) => {
-    if (level === 'warning' || level === 'error') log(`[page] ${level}: ${message} (${sourceId}:${lineNumber})`);
+  page.on('console-message', (said) => {
+    const line = pageLine(said);
+    if (line) log(line.text, line);
   });
   page.on('render-process-gone', (_event, { reason }) => {
     log(`[page] the page stopped: ${reason}`);

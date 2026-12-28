@@ -1,5 +1,5 @@
-/** What the application keeps of its own on the computer: its settings and its log. The saved games are the Rust program's. */
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+/** Where the application keeps its files on the computer, and its settings. Its log and the player's notes are playLog.mjs's, the saved games the Rust program's. */
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -32,15 +32,5 @@ export function createSettings(file) {
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, `${JSON.stringify(settings, null, 2)}\n`);
     },
-  };
-}
-
-/** One file per launch, and the one before: enough to tell what went wrong. */
-export function createLog(file) {
-  mkdirSync(dirname(file), { recursive: true });
-  if (existsSync(file)) renameSync(file, file.replace(/\.log$/, '.previous.log'));
-  return (text) => {
-    appendFileSync(file, `${new Date().toISOString()} ${text}\n`);
-    console.log(text);
   };
 }

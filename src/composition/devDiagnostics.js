@@ -4,6 +4,7 @@ import { isActiveHamletRow } from '../core/persistence/hamlet/hamletSession.js';
 import { evaluateRoadAccessByRange, footprintRect } from '../contexts/parcels/domain/policies/RoadAccessPolicy.js';
 import { getBuildingDefinition } from '../shared/building-catalog/buildingCatalog.js';
 import { getRoadRange, requiresRoad } from '../shared/building-catalog/resourceRoleQueries.js';
+import { logText } from '../shared/diagnostics/logText.js';
 
 /**
  * Dev-only diagnostics, triggered from the browser console by the developer (never called by the game).
@@ -15,17 +16,6 @@ import { getRoadRange, requiresRoad } from '../shared/building-catalog/resourceR
  */
 
 const TAG = /^\[([\w:-]+)\]/;
-
-function textOf(value) {
-  if (typeof value === 'string') return value;
-  // JSON.stringify turns an Error into "{}" — its message and stack are not enumerable.
-  if (value instanceof Error) return value.stack || String(value);
-  try {
-    return JSON.stringify(value);
-  } catch {
-    return String(value);
-  }
-}
 
 /** Relays every tagged `console.*` line to the dev server (the original console still gets it). */
 export function installConsoleRelay() {
@@ -42,7 +32,7 @@ export function installConsoleRelay() {
       fetch('/__dev-log', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ kind: 'console', tag, level, message: args.map(textOf).join(' ') }),
+        body: JSON.stringify({ kind: 'console', tag, level, message: args.map((arg) => logText(arg)).join(' ') }),
         keepalive: true,
       }).catch(() => {});
     };

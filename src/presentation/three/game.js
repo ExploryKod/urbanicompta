@@ -58,10 +58,10 @@ import {
   setActiveHamletId,
 } from '../../core/persistence/hamlet/hamletSession.js';
 import { HAMLET_ACCESS_CHANGED_EVENT, canTravelToHamlet } from '../../core/persistence/hamlet/hamletAccess.js';
-import { runGameTick } from '../../composition/runGameTick.js';
+import { runGameTick, settleHudRefresh } from '../../composition/runGameTick.js';
 import { getSimulationMode, SIMULATION_MODES } from '../../config/simulationMode.js';
 import { createServerMode } from './serverMode.js';
-import { ServerRefusal } from '../../composition/remoteSimulation.js';
+import { DayGivenUp, ServerRefusal } from '../../composition/remoteSimulation.js';
 import { onNewsModalClosed, presentIncomingNewsEvents, waitForNewsModalClosed } from '../dom/intelligence/NewsEventModal.js';
 import { createHudTicker } from '../dom/shell/HudTicker.js';
 import { gatherReminderFacts, readRentDebts } from '../../composition/reminderFacts.js';
@@ -96,6 +96,7 @@ import {
   speedLevelToDays,
 } from '../../shared/gameplay/SimulationDefaults.js';
 import { GameLoop } from '../../engine/loop/GameLoop.js';
+import { createDayPace } from '../../engine/loop/dayPace.js';
 import {
   overOverlay,
   infoObjectOverlay,
@@ -117,6 +118,7 @@ import {
   playBulldozeSound,
   playPlaceBuildingSound,
 } from '../audio/SoundEffects.js';
+import { logGameOpened, logPlay } from '../dom/shell/playLog.js';
 import { popupManager } from '../dom/shell/PopupManager.js';
 import {
   showInsufficientFundsNotification,
@@ -778,6 +780,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
     restoreClock: async () => {
       time = freshGame ? 0 : await readGameClock();
       if (freshGame) await writeGameClock(0);
+      logGameOpened({ fresh: freshGame, date: () => `day ${time}, ${TimeManager.formatTime(time)}` });
     },
   });
   const { construction: constructionApi } = sessionApi;
@@ -2878,9 +2881,19 @@ export function createGame(gameStore, assetManager, citySize = null) {
         || shouldReturnToSelectOnEscape(activeToolId, behaviorModeOptions);
     },
 
-    /** Resolves once no day is being played: the game's records are then whole. */
+    /** Resolves once no day is being played: the game's records are then whole. A tick that waits for the opening to be read plays no day. */
     async whenDayDone() {
-      while (gameLoop?.isTickInFlight) await new Promise((resolve) => setTimeout(resolve, 50));
+      while (dayInProgress) await new Promise((resolve) => setTimeout(resolve, 50));
+    },
+
+    /**
+     * The paused game is about to go, its database with it: resolves once nothing reads or writes it any more. A day being written is finished; one that still
+     * waits for the server is given up, as it could wait for ever.
+     */
+    async settle() {
+      serverMode?.giveUp();
+      await game.whenDayDone();
+      await settleHudRefresh();
     },
 
     get activeToolId() {
@@ -2947,6 +2960,9 @@ export function createGame(gameStore, assetManager, citySize = null) {
     },
   };
 
+  /** Whether a tick is playing days, not merely waiting to be allowed to. */
+  let dayInProgress = false;
+  const recordDayPace = createDayPace({ report: logPlay });
   gameLoop = new GameLoop({
     intervalMs: getTickIntervalMs(),
     // The error is the real message (what failed), not a generic sentence: the cause has to be visible right away.
@@ -2971,12 +2987,44 @@ export function createGame(gameStore, assetManager, citySize = null) {
       if (isPause || isOver) {
         return;
       }
-      // The server opens this game before a first day is counted.
+      dayInProgress = true;
+      try {
+        await playDays();
+      } finally {
+        dayInProgress = false;
+      }
+    },
+  });
+
+  async function playDays() {
+    // The server opens this game before a first day is counted.
+    if (serverMode) {
+      try {
+        await serverMode.join(time);
+      } catch (error) {
+        if (error instanceof DayGivenUp) return;
+        // Told to the player by the server mode: the game waits for them, nothing of the day was played.
+        if (error instanceof ServerRefusal) {
+          game.pause();
+          return;
+        }
+        gameLoop.stop();
+        throw error;
+      }
+      // Paused while the server was opening the game: no day has begun.
+      if (isPause || isOver) return;
+    }
+    // Fast-forward (speed levels 10-13): batch several simulated days into this one
+    // tick fire, rendering only the batch's last day — see SPEED_LEVELS_DAYS.
+    const days = getDaysPerTick();
+    for (let day = 0; day < days; day += 1) {
+      const startedAt = performance.now();
+      // The server computes the day and writes it while the clock still stands on the last one: what is read of the game to send it is then dated right.
       if (serverMode) {
         try {
-          await serverMode.join(time);
+          serverDay = await serverMode.playDay(time + 1);
         } catch (error) {
-          // Told to the player by the server mode: the game waits for them, nothing of the day was played.
+          if (error instanceof DayGivenUp) return;
           if (error instanceof ServerRefusal) {
             game.pause();
             return;
@@ -2985,39 +3033,23 @@ export function createGame(gameStore, assetManager, citySize = null) {
           throw error;
         }
       }
-      // Fast-forward (speed levels 10-13): batch several simulated days into this one
-      // tick fire, rendering only the batch's last day — see SPEED_LEVELS_DAYS.
-      const days = getDaysPerTick();
-      for (let day = 0; day < days; day += 1) {
-        // The server computes the day and writes it while the clock still stands on the last one: what is read of the game to send it is then dated right.
-        if (serverMode) {
-          try {
-            serverDay = await serverMode.playDay(time + 1);
-          } catch (error) {
-            if (error instanceof ServerRefusal) {
-              game.pause();
-              return;
-            }
-            gameLoop.stop();
-            throw error;
-          }
-        }
-        time += 1;
-        await writeGameClock(time);
-        const silent = day < days - 1;
-        await game.update(time, { silent });
-        const stopping = isPause || isOver;
-        // The panels that follow the turn (shelf-life bars, finances board) read the journal or the supply again on this event: a silent day of a batch is never shown,
-        // so it does not announce itself. The day the batch stops on (pause, game over) is announced, so the screen ends on the latest state.
-        if (!silent || stopping) {
-          getSharedEventBus().publish({ type: 'game.turnAdvanced', turn: time });
-        }
-        if (stopping) {
-          break;
-        }
+      const computed = performance.now() - startedAt;
+      time += 1;
+      await writeGameClock(time);
+      const silent = day < days - 1;
+      await game.update(time, { silent });
+      recordDayPace({ turn: time, total: performance.now() - startedAt, computed, allowed: gameLoop.intervalMs / days });
+      const stopping = isPause || isOver;
+      // The panels that follow the turn (shelf-life bars, finances board) read the journal or the supply again on this event: a silent day of a batch is never shown,
+      // so it does not announce itself. The day the batch stops on (pause, game over) is announced, so the screen ends on the latest state.
+      if (!silent || stopping) {
+        getSharedEventBus().publish({ type: 'game.turnAdvanced', turn: time });
       }
-    },
-  });
+      if (stopping) {
+        break;
+      }
+    }
+  }
   gameLoop.start();
 
   scene.start();

@@ -20,6 +20,8 @@ import { createCoalescedRefresh } from './coalescedRefresh.js';
 /** The HUD is read at most this often (ms), however many game turns pass. */
 const HUD_REFRESH_MS = 750;
 const hudRefresh = createCoalescedRefresh({ minIntervalMs: HUD_REFRESH_MS });
+/** Resolves once the HUD no longer reads the game: what must be waited for before the game's database goes. */
+export const settleHudRefresh = () => hudRefresh.settle();
 
 /**
  * @param {object} params

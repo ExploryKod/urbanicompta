@@ -17,6 +17,13 @@ export class ServerRefusal extends Error {
   }
 }
 
+/** The player leaves the game while the server was waited for (`giveUp`): the day was not played, and it is no failure. */
+export class DayGivenUp extends Error {
+  constructor() {
+    super('[server] the player leaves the game: its day is no longer waited for');
+  }
+}
+
 const VERSION = 1;
 /** A game changed again while its day was computed is sent again; this many times in a row means something writes all the time. */
 const MAX_TRIES = 5;
@@ -24,6 +31,16 @@ const MAX_TRIES = 5;
 const RETRY_DELAYS = [1000, 2000, 5000, 10000];
 /** A connection can die without saying so (a phone changing network): no answer in this long and it is given up, in ms. */
 const ANSWER_TIMEOUT = 120000;
+
+/** A promise to reject when the player leaves. Most of the time nothing waits for it: its rejection is then nobody's. */
+function leaving() {
+  let reject;
+  const promise = new Promise((_, refuse) => {
+    reject = refuse;
+  });
+  promise.catch(() => {});
+  return { promise, reject };
+}
 
 /**
  * @param {object} params
@@ -43,6 +60,11 @@ export function createRemoteSimulation({ openConnection, session, askLogin, read
   let waiting = null;
   /** The turn and hamlet of the server's copy. */
   let held = null;
+  /** Rejects once the game is given up. Made again at every `join`, so at every tick: one for the whole game would hold on to every answer it was raced with. */
+  let left = leaving();
+
+  /** Waits for the server, or for the player to leave: only what touches the network is waited for this way, never a write into the game. */
+  const unlessLeft = (wait) => Promise.race([left.promise, wait]);
 
   const gone = () => new ServerUnreachable('Le calcul des jours ne répond pas.');
 
@@ -56,7 +78,7 @@ export function createRemoteSimulation({ openConnection, session, askLogin, read
   const written = (message) => JSON.stringify({ version: VERSION, ...message });
 
   /** Sends a written message and gives the server's answer. */
-  const exchange = (message) => new Promise((resolve, reject) => {
+  const exchange = (message) => unlessLeft(new Promise((resolve, reject) => {
     if (!socket) {
       reject(gone());
       return;
@@ -72,7 +94,7 @@ export function createRemoteSimulation({ openConnection, session, askLogin, read
     };
     waiting = { resolve: settle(resolve), reject: settle(reject) };
     socket.send(message);
-  });
+  }));
 
   function connect() {
     return new Promise((resolve, reject) => {
@@ -98,7 +120,7 @@ export function createRemoteSimulation({ openConnection, session, askLogin, read
     for (;;) {
       if (!session.load()) await askLogin();
       if (!session.load()) throw new ServerRefusal('not_logged_in', 'La connexion au serveur a été annulée.');
-      socket = await connect();
+      socket = await unlessLeft(connect());
       const reply = await exchange(written({ type: 'resume' }));
       if (reply.type === 'ready') {
         if (reply.version !== VERSION) throw new Error(`[server] unknown protocol version ${reply.version}`);
@@ -144,7 +166,7 @@ export function createRemoteSimulation({ openConnection, session, askLogin, read
         if (!(error instanceof ServerUnreachable)) throw error;
         drop();
         onLost(error);
-        await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS[Math.min(failures, RETRY_DELAYS.length - 1)]));
+        await unlessLeft(new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS[Math.min(failures, RETRY_DELAYS.length - 1)])));
       }
     }
   }
@@ -171,11 +193,21 @@ export function createRemoteSimulation({ openConnection, session, askLogin, read
 
   return {
     /** Connects (once) and has the server open the game, which stands at `turn`. */
-    join: (turn) => reconnecting(async () => {
-      if (socket) return;
-      await logIn();
-      await send(turn);
-    }),
+    join: (turn) => {
+      left = leaving();
+      return reconnecting(async () => {
+        if (socket) return;
+        await logIn();
+        await send(turn);
+      });
+    },
+
+    /** The player leaves: whoever waits for the server is told so (`DayGivenUp`). A day already answered is still written to its end. */
+    giveUp() {
+      left.reject(new DayGivenUp());
+      waiting?.reject(gone());
+      drop();
+    },
 
     /**
      * Plays day `turn` and writes it into the game.

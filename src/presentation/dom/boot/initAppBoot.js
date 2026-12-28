@@ -46,7 +46,7 @@ import '../shell/EventBlocker.js';
 import { initParametersPanel } from '../parametres/ParametersPanel.js';
 import { initMapFiltersPanel } from '../filters/MapFiltersPanel.js';
 import { mountCookieConsent } from '../../pages/site/mountCookieBanner.js';
-import { dropWebOnly } from '../shell/webOnly.js';
+import { dropMarkupOfOtherPlace } from '../shell/webOnly.js';
 
 export async function initAppBoot() {
   const assetManager = new SceneAssetManager();
@@ -153,7 +153,7 @@ export async function initAppBoot() {
   });
   initMissingTooltips();
   observeMissingTooltips();
-  dropWebOnly();
+  dropMarkupOfOtherPlace();
   await mountCookieConsent();
   adoptHudFabDockChildren();
 }

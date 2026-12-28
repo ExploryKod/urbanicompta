@@ -30,7 +30,10 @@ const WINDOWS = {
 };
 const PACKAGE = join(ROOT, 'package.json');
 const ICON = join(ROOT, 'public/icons/abc-block_10278207.png');
-const WINDOW_FILES = ['main.mjs', 'appFiles.mjs', 'localGame.mjs', 'siteFiles.mjs', 'siteRoutes.mjs'];
+const WINDOW_FILES = ['main.mjs', 'appFiles.mjs', 'localGame.mjs', 'playLog.mjs', 'siteFiles.mjs', 'siteRoutes.mjs', 'updateSignal.mjs'];
+/** The source maps of the last builds, one folder per version: they turn the addresses of a log back into those of the sources (scripts/dev/readPlayLog.mjs). */
+const MAPS = join(OUT, 'maps');
+const MAPS_KEPT = 5;
 /** The kits' source archives: the game never loads them (deploy/front.sh leaves them out too). */
 const LEFT_OUT = 'zip';
 
@@ -61,6 +64,17 @@ function checkSite(site) {
   }
 }
 
+/** Takes the source maps out of the site: they stay on this computer, no package holds them. A version built twice keeps both: a file's name says its content. */
+function keepMaps(site, version) {
+  const folder = join(MAPS, version);
+  mkdirSync(folder, { recursive: true });
+  for (const name of readdirSync(join(site, 'assets'))) {
+    if (name.endsWith('.map')) renameSync(join(site, 'assets', name), join(folder, name));
+  }
+  const versions = readdirSync(MAPS).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+  for (const older of versions.slice(0, -MAPS_KEPT)) rmSync(join(MAPS, older), { recursive: true });
+}
+
 /** The game is built once, and copied for the other system. Cargo compiles for all of them in one go: two cargos would wait for each other. */
 async function makeResources(systems, version, builtAt) {
   for (const { resources } of systems) {
@@ -71,12 +85,13 @@ async function makeResources(systems, version, builtAt) {
   // The Rust program computes with the catalogs of the same sources as the game.
   await run('node', ['scripts/catalog/exportCatalogs.mjs']);
   await together([
-    run('node', ['node_modules/vite/bin/vite.js', 'build', '--outDir', site, '--emptyOutDir', '--logLevel', 'warn']),
+    run('node', ['node_modules/vite/bin/vite.js', 'build', '--outDir', site, '--emptyOutDir', '--logLevel', 'warn', '--sourcemap', 'hidden']),
     run('cargo', [
       'build', '--release', '--locked', '--manifest-path', 'urbanicompta-rs/Cargo.toml', '-p', 'urbanicompta-server', '--bin', 'urbanicompta-local',
       ...systems.flatMap(({ target }) => ['--target', target]),
     ]),
   ]);
+  keepMaps(site, version);
   checkSite(site);
   for (const other of otherSites) cpSync(site, other, { recursive: true });
   // `desktopName` ties the window to its menu entry, so that it takes its icon; `builtAt` is shown to the player (main.mjs).

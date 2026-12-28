@@ -6,7 +6,7 @@
  * turn is a day, so refreshing it inside each turn made the turn two to three times longer for a figure nobody reads that often.
  *
  * @param {{ minIntervalMs: number, now?: () => number, schedule?: (run: () => void, waitMs: number) => unknown }} options
- * @returns {{ request: (work: () => Promise<void>) => void }} `request` hands over the work to run; of several requests before a run, only the latest work runs
+ * @returns {{ request: (work: () => Promise<void>) => void, settle: () => Promise<void> }} `request` hands over the work to run; of several requests before a run, only the latest work runs
  */
 export function createCoalescedRefresh({ minIntervalMs, now = () => performance.now(), schedule = (run, waitMs) => setTimeout(run, waitMs) }) {
   if (!(minIntervalMs >= 0)) throw new Error(`[refresh] the minimum interval must be a number of milliseconds, got ${minIntervalMs}`);
@@ -14,11 +14,20 @@ export function createCoalescedRefresh({ minIntervalMs, now = () => performance.
   let running = false;
   let armed = false;
   let lastEndedAt = Number.NEGATIVE_INFINITY;
+  /** The run under way, or the last one: it never rejects. */
+  let current = Promise.resolve();
 
-  async function run() {
+  function run() {
     armed = false;
+    // Dropped by `settle` while it waited for its time.
+    if (latest === null) return current;
     const work = latest;
     latest = null;
+    current = runWork(work);
+    return current;
+  }
+
+  async function runWork(work) {
     running = true;
     try {
       await work();
@@ -42,6 +51,11 @@ export function createCoalescedRefresh({ minIntervalMs, now = () => performance.
     request(work) {
       latest = work;
       if (!running) arm();
+    },
+    /** Drops the run that has not started and resolves once the one under way has ended. */
+    async settle() {
+      latest = null;
+      await current;
     },
   };
 }
