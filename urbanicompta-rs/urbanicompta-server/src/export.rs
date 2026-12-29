@@ -48,6 +48,19 @@ pub fn line_json(line: &Line) -> Value {
     if let Some(loan) = line.loan {
         row["loan"] = json!({ "interestRate": loan.interest_rate, "interestStartsAfterMonths": loan.interest_starts_after_months });
     }
+    if let Some(payslip) = &line.payslip {
+        let people: Vec<Value> = payslip
+            .people
+            .iter()
+            .map(|person| {
+                json!({
+                    "citizenId": person.citizen_id, "skill": person.skill, "wage": person.wage, "absent": person.absent,
+                    "gross": person.gross, "contribution": person.contribution, "tax": person.tax,
+                })
+            })
+            .collect();
+        row["payslip"] = json!({ "late": payslip.late, "employeeRate": payslip.employee_rate, "employerRate": payslip.employer_rate, "people": people });
+    }
     if let Some(entry) = line.entry() {
         row["legs"] = entry.legs().iter().map(|leg| json!({ "account": leg.account, "debit": leg.debit, "credit": leg.credit })).collect();
     }

@@ -29,8 +29,8 @@ function model(residents) {
 }
 
 const RESIDENTS = [
-  { id: 'c1', firstName: 'Jules', status: 'worker', workplaceType: 'Bank', health: 80, mentalHealth: 70, settled: true, amount: 12 },
-  { id: 'c2', firstName: 'Léa', status: 'unemployed', workplaceType: null, health: 30, mentalHealth: 20, settled: false, amount: 0 },
+  { id: 'c1', firstName: 'Jules', status: 'worker', workplaceType: 'Bank', health: 80, mentalHealth: 70, netPaid: 12 },
+  { id: 'c2', firstName: 'Léa', status: 'unemployed', workplaceType: null, health: 30, mentalHealth: 20, netPaid: 0 },
 ];
 
 describe('the Habitants tab', () => {

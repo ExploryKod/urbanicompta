@@ -18,28 +18,12 @@ import { expandYearClosings } from './YearClosingPolicy.js';
 import { postingsOf } from './AccountLedgerPolicy.js';
 import { isCashAccount, isEcriture } from './EntryLegsPolicy.js';
 import { DEPOSIT_INTEREST_TYPES } from './DepositBalancePolicy.js';
+import { PAYSLIP_TYPES, withheldOf } from './WithholdingPolicy.js';
 import { HOUSEHOLD_INCOME_TYPES } from '../../../../shared/accounting-catalog/HouseholdIncomeCatalog.js';
 import { INCOME_STATEMENT, goodOfJournalType, isVariableChargeAccount, pcgOfJournalType, statementLineOfAccount } from '../../../../shared/accounting-catalog/PcgJournalCatalog.js';
 
 const toCentimes = (amount) => Math.round(amount * 100);
 const fromCentimes = (centimes) => centimes / 100;
-
-/** The pays of a household: a wage, the city's stipend, the unemployment benefit. Each is a payslip: its payer withholds the contribution and the tax (see WithholdingPolicy). */
-const PAYSLIP_TYPES = new Set(['household_wage', 'public_wage', 'household_benefit', 'household_sickness_benefit']);
-
-/**
- * @param {{ type: string, legs?: Array<{ account: string, debit: number, credit: number }> }} entry
- * @returns {{ contribution: number, tax: number }} what a payslip withheld, in centimes: the debits of 431 (the employee's contribution) and of 4421 (the income tax)
- */
-function withheldOf(entry) {
-  const withheld = { contribution: 0, tax: 0 };
-  if (!PAYSLIP_TYPES.has(entry.type) || !entry.legs) return withheld;
-  for (const leg of entry.legs) {
-    if (leg.account === '431') withheld.contribution += leg.debit - leg.credit;
-    else if (leg.account === '4421') withheld.tax += leg.debit - leg.credit;
-  }
-  return withheld;
-}
 
 /** The accounts of the commercial margin: the sale of goods, less what the goods cost to bring in (purchase, accessory costs, freight). */
 const MARGIN_COST_ACCOUNTS = Object.freeze(['607', '608', '6241']);

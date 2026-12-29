@@ -487,7 +487,7 @@ impl Game {
             settings.apply(&choices.in_force(&prices.catalog, &world, journal).map_err(failed)?);
             let booked = Booked { prices: &self.prices, world: &world };
             let outcome =
-                play_month(journal, &self.catalogs, &closing, rows, &world, deliveries, &distribution.labour_market, &mut settings, &booked)?;
+                play_month(journal, &self.catalogs, &closing, rows, &world, &citizens, deliveries, &distribution.labour_market, &mut settings, &booked)?;
 
             // Then those the month's debts drive away leave, and what the emptied houses owed is abandoned.
             let turns_per_year = (self.days_per_month * 12) as u32;

@@ -643,6 +643,20 @@ export const HELP = Object.freeze({
       { label: '🎚️ La difficulté', text: 'Ces durées sont celles du niveau **Moyen** : on est plus patient en **Facile**, moins en **Difficile** et en **Extrême**.' },
     ],
   },
+  // The "?" beside the net of a payslip (payslipView.js).
+  'house.payslip': {
+    about: 'le bulletin de paie',
+    title: 'Du brut au net payé',
+    message: 'Le mois est payé au **début du mois suivant**. L’habitant touche son **brut**, moins ce que la ville retient.',
+    items: [
+      { label: 'Les cotisations', text: 'Elles financent les **allocations** et les **indemnités maladie**. L’employeur en verse aussi, **en plus** du brut : elles ne sont pas prises à l’habitant.' },
+      { label: 'L’impôt retenu', text: 'Son taux dépend de ce que gagne **tout le foyer**. En janvier, l’impôt de l’année est recalculé : le foyer paie le reste ou reçoit le trop-versé.' },
+      { label: 'Net estimé', text: 'C’est le mois en cours, avec les taux et la situation d’**aujourd’hui**. Une maladie, un nouveau taux ou une entreprise à court d’argent le changent.' },
+      { label: 'Sans percepteur', text: 'Si aucun fondateur ne collecte, **rien n’est retenu** : le net est égal au brut.' },
+      { label: 'Malade', text: 'L’entreprise ne paie pas l’absence. La **ville** verse une indemnité.' },
+      { label: 'Reste dû', text: 'L’entreprise n’a pas pu tout payer. Le reste est versé plus tard, avec ses propres retenues.' },
+    ],
+  },
   // The "?" beside the profile's name, on the missions page and on the profile's page.
   'profile.role': {
     ...PROFILE_HELP,

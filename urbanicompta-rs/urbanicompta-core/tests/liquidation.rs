@@ -8,10 +8,12 @@ use urbanicompta_core::aid::{Buyer, Company, Form, SaleRefusal, SharePrices, inj
 use urbanicompta_core::arrears::{ArrearsCatalog, settle_state_arrears};
 use urbanicompta_core::bank::Banking;
 use urbanicompta_core::debts::Payables;
+use urbanicompta_core::import::payslip_from_json;
 use urbanicompta_core::journal::{Journal, LoanTerms};
 use urbanicompta_core::ledger::{Chart, Date, Request, record};
 use urbanicompta_core::liquidation::{Account, Demolition, LiquidationRules, liquidate};
 use urbanicompta_core::month_closing::{ClosingCatalog, Nature};
+use urbanicompta_core::pay::Bands;
 use urbanicompta_core::rates::BankRules;
 use urbanicompta_core::statements::{IncomeStatement, household_year};
 use serde_json::Value;
@@ -53,6 +55,7 @@ fn request(event: &Value) -> Request {
         shares: (!event["shares"].is_null()).then(|| millionths(&event["shares"])),
         loan_id: owned("loanId"),
         legs: event["legs"].as_array().map(|legs| legs_of(legs)),
+        payslip: payslip_from_json(&event["payslip"]).expect("a payslip"),
         ..Request::default()
     }
 }
@@ -152,7 +155,16 @@ fn arrears_aid_liquidations_and_statements_are_those_of_js() {
                         .iter()
                         .map(|loan| (text(loan, "loanId").to_owned(), centimes(&loan["amount"]), centimes(&loan["arrearsInterest"])))
                         .collect();
+                    let figure = |value: &Value| value.as_f64().unwrap_or_else(|| panic!("not a number: {value}"));
+                    let (withholding, tax) = (&op["withholding"], &op["withholding"]["taxRate"]);
                     let demolition = Demolition {
+                        employee_rate: figure(&withholding["employeeRate"]),
+                        bands: Bands {
+                            threshold1: figure(&tax["threshold1"]),
+                            rate1: figure(&tax["rate1"]),
+                            threshold2: figure(&tax["threshold2"]),
+                            rate2: figure(&tax["rate2"]),
+                        },
                         building: text(op, "building"),
                         accounts: &accounts,
                         names: &names,

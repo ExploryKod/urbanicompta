@@ -7,7 +7,7 @@ use std::fmt;
 use serde_json::Value;
 
 use crate::entry::{Entry, EntryError, Leg, Stamp, account_key, is_cash_account, CASH_ACCOUNTS};
-use crate::journal::{Body, Journal, Line, LoanTerms};
+use crate::journal::{Body, Journal, Line, LoanTerms, Payslip};
 use crate::mortgages::fund_left;
 
 /// Types with at most one line per hamlet and civil month, when the writer names no key.
@@ -54,6 +54,8 @@ pub enum LedgerError {
     NotRecorded { kind: String, description: String },
     /// A building a line names has no catalog name.
     Unnamed { building: String },
+    /// A pay whose people are not those the counts say.
+    Payslip { what: String },
     /// The central bank's books say the State was founded with more than it holds now as founding money.
     EndowmentFell { centimes: i64 },
 }
@@ -71,6 +73,7 @@ impl fmt::Display for LedgerError {
             Self::Entry(error) => error.fmt(f),
             Self::NotRecorded { kind, description } => write!(f, "[ledger] the {kind} line \"{description}\" was not recorded"),
             Self::Unnamed { building } => write!(f, "[ledger] building {building} has no catalog name for its journal lines"),
+            Self::Payslip { what } => write!(f, "[payslip] {what}"),
             Self::EndowmentFell { centimes } => {
                 write!(f, "[central-bank] the State's founding endowment fell ({centimes} centimes): it is created once and never given back")
             }
@@ -170,6 +173,8 @@ pub struct Request {
     /// In millionths of a share.
     pub shares: Option<i64>,
     pub loan_id: Option<String>,
+    /// Which citizens a pay is for.
+    pub payslip: Option<Payslip>,
     /// The legs of an écriture with more than two; `None` takes the two of its type.
     pub legs: Option<Vec<Leg>>,
 }
@@ -225,7 +230,7 @@ fn default_key(kind: &str, date: Date, hamlet_id: &str) -> Option<String> {
 /// Writes one line in the hamlet's books, or says why it is not written.
 pub fn record(journal: &mut Journal, chart: &Chart, hamlet_id: &str, date: Date, request: Request) -> Result<Outcome, LedgerError> {
     let Request {
-        kind, amount, description, business_key, building_instance_id, account_building_id, account_kind, counterparty, transaction_id, loan, resource, shares, loan_id, legs,
+        kind, amount, description, business_key, building_instance_id, account_building_id, account_kind, counterparty, transaction_id, loan, resource, shares, loan_id, payslip, legs,
     } = request;
     if amount < 0 {
         return Err(LedgerError::BadAmount { kind, amount });
@@ -278,6 +283,7 @@ pub fn record(journal: &mut Journal, chart: &Chart, hamlet_id: &str, date: Date,
         resource,
         shares,
         loan_id,
+        payslip,
         body,
     });
     Ok(if written { Outcome::Written } else { Outcome::Duplicate })

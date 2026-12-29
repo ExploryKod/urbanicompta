@@ -1,6 +1,6 @@
 import { describe, test, expect } from '@jest/globals';
 import { requireActiveHamletId } from '../../../src/core/persistence/hamlet/hamletSession.js';
-import { SettleProducerCharges } from '../../../src/contexts/accounting/application/services/SettleProducerCharges.js';
+import { SettleProducerCharges } from '../../helpers/settleProducerCharges.js';
 import { companyYearReaderOf } from '../../helpers/companyYearReader.js';
 
 // Regression: the unemployment benefit is taxed exactly like a wage — folded into the same monthly gross per

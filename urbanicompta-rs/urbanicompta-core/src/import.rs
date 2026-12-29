@@ -5,7 +5,37 @@ use serde_json::Value;
 
 use crate::closing::{Construction, Digest, YEAR_CLOSING};
 use crate::entry::{CashFlow, Entry, Leg, Stamp, account_key};
-use crate::journal::{Body, Line, LoanTerms};
+use crate::journal::{Body, Line, LoanTerms, PaidCitizen, Payslip};
+
+/// Who a line of pay is for (`PayslipPolicy.js`), `None` for a line that says nobody.
+pub fn payslip_from_json(value: &Value) -> Result<Option<Payslip>, String> {
+    if value.is_null() {
+        return Ok(None);
+    }
+    let missing = |field: &str| format!("`payslip.{field}` is missing or wrong in {value}");
+    let people = value["people"].as_array().ok_or_else(|| missing("people"))?;
+    let person = |person: &Value| {
+        let whole = |field: &str| person[field].as_i64().ok_or_else(|| missing(field));
+        Ok(PaidCitizen {
+            citizen_id: person["citizenId"].as_str().ok_or_else(|| missing("citizenId"))?.to_owned(),
+            skill: match &person["skill"] {
+                Value::Null => None,
+                skill => Some(skill.as_str().ok_or_else(|| missing("skill"))?.to_owned()),
+            },
+            wage: whole("wage")?,
+            absent: person["absent"].as_bool().ok_or_else(|| missing("absent"))?,
+            gross: whole("gross")?,
+            contribution: whole("contribution")?,
+            tax: whole("tax")?,
+        })
+    };
+    Ok(Some(Payslip {
+        late: value["late"].as_bool().ok_or_else(|| missing("late"))?,
+        employee_rate: value["employeeRate"].as_f64().ok_or_else(|| missing("employeeRate"))?,
+        employer_rate: value["employerRate"].as_f64().ok_or_else(|| missing("employerRate"))?,
+        people: people.iter().map(person).collect::<Result<_, String>>()?,
+    }))
+}
 
 pub fn line_from_json(line: &Value) -> Result<Line, String> {
     let missing = |field: &str| format!("`{field}` is missing or wrong in the line {line}");
@@ -83,6 +113,7 @@ pub fn line_from_json(line: &Value) -> Result<Line, String> {
         resource: optional("resource")?,
         shares: line["shares"].as_f64().map(|shares| (shares * 1_000_000.0).round() as i64),
         loan_id: optional("loanId")?,
+        payslip: payslip_from_json(&line["payslip"])?,
         loan,
         body,
     })

@@ -148,6 +148,12 @@ a loan of the city (`mortgages.rs`, `MortgageBook`). Who owns a house is read fr
 A house's level gives its rental value (`rentalValue` in `socialCategoryCatalog.js`, read by `rentalValueOf`, never stored). The owner (the founders' property company) asks a share of it (`rentYield`), and
 shares its costs among the tenants by it; the founders pay themselves no rent, and the hamlet pays only those in a public office (`foundersInOffice`). A rent cap is a share of it, and the housing tax (`housing_tax`, November) is levied on it, never on the rent paid nor per head. Doc: `docs/gameplay/RENTAL_VALUE_AND_HOUSING_TAX.md`.
 
+## A pay names who it is for
+
+Every line that pays a household (`PAYSLIP_TYPES`), and every wage a company owes (`od_payable_wage`), carries a `payslip`: the citizens it is for and the share of each, written with the line (`PayslipPolicy.js`, `payslips.rs`) and never worked out
+again afterwards. The shares add up to the line to the centime; the legs stay the only value. A citizen's payslip reads those lines (`PayslipReadingPolicy`, the lines dated in a month are the pay of the month before), and the running month is an estimate
+made by the computation of the settlement, never written. A wage paid late goes to those it was owed to and withholds its contribution and its income tax. Doc: `docs/gameplay/PAYSLIPS.md`.
+
 ## Prices follow the climate, supply and demand, and the world
 
 A crop's yield is the catalog's times the year's climate (`src/shared/climate/`, drawn once and kept); the retail price of food is moved by how short or plentiful it is (`ScarcityPolicy`, applied by the `PriceBook` at the

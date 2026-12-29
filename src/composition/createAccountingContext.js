@@ -71,8 +71,9 @@ import { isInvalid } from '../contexts/housing/domain/policies/InvalidityPolicy.
 import { INCOME_STATEMENT, accountLabelOf, pcgOfJournalType } from '../shared/accounting-catalog/PcgJournalCatalog.js';
 import { buildingFinanceFigures, cashMovementsOf, householdBudgetOf, householdMarginsOf, householdPayOf, householdLastMonthOf, incomeStatementOf } from '../contexts/accounting/domain/policies/BuildingFinancePolicy.js';
 import { residentsOfHouse } from '../contexts/accounting/domain/policies/HouseResidentsPolicy.js';
-import { residentPayBreakdownOf } from '../contexts/accounting/domain/policies/HouseResidentsPayPolicy.js';
-import { householdPublicPayOf } from '../contexts/accounting/domain/policies/HouseholdPublicPayPolicy.js';
+import { payslipViewOf } from '../contexts/accounting/domain/policies/PayslipReadingPolicy.js';
+import { GetCitizenPayslips } from '../contexts/accounting/application/queries/GetCitizenPayslips.js';
+import { namedPeopleOf } from './namedPeople.js';
 import { MONTHS_PER_YEAR } from '../shared/time/TimeCalendar.js';
 import { balanceSheetOf } from '../contexts/accounting/domain/policies/BalanceSheetPolicy.js';
 import { accountLedgerOf, trialBalanceOf } from '../contexts/accounting/domain/policies/AccountLedgerPolicy.js';
@@ -530,10 +531,8 @@ export function createAccountingContext(deps = {}) {
     getWageFloor: async () => wageFloorOf(await hamletFiscalRates.getSalarySettings()),
     getTimeInfo: (turn) => gameTimePort.getTimeInfo(turn),
   });
-  // A company's charges are read from its goods and service flows and its upkeep, once per delivered month.
-  const settleProducerCharges = new SettleProducerCharges({
-    requireActiveHamletId,
-    getTimeInfo: (turn) => gameTimePort.getTimeInfo(turn),
+  // What the pays of the households are read from: by the settlement of a month, and by the payslip of the running one.
+  const householdPayFacts = {
     listBuildings: async () => {
       const rows = (await dexieDb.houses.toArray()).filter(isActiveHamletRow);
       return rows.map((row) => {
@@ -543,16 +542,6 @@ export function createAccountingContext(deps = {}) {
         return { id: row.id, type: row.type, level: levelOfRow(row), companyId: row.companyId ?? null, workerSources: row.employees?.workerSources ?? {}, absentSources, sickAbsentSources: absentSources, ...(crewFactsOf(row.type) ? { crews: crewsOfRow(row) } : {}) };
       });
     },
-    sumGoodsFlowsByPair: (year, monthIndex) =>
-      supplyTraceabilityRepository.sumGoodsFlowsByPair(year, monthIndex),
-    sumServiceFlows: (year, monthIndex) => supplyTraceabilityRepository.sumServiceFlows(year, monthIndex),
-    fundsOf: async (houseId) =>
-      await getTreasurySnapshotQuery.cashOf({ accountBuildingId: houseId, accountKind: 'particulier' }),
-    businessFundsOf: async (houseId, businessAccount) =>
-      await getTreasurySnapshotQuery.cashOf({ accountBuildingId: houseId, accountKind: businessAccount }),
-    companyFundsOf: async (buildingId) => await getTreasurySnapshotQuery.cashOf({ accountBuildingId: buildingId }),
-    getJournalEntries: () => journalRepository.getJournalEntries(),
-    getVatRates: () => vatRatesInForce(),
     listHouses: async () => {
       const paid = await paidFounders();
       return (await dexieDb.houses.toArray())
@@ -577,8 +566,6 @@ export function createAccountingContext(deps = {}) {
       };
     },
     getWageRateOf: () => marketWageRateOf(),
-    getCorporateTaxRate: () => corporateTaxRateInForce(),
-    getHouseMaintenanceSubsidyRate: () => hamletFiscalRates.getHouseMaintenanceSubsidyRate(),
     getSalaryTax: async () => {
       // Nobody holds the collection of the income tax: it is not levied, which is a rate of nothing on every band.
       const percent = await taxPercentCollected(TAX_COLLECTION_SKILLS.income);
@@ -591,6 +578,26 @@ export function createAccountingContext(deps = {}) {
         rate2: levied(settings.salaryTaxRate2, percent),
       };
     },
+    getNamedPeople: async () => namedPeopleOf((await dexieDb.houses.toArray()).filter(isActiveHamletRow), await getOrCreateCitizenRegistry().forHamlet(requireActiveHamletId())),
+    getJournalEntries: () => journalRepository.getJournalEntries(),
+  };
+  const citizenPayslips = new GetCitizenPayslips(householdPayFacts);
+  // A company's charges are read from its goods and service flows and its upkeep, once per delivered month.
+  const settleProducerCharges = new SettleProducerCharges({
+    ...householdPayFacts,
+    requireActiveHamletId,
+    getTimeInfo: (turn) => gameTimePort.getTimeInfo(turn),
+    sumGoodsFlowsByPair: (year, monthIndex) =>
+      supplyTraceabilityRepository.sumGoodsFlowsByPair(year, monthIndex),
+    sumServiceFlows: (year, monthIndex) => supplyTraceabilityRepository.sumServiceFlows(year, monthIndex),
+    fundsOf: async (houseId) =>
+      await getTreasurySnapshotQuery.cashOf({ accountBuildingId: houseId, accountKind: 'particulier' }),
+    businessFundsOf: async (houseId, businessAccount) =>
+      await getTreasurySnapshotQuery.cashOf({ accountBuildingId: houseId, accountKind: businessAccount }),
+    companyFundsOf: async (buildingId) => await getTreasurySnapshotQuery.cashOf({ accountBuildingId: buildingId }),
+    getVatRates: () => vatRatesInForce(),
+    getCorporateTaxRate: () => corporateTaxRateInForce(),
+    getHouseMaintenanceSubsidyRate: () => hamletFiscalRates.getHouseMaintenanceSubsidyRate(),
     sumHouseSales: async (year, monthIndex) => {
       // A house's purchase of goods is a sale of the company, the counterparty being the house (see RecordConsumerPurchases).
       const entries = await journalRepository.getJournalEntries();
@@ -1236,6 +1243,7 @@ export function createAccountingContext(deps = {}) {
     },
     // The property company that is owed the rents: the house that holds the owner skill, standing whether or not people live in it (as the settlement reads it).
     getOwner: findPropertyOwner,
+    getWithholdingRates: async () => ({ employeeRate: (await socialRatesInForce()).employeeContributionRate, taxRate: await householdPayFacts.getSalaryTax() }),
   });
 
   const processLoanPayments =
@@ -2867,9 +2875,27 @@ export function createAccountingContext(deps = {}) {
     },
 
     /**
-     * The citizens of a household: each resident with his workplace or his status (see HouseResidentsPolicy), and his
-     * share of the pay already booked for the settled month (see HouseResidentsPayPolicy) — a split of the journal's
-     * figure, never a new one; a group not yet settled this month shows no amount, not a guessed zero.
+     * The payslips of a citizen, the running month's estimated (GetCitizenPayslips.js), and what the screen names on them.
+     * @param {{ houseId: string, citizenId: string }} params
+     */
+    async getCitizenPayslips({ houseId, citizenId }) {
+      const rows = (await dexieDb.houses.toArray()).filter(isActiveHamletRow);
+      const house = rows.find((row) => row.id === houseId);
+      if (!house) throw new Error(`[payslip] household ${houseId} is not in the hamlet`);
+      const citizen = (await getOrCreateCitizenRegistry().forHouse({ houseId, hamletId: house.hamletId })).find(({ id }) => id === citizenId);
+      if (!citizen) throw new Error(`[payslip] citizen ${citizenId} does not live in ${houseId}`);
+      const { year, monthIndex } = gameTimePort.getTimeInfo(gameTimePort.currentTurn());
+      return {
+        firstName: citizen.firstName,
+        houseType: house.type,
+        buildings: Object.fromEntries(rows.map(({ id, type, companyId }) => [id, { type, companyId }])),
+        ...(await citizenPayslips.execute({ citizenId, houseId, period: { year, monthIndex } })),
+      };
+    },
+
+    /**
+     * The citizens of a household: each resident with his workplace or his status (see HouseResidentsPolicy), and what reached
+     * him of the last month settled, net, as his payslips say (0 when nothing was paid to him).
      * @param {string} houseId
      */
     async getHouseResidents(houseId) {
@@ -2877,30 +2903,14 @@ export function createAccountingContext(deps = {}) {
       const house = rows.find((row) => row.id === houseId);
       if (!house) throw new Error(`[residents] household ${houseId} is not in the hamlet`);
       if (!Number.isInteger(house.pop)) throw new Error(`[residents] household ${houseId} has no residents count`);
-      // The residents who look for no job (the founders) are neither workers nor unemployed: the hamlet pays those in a public office.
-      const seeking = residentsSeekingWork(house);
-      const salaried = houseSeeksWork(house.type) ? 0 : await paidFounders();
       const citizens = await getOrCreateCitizenRegistry().forHouse({ houseId, hamletId: house.hamletId });
       const residents = residentsOfHouse({ houseId, citizens, seeksWork: houseSeeksWork(house.type), wealthy: house.wealthy === true });
       const typeOf = new Map(rows.map((row) => [row.id, row.type]));
 
-      const workers = residents.filter((resident) => resident.status === 'worker').length;
-      const settings = await hamletFiscalRates.getSalarySettings();
-      const expectedPay = householdPublicPayOf({
-        pop: seeking - (seeking > 0 ? (house.invalidCount ?? 0) : 0),
-        workers,
-        benefitBase: await benefitBaseOfHamlet(settings),
-        unemploymentBenefitRate: (await socialRatesInForce()).unemploymentBenefitRate,
-      });
+      // What each received on the first day of this month, for the one before: net, as their payslip says.
       const now = gameTimePort.getTimeInfo(gameTimePort.currentTurn());
-      const entries = await journalRepository.getJournalEntries();
-      const breakdown = residentPayBreakdownOf(
-        residents,
-        entries,
-        { houseId, year: now.year, month: now.monthIndex + 1 },
-        { predictedBenefit: expectedPay.benefit, predictedStipend: roundToCentime(salaried * settings.administratorStipend) },
-      );
-      const payOf = new Map(breakdown.map((entry) => [entry.id, entry]));
+      const paid = (await journalRepository.getJournalEntries())
+        .filter((entry) => entry.payslip && entry.accountBuildingId === houseId && entry.year === now.year && entry.month === now.monthIndex + 1);
 
       // Whether each is invalid now (HealthFactorCatalog.js), read from the citizen and the rule of his category: the sheet says so.
       const rule = houseInvalidityRule(house.type);
@@ -2910,7 +2920,7 @@ export function createAccountingContext(deps = {}) {
         ...resident,
         workplaceType: resident.workplaceId ? requireWorkplaceType(typeOf, resident) : null,
         invalid: invalidOf.get(resident.id),
-        ...payOf.get(resident.id),
+        netPaid: (payslipViewOf(paid, resident.id)?.net ?? 0) / 100,
       }));
     },
 

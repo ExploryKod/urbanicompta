@@ -49,6 +49,7 @@ export class RecordLedgerEntry {
    * @param {string|null} [params.resource] a household's purchase line: the catalog category it bought (a good or a service), to group its budget by use
    * @param {Array<{ account: string, debit: number, credit: number }>|null} [params.legs] the legs of an écriture with more than two (centimes, balanced); null takes the two the catalog gives the type (the journal books every écriture when it writes it)
    * @param {number|null} [params.shares] a capital line: the shares it issued (stamped when it is made; none: one share per euro, see CompanyAidCatalog.js)
+   * @param {import('../../../domain/policies/PayslipPolicy.js').Payslip|null} [params.payslip] a household's pay, or a wage a company owes: which citizens it is for (PayslipPolicy.js)
    * @param {string|null} [params.transactionId] ties the écritures of one flow between actors (each actor books its own)
    * @param {boolean} [params.persist]
    * @returns {Promise<RecordLedgerEntryResult>}
@@ -73,6 +74,7 @@ export class RecordLedgerEntry {
     customsBase = null,
     resource = null,
     legs = null,
+    payslip = null,
     transactionId = null,
     persist,
   }) {
@@ -122,6 +124,7 @@ export class RecordLedgerEntry {
         customsBase,
         resource,
         legs,
+        payslip,
         transactionId,
         month:
           timeInfo?.monthIndex != null ? timeInfo.monthIndex + 1 : null,

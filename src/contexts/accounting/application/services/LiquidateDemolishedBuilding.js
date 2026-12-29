@@ -5,7 +5,8 @@ import { DEPOSIT_GUARANTEE_CAP } from '../../domain/catalogs/BankCatalog.js';
 import { PAYABLE_KINDS, LIQUIDATION_RECOVERY_RATE } from '../../domain/catalogs/PayableCatalog.js';
 import { accountKeyOf, isCentralBankAccount, PERSONAL_ACCOUNT } from '../../domain/policies/AccountKeyPolicy.js';
 import { postedStockOf, stockVariationOf } from '../../domain/policies/MonthClosingPolicy.js';
-import { LINE_LABELS, recordDebtPayment, recordLine } from './DebtLines.js';
+import { LINE_LABELS, lateWagePayslip, recordDebtPayment, recordLateWage, recordLine } from './DebtLines.js';
+import { receivedInMonth } from '../../domain/policies/PayslipReadingPolicy.js';
 import { depositBalanceOf, depositorsOf } from '../../domain/policies/DepositBalancePolicy.js';
 import { deriveLoanPortfolio } from '../../domain/policies/TreasuryFromJournalPolicy.js';
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
@@ -55,6 +56,7 @@ export class LiquidateDemolishedBuilding {
    * @param {() => Promise<import('../../domain/policies/LegsFold.js').LegsFold>} deps.getLegsFold what each account owes or is owed of a bank loan is read from it
    * @param {() => Promise<string | null>} deps.findBankBuildingId the hamlet's bank: the lender of every company's credit, the one whose depositors a liquidation pays
    * @param {() => Promise<string>} deps.findCentralBankId the account of the State's central bank (the institution): what the bank owes it is repaid or lost at the bank's liquidation
+   * @param {() => Promise<{ employeeRate: number, taxRate: object }>} deps.getWithholdingRates what a wage paid late withholds: the employee's contribution and the income tax bands in force
    * @param {{ liveReservesOf: (bankId: string, turn: number) => Promise<{ reserves: number, sightDeposits: number }>, centraliseBankBooks: (params: object) => Promise<void> }} deps.bankBooks
    *   the bank's reserves and its customers' deposits, live, and the centralisation of its books (BankRefinancing.js): a liquidated bank pays out of its reserves
    */
@@ -201,7 +203,7 @@ export class LiquidateDemolishedBuilding {
    * @returns {Promise<{ abandoned: Array<{ debtorId: string, kind: string, amount: number }> }>} the debts owed to it that were released, in euros
    */
   async execute({ buildingId, turn }) {
-    const { done, owedToIt, accounts, savings, stakes, bankId } = await this.#plan(buildingId, turn);
+    const { done, owedToIt, accounts, savings, stakes, bankId, entries } = await this.#plan(buildingId, turn);
     if (done) return { abandoned: [] };
     const centralBankId = await this.deps.findCentralBankId();
 
@@ -228,6 +230,16 @@ export class LiquidateDemolishedBuilding {
       suffix,
       `[OD] ${description} - ${monthLabel}`,
     );
+
+    // The wages still owed are paid with what a wage withholds, on top of what the household received this month.
+    const { employeeRate, taxRate } = await this.deps.getWithholdingRates();
+    const received = new Map();
+    const lateWageOf = (debt, gross, paidBefore = null) => {
+      const before = received.get(debt.creditorId) ?? receivedInMonth(entries, debt.creditorId, { year: timeInfo.year, month: timeInfo.monthIndex + 1 });
+      const late = lateWagePayslip({ entries: paidBefore ? [...entries, paidBefore] : entries, debt, gross, received: before, employeeRate, taxRate });
+      received.set(debt.creditorId, before + gross - late.withheld.contribution);
+      return late;
+    };
 
     const abandoned = [];
     await this.deps.inJournalBatch(async () => {
@@ -305,10 +317,13 @@ export class LiquidateDemolishedBuilding {
         }
 
         // The creditors are paid by rank as far as the cash goes; the payment is written as the monthly settlement writes one, apart from its key.
+        const paidWages = new Map();
         for (const { id, debt } of debts) {
           const paid = plan.paid.get(id);
           if (paid > 0) {
-            await recordDebtPayment(this.deps, { debt, amount: paid / 100, owner, time: turn, timeInfo, hamletId, monthLabel, nameOf, keySuffix: ':liquidation', refuseDuplicate: true });
+            const lateWage = debt.kind === 'wage' ? lateWageOf(debt, paid) : null;
+            if (lateWage) paidWages.set(id, { type: 'household_wage', accountBuildingId: debt.creditorId, counterpartyBuildingId: debt.debtorId, payslip: lateWage.payslip });
+            await recordDebtPayment(this.deps, { debt, amount: paid / 100, lateWage, owner, time: turn, timeInfo, hamletId, monthLabel, nameOf, keySuffix: ':liquidation', refuseDuplicate: true });
           }
         }
 
@@ -328,11 +343,12 @@ export class LiquidateDemolishedBuilding {
               `${key}:wage-guarantee:${debt.creditorId}`,
               `${LINE_LABELS.wage_guarantee} : ${nameOf(debt.creditorId)} - ${monthLabel}`,
             );
-            await write(
-              { kind: 'household_wage', amount: left / 100, holder: debt.creditorId, counterparty: buildingId, accountKind: PERSONAL_ACCOUNT, flow },
-              `${key}:wage-guarantee-received:${debt.creditorId}`,
-              `${LINE_LABELS.household_wage} de la garantie des salaires - ${monthLabel}`,
-            );
+            await recordLateWage(this.deps, {
+              houseId: debt.creditorId, payerId: buildingId, amount: left / 100, lateWage: lateWageOf(debt, left, paidWages.get(id)), flow, houseName: nameOf(debt.creditorId), monthLabel, refuseDuplicate: true,
+              description: `${LINE_LABELS.household_wage} de la garantie des salaires - ${monthLabel}`,
+              keyOf: (kind) => `${prefix}:${key}:wage-guarantee-${kind === 'household_wage' ? 'received' : kind}:${debt.creditorId}`,
+              written: { time: turn, buildingInstanceId: buildingId, timeInfo },
+            });
           } else {
             // The creditor's loss, on its own account: the city's (no account), or the property company's.
             const holder = debt.kind === 'premises_rent' ? owner?.id ?? null : null;

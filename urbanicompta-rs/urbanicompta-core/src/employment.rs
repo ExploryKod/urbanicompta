@@ -8,6 +8,7 @@ use serde_json::Value;
 use crate::depots::{Crew, CrewFacts, DepotStaff, SiteDemand, depot_plans, skills_asked_by};
 use crate::links::road_met;
 use crate::meals::{HungerFigures, hands_lost};
+use crate::payslips::{CrewNames, People, Residents};
 use crate::posts::posts_now;
 use crate::people::{Citizen, Citizens, hireable, is_invalid, skill_level, would_work_as};
 use crate::price::{PriceCatalog, PriceError};
@@ -104,6 +105,69 @@ fn error(message: String) -> PriceError {
 /// An explorer on his journey is paid by the city: he holds no post, as the invalid.
 fn is_away(house: &Building, citizen: &Citizen) -> bool {
     house.expedition.as_ref().is_some_and(|trip| trip.citizen_id == citizen.id)
+}
+
+fn is_sick(house: &Building, citizen: &Citizen, sick_below: f64) -> bool {
+    citizen.health < sick_below || citizen.mental_health < sick_below || house.bedridden().contains(&citizen.id)
+}
+
+/// The residents of a house in the order they are hired (`hiringOrderOf`): the fit first, then the sick, the healthiest first; the invalid are left out.
+fn hiring_order(category: &Value, house: &Building, residents: &[Citizen], sick_below: f64, invalid_after: f64) -> Vec<usize> {
+    let mut order: Vec<usize> =
+        (0..residents.len()).filter(|&index| !is_away(house, &residents[index]) && !is_invalid(category, &residents[index], invalid_after)).collect();
+    order.sort_by(|&a, &b| {
+        let (first, second) = (&residents[a], &residents[b]);
+        is_sick(house, first, sick_below)
+            .cmp(&is_sick(house, second, sick_below))
+            .then_with(|| second.health.min(second.mental_health).total_cmp(&first.health.min(first.mental_health)))
+            .then(a.cmp(&b))
+    });
+    order
+}
+
+/// Who the counts of the buildings are, read as the last distribution named them (`namedPeople.js`).
+pub fn named_people(catalog: &PriceCatalog, world: &World, citizens: &Citizens) -> Result<People, PriceError> {
+    let sick_below = catalog.health_figure("HEALTH_SICK_BELOW")?;
+    let invalid_after = catalog.health_figure("INVALIDITY_MONTHS")?;
+    let mut people = People::default();
+    let mut hired: BTreeMap<&str, Vec<&Citizen>> = BTreeMap::new();
+    for (id, house) in &world.buildings {
+        let Some(category) = catalog.category_of(&house.kind)? else { continue };
+        let citizens = citizens.get(id).map_or(&[][..], Vec::as_slice);
+        hired.insert(id, hiring_order(category, house, citizens, sick_below, invalid_after).into_iter().map(|index| &citizens[index]).collect());
+        let ids = |keep: &dyn Fn(&Citizen) -> bool| citizens.iter().filter(|citizen| keep(citizen)).map(|citizen| citizen.id.clone()).collect();
+        let invalid = |citizen: &Citizen| is_invalid(category, citizen, invalid_after);
+        let residents = if category["seeksWork"] == false {
+            Residents { founders: ids(&|_| true), ..Residents::default() }
+        } else {
+            Residents { unemployed: ids(&|citizen| citizen.workplace_id.is_none() && !invalid(citizen)), invalid: ids(&invalid), founders: Vec::new() }
+        };
+        people.residents.insert(id.clone(), residents);
+    }
+    for (id, building) in &world.buildings {
+        if building.worker_sources.is_empty() {
+            continue;
+        }
+        // A house's residents were hired crew after crew.
+        let mut served: BTreeMap<&str, usize> = BTreeMap::new();
+        let crews: Vec<&Shares> = match &building.depot {
+            Some(staff) => staff.crews.iter().map(|crew| &crew.sources).collect(),
+            None => vec![&building.worker_sources],
+        };
+        let mut names = Vec::new();
+        for sources in crews {
+            let mut by_house = CrewNames::new();
+            for (house, &workers) in sources {
+                let from = served.entry(house).or_default();
+                let at_work = hired.get(house.as_str()).into_iter().flatten().filter(|citizen| citizen.workplace_id.as_ref() == Some(id));
+                by_house.insert(house.clone(), at_work.skip(*from).take(workers as usize).map(|citizen| citizen.id.clone()).collect());
+                *from += workers as usize;
+            }
+            names.push(by_house);
+        }
+        people.staff.insert(id.clone(), names);
+    }
+    Ok(people)
 }
 
 /// Shares the workers out over the workplaces, under the player's staffing plan.
@@ -394,16 +458,8 @@ pub fn distribute_workers(
             continue;
         };
         let category = catalog.category_of(&house.kind)?.expect("a house");
-        let sick = |citizen: &Citizen| citizen.health < sick_below || citizen.mental_health < sick_below || house.bedridden().contains(&citizen.id);
-        let mut order: Vec<usize> =
-            (0..residents.len()).filter(|&index| !is_away(house, &residents[index]) && !is_invalid(category, &residents[index], invalid_after)).collect();
-        order.sort_by(|&a, &b| {
-            let (first, second) = (&residents[a], &residents[b]);
-            sick(first)
-                .cmp(&sick(second))
-                .then_with(|| second.health.min(second.mental_health).total_cmp(&first.health.min(first.mental_health)))
-                .then(a.cmp(&b))
-        });
+        let sick = |citizen: &Citizen| is_sick(house, citizen, sick_below);
+        let order = hiring_order(category, house, residents, sick_below, invalid_after);
         let shares: Vec<(usize, i64)> = drawn.iter().enumerate().filter_map(|(crew, from)| Some((crew, *from.get(house_id)?))).collect();
         let idle_shares: Vec<(usize, i64)> = idling.iter().enumerate().filter_map(|(at, from)| Some((at, *from.get(house_id)?))).collect();
         let wanted: i64 = shares.iter().chain(&idle_shares).map(|(_, count)| count).sum();

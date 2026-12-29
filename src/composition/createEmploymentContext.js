@@ -2,9 +2,7 @@ import { DexieEmploymentBuildingRepository } from '../contexts/employment/infras
 import { getOrCreateCitizenRegistry } from './citizenRegistry.js';
 import { tickPerfEnabled } from '../core/diagnostics/tickPerf.js';
 import { requireActiveHamletId } from '../core/persistence/hamlet/hamletSession.js';
-import { isInvalid } from '../contexts/housing/domain/policies/InvalidityPolicy.js';
-import { HEALTH_SICK_BELOW } from '../shared/population/HealthFactorCatalog.js';
-import { houseInvalidityRule } from '../shared/population/workforceQueries.js';
+import { citizenStatusOf } from './namedPeople.js';
 import { DistributeCityWorkers } from '../contexts/employment/application/commands/DistributeCityWorkers.js';
 import { GetCityEmploymentSummary } from '../contexts/employment/application/queries/GetCityEmploymentSummary.js';
 import { DexieHamletStaffingRepository } from '../contexts/employment/infrastructure/dexie/DexieHamletStaffingRepository.js';
@@ -81,10 +79,7 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
   const citizenRegistry = injectedCitizens ? null : getOrCreateCitizenRegistry();
   const citizens = injectedCitizens ?? {
     byHouse: () => citizenRegistry.forHamlet(requireActiveHamletId()),
-    statusOf: (citizen, houseType) => {
-      if (isInvalid(citizen, houseInvalidityRule(houseType))) return 'invalid';
-      return citizen.health < HEALTH_SICK_BELOW || citizen.mentalHealth < HEALTH_SICK_BELOW ? 'sick' : 'fit';
-    },
+    statusOf: citizenStatusOf,
     assign: (changes) => citizenRegistry.assignWorkplaces(requireActiveHamletId(), changes),
   };
   const distributeCityWorkersCommand = new DistributeCityWorkers(

@@ -1,6 +1,6 @@
 import { describe, test, expect } from '@jest/globals';
 import { requireActiveHamletId } from '../../../src/core/persistence/hamlet/hamletSession.js';
-import { SettleProducerCharges } from '../../../src/contexts/accounting/application/services/SettleProducerCharges.js';
+import { SettleProducerCharges } from '../../helpers/settleProducerCharges.js';
 import { CloseMonthAccounts } from '../../../src/contexts/accounting/application/services/CloseMonthAccounts.js';
 import { LegsFold } from '../../../src/contexts/accounting/domain/policies/LegsFold.js';
 import { HEALTH_FUND_ACCOUNT, UNEMPLOYMENT_FUND_ACCOUNT } from '../../../src/shared/accounting-catalog/SocialFundsCatalog.js';

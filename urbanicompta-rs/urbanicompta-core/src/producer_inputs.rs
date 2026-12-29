@@ -53,6 +53,8 @@ pub struct Workplace {
     pub monthly_need: Option<f64>,
     /// The monthly gross wage of one of its workers, for a company that asks a skill.
     pub wage: Option<f64>,
+    /// The trade it asks.
+    pub skill: Option<String>,
     pub assigned: Vec<(String, u32)>,
     pub absent: Vec<(String, u32)>,
     /// A construction company's workers, trade by trade.
@@ -294,7 +296,7 @@ pub fn pay_inputs(catalog: &PriceCatalog, rows: &[Value], world: &World, setting
         let crews = building.and_then(|building| building.depot.as_ref()).map_or(&[][..], |staff| &staff.crews);
         let crews = crews
             .iter()
-            .map(|crew| Ok(PaidCrew { wage: wage_of(&crew.skill, 1)?, assigned: sources(&crew.sources, id)?, absent: sources(&crew.absent, id)? }))
+            .map(|crew| Ok(PaidCrew { skill: crew.skill.clone(), wage: wage_of(&crew.skill, 1)?, assigned: sources(&crew.sources, id)?, absent: sources(&crew.absent, id)? }))
             .collect::<Result<_, String>>()?;
         workplaces.push(Workplace {
             id: id.to_owned(),
@@ -304,6 +306,7 @@ pub fn pay_inputs(catalog: &PriceCatalog, rows: &[Value], world: &World, setting
             maintenance,
             monthly_need,
             wage,
+            skill: skill.map(str::to_owned),
             // Who works there is read on the city as it stands, not on the export's row.
             assigned: sources(&building.ok_or_else(|| format!("{id} is not in the world"))?.worker_sources, id)?,
             absent: sources(&building.ok_or_else(|| format!("{id} is not in the world"))?.absent_sources, id)?,

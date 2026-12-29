@@ -240,6 +240,9 @@ describe('the bank lends the companies short of cash', () => {
   });
 });
 
+/** Nothing is levied on a wage: these cases are not about it. */
+const NO_WITHHOLDING = { employeeRate: 0, taxRate: { threshold1: 0, rate1: 0, threshold2: 0, rate2: 0 } };
+
 describe('a liquidated bank repays its depositors, and the city guarantees what it cannot', () => {
   beforeEach(() => useHamletForTests(HAMLET));
 
@@ -266,6 +269,7 @@ describe('a liquidated bank repays its depositors, and the city guarantees what 
       cashOf: async (id, accountKind) => cashOf(id, accountKind),
       valueStock: async () => [],
       getOwner: async () => null,
+      getWithholdingRates: async () => NO_WITHHOLDING,
       getLegsFold: async () => fold,
       findBankBuildingId: async () => 'bank',
       findCentralBankId: async () => 'central',
@@ -300,7 +304,8 @@ describe('a liquidated bank repays its depositors, and the city guarantees what 
     const { refinancing, write, cashOf, journal, fold, recordLedgerEntry } = world({ bankCash: 100 });
     write({ type: 'deposit', amount: 80, accountBuildingId: 'house', accountKind: 'particulier', counterpartyBuildingId: 'bank' });
     write({ type: 'deposit_received', amount: 80, accountBuildingId: 'bank', counterpartyBuildingId: 'house' });
-    write({ type: 'od_payable_wage', amount: 500, accountBuildingId: 'bank', counterpartyBuildingId: 'house' });
+    const payslip = { late: false, employeeRate: 0, employerRate: 0, people: [{ citizenId: 'c1', skill: 'finance', wage: 50000, absent: false, gross: 50000, contribution: 0, tax: 0 }] };
+    write({ type: 'od_payable_wage', amount: 500, accountBuildingId: 'bank', counterpartyBuildingId: 'house', payslip });
     const keys = new Set();
     await new LiquidateDemolishedBuilding({
       requireActiveHamletId,
@@ -317,6 +322,7 @@ describe('a liquidated bank repays its depositors, and the city guarantees what 
       cashOf: async (id, accountKind) => cashOf(id, accountKind),
       valueStock: async () => [],
       getOwner: async () => null,
+      getWithholdingRates: async () => NO_WITHHOLDING,
       getLegsFold: async () => fold,
       findBankBuildingId: async () => 'bank',
       findCentralBankId: async () => 'central',

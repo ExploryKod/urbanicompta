@@ -1,6 +1,6 @@
 import { describe, test, expect } from '@jest/globals';
 import { requireActiveHamletId } from '../../../src/core/persistence/hamlet/hamletSession.js';
-import { SettleProducerCharges } from '../../../src/contexts/accounting/application/services/SettleProducerCharges.js';
+import { SettleProducerCharges } from '../../helpers/settleProducerCharges.js';
 import { companyYearReaderOf } from '../../helpers/companyYearReader.js';
 import { difficultyMonthsOf, monthsToLiquidation, payablesOf, payByRank } from '../../../src/contexts/accounting/domain/policies/DebtPolicy.js';
 import { unpairedFlowsOf } from '../../../src/contexts/accounting/domain/policies/TransactionLinkPolicy.js';
@@ -108,6 +108,10 @@ describe('the debts of a company', () => {
     expect(amountOf(journal, 'social_contribution')).toBe(40);
     expect(unpairedFlowsOf(journal).lonely).toEqual([]);
     expect(payablesOf(journal).size).toBe(0);
+    // Each of the four workers is named on the pays: 75 then 100, and the 25 owed to him paid late.
+    const paid = (late) => journal.filter((line) => line.type === 'household_wage' && line.payslip.late === late).map((line) => line.payslip.people.map(({ gross }) => gross));
+    expect(paid(false)).toEqual([[7500, 7500, 7500, 7500], [10000, 10000, 10000, 10000]]);
+    expect(paid(true)).toEqual([[2500, 2500, 2500, 2500]]);
   });
 
   test('a debt left open months in a row counts the months of difficulty, and none once it is paid', async () => {

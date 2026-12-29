@@ -49,6 +49,7 @@ pub mod month_closing;
 pub mod operating_aid;
 pub mod outbreaks;
 pub mod pay;
+pub mod payslips;
 pub mod posts;
 pub mod price;
 pub mod producer;

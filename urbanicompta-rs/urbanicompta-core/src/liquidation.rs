@@ -12,6 +12,8 @@ use crate::journal::{Journal, Line, newest_first};
 use crate::ledger::{Chart, Date, LedgerError, Outcome, Request, cash_of, holder_of, record};
 use crate::money::rate_of;
 use crate::month_closing::{ClosingCatalog, Nature, posted_stock};
+use crate::pay::{Bands, payslip_legs};
+use crate::payslips::{LateWage, late_wage, received_in_month};
 use crate::producer::label;
 
 const PERSONAL_ACCOUNT: &str = "particulier";
@@ -131,6 +133,9 @@ pub struct Demolition<'a> {
     pub owner: Option<(&'a str, &'a str)>,
     /// What the city still owes of each loan the building lent it: `(loan, amount)`.
     pub city_loans: &'a [(String, i64, i64)],
+    /// What a wage paid late withholds: the employee's contribution and the income tax bands in force.
+    pub employee_rate: f64,
+    pub bands: Bands,
 }
 
 /// A debt released.
@@ -181,6 +186,8 @@ struct Writer<'a> {
     demolition: &'a Demolition<'a>,
     /// ` - {month} {year}`.
     stamp: String,
+    /// What each household paid a late wage has received this month, net of the contribution.
+    received: BTreeMap<String, i64>,
 }
 
 impl Writer<'_> {
@@ -368,8 +375,9 @@ impl Writer<'_> {
                 let suffix = format!("{key}:wage-guarantee:{creditor}");
                 self.write("wage_guarantee", left, None, Some(creditor), None, flow.clone(), &suffix, &words)?;
                 let words = format!("{} de la garantie des salaires", label("household_wage"));
-                let suffix = format!("{key}:wage-guarantee-received:{creditor}");
-                self.write("household_wage", left, Some(creditor), Some(building), Some(PERSONAL_ACCOUNT), flow, &suffix, &words)?;
+                let prefix = format!("liquidation:{}:{building}:{key}:wage-guarantee", banking.hamlet_id);
+                let key_of = |kind: &str| format!("{prefix}-{}:{creditor}", if kind == "household_wage" { "received" } else { kind });
+                self.late_wage(debt, creditor, left, flow, &words, building, &key_of)?;
             } else {
                 let loss = facts.creditor_loss.as_deref().ok_or_else(|| LedgerError::Catalog { what: format!("loss on a debt of {}", debt.kind) })?;
                 let (holder, loss_account) = match (debt.kind.as_str(), demolition.owner) {
@@ -508,6 +516,55 @@ impl Writer<'_> {
         Ok(())
     }
 
+    /// The household's side of a wage paid late, and what the city receives of what it withholds (`recordLateWage`).
+    #[allow(clippy::too_many_arguments)]
+    fn late_wage(
+        &mut self,
+        debt: &Debt,
+        house: &str,
+        gross: i64,
+        flow: Option<String>,
+        words: &str,
+        about: &str,
+        key_of: &dyn Fn(&str) -> String,
+    ) -> Result<(), LedgerError> {
+        let debtor = debt.debtor_id.as_str();
+        let received = match self.received.get(house) {
+            Some(received) => *received,
+            None => received_in_month(self.journal.lines(), house, self.date.year, self.date.month_index + 1),
+        };
+        let wage = LateWage { debtor, account_kind: debt.account_kind.as_deref(), house, gross, received };
+        let (withheld, payslip) = late_wage(self.journal.lines(), &wage, self.demolition.employee_rate, self.demolition.bands)
+            .map_err(|what| LedgerError::Payslip { what })?;
+        self.received.insert(house.to_owned(), received + gross - withheld.contribution);
+
+        let name = self.name(house)?;
+        let request = |writer: &Self, kind: &str, amount: i64, holder: Option<&str>, words: String| Request {
+            business_key: Some(key_of(kind)),
+            building_instance_id: Some(about.to_owned()),
+            description: format!("{words}{}", writer.stamp),
+            ..writer.line(kind, amount, holder, Some(debtor), flow.clone(), "")
+        };
+        let paid = Request {
+            account_kind: Some(PERSONAL_ACCOUNT.to_owned()),
+            legs: payslip_legs("421", gross, withheld),
+            payslip: Some(payslip),
+            ..request(self, "household_wage", gross, Some(house), words.to_owned())
+        };
+        self.put(paid)?;
+        let kept = [
+            ("social_contribution", withheld.contribution, format!("sur le salaire en retard de {name}")),
+            ("payroll_tax", withheld.tax, format!("du foyer {name}, salaire en retard")),
+        ];
+        for (kind, amount, words) in kept {
+            if amount > 0 {
+                let line = request(self, kind, amount, None, format!("{} {words}", label(kind)));
+                self.put(line)?;
+            }
+        }
+        Ok(())
+    }
+
     /// A debt paid: the debtor's line, then what its creditor receives.
     fn debt_payment(&mut self, payables: &Payables, debt: &Debt, amount: i64) -> Result<(), LedgerError> {
         let hamlet = self.banking.hamlet_id;
@@ -518,13 +575,6 @@ impl Writer<'_> {
         let creditor_key = creditor.unwrap_or("city");
         let flow = Some(format!("debt:{}:{debtor}:{creditor_key}:liquidation", debt.kind));
         let owner_account = self.demolition.owner.map(|(_, account)| account);
-        let (kind, holder, account) = match debt.kind.as_str() {
-            "wage" => ("household_wage", creditor, Some(PERSONAL_ACCOUNT)),
-            "contribution" => ("contribution_debt_received", None, None),
-            "corporate_tax" => ("corporate_tax_debt_received", None, None),
-            "premises_rent" => ("premises_rent_debt_received", creditor, owner_account),
-            other => return Err(LedgerError::Catalog { what: format!("receipt for a debt of kind {other}") }),
-        };
         let to = match creditor {
             Some(creditor) => format!(" → {}", self.name(creditor)?),
             None => String::new(),
@@ -542,6 +592,22 @@ impl Writer<'_> {
             ..self.line(settlement, amount, Some(debtor), creditor, flow.clone(), "")
         };
         self.put(dated(settlement, paid))?;
+        if debt.kind == "wage" {
+            let house = creditor.ok_or_else(|| LedgerError::Catalog { what: format!("house owed the wages of {debtor}") })?;
+            let words = format!("{} de {debtor_name}", label("household_wage"));
+            // Apart from what the month's own wages withhold between the same two.
+            let key_of = |kind: &str| {
+                let late = if kind == "household_wage" { "" } else { ":late" };
+                format!("{kind}:{hamlet}:{debtor}:{house}:liquidation{late}:{}:{}", date.year, date.month_index)
+            };
+            return self.late_wage(debt, house, amount, flow, &words, debtor, &key_of);
+        }
+        let (kind, holder, account) = match debt.kind.as_str() {
+            "contribution" => ("contribution_debt_received", None, None),
+            "corporate_tax" => ("corporate_tax_debt_received", None, None),
+            "premises_rent" => ("premises_rent_debt_received", creditor, owner_account),
+            other => return Err(LedgerError::Catalog { what: format!("receipt for a debt of kind {other}") }),
+        };
         let received = Request {
             account_kind: account.map(str::to_owned),
             description: format!("{} de {debtor_name}{}", label(kind), self.stamp),
@@ -640,7 +706,7 @@ pub fn liquidate(
 
     let stamp = format!(" - {} {}", banking.month_name, date.year);
     journal.atomically(|journal| {
-        let mut writer = Writer { journal, chart, banking, date, demolition, stamp };
+        let mut writer = Writer { journal, chart, banking, date, demolition, stamp, received: BTreeMap::new() };
         let mut abandoned = Vec::new();
         // 1. The debts owed to this building can never be paid: their debtors are released.
         for debt in &owed_to_it {

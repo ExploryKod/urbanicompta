@@ -174,6 +174,7 @@ export function createAccountingSessionApi(accounting, cityAssets = null) {
     listCompanyDebts: () => accounting.listCompanyDebts(),
     exportBuildingAccountJson: (buildingId, accountKind) => accounting.exportBuildingAccountJson(buildingId, accountKind),
     getHouseResidents: (houseId) => accounting.getHouseResidents(houseId),
+    getCitizenPayslips: (params) => accounting.getCitizenPayslips(params),
     hasBuildingAccount: (buildingType) => accounting.hasBuildingAccount(buildingType),
     findBankBuildingId: () => accounting.findBankBuildingId(),
     isBankStaffed: (bankId) => accounting.isBankStaffed(bankId),

@@ -2704,6 +2704,174 @@ button.building-info-metric-card[aria-pressed="true"] {
     max-width: 560px;
 }
 
+.house-resident-card__payslip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    margin-top: 8px;
+    padding: 8px 12px;
+    font: inherit;
+    font-weight: 600;
+    color: #1565c0;
+    background: rgba(21, 101, 192, 0.08);
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.house-resident-card__payslip img { width: 20px; height: 20px; }
+.house-resident-card__payslip:hover { background: rgba(21, 101, 192, 0.14); }
+.house-resident-card__payslip:focus-visible { outline: 2px solid #1565c0; outline-offset: 2px; }
+
+/*
+ * The payslips of a citizen (payslipView.js), in the game's modal. Phone first: everything is stacked, and what a line is counted on is read under its label; from 640 px
+ * the base and the rate have their own columns. No frame inside the modal's: thin rules and space only.
+ */
+.news-event-modal:has(.payslip) .news-event-modal-card {
+    width: min(760px, 96vw);
+    min-height: min(640px, 86vh);
+    max-height: 86vh;
+}
+
+.payslip {
+    display: grid;
+    gap: 16px;
+    font-size: 14px;
+    color: #424242;
+}
+
+.payslip__years {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.payslip__year-step,
+.payslip__month {
+    min-height: 40px;
+    font: inherit;
+    color: inherit;
+    background: rgba(255, 255, 255, 0.7);
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.payslip__year-step { width: 40px; font-size: 20px; }
+
+.payslip__months {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+}
+
+.payslip__month {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    padding: 4px;
+    font-size: 13px;
+}
+
+.payslip__month small { font-size: 11px; }
+.payslip__month[aria-pressed='true'] { background: #1565c0; color: #fff; font-weight: 700; }
+.payslip__month:disabled { background: transparent; opacity: 0.4; cursor: default; }
+.payslip__year-step[aria-disabled='true'] { background: transparent; opacity: 0.4; cursor: default; }
+.payslip__month:focus-visible,
+.payslip__year-step:focus-visible { outline: 2px solid #1565c0; outline-offset: 2px; }
+
+.payslip__summary {
+    display: grid;
+    gap: 12px;
+}
+
+.payslip__paper,
+.payslip__heading {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: #111;
+}
+
+.payslip dl { margin: 0; }
+.payslip dt { font-size: 12px; color: #546e7a; }
+.payslip dd { margin: 0; font-weight: 600; color: #111; overflow-wrap: anywhere; }
+
+.payslip__who {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 16px;
+}
+
+.payslip__net {
+    display: grid;
+    gap: 2px;
+    align-content: center;
+    padding: 12px 16px;
+    border-radius: 8px;
+    background: rgba(46, 125, 50, 0.1);
+}
+
+.payslip__net-amount { font-size: 28px; line-height: 1.2; color: #1b5e20; }
+.payslip__estimate { font-size: 13px; }
+
+.payslip__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+.payslip__table th,
+.payslip__table td {
+    padding: 8px 0 8px 8px;
+    text-align: right;
+    vertical-align: top;
+    white-space: nowrap;
+}
+
+.payslip__table th:first-child {
+    padding-left: 0;
+    text-align: left;
+    font-weight: 400;
+    white-space: normal;
+}
+
+.payslip__table thead th { font-size: 12px; font-weight: 400; color: #546e7a; }
+.payslip__table .payslip__part th { padding: 12px 0 4px; font-weight: 700; color: #111; border-bottom: 1px solid #cfd8dc; }
+.payslip__table .payslip__total > * { font-weight: 700; color: #111; border-top: 1px solid #cfd8dc; }
+.payslip__counted { display: block; font-size: 12px; color: #546e7a; }
+.payslip__table .payslip__basis { display: none; }
+
+.payslip__owed {
+    margin: 0;
+    padding: 8px 12px;
+    border-radius: 6px;
+    background: rgba(239, 108, 0, 0.12);
+}
+
+.payslip__year-to-date {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 16px;
+    padding-top: 8px;
+}
+
+.payslip__none { margin: 0; }
+
+@media (min-width: 640px) {
+    .payslip__months { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+    .payslip__summary { grid-template-columns: minmax(0, 1fr) 240px; }
+    .payslip__paper { grid-column: 1 / -1; }
+    .payslip__year-to-date { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .payslip__table .payslip__basis { display: table-cell; }
+    .payslip__counted { display: none; }
+}
+
 .house-resident-card__health .health-histogram {
     margin: 4px 0 0;
     font-size: 12px;

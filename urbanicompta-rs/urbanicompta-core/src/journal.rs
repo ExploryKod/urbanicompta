@@ -41,7 +41,37 @@ pub struct Line {
     pub shares: Option<i64>,
     /// The city loan a line repays.
     pub loan_id: Option<String>,
+    /// Which citizens a household's pay, or a wage a company owes, is for.
+    pub payslip: Option<Payslip>,
     pub body: Body,
+}
+
+/// The shares of a pay add up to its line (`PayslipPolicy.js`, `payslips.rs`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Payslip {
+    /// A wage of an earlier month, paid now.
+    pub late: bool,
+    pub employee_rate: f64,
+    pub employer_rate: f64,
+    pub people: Vec<PaidCitizen>,
+}
+
+/// Lines compare by what they hold; a rate is never NaN.
+impl Eq for Payslip {}
+
+/// In centimes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PaidCitizen {
+    pub citizen_id: String,
+    /// `None` for a pay that is no wage.
+    pub skill: Option<String>,
+    /// A full month of the trade.
+    pub wage: i64,
+    /// Off sick.
+    pub absent: bool,
+    pub gross: i64,
+    pub contribution: i64,
+    pub tax: i64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

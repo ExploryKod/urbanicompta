@@ -2,7 +2,7 @@ import { describe, test, expect } from '@jest/globals';
 import { requireActiveHamletId } from '../../../src/core/persistence/hamlet/hamletSession.js';
 import { SettleBankDepositInterest } from '../../../src/contexts/accounting/application/services/SettleBankDepositInterest.js';
 import { depositBalanceOf, depositInterestsOf } from '../../../src/contexts/accounting/domain/policies/DepositBalancePolicy.js';
-import { SettleProducerCharges } from '../../../src/contexts/accounting/application/services/SettleProducerCharges.js';
+import { SettleProducerCharges } from '../../helpers/settleProducerCharges.js';
 import { LiquidateDemolishedBuilding } from '../../../src/contexts/accounting/application/services/LiquidateDemolishedBuilding.js';
 import { BulldozeBuildingAtTile } from '../../../src/contexts/construction/application/services/BulldozeBuildingAtTile.js';
 import { companyYearReaderOf } from '../../helpers/companyYearReader.js';
@@ -73,6 +73,7 @@ function liquidatorOf(journal, { cash = 0, stock = 0, standing = ['farm', 'house
     cashOf: async () => cash,
     valueStock: async () => [{ value: stock }],
     getOwner: async () => null,
+    getWithholdingRates: async () => ({ employeeRate: 0.1, taxRate: { threshold1: 0, rate1: 0.2, threshold2: 1e6, rate2: 0.2 } }),
     // The bank's own books are not exercised here (`bank` only names where the house saves): no credit, no refinancing.
     getLegsFold: async () => ({ totalsByAccount: () => new Map() }),
     findBankBuildingId: async () => bank,
@@ -211,7 +212,14 @@ describe('the liquidation of a company the player demolishes', () => {
     // 100 of the 400 comes from the cash; the other 300 is advanced by the city and received by the house, and the farm is released of it.
     expect(amountOf(journal, 'wage_debt_paid')).toBe(100);
     expect(amountOf(journal, 'wage_guarantee')).toBe(300);
-    expect(journal.filter((line) => line.type === 'household_wage' && line.accountBuildingId === 'house').reduce((sum, line) => sum + line.amount, 0)).toBe(400);
+    const wages = journal.filter((line) => line.type === 'household_wage' && line.accountBuildingId === 'house');
+    expect(wages.reduce((sum, line) => sum + line.amount, 0)).toBe(400);
+    // A wage withholds the same paid late or not (10 % of contribution, 20 % of tax on the rest), and each of the four workers has his own share of it.
+    expect(amountOf(journal, 'social_contribution')).toBe(40);
+    expect(amountOf(journal, 'payroll_tax')).toBe(72);
+    const received = {};
+    for (const { payslip } of wages) for (const { citizenId, gross } of payslip.people) received[citizenId] = (received[citizenId] ?? 0) + gross;
+    expect(Object.values(received)).toEqual([10000, 10000, 10000, 10000]);
     expect(amountOf(journal, 'od_abandoned_wage')).toBe(300);
     expect(farmDebtsOf(journal).filter((debt) => debt.kind === 'wage')).toEqual([]);
   });

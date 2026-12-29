@@ -1,6 +1,8 @@
 import { buildProducerLineBusinessKey } from '../../domain/policies/LedgerBusinessKeys.js';
 import { PERSONAL_ACCOUNT } from '../../domain/policies/AccountKeyPolicy.js';
 import { PAYABLE_KINDS } from '../../domain/catalogs/PayableCatalog.js';
+import { payslipOf, wagePayeesOwed, withholdLateWage } from '../../domain/policies/PayslipPolicy.js';
+import { payslipLegs } from '../../domain/policies/WithholdingPolicy.js';
 import { hasCounterpart } from '../../../../shared/accounting-catalog/PcgJournalCatalog.js';
 
 /**
@@ -95,6 +97,8 @@ export async function recordLine(deps, line, { time, key, description, buildingI
     // A line of a loan names its loan: the portfolio reads the principal and the schedule from it.
     ...(line.loanId ? { loanId: line.loanId } : {}),
     ...(line.shares ? { shares: line.shares } : {}),
+    // Who a household's pay is for (PayslipPolicy.js).
+    ...(line.payslip ? { payslip: line.payslip } : {}),
   });
   if (!result.recorded && result.reason === 'treasury_insufficient') {
     if (stateMayBeShort) return false;
@@ -108,17 +112,49 @@ export async function recordLine(deps, line, { time, key, description, buildingI
 }
 
 /**
+ * A wage of an earlier month that is paid now: who it is for, as the company owes it to each, and what it withholds.
+ * @param {{ entries: ReadonlyArray<object>, debt: { debtorId: string, creditorId: string, accountKind: string | null }, gross: number, received: number, employeeRate: number, taxRate: object }} wage
+ *   `gross` in centimes; `received`: what the household is paid in the month besides, net of the contribution
+ * @returns {{ withheld: { contribution: number, tax: number }, payslip: import('../../domain/policies/PayslipPolicy.js').Payslip }}
+ */
+export function lateWagePayslip({ entries, debt, gross, received, employeeRate, taxRate }) {
+  const withheld = withholdLateWage({ gross, received, employeeRate, taxRate });
+  // The employer's contribution was booked with the month the wage was earned in.
+  return { withheld, payslip: payslipOf({ payees: wagePayeesOwed(entries, debt), gross, withheld, employeeRate, employerRate: 0, late: true }) };
+}
+
+/**
+ * The household's side of a late wage, and what the city receives of what it withholds: the same lines as a wage of the month.
+ * @param {{ recordLedgerEntry: Function }} deps
+ * @param {{ houseId: string, payerId: string, amount: number, lateWage: ReturnType<typeof lateWagePayslip>, flow: string, description: string, houseName: string, monthLabel: string,
+ *   keyOf: (kind: string) => string, written: { time: number, buildingInstanceId: string, timeInfo: object }, refuseDuplicate: boolean }} wage `amount` in euros
+ */
+export async function recordLateWage(deps, { houseId, payerId, amount, lateWage, flow, description, houseName, monthLabel, keyOf, written, refuseDuplicate }) {
+  const { withheld, payslip } = lateWage;
+  const write = (line, words) => recordLine(deps, { ...line, flow }, { ...written, key: keyOf(line.kind), description: words }, { refuseDuplicate });
+  const legs = payslipLegs({ creditAccount: '421', gross: Math.round(amount * 100), ...withheld });
+  await write({ kind: 'household_wage', amount, holder: houseId, counterparty: payerId, accountKind: PERSONAL_ACCOUNT, payslip, ...(legs ? { legs } : {}) }, description);
+  if (withheld.contribution > 0) {
+    await write({ kind: 'social_contribution', amount: withheld.contribution / 100, holder: null, counterparty: payerId }, `${LINE_LABELS.social_contribution} sur le salaire en retard de ${houseName} - ${monthLabel}`);
+  }
+  if (withheld.tax > 0) {
+    await write({ kind: 'payroll_tax', amount: withheld.tax / 100, holder: null, counterparty: payerId }, `${LINE_LABELS.payroll_tax} du foyer ${houseName}, salaire en retard - ${monthLabel}`);
+  }
+}
+
+/**
  * A company's debt paid off, in whole or in part: the line of money against the debt account, and what the creditor receives (the house of the workers,
  * the city's social security or treasury, the owner).
  * @param {{ recordLedgerEntry: Function }} deps
  * @param {object} params
  * @param {{ kind: string, debtorId: string, creditorId: string | null, accountKind: string | null }} params.debt
  * @param {number} params.amount in euros
+ * @param {ReturnType<typeof lateWagePayslip> | null} params.lateWage a debt of wages: who it is for and what it withholds; null for any other
  * @param {{ businessAccount: string } | null} params.owner the property company that is owed the rents
  * @param {string} [params.keySuffix] tells this payment from the month's own settlement of the same debt (the liquidation pays in the month the building leaves)
  * @param {boolean} [params.refuseDuplicate]
  */
-export async function recordDebtPayment(deps, { debt, amount, owner, time, timeInfo, hamletId, monthLabel, nameOf, keySuffix = '', refuseDuplicate = false }) {
+export async function recordDebtPayment(deps, { debt, amount, lateWage, owner, time, timeInfo, hamletId, monthLabel, nameOf, keySuffix = '', refuseDuplicate = false }) {
   const settlement = PAYABLE_KINDS[debt.kind].settlement;
   const creditorKey = debt.creditorId ?? 'city';
   const write = (line, description) => recordLine(deps, line, {
@@ -132,8 +168,18 @@ export async function recordDebtPayment(deps, { debt, amount, owner, time, timeI
   // The debtor pays and the creditor receives: two écritures, one flow.
   const flow = `debt:${debt.kind}:${debt.debtorId}:${creditorKey}${keySuffix}`;
   await write({ kind: settlement, amount, holder: debt.debtorId, counterparty: debt.creditorId, accountKind: debt.accountKind, flow }, `${LINE_LABELS[settlement]} ${nameOf(debt.debtorId)}${to} - ${monthLabel}`);
+  if (debt.kind === 'wage') {
+    if (!lateWage) throw new Error(`[debt] the wages ${debt.debtorId} owes ${debt.creditorId} are paid without saying who they are for`);
+    await recordLateWage(deps, {
+      houseId: debt.creditorId, payerId: debt.debtorId, amount, lateWage, flow, houseName: nameOf(debt.creditorId), monthLabel, refuseDuplicate,
+      description: `${LINE_LABELS.household_wage} de ${nameOf(debt.debtorId)} - ${monthLabel}`,
+      // Apart from what the month's own wages withhold between the same two.
+      keyOf: (kind) => buildProducerLineBusinessKey(kind, `${debt.debtorId}:${creditorKey}${keySuffix}${kind === 'household_wage' ? '' : ':late'}`, timeInfo, hamletId),
+      written: { time, buildingInstanceId: debt.debtorId, timeInfo },
+    });
+    return;
+  }
   const credit = {
-    wage: { kind: 'household_wage', amount, holder: debt.creditorId, counterparty: debt.debtorId, accountKind: PERSONAL_ACCOUNT, flow },
     // The city collects what it had booked as a receivable: not a product a second time.
     contribution: { kind: 'contribution_debt_received', amount, holder: null, counterparty: debt.debtorId, flow },
     corporate_tax: { kind: 'corporate_tax_debt_received', amount, holder: null, counterparty: debt.debtorId, flow },

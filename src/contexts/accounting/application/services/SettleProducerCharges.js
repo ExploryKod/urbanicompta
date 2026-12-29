@@ -4,7 +4,6 @@ import {
   corporateTaxDueOf,
   corporateTaxLines,
   isLucrativeBuilding,
-  wagePerWorkerOf,
   employerContributionLines,
   serviceSaleLines,
   serviceSubsidyLines,
@@ -20,12 +19,13 @@ import { houseEnterpriseOf, houseEnterprises, houseHoldsSkill } from '../../../.
 import { OWNER_SKILL } from '../../../../shared/population/socialCategoryCatalog.js';
 import { allocateEnterpriseResult, enterpriseLines, retainedSharesOf } from '../../domain/policies/EnterpriseAllocationPolicy.js';
 import { legalFormOf } from '../../../../shared/accounting-catalog/LegalFormCatalog.js';
-import { LINE_LABELS, recordDebtPayment, recordLine } from './DebtLines.js';
+import { LINE_LABELS, lateWagePayslip, recordDebtPayment, recordLine } from './DebtLines.js';
 import { serviceSubsidyShare } from '../../domain/policies/ServiceSubsidyPolicy.js';
 import { addVatTo } from '../../domain/policies/VatIncludedPolicy.js';
 import { payableServiceBills } from '../../domain/policies/ServiceSolvencyPolicy.js';
-import { householdPublicPayOf } from '../../domain/policies/HouseholdPublicPayPolicy.js';
-import { INVALIDITY_PENSION_RATE, SICKNESS_INDEMNITY_RATE, SICKNESS_WAITING_SHARE, assertSicknessCover } from '../../../../shared/accounting-catalog/SicknessCoverCatalog.js';
+import { buildingsAtWork, payeesOfMonth, paySlotsOf, planPublicPays } from '../../domain/policies/HouseholdPayPlanPolicy.js';
+import { payslipOf, shareOut } from '../../domain/policies/PayslipPolicy.js';
+import { assertSicknessCover } from '../../../../shared/accounting-catalog/SicknessCoverCatalog.js';
 import { MONTHS_PER_YEAR } from '../../../../shared/time/TimeCalendar.js';
 import { payslipLegs, planWithholding } from '../../domain/policies/WithholdingPolicy.js';
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
@@ -37,7 +37,7 @@ import { INSOLVENCY_GRACE_MONTHS } from '../../domain/catalogs/PayableCatalog.js
 import { claimsPaidOf, companyToJoin, membershipOf, premiumsPaidOf } from '../../domain/policies/InsurancePolicy.js';
 import { getResourceCategoryPresentation } from '../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
 import { roundToCentime as centimes } from '../../../../shared/money/roundToCentime.js';
-import { rateOfCentimes, scaleEuros, sumScaledEuros } from '../../../../shared/money/fixedPoint.js';
+import { rateOfCentimes, scaleEuros } from '../../../../shared/money/fixedPoint.js';
 
 /** What a company owes the city when it cannot pay: the receivable the city books on its own account (an opération diverse), by kind of debt. */
 const CITY_RECEIVABLES = Object.freeze({ corporate_tax: 'od_receivable_corporate_tax', contribution: 'od_receivable_contribution' });
@@ -99,6 +99,7 @@ export class SettleProducerCharges {
    * @param {(type: string) => number} deps.buildingMaintenanceCost
    * @param {(params: { time: number, companyId: string, shortfall: number }) => Promise<number>} deps.borrowFromBank a company short of cash for its month borrows the
    *   shortfall (centimes) from the bank, as far as its credit ceiling and the bank allow (BankCompanyCredit.lend): returns what it borrowed, in centimes
+   * @param {() => Promise<import('../../domain/policies/HouseholdPayPlanPolicy.js').NamedPeople>} deps.getNamedPeople who the workers and the residents counted on the rows are
    * @param {(params: object) => Promise<{ recorded: boolean, reason?: string }>} deps.recordLedgerEntry
    */
   constructor(deps) {
@@ -132,21 +133,7 @@ export class SettleProducerCharges {
     // and the workers a company drew from a house that is gone are not paid (the employment is redistributed each day, but a disaster can strike after it).
     // The rest of the month, and the other party's own charges, are settled as usual; the movements stay in the supply traceability.
     const standing = new Set(listed.map((building) => building.id));
-    // `assignedSources` are the workers a house sends to a workplace (what the unemployment is counted from); `absentSources` those of them who are sick; `workerSources`
-    // from here on the workers who actually work, the ones the payroll follows (the employer pays nobody for a day not worked).
-    const ofStandingHouses = (sources) => Object.fromEntries(Object.entries(sources ?? {}).filter(([houseId]) => standing.has(houseId)));
-    const buildings = listed.map((building) => {
-      const assignedSources = ofStandingHouses(building.workerSources);
-      const absentSources = ofStandingHouses(building.absentSources);
-      const workerSources = Object.fromEntries(Object.entries(assignedSources).map(([houseId, workers]) => [houseId, workers - (absentSources[houseId] ?? 0)]));
-      // A construction company's workers are told crew by crew: they are not paid the same.
-      const crews = building.crews?.map(({ skill, sources, absent }) => {
-        const [hired, away] = [ofStandingHouses(sources), ofStandingHouses(absent)];
-        return { skill, absent: away, sources: Object.fromEntries(Object.entries(hired).map(([houseId, workers]) => [houseId, workers - (away[houseId] ?? 0)])) };
-      }) ?? null;
-      // Of the absent, the sick and the invalid apart (the social security pays them differently).
-      return { ...building, assignedSources, absentSources, sickAbsentSources: ofStandingHouses(building.sickAbsentSources), workerSources, crews };
-    });
+    const buildings = buildingsAtWork(listed);
     const pairs = (await this.deps.sumGoodsFlowsByPair(timeInfo.year, timeInfo.monthIndex))
       .filter((pair) => standing.has(pair.sellerId) && (pair.buyerId === null || standing.has(pair.buyerId)));
     const serviceFlows = (await this.deps.sumServiceFlows(timeInfo.year, timeInfo.monthIndex))
@@ -220,69 +207,9 @@ export class SettleProducerCharges {
         rentMargin: legalFormOf(houseEnterpriseOf(ownerHouse.type, 'rental').id).regime.rentMargin,
       }
       : null;
-    // A sick worker still has his job: he is not unemployed, so the unemployment counts the assigned workers, not the ones at work.
-    const workersIn = (houseId) => buildings.reduce((sum, building) => sum + (building.assignedSources[houseId] ?? 0), 0);
-    const benefitByHouse = new Map();
-    const unemployedCountByHouse = new Map();
-    for (const household of households) {
-      if (!Number.isInteger(household.invalid) || household.invalid < 0 || household.invalid > household.pop) {
-        throw new Error(`[producer] house ${household.id} has no valid count of invalid residents (${household.invalid}): the month cannot be settled`);
-      }
-      const pay = householdPublicPayOf({
-        // The invalid are no job seekers: they draw a pension (below), not the unemployment benefit.
-        pop: household.pop - household.invalid,
-        workers: workersIn(household.id),
-        benefitBase: publicPay.benefitBase,
-        unemploymentBenefitRate: publicPay.unemploymentBenefitRate,
-      });
-      unemployedCountByHouse.set(household.id, pay.unemployed);
-      if (pay.benefit > 0) benefitByHouse.set(household.id, pay.benefit);
-    }
-
-    // The administrators do not look for a job and have no workplace: the city pays them the stipend the player sets
-    // (`administratorStipend`, apart from the minimum wage) per administrator and month. A direct charge on the city's funds; without
-    // enough of it their house cannot pay its needs, its services are cut off and its tiers (so its skills) stay out of reach.
-    const stipendByHouse = new Map();
-    for (const household of households) {
-      if (!Number.isInteger(household.salaried) || household.salaried < 0) {
-        throw new Error(`[producer] house ${household.id} has no count of salaried residents (${household.salaried}): the month cannot be settled`);
-      }
-      const stipend = centimes(household.salaried * publicPay.administratorStipend);
-      if (stipend <= 0) continue;
-      stipendByHouse.set(household.id, stipend);
-    }
-    // The social security's allowance to the households of the sick workers, when the player has chosen it (see SicknessCoverCatalog.js): a share of the wage the absent
-    // worker would have earned, less the waiting period. The cover is read only when somebody is absent, so a month with nobody sick settles as it always did.
-    const sicknessByHouse = new Map();
-    // The wages each house misses because its sick workers do not work (euros); the social security pays a sick worker his allowance after the waiting period, and an invalid
-    // resident (who holds no post) a pension from the first day. The insurance companies measure their share on both.
-    const someoneIsAway = buildings.some((building) => Object.keys(building.absentSources).length > 0);
-    // The pension of the invalid is a flat share of the base of the benefits (the same for every invalid resident, whatever he earned), so it needs no wage.
-    const invalidBaseByHouse = new Map(households.filter((household) => household.invalid > 0).map((household) => [household.id, household.invalid * publicPay.benefitBase]));
-    const wageRateOf = someoneIsAway ? await this.deps.getWageRateOf() : null;
-    const missedWages = (field) => {
-      const missed = new Map();
-      for (const building of buildings) {
-        if (!isLucrativeBuilding(building.type)) continue;
-        const away = building.crews === null
-          ? [{ wage: wagePerWorkerOf({ type: building.type, wageRateOf }), absent: building[field] }]
-          : building.crews.map((crew) => ({ wage: centimes(wageRateOf(crew.skill, 1)), absent: crew.absent }));
-        for (const { wage, absent } of away) {
-          for (const [houseId, count] of Object.entries(absent)) missed.set(houseId, (missed.get(houseId) ?? 0) + count * wage);
-        }
-      }
-      return missed;
-    };
-    const missedSick = someoneIsAway ? missedWages('sickAbsentSources') : new Map();
-    // What the insurers measure their indemnity on: the wages missed by the sick, and for the invalid the base of the benefits.
-    const missedByHouse = new Map(missedSick);
-    for (const [houseId, base] of invalidBaseByHouse) missedByHouse.set(houseId, (missedByHouse.get(houseId) ?? 0) + base);
-    if ((someoneIsAway || invalidBaseByHouse.size > 0) && assertSicknessCover(publicPay.sicknessCover) === 'secu') {
-      for (const houseId of new Set([...missedSick.keys(), ...invalidBaseByHouse.keys()])) {
-        const allowance = sumScaledEuros([missedSick.get(houseId) ?? 0, SICKNESS_INDEMNITY_RATE, 1 - SICKNESS_WAITING_SHARE], [invalidBaseByHouse.get(houseId) ?? 0, INVALIDITY_PENSION_RATE]);
-        if (allowance > 0) sicknessByHouse.set(houseId, allowance);
-      }
-    }
+    const wageRateOf = await this.deps.getWageRateOf();
+    const publicPays = planPublicPays({ buildings, households, publicPay, wageRateOf });
+    const { benefitByHouse, unemployedCountByHouse, stipendByHouse, sicknessByHouse, missedByHouse } = publicPays;
     // What the city pays a house is taxed and spent like a wage: the benefit, the sickness allowance and the stipend together.
     const publicPayByHouse = new Map(benefitByHouse);
     for (const [houseId, allowance] of sicknessByHouse) {
@@ -292,20 +219,18 @@ export class SettleProducerCharges {
       publicPayByHouse.set(houseId, centimes((publicPayByHouse.get(houseId) ?? 0) + stipend));
     }
 
-    const { payable, wagesByBuilding } = this.#planMonth({ bills, pairs, houseSales, bankInterest, buildings, fundsByHouse, taxRate, benefitByHouse: publicPayByHouse, wageRateOf: await this.deps.getWageRateOf(), employeeRate: publicPay.employeeContributionRate });
+    const { payable, wagesByBuilding } = this.#planMonth({ bills, pairs, houseSales, bankInterest, buildings, fundsByHouse, taxRate, benefitByHouse: publicPayByHouse, wageRateOf, employeeRate: publicPay.employeeContributionRate });
 
     // The withholding at source: each pay of a household (its wages from every workplace, the city's benefit and stipend) keeps back its share of the employee's
     // contribution and of the income tax, which is the household's: progressive over all it receives in the month.
-    const slots = [];
-    for (const building of buildings) {
-      for (const line of wageSplitLines({ workplaceId: building.id, crews: wagesByBuilding.get(building.id).crews })) {
-        if (line.kind === 'household_wage') slots.push({ key: `wage|${building.id}|${line.holder}`, houseId: line.holder, kind: 'wage', gross: toCentimes(line.amount) });
-      }
-    }
-    for (const [houseId, benefit] of benefitByHouse) slots.push({ key: `benefit|${houseId}`, houseId, kind: 'public', gross: toCentimes(benefit) });
-    for (const [houseId, allowance] of sicknessByHouse) slots.push({ key: `sickness|${houseId}`, houseId, kind: 'public', gross: toCentimes(allowance) });
-    for (const [houseId, stipend] of stipendByHouse) slots.push({ key: `stipend|${houseId}`, houseId, kind: 'public', gross: toCentimes(stipend) });
+    const slots = paySlotsOf({ buildings, crewsOf: (id) => wagesByBuilding.get(id).crews, publicPays });
     const withholding = planWithholding({ slots, employeeRate: publicPay.employeeContributionRate, taxRate });
+    // Who each pay is for: its line says so (PayslipPolicy.js).
+    const payees = payeesOfMonth({ buildings, publicPay, wageRateOf, people: await this.deps.getNamedPeople() });
+    const rates = { employeeRate: publicPay.employeeContributionRate, employerRate: publicPay.employerContributionRate };
+    // What each household receives in the month, net of the contribution: a wage paid late is taxed on top of it.
+    const receivedByHouse = new Map();
+    for (const { key, houseId, gross } of slots) receivedByHouse.set(houseId, (receivedByHouse.get(houseId) ?? 0) + gross - withholding.get(key).contribution);
 
     // What the city pays the households: the benefit of the unemployed and the stipend of the administrators. The city withholds the tax itself.
     for (const household of households) {
@@ -322,7 +247,7 @@ export class SettleProducerCharges {
           },
         );
         await this.#recordPayslip({
-          kind: 'household_benefit', houseId: household.id, gross: toCentimes(benefit), withheld: withholding.get(`benefit|${household.id}`), payerId: null, flow: `benefit:${household.id}`,
+          kind: 'household_benefit', houseId: household.id, gross: toCentimes(benefit), withheld: withholding.get(`benefit|${household.id}`), payees: payees.ofPublic('benefit', household.id), rates, payerId: null, flow: `benefit:${household.id}`,
           key: `${household.id}:benefit`, description: `${LINE_LABELS.household_benefit} - ${monthLabel}`, time, timeInfo, hamletId, monthLabel, nameOf,
         });
       }
@@ -339,7 +264,7 @@ export class SettleProducerCharges {
           },
         );
         await this.#recordPayslip({
-          kind: 'household_sickness_benefit', houseId: household.id, gross: toCentimes(allowance), withheld: withholding.get(`sickness|${household.id}`), payerId: null, flow: `sickness:${household.id}`,
+          kind: 'household_sickness_benefit', houseId: household.id, gross: toCentimes(allowance), withheld: withholding.get(`sickness|${household.id}`), payees: payees.ofPublic('sickness', household.id), rates, payerId: null, flow: `sickness:${household.id}`,
           key: `${household.id}:sickness`, description: `${LINE_LABELS.household_sickness_benefit} - ${monthLabel}`, time, timeInfo, hamletId, monthLabel, nameOf,
         });
       }
@@ -356,7 +281,7 @@ export class SettleProducerCharges {
           },
         );
         await this.#recordPayslip({
-          kind: 'public_wage', houseId: household.id, gross: toCentimes(stipend), withheld: withholding.get(`stipend|${household.id}`), payerId: null, flow: `stipend:${household.id}`,
+          kind: 'public_wage', houseId: household.id, gross: toCentimes(stipend), withheld: withholding.get(`stipend|${household.id}`), payees: payees.ofPublic('stipend', household.id), rates, payerId: null, flow: `stipend:${household.id}`,
           key: `${household.id}:stipend`, description: `${LINE_LABELS.public_wage} - ${monthLabel}`, time, timeInfo, hamletId, monthLabel, nameOf,
         });
       }
@@ -403,7 +328,15 @@ export class SettleProducerCharges {
     }
 
     // The debts the companies carry (a charge they could not pay), and what each holds once its charges of the month are paid.
-    const payables = payablesOf(await this.deps.getJournalEntries());
+    const entriesBefore = await this.deps.getJournalEntries();
+    const payables = payablesOf(entriesBefore);
+    // A wage of an earlier month a company pays now: who it is for, and what it withholds.
+    const lateWageOf = (debt, gross) => {
+      const received = receivedByHouse.get(debt.creditorId) ?? 0;
+      const late = lateWagePayslip({ entries: entriesBefore, debt, gross, received, employeeRate: rates.employeeRate, taxRate });
+      receivedByHouse.set(debt.creditorId, received + gross - late.withheld.contribution);
+      return late;
+    };
     const cashAfterCharges = new Map();
     for (const building of buildings) {
       const payroll = wagesByBuilding.get(building.id);
@@ -415,7 +348,7 @@ export class SettleProducerCharges {
         // what it cannot pay becomes a debt (see DebtPolicy). What it holds after is what the year's tax may use.
         cashAfterCharges.set(building.id, await this.#settleCompanyMonth({
           building, payroll, subsidyHT, owner, houseSubsidyRate, publicPay, payables,
-          time, timeInfo, hamletId, monthLabel, nameOf, withholding,
+          time, timeInfo, hamletId, monthLabel, nameOf, withholding, payees, rates, lateWageOf,
         }));
       } else {
         // The city's subsidy to a company: a city expense and the company's receipt, both for the month.
@@ -745,7 +678,7 @@ export class SettleProducerCharges {
    * the charge against what is owed).
    * @returns {Promise<number>} what the company holds once all is paid, in centimes
    */
-  async #settleCompanyMonth({ building, payroll: { wagesHT, crews }, subsidyHT, owner, houseSubsidyRate, publicPay, payables, time, timeInfo, hamletId, monthLabel, nameOf, withholding }) {
+  async #settleCompanyMonth({ building, payroll: { wagesHT, crews }, subsidyHT, owner, houseSubsidyRate, publicPay, payables, time, timeInfo, hamletId, monthLabel, nameOf, withholding, payees, rates, lateWageOf }) {
     const id = building.id;
     const toC = (euros) => Math.round(euros * 100);
     const write = (line, description, key) => this.#record(line, { time, key, description, buildingInstanceId: id, timeInfo });
@@ -794,7 +727,7 @@ export class SettleProducerCharges {
 
     for (const { id: debtId, debt } of debts) {
       const paid = plan.debtPaid.get(debtId) ?? 0;
-      if (paid > 0) await this.#recordDebtPayment({ debt, amount: paid / 100, owner, time, timeInfo, hamletId, monthLabel, nameOf });
+      if (paid > 0) await this.#recordDebtPayment({ debt, amount: paid / 100, lateWage: debt.kind === 'wage' ? lateWageOf(debt, paid) : null, owner, time, timeInfo, hamletId, monthLabel, nameOf });
     }
 
     // The charges of the month: the paid part is written as the charge, the rest is a debt.
@@ -803,6 +736,12 @@ export class SettleProducerCharges {
       const [wage, received] = [wageLines[index], wageLines[index + 1]];
       const chargeId = `wage|${wage.counterparty}`;
       const paid = plan.chargePaid.get(chargeId) ?? 0;
+      const unpaid = plan.chargeUnpaid.get(chargeId) ?? 0;
+      // What each worker earns of it; what the company cannot pay stays owed to the same ones.
+      const staff = payees.ofWage(building, wage.counterparty);
+      const earned = shareOut(paid + unpaid, staff.map(({ weight }) => weight));
+      const paidOf = shareOut(paid, earned);
+      const weighed = (weights) => staff.map((payee, at) => ({ ...payee, weight: weights[at] }));
       if (paid > 0) {
         await write(scaled(wage, paid), `${LINE_LABELS.producer_wage} ${nameOf(id)} → ${nameOf(wage.counterparty)} (${workers} ouvriers à ${centimes(wagesHT / workers).toFixed(2)} €${paidTheSame ? '' : ' en moyenne'}) - ${monthLabel}`, buildTradeLineBusinessKey(wage.kind, wage.holder, wage.counterparty, timeInfo, hamletId));
         // The employer pays the wage and keeps back the contribution and the tax the plan gave this pay (in proportion, when it can pay only part of it): the
@@ -810,13 +749,13 @@ export class SettleProducerCharges {
         const planned = withholding.get(`wage|${id}|${received.holder}`);
         const share = (centimesWithheld) => (paid === toCentimes(received.amount) ? centimesWithheld : Math.round((centimesWithheld * paid) / toCentimes(received.amount)));
         await this.#recordPayslip({
-          kind: 'household_wage', houseId: received.holder, gross: paid, withheld: { contribution: share(planned.contribution), tax: share(planned.tax) }, payerId: id, flow: received.flow,
+          kind: 'household_wage', houseId: received.holder, gross: paid, withheld: { contribution: share(planned.contribution), tax: share(planned.tax) }, payees: weighed(earned), rates, payerId: id, flow: received.flow,
           key: `${id}:${received.holder}`, description: `${LINE_LABELS.household_wage} de ${nameOf(id)} - ${monthLabel}`, time, timeInfo, hamletId, monthLabel, nameOf,
         });
       }
-      const unpaid = plan.chargeUnpaid.get(chargeId) ?? 0;
       if (unpaid > 0) {
-        await this.#recordPayable({ kind: 'wage', debtorId: id, accountKind: null, creditorId: wage.counterparty, amount: unpaid / 100, time, timeInfo, hamletId, description: `${LINE_LABELS.producer_wage} ${nameOf(id)} → ${nameOf(wage.counterparty)} non payés - ${monthLabel}` });
+        const payslip = payslipOf({ payees: weighed(earned.map((due, at) => due - paidOf[at])), gross: unpaid, withheld: { contribution: 0, tax: 0 }, ...rates });
+        await this.#recordPayable({ kind: 'wage', payslip, debtorId: id, accountKind: null, creditorId: wage.counterparty, amount: unpaid / 100, time, timeInfo, hamletId, description: `${LINE_LABELS.producer_wage} ${nameOf(id)} → ${nameOf(wage.counterparty)} non payés - ${monthLabel}` });
       }
     }
     if (employerLines.length > 0) {
@@ -860,7 +799,7 @@ export class SettleProducerCharges {
    * The charge a company could not pay, booked against what it owes: an opération diverse on its account, to the one it is owed to.
    * @param {{ kind: string, debtorId: string, accountKind: string | null, creditorId: string | null, amount: number, time: number, timeInfo: object, hamletId: string, description: string }} debt
    */
-  async #recordPayable({ kind, debtorId, accountKind, creditorId, amount, time, timeInfo, hamletId, description }) {
+  async #recordPayable({ kind, payslip = null, debtorId, accountKind, creditorId, amount, time, timeInfo, hamletId, description }) {
     const type = PAYABLE_KINDS[kind].payable;
     const result = await this.deps.recordLedgerEntry({
       turn: time,
@@ -872,6 +811,7 @@ export class SettleProducerCharges {
       accountBuildingId: debtorId,
       accountKind,
       counterpartyBuildingId: creditorId,
+      ...(payslip ? { payslip } : {}),
       // What a company cannot pay is its creditor's receivable (the owner's for the rent, the city's for the tax and the contributions): the two écritures are one flow.
       ...(kind === 'premises_rent' ? { transactionId: this.#rentDueFlow(debtorId, timeInfo) } : {}),
       ...(CITY_RECEIVABLES[kind] ? { transactionId: this.#cityDebtFlow(kind, debtorId, timeInfo) } : {}),
@@ -905,16 +845,16 @@ export class SettleProducerCharges {
    * A household's pay as a payslip, and what its payer withheld from it. The household's écriture credits the gross to what the payer owes it and debits what
    * reaches its account (the net) and what was withheld (431, 4421): it has more than two legs when something is withheld. The city receives the contribution and
    * the tax from the payer (an employer remits what it withheld; the city retains what it withholds from its own pay), each on its own account.
-   * @param {{ kind: 'household_wage' | 'public_wage' | 'household_benefit', houseId: string, gross: number, withheld: { contribution: number, tax: number }, payerId: string | null,
+   * @param {{ kind: 'household_wage' | 'public_wage' | 'household_benefit', houseId: string, gross: number, withheld: { contribution: number, tax: number }, payees: Array<object>, rates: { employeeRate: number, employerRate: number }, payerId: string | null,
    *   flow: string, key: string, description: string, time: number, timeInfo: object, hamletId: string, monthLabel: string, nameOf: (id: string) => string }} payslip
-   *   `gross` and what is withheld in centimes; `payerId` the employer, null for the city; `key` tells this payslip from another of the same kind that month
+   *   `gross` and what is withheld in centimes; `payees` who it is for (PayslipPolicy.js); `payerId` the employer, null for the city; `key` tells this payslip from another of the same kind that month
    */
-  async #recordPayslip({ kind, houseId, gross, withheld, payerId, flow, key, description, time, timeInfo, hamletId, monthLabel, nameOf }) {
+  async #recordPayslip({ kind, houseId, gross, withheld, payees, rates, payerId, flow, key, description, time, timeInfo, hamletId, monthLabel, nameOf }) {
     const creditAccount = kind === 'household_benefit' || kind === 'household_sickness_benefit' ? '437' : '421';
     const legs = payslipLegs({ creditAccount, gross, contribution: withheld.contribution, tax: withheld.tax });
     const counterparty = payerId ?? houseId;
     await this.#record(
-      { kind, amount: gross / 100, holder: houseId, counterparty: payerId, accountKind: PERSONAL_ACCOUNT, flow, ...(legs ? { legs } : {}) },
+      { kind, amount: gross / 100, holder: houseId, counterparty: payerId, accountKind: PERSONAL_ACCOUNT, flow, payslip: payslipOf({ payees, gross, withheld, ...rates }), ...(legs ? { legs } : {}) },
       {
         time,
         key: kind === 'household_wage' ? buildTradeLineBusinessKey(kind, houseId, payerId, timeInfo, hamletId) : buildProducerLineBusinessKey(kind, houseId, timeInfo, hamletId),

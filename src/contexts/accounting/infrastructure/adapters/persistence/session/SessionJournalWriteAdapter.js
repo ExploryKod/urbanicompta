@@ -51,6 +51,7 @@ export class SessionJournalWriteAdapter extends JournalWritePort {
         customsBase: entry.customsBase ?? null,
         resource: entry.resource ?? null,
         legs: entry.legs ?? null,
+        payslip: entry.payslip ?? null,
         transactionId: entry.transactionId ?? null,
         persist: options.persist,
       }

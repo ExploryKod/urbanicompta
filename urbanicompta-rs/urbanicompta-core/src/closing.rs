@@ -149,6 +149,7 @@ fn closing_line(lines: &[&Line]) -> Line {
         resource: None,
         shares: None,
         loan_id: None,
+        payslip: None,
         body: Body::Closed(entry, Box::new(digest)),
     }
 }

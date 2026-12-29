@@ -1,5 +1,5 @@
 import { describe, test, expect } from '@jest/globals';
-import { SettleProducerCharges } from '../../../src/contexts/accounting/application/services/SettleProducerCharges.js';
+import { SettleProducerCharges } from '../../helpers/settleProducerCharges.js';
 import { RecordLedgerEntry } from '../../../src/contexts/accounting/application/commands/journal/RecordLedgerEntry.js';
 import { cashChangeOfLegs, entryLegsOf, stateCanAfford } from '../../../src/contexts/accounting/domain/policies/EntryLegsPolicy.js';
 import { requireActiveHamletId, useHamletForTests } from '../../../src/core/persistence/hamlet/hamletSession.js';

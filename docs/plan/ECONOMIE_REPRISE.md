@@ -66,7 +66,7 @@ calcul se résout par itération (`#planMonth`), l'ensemble des factures payées
   `houseResidentsInfoView.js` (liste des habitants), `buildingInfoGroupRegistry.js` (onglets par groupe).
 - Habitants : `HouseResidentsPolicy.js` (un enregistrement par habitant, dérivé des compteurs),
   `CitizenNameCatalog.js` (prénoms), `HouseholdPublicPayPolicy.js` (chômeurs par foyer — les fonctionnaires sont
-  supprimés, voir §6.11), `HouseResidentsPayPolicy.js` (part de chaque habitant, relue du journal, jamais recalculée).
+  supprimés, voir §6.11), `PayslipPolicy.js` (part de chaque habitant, écrite avec la ligne de paie, relue par `PayslipReadingPolicy.js`).
 - Emploi/population : `computeCityEmploymentSummary.js`, `computePopulationBreakdown.js`
   (`computeHouseholdEmploymentStatus`, la règle par foyer partagée avec la compta).
 - Distribution des biens : `RoundRobinDistribution.js` (plafond par solde, achat partiel, motifs), `DistributeResourceToConsumers.js`
@@ -84,12 +84,8 @@ Habitants (tâche 1) et le compteur de chômeurs du HUD comparé aux foyers (tâ
 
 ## 6. Reste à faire (ordre proposé)
 
-1. ~~**Payer chaque habitant**~~ — fait. `HouseResidentsPayPolicy.residentPayBreakdownOf` relit les lignes déjà
-   inscrites du mois (`household_wage` par lieu de travail, `public_wage`, `household_benefit`) et les répartit par
-   habitant (dernier absorbe le centime) ; rien n'est recalculé ni réécrit au journal. Câblé dans
-   `createAccountingContext.js` (`getHouseResidents`, qui n'était d'ailleurs pas exposé sur le contexte retourné —
-   corrigé au passage) et affiché dans `houseResidentsInfoView.js` (« Pas encore réglé » si le mois n'est pas encore
-   passé en règlement). Test : `tests/contexts/accounting/houseResidentsPayPolicy.test.js`.
+1. ~~**Payer chaque habitant**~~ — fait, puis remplacé par le bulletin de paie : chaque ligne de paie dit au moment où elle
+   est écrite qui elle paie et combien. Voir `docs/gameplay/PAYSLIPS.md`.
 2. ~~**Une seule source pour les chômeurs**~~ — fait. `computeCityEmploymentSummary` additionne maintenant le
    fonctionnaire/chômeur de chaque foyer (`computeHouseholdEmploymentStatus`, nouvelle fonction dans
    `computePopulationBreakdown.js`), au lieu d'un floor sur le total ville ; une maison sans accès routier compte

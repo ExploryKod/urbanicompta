@@ -7,11 +7,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::Value;
 
 use crate::debts::{Claim, Debt, OpenDebts, Payables, difficulty_months, plan_company_payments};
-use crate::journal::{Journal, Line};
+use crate::journal::{Journal, Line, Payslip};
 use crate::ledger::{Chart, Date, LedgerError, Outcome, Request, cash_of, record};
 use crate::mortgages::HouseOwner;
 use crate::money::{round_half_up, round_quotient, scale, to_centimes};
 use crate::pay::{self, Bands, Premiums, Slot, Withheld};
+use crate::payslips::{
+    Allowance, CrewShare, LateWage, Payee, People, ShownRates, allowance_payees, equal_payees, late_wage, payslip_of, share_out, wage_payees,
+};
 
 const PERSONAL_ACCOUNT: &str = "particulier";
 const MONTHS_PER_YEAR: u32 = 12;
@@ -162,6 +165,8 @@ pub struct Building {
     pub maintenance: i64,
     /// The monthly gross wage of one of its workers, in euros.
     pub wage: Option<f64>,
+    /// The trade it asks: what the payslip of its workers names.
+    pub skill: Option<String>,
     pub assigned: Vec<(String, u32)>,
     pub absent: Vec<(String, u32)>,
     pub sick_absent: Vec<(String, u32)>,
@@ -175,6 +180,7 @@ pub struct Building {
 /// The workers of a company who are paid the same.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PaidCrew {
+    pub skill: String,
     /// The monthly gross wage of one of them, in euros.
     pub wage: f64,
     pub assigned: Vec<(String, u32)>,
@@ -258,6 +264,8 @@ pub struct Month {
     pub public_pay: PublicPay,
     /// The houses that are not the property company's.
     pub house_owners: BTreeMap<String, HouseOwner>,
+    /// Who the workers and the residents counted here are.
+    pub people: People,
 }
 
 impl Month {
@@ -304,6 +312,7 @@ struct Charge {
     resource: Option<String>,
     flow: Option<String>,
     legs: Option<Vec<crate::entry::Leg>>,
+    payslip: Option<Payslip>,
 }
 
 fn charge(kind: &str, amount: i64, holder: Option<&str>, counterparty: Option<&str>, flow: Option<String>) -> Charge {
@@ -328,11 +337,12 @@ fn state_first(mut charges: Vec<Charge>) -> Vec<Charge> {
 }
 
 /// What a household is paid, and what its payer keeps back.
-struct Payslip<'p> {
+struct Pay<'p> {
     kind: &'static str,
     house: &'p str,
     gross: i64,
     withheld: Withheld,
+    payees: Vec<Payee>,
     payer: Option<&'p str>,
     flow: String,
     /// Tells this payslip from another of the same kind that month.
@@ -349,10 +359,57 @@ struct Run<'a> {
     month: &'a Month,
     names: BTreeMap<&'a str, &'a str>,
     refused: BTreeSet<String>,
+    /// What each household is paid in the month, net of the contribution: a wage paid late is taxed on top of it.
+    received: BTreeMap<String, i64>,
     settlement: Settlement,
 }
 
+/// A pay whose people are not those the counts say.
+fn unnamed(what: String) -> LedgerError {
+    LedgerError::Payslip { what }
+}
+
 impl<'a> Run<'a> {
+    fn shown_rates(&self) -> ShownRates {
+        (self.month.public_pay.employee_rate, self.month.public_pay.employer_rate)
+    }
+
+    /// The citizens of a house a building pays, those off sick for nothing.
+    fn staff_of(&self, building: &Building, house: &str) -> Result<Vec<Payee>, LedgerError> {
+        let of = |sources: &[(String, u32)]| sources.iter().find(|(id, _)| id == house).map_or(0, |(_, workers)| *workers);
+        let share = |skill, wage: f64, assigned: &[(String, u32)], absent: &[(String, u32)]| {
+            let absent = of(absent);
+            CrewShare { skill, wage: to_centimes(wage), working: of(assigned).saturating_sub(absent), absent }
+        };
+        let crews = if building.crews.is_empty() {
+            let skill = building.skill.as_deref().ok_or_else(|| LedgerError::Catalog { what: format!("skill asked by {}", building.id) })?;
+            let wage = building.wage.ok_or_else(|| LedgerError::Catalog { what: format!("wage for {}", building.id) })?;
+            vec![share(skill, wage, &building.assigned, &building.absent)]
+        } else {
+            building.crews.iter().map(|crew| share(&crew.skill, crew.wage, &crew.assigned, &crew.absent)).collect()
+        };
+        wage_payees(&self.month.people, &building.id, house, &crews).map_err(unnamed)
+    }
+
+    /// Who the city pays in a house, by kind of pay.
+    fn payees_of_city(&self, word: &str, house: &str) -> Result<Vec<Payee>, LedgerError> {
+        let month = self.month;
+        let residents = month.people.residents.get(house).ok_or_else(|| unnamed(format!("the city pays the house {house} and nobody there is named")))?;
+        if word != "sickness" {
+            return Ok(equal_payees(if word == "benefit" { &residents.unemployed } else { &residents.founders }));
+        }
+        let mut sick = Vec::new();
+        for building in month.buildings.iter().filter(|building| building.nature == Nature::Company) {
+            let away = building.sick_absent.iter().find(|(id, _)| id == house).map_or(0, |(_, workers)| *workers);
+            if away > 0 {
+                sick.extend(self.staff_of(building, house)?.into_iter().filter(|payee| payee.absent).take(away as usize));
+            }
+        }
+        let figures =
+            Allowance { indemnity: self.rates.sickness_indemnity, waiting: self.rates.sickness_waiting, pension: self.rates.invalidity_pension };
+        Ok(allowance_payees(sick, &residents.invalid, to_centimes(month.public_pay.benefit_base), figures))
+    }
+
     fn name(&self, id: &str) -> Result<&'a str, LedgerError> {
         self.names.get(id).copied().ok_or_else(|| LedgerError::Catalog { what: format!("name for the building {id}") })
     }
@@ -385,7 +442,7 @@ impl<'a> Run<'a> {
 
     fn line(&mut self, charge: Charge, date: Date, key: String, description: String, building: &str) -> Result<bool, LedgerError> {
         let transaction_id = charge.flow.as_deref().map(|flow| self.flow_id(flow));
-        let Charge { kind, amount, holder, counterparty, account_kind, resource, legs, .. } = charge;
+        let Charge { kind, amount, holder, counterparty, account_kind, resource, legs, payslip, .. } = charge;
         let state = holder.is_none();
         let request = Request {
             kind: kind.clone(),
@@ -402,6 +459,7 @@ impl<'a> Run<'a> {
             loan: None,
             shares: None,
             loan_id: None,
+            payslip,
         };
         let paid = self.put(date, request)?;
         if !paid && !state {
@@ -444,13 +502,14 @@ impl<'a> Run<'a> {
         }
     }
 
-    fn payslip(&mut self, pay: Payslip<'_>) -> Result<(), LedgerError> {
+    fn payslip(&mut self, pay: Pay<'_>) -> Result<(), LedgerError> {
         let written = self.month.written;
-        let Payslip { kind, house, gross, withheld, payer, flow, key, description } = pay;
+        let Pay { kind, house, gross, withheld, payees, payer, flow, key, description } = pay;
+        let payslip = Some(payslip_of(payees, gross, withheld, self.shown_rates(), false).map_err(unnamed)?);
         let benefit = kind == "household_benefit" || kind == "household_sickness_benefit";
         let legs = pay::payslip_legs(if benefit { "437" } else { "421" }, gross, withheld);
         let line_key = if kind == "household_wage" { self.trade_key(kind, house, payer) } else { self.key(kind, house) };
-        let paid = Charge { legs, ..in_account(charge(kind, gross, Some(house), payer, Some(flow.clone())), PERSONAL_ACCOUNT) };
+        let paid = Charge { legs, payslip, ..in_account(charge(kind, gross, Some(house), payer, Some(flow.clone())), PERSONAL_ACCOUNT) };
         self.settle(paid, written, line_key, description, house)?;
 
         let counterparty = payer.unwrap_or(house);
@@ -539,7 +598,17 @@ impl<'a> Run<'a> {
     }
 
     /// The charge a company could not pay, booked against what it owes, and the State's receivable when it is the creditor.
-    fn payable(&mut self, date: Date, kind: &str, debtor: &str, creditor: Option<&str>, amount: i64, description: &str) -> Result<(), LedgerError> {
+    #[allow(clippy::too_many_arguments)]
+    fn payable(
+        &mut self,
+        date: Date,
+        kind: &str,
+        debtor: &str,
+        creditor: Option<&str>,
+        amount: i64,
+        description: &str,
+        payslip: Option<Payslip>,
+    ) -> Result<(), LedgerError> {
         let facts = self.payables.kinds.get(kind).ok_or_else(|| LedgerError::Catalog { what: format!("payables.{kind}") })?;
         let line_type = facts.payable.clone();
         let month = format!("{}:{}", self.month.delivered.year, self.month.delivered.month_index);
@@ -559,6 +628,7 @@ impl<'a> Run<'a> {
             account_building_id: Some(debtor.to_owned()),
             counterparty: creditor.map(str::to_owned),
             transaction_id: rent_flow.or_else(|| city_flow.clone()),
+            payslip,
             ..Request::default()
         };
         self.put(date, request)?;
@@ -624,8 +694,11 @@ impl<'a> Run<'a> {
         let key = self.key(&settlement, &pair);
         self.line(paid, written, key, description, debtor)?;
 
+        if debt.kind == "wage" {
+            let house = creditor.ok_or_else(|| LedgerError::Catalog { what: format!("house owed the wages of {debtor}") })?;
+            return self.late_wage(debt, house, amount, &pair, flow);
+        }
         let (kind, holder, account) = match debt.kind.as_str() {
-            "wage" => ("household_wage", creditor, Some(PERSONAL_ACCOUNT.to_owned())),
             "contribution" => ("contribution_debt_received", None, None),
             "corporate_tax" => ("corporate_tax_debt_received", None, None),
             "premises_rent" => {
@@ -638,6 +711,37 @@ impl<'a> Run<'a> {
         let description = format!("{} de {} - {}", label(kind), self.name(debtor)?, self.month.label);
         let key = self.key(kind, &pair);
         self.line(received, written, key, description, debtor)?;
+        Ok(())
+    }
+
+    /// The household's side of a wage of an earlier month, and what the city receives of what it withholds (`recordLateWage`).
+    fn late_wage(&mut self, debt: &Debt, house: &str, gross: i64, pair: &str, flow: Option<String>) -> Result<(), LedgerError> {
+        let written = self.month.written;
+        let (debtor, month_label) = (debt.debtor_id.as_str(), self.month.label.as_str());
+        let received = self.received.get(house).copied().unwrap_or(0);
+        let wage = LateWage { debtor, account_kind: debt.account_kind.as_deref(), house, gross, received };
+        let (withheld, payslip) = late_wage(self.journal.lines(), &wage, self.month.public_pay.employee_rate, self.month.bands).map_err(unnamed)?;
+        self.received.insert(house.to_owned(), received + gross - withheld.contribution);
+
+        let legs = pay::payslip_legs("421", gross, withheld);
+        let paid = in_account(charge("household_wage", gross, Some(house), Some(debtor), flow.clone()), PERSONAL_ACCOUNT);
+        let description = format!("{} de {} - {month_label}", label("household_wage"), self.name(debtor)?);
+        let key = self.key("household_wage", pair);
+        self.line(Charge { legs, payslip: Some(payslip), ..paid }, written, key, description, debtor)?;
+
+        let name = self.name(house)?;
+        let kept = [
+            ("social_contribution", withheld.contribution, format!("sur le salaire en retard de {name}")),
+            ("payroll_tax", withheld.tax, format!("du foyer {name}, salaire en retard")),
+        ];
+        for (kind, amount, words) in kept {
+            if amount > 0 {
+                // Apart from what the month's own wages withhold between the same two.
+                let key = self.key(kind, &format!("{pair}:late"));
+                let description = format!("{} {words} - {month_label}", label(kind));
+                self.line(charge(kind, amount, None, Some(debtor), flow.clone()), written, key, description, debtor)?;
+            }
+        }
         Ok(())
     }
 }
@@ -718,7 +822,7 @@ pub fn settle_producer_charges(
     let standing: BTreeSet<&str> = month.buildings.iter().map(|building| building.id.as_str()).collect();
     let names = month.buildings.iter().map(|building| (building.id.as_str(), building.name.as_str())).collect();
     let mut run =
-        Run { journal, chart, payables, rates, hamlet, month, names, refused: BTreeSet::new(), settlement: Settlement::default() };
+        Run { journal, chart, payables, rates, hamlet, month, names, refused: BTreeSet::new(), received: BTreeMap::new(), settlement: Settlement::default() };
     let written = month.written;
 
     // Who sends whom: the assigned, and the ones who work (the absent are not paid).
@@ -872,6 +976,9 @@ pub fn settle_producer_charges(
     }
     let withholding = pay::plan_withholding(&slots, public_pay.employee_rate, month.bands);
     let withheld = |key: &str| withholding.get(key).copied().unwrap_or_default();
+    for slot in &slots {
+        *run.received.entry(slot.house_id.clone()).or_default() += slot.gross - withheld(&slot.key).contribution;
+    }
 
     // What the State pays the households.
     for household in households {
@@ -901,10 +1008,12 @@ pub fn settle_producer_charges(
             let flow = format!("{word}:{house}");
             let key = run.key(state_kind, house);
             run.settle(charge(state_kind, amount, None, Some(house), Some(flow.clone())), written, key, description, house)?;
-            run.payslip(Payslip {
+            let payees = run.payees_of_city(word, house)?;
+            run.payslip(Pay {
                 kind: house_kind,
                 house,
                 gross: amount,
+                payees,
                 withheld: withheld(&format!("{word}|{house}")),
                 payer: None,
                 flow,
@@ -1052,7 +1161,7 @@ pub fn settle_producer_charges(
             }
             if due > paid {
                 let description = format!("{} {} non payé - {}", label("corporate_tax"), run.name(id)?, month.label);
-                run.payable(month.delivered, "corporate_tax", id, None, due - paid, &description)?;
+                run.payable(month.delivered, "corporate_tax", id, None, due - paid, &description, None)?;
             }
         }
 
@@ -1165,6 +1274,13 @@ fn settle_company(
         let claim = format!("wage|{house}");
         let paid = paid_of(&claim);
         let flow = format!("wage:{id}:{house}");
+        // What each worker earns of it; what the company cannot pay stays owed to the same ones.
+        let staff = run.staff_of(building, house)?;
+        let earned = share_out(*amount, &staff.iter().map(|payee| payee.weight).collect::<Vec<_>>()).map_err(unnamed)?;
+        let paid_out = share_out(paid, &earned.iter().map(|due| i128::from(*due)).collect::<Vec<_>>()).map_err(unnamed)?;
+        let weighed = |weight_at: &dyn Fn(usize) -> i64| -> Vec<Payee> {
+            staff.iter().enumerate().map(|(at, payee)| Payee { weight: i128::from(weight_at(at)), ..payee.clone() }).collect()
+        };
         if paid > 0 {
             let per_worker = to_centimes(payroll.wages as f64 / 100.0 / f64::from(payroll.workers));
             let description = format!(
@@ -1185,10 +1301,11 @@ fn settle_company(
                 if paid == *amount { kept } else { round_half_up(kept as f64 * paid as f64 / *amount as f64) }
             };
             let description = format!("{} de {} - {}", label("household_wage"), run.name(id)?, month.label);
-            run.payslip(Payslip {
+            run.payslip(Pay {
                 kind: "household_wage",
                 house,
                 gross: paid,
+                payees: weighed(&|at| earned[at]),
                 withheld: Withheld { contribution: share(planned.contribution), tax: share(planned.tax) },
                 payer: Some(id),
                 flow,
@@ -1200,7 +1317,8 @@ fn settle_company(
         if unpaid > 0 {
             let description =
                 format!("{} {} → {} non payés - {}", label("producer_wage"), run.name(id)?, run.name(house)?, month.label);
-            run.payable(written, "wage", id, Some(house), unpaid, &description)?;
+            let payslip = payslip_of(weighed(&|at| earned[at] - paid_out[at]), unpaid, Withheld::default(), run.shown_rates(), false).map_err(unnamed)?;
+            run.payable(written, "wage", id, Some(house), unpaid, &description, Some(payslip))?;
         }
     }
     if employer > 0 {
@@ -1219,7 +1337,7 @@ fn settle_company(
         let unpaid = unpaid_of("contribution");
         if unpaid > 0 {
             let description = format!("{} {} non payées - {}", label("employer_contribution"), run.name(id)?, month.label);
-            run.payable(written, "contribution", id, None, unpaid, &description)?;
+            run.payable(written, "contribution", id, None, unpaid, &description, None)?;
         }
     }
     if let [rent, received] = rent_lines {
@@ -1235,7 +1353,7 @@ fn settle_company(
         if unpaid > 0 {
             let owner = owner.ok_or_else(|| LedgerError::Catalog { what: "owner of the premises".to_owned() })?;
             let words = format!("{} {}", label("premises_rent_paid"), run.name(id)?);
-            run.payable(written, "premises_rent", id, Some(&owner.id), unpaid, &format!("{words} non payé - {}", month.label))?;
+            run.payable(written, "premises_rent", id, Some(&owner.id), unpaid, &format!("{words} non payé - {}", month.label), None)?;
             run.receivable(owner, id, unpaid, &format!("{words} à encaisser - {}", month.label))?;
         }
     }

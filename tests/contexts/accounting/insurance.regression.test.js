@@ -1,6 +1,6 @@
 import { describe, test, expect } from '@jest/globals';
 import { requireActiveHamletId } from '../../../src/core/persistence/hamlet/hamletSession.js';
-import { SettleProducerCharges } from '../../../src/contexts/accounting/application/services/SettleProducerCharges.js';
+import { SettleProducerCharges } from '../../helpers/settleProducerCharges.js';
 import { claimsPaidOf, companyToJoin, membershipOf } from '../../../src/contexts/accounting/domain/policies/InsurancePolicy.js';
 import { insuranceLawStatusOf } from '../../../src/contexts/accounting/domain/policies/InsuranceLawPolicy.js';
 import { unpairedFlowsOf } from '../../../src/contexts/accounting/domain/policies/TransactionLinkPolicy.js';

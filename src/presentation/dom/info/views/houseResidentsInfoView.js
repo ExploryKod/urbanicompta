@@ -6,12 +6,14 @@ import { formatEuro } from '../../../../contexts/accounting/presentation/formatM
 import { HEALTH_LABELS, HEALTH_SICK_BELOW } from '../../../../shared/population/HealthFactorCatalog.js';
 import { HEALTH_MAX } from '../../../../shared/population/CitizenCatalog.js';
 import { helpButton } from '../../shell/HelpButton.js';
+import { showErrorToast } from '../../shell/ToastNotifier.js';
 import { renderHealthHistogram } from './healthHistogramView.js';
+import { openPayslips, PAPER_LABELS } from './payslipView.js';
 
 const STATUS_LABELS = Object.freeze({ unemployed: 'Chômeur', administrator: 'Fondateur', wealthy: 'Vit de sa fortune' });
 
-/** What the money a citizen received this month is called, by his status (accounting wording, hand-written on purpose). */
-const PAY_LABELS = Object.freeze({ worker: 'Salaire reçu', unemployed: 'Allocation chômage reçue', administrator: 'Part du traitement reçue', wealthy: 'Salaire reçu' });
+/** What the money a citizen received this month is called, by his status (accounting wording, hand-written on purpose). It is the net of his payslip. */
+const PAY_LABELS = Object.freeze({ worker: 'Salaire net reçu', unemployed: 'Allocation chômage nette reçue', administrator: 'Traitement net reçu', wealthy: 'Salaire net reçu' });
 
 /** The label of the way back from a sheet to the cards. */
 const BACK_LABEL = 'Retour aux habitants';
@@ -92,7 +94,7 @@ function foodFactsOf({ table, foragers, inReach }, people) {
 function factsOf(resident, meals, outside) {
   const payLabel = PAY_LABELS[resident.status];
   if (!payLabel) throw new Error(`[HouseResidentsTab] no pay label for the status "${resident.status}"`);
-  const pay = { label: payLabel, value: resident.settled ? formatEuro(resident.amount) : 'Pas encore réglé' };
+  const pay = { label: payLabel, value: resident.netPaid > 0 ? formatEuro(resident.netPaid) : 'Rien ce mois-ci' };
   const days = daysHungryOf(resident, meals);
   const missed = missedMealsOf(meals.table, resident.id);
   const hunger = { label: MEAL_LABELS.hunger, value: hungerWords(missed), help: 'house.hunger' };
@@ -166,8 +168,30 @@ function cardButton({ title, line, score, health, sick, className }) {
 /** The two scores on one line, for a small card: the body's then the mind's (the short forms are the catalog's). */
 const scoresLine = (body, mind) => `${HEALTH_LABELS.score} ${Math.round(body)} · ${HEALTH_LABELS.mentalShort} ${Math.round(mind)}`;
 
-/** The sheet of one citizen: who he is, where he works, the facts about him (see factsOf) and the breakdown of his health, of the body and of the mind, the environments as he lives them. */
-function residentSheet(resident, meals, environments) {
+/** The way to the payslips of a citizen (payslipView.js); none for who lives on a fortune, whom nobody pays. @param {{ accounting: object, buildingId: string }} model */
+function payslipButton(resident, { accounting, buildingId }) {
+  const paper = PAPER_LABELS[resident.status];
+  if (!paper) return [];
+  const button = element('button', 'house-resident-card__payslip');
+  button.type = 'button';
+  const icon = element('img');
+  icon.src = '/icons/receipt-euro.svg';
+  icon.alt = '';
+  button.append(icon, element('span', null, paper));
+  button.addEventListener('click', async () => {
+    try {
+      await openPayslips({ accounting, houseId: buildingId, resident });
+    } catch (error) {
+      console.error('[HouseResidentsTab] the payslips could not be read:', error);
+      showErrorToast(`Bulletin illisible : ${error.message}`);
+    }
+  });
+  return [button];
+}
+
+/** The sheet of one citizen: who he is, where he works, the facts about him (see factsOf), his payslips and the breakdown of his health, of the body and of the mind, the environments as he lives them. */
+function residentSheet(resident, model, environments) {
+  const { meals } = model;
   const sheet = element('div', `house-resident-card house-resident-card--${resident.status}`);
   const facts = element('dl', 'house-resident-card__facts');
   for (const { label, value, help } of factsOf(resident, meals, environments === null)) facts.append(factRow(label, value, help));
@@ -179,6 +203,7 @@ function residentSheet(resident, meals, environments) {
     element('h4', 'house-resident-card__name', resident.firstName),
     element('p', 'house-resident-card__place', resident.status === 'worker' ? `Travaille à ${buildingName(resident.workplaceType)}` : STATUS_LABELS[resident.status]),
     facts,
+    ...payslipButton(resident, model),
     health,
   );
   return sheet;
@@ -249,7 +274,7 @@ function leavingNote({ title, text, reasons }) {
  * the catalogs; the citizens are read from the buildings (see getHouseResidents). Phone first: two cards to a row on a narrow screen, more as it widens, no sideways scroll.
  * Above them, when its people will leave and why.
  * @param {HTMLElement} container
- * @param {{ leaving: object | null, accounting: { getHouseResidents: (houseId: string) => Promise<Array<object>> }, buildingId: string, buildingType: string, health: object | null, meals: object } | null} model `meals`: what the house keeps to eat (the founders' has no health)
+ * @param {{ leaving: object | null, accounting: { getHouseResidents: (houseId: string) => Promise<Array<object>>, getCitizenPayslips: (params: { houseId: string, citizenId: string }) => Promise<object> }, buildingId: string, buildingType: string, health: object | null, meals: object } | null} model `meals`: what the house keeps to eat (the founders' has no health)
  */
 export async function renderHouseResidentsTab(container, model) {
   container.replaceChildren();
@@ -299,11 +324,11 @@ export async function renderHouseResidentsTab(container, model) {
         className: `house-card--${resident.status}${outside ? ' house-card--outside' : ''}`,
       }),
       sheet: () => {
-        if (outside) return residentSheet(resident, model.meals, null);
+        if (outside) return residentSheet(resident, model, null);
         const environment = health.citizenEnvironments[resident.id];
         const mentalEnvironment = health.citizenMentalEnvironments[resident.id];
         if (!environment || !mentalEnvironment) throw new Error(`[HouseResidentsTab] no health environment for the citizen ${resident.id}`);
-        return residentSheet(resident, model.meals, { body: environment, mind: mentalEnvironment });
+        return residentSheet(resident, model, { body: environment, mind: mentalEnvironment });
       },
     })),
   ];

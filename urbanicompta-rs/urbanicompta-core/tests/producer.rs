@@ -12,6 +12,7 @@ use urbanicompta_core::ledger::{Chart, Date, LedgerError, Request, record};
 use urbanicompta_core::money::to_centimes;
 use urbanicompta_core::mortgages::HouseOwner;
 use urbanicompta_core::pay::Bands;
+use urbanicompta_core::payslips::{People, Residents};
 use urbanicompta_core::producer::*;
 use common::*;
 use serde_json::Value;
@@ -62,15 +63,35 @@ fn building(value: &Value) -> Building {
         },
         maintenance: centimes(&value["maintenance"]),
         wage: value["wage"].as_f64(),
+        skill: optional_text(value, "skill").map(str::to_owned),
         assigned: sources(&value["assigned"]),
         absent: sources(&value["absent"]),
         sick_absent: sources(&value["sickAbsent"]),
         crews: list(&value["crews"])
             .iter()
-            .map(|crew| PaidCrew { wage: number(&crew["wage"]), assigned: sources(&crew["assigned"]), absent: sources(&crew["absent"]) })
+            .map(|crew| PaidCrew { skill: owned(crew, "skill"), wage: number(&crew["wage"]), assigned: sources(&crew["assigned"]), absent: sources(&crew["absent"]) })
             .collect(),
         premium_rate: value["premiumRate"].as_f64(),
         enterprises: list(&value["enterprises"]).iter().map(enterprise).collect(),
+    }
+}
+
+fn people(value: &Value) -> People {
+    let ids = |ids: &Value| -> Vec<String> { list(ids).iter().map(|id| id.as_str().expect("a citizen").to_owned()).collect() };
+    People {
+        staff: object(&value["staff"])
+            .iter()
+            .map(|(building, crews)| {
+                let crews = list(crews).iter().map(|crew| object(crew).iter().map(|(house, names)| (house.clone(), ids(names))).collect()).collect();
+                (building.clone(), crews)
+            })
+            .collect(),
+        residents: object(&value["residents"])
+            .iter()
+            .map(|(house, those)| {
+                (house.clone(), Residents { unemployed: ids(&those["unemployed"]), invalid: ids(&those["invalid"]), founders: ids(&those["founders"]) })
+            })
+            .collect(),
     }
 }
 
@@ -150,6 +171,7 @@ fn month_of(value: &Value) -> Month {
             social_security_covers: text(pay, "sicknessCover") == "secu",
             insurance_mandatory: flag(pay, "insuranceMandatory"),
         },
+        people: people(&value["people"]),
         house_owners: object(&value["houseOwners"])
             .iter()
             .map(|(house, owner)| (house.clone(), if owner == "city" { HouseOwner::City } else { HouseOwner::Household }))

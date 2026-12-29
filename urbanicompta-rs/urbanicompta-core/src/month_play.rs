@@ -14,7 +14,7 @@ use crate::arrears::ArrearsCatalog;
 use crate::bank::Banking;
 use crate::choices::InForce;
 use crate::debts::Payables;
-use crate::employment::SkillMarket;
+use crate::employment::{SkillMarket, named_people};
 use crate::journal::Journal;
 use crate::ledger::{Chart, Date, LedgerError, Request, must_record};
 use crate::month_closing::{ClosingCatalog, Month as ClosedMonth, close_month};
@@ -23,6 +23,7 @@ use crate::month_opening::{Opening, open_month};
 use crate::mortgages::{Books as MortgageBooks, house_owners, not_the_companys};
 use crate::operating_aid::{Coverage, OperatingAid, settle_operating_aid};
 use crate::pay::Bands;
+use crate::people::Citizens;
 use crate::price::PriceCatalog;
 use crate::producer::{Building, Enterprise, Month as ProducerMonth, Nature, Rates, Settlement, settle_producer_charges};
 use crate::statements::{Books, IncomeStatement};
@@ -236,7 +237,7 @@ pub struct MonthOutcome {
     pub tax_uncollected: bool,
 }
 
-/// `rows` are the city's buildings, `world` the same city as it stands, `deliveries` those of the month settled at least, `market` what
+/// `rows` are the city's buildings, `world` the same city as it stands and `citizens` its people, `deliveries` those of the month settled at least, `market` what
 /// the last distribution of the workers left. Returns the wages the market moved. A month that fails may leave lines behind: play it
 /// inside `Journal::atomically`.
 pub fn play_month(
@@ -245,6 +246,7 @@ pub fn play_month(
     month: &Closing,
     rows: &[Value],
     world: &World,
+    citizens: &Citizens,
     deliveries: &[Value],
     market: &[SkillMarket],
     settings: &mut MonthSettings,
@@ -306,6 +308,7 @@ pub fn play_month(
             nature: workplace.nature,
             maintenance: workplace.maintenance,
             wage: workplace.wage,
+            skill: workplace.skill,
             sick_absent: workplace.absent.clone(),
             assigned: workplace.assigned,
             absent: workplace.absent,
@@ -338,6 +341,7 @@ pub fn play_month(
         house_subsidy_rate: settings.house_subsidy_rate,
         public_pay: pay.public_pay,
         house_owners: house_owners(journal),
+        people: named_people(&catalog, world, citizens).map_err(|error| format!("{error:?}"))?,
     };
     let banking = Banking {
         hamlet_id: month.hamlet_id,

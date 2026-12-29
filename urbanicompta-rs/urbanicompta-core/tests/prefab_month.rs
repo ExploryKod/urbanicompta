@@ -106,6 +106,7 @@ fn the_month_is_written_as_in_js() {
         &closing,
         list(&month["buildings"]),
         &world,
+        &citizens,
         list(&month["deliveries"]),
         &distribution.labour_market,
         &mut settings,

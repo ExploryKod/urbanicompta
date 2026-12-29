@@ -13,6 +13,7 @@ import { buildingFinanceFigures, incomeStatementOf } from '../../src/contexts/ac
 import { sharesHeldIn, aidEntriesOf } from '../../src/contexts/accounting/domain/policies/CompanyAidLedgerPolicy.js';
 import { entryLegsOf, isEcriture, cashChangeOfLegs } from '../../src/contexts/accounting/domain/policies/EntryLegsPolicy.js';
 import { accountKeyOf, centralBankAccountOf } from '../../src/contexts/accounting/domain/policies/AccountKeyPolicy.js';
+import { payslipOf } from '../../src/contexts/accounting/domain/policies/PayslipPolicy.js';
 import { depositBalanceOf } from '../../src/contexts/accounting/domain/policies/DepositBalancePolicy.js';
 import { deriveLoanPortfolio } from '../../src/contexts/accounting/domain/policies/TreasuryFromJournalPolicy.js';
 import { LegsFold } from '../../src/contexts/accounting/domain/policies/LegsFold.js';
@@ -105,6 +106,18 @@ const ACCOUNTS = {
       const of = (id) => ({ accountBuildingId: id });
       const personal = (id) => ({ accountBuildingId: id, accountKind: 'particulier' });
       const shop = { accountBuildingId: 'h01', accountKind: 'entreprise:shop' };
+      // Wages a company could not pay, and to whom.
+      const owedWage = (debtor, houseId) => {
+        const amount = cents(100);
+        const payees = Array.from({ length: 1 + draw.below(3) }, (_, index) => ({ citizenId: `${houseId}-citizen-${index}`, skill: pick(['mining', 'farming']), wage: 5000, absent: false, weight: 1 + draw.below(5) }));
+        const payslip = payslipOf({ payees, gross: Math.round(amount * 100), withheld: { contribution: 0, tax: 0 }, employeeRate: 0.1, employerRate: 0.3 });
+        return { ...debtor, amount, counterpartyBuildingId: houseId, payslip };
+      };
+      const threshold1 = draw.below(40);
+      const withholding = {
+        employeeRate: draw.below(25) / 100,
+        taxRate: { threshold1, rate1: draw.below(30) / 100, threshold2: threshold1 + draw.below(60), rate2: draw.below(50) / 100 },
+      };
 
       const bank = draw.below(8) === 0 ? null : 'bk';
       await send('capital_funds', { amount: draw.below(4) === 0 ? cents(20) : cents(2000) });
@@ -116,7 +129,7 @@ const ACCOUNTS = {
         await sometimes(4, 'stake_sold', () => ({ counterpartyBuildingId: id, shares: cents(10) }));
         await sometimes(3, 'aid_loan_received', { ...of(id), loan: { interestRate: 0.04, interestStartsAfterMonths: 2 } });
         await sometimes(6, 'aid_loan_repaid', { ...of(id), amount: cents(30) });
-        await sometimes(3, 'od_payable_wage', { ...of(id), counterpartyBuildingId: pick(HOUSES) });
+        await sometimes(3, 'od_payable_wage', () => owedWage(of(id), pick(HOUSES)));
         await sometimes(4, 'od_payable_contribution', of(id));
         await sometimes(5, 'od_payable_corporate_tax', of(id));
         await sometimes(4, 'od_payable_premises_rent', { ...of(id), counterpartyBuildingId: 'own' });
@@ -134,7 +147,7 @@ const ACCOUNTS = {
       await sometimes(1, 'producer_revenue', { ...shop, amount: cents(200) });
       await sometimes(3, 'producer_wage', shop);
       await sometimes(4, 'enterprise_participation', shop);
-      await sometimes(4, 'od_payable_wage', { ...shop, counterpartyBuildingId: 'h02' });
+      await sometimes(4, 'od_payable_wage', () => owedWage(shop, 'h02'));
       await sometimes(5, 'od_payable_premises_rent', { ...shop, counterpartyBuildingId: 'own' });
       await sometimes(6, 'od_stock_up_production', shop);
       for (const id of HOUSES) {
@@ -238,9 +251,10 @@ const ACCOUNTS = {
         findBankBuildingId: async () => bank,
         findCentralBankId: async () => central,
         bankBooks: refinancing,
+        getWithholdingRates: async () => withholding,
       }).execute({ buildingId: demolished, turn }));
       ops.push({
-        op: 'liquidation', building: demolished, accounts: ACCOUNTS[demolished], stockValue, cityLoans, failed: liquidated.failed ?? false,
+        op: 'liquidation', building: demolished, accounts: ACCOUNTS[demolished], stockValue, cityLoans, withholding, failed: liquidated.failed ?? false,
         abandoned: liquidated.result?.abandoned ?? [], lineCount: lines.length,
       });
 
@@ -266,7 +280,7 @@ const ACCOUNTS = {
     // The drawn books must reach every branch they are meant to compare.
     for (const type of [
       'state_arrears_paid_salary', 'od_state_arrears_abandoned_salary', 'service_subsidy_received', 'shareholder_capital_paid', 'aid_loan_paid', 'company_capital_paid',
-      'stake_bought', 'od_abandoned_wage', 'wage_guarantee', 'od_bad_debt_premises_rent', 'wage_debt_paid', 'premises_rent_debt_received', 'liquidation_stock_sale',
+      'stake_bought', 'od_abandoned_wage', 'wage_guarantee', 'social_contribution', 'payroll_tax', 'od_bad_debt_premises_rent', 'wage_debt_paid', 'premises_rent_debt_received', 'liquidation_stock_sale',
       'od_stock_down_merchandise', 'loan_repayment', 'od_bank_credit_abandoned', 'bank_credit_repaid', 'od_sight_deposits_released', 'withdrawal', 'deposit_guarantee',
       'od_deposit_lost', 'marginal_repaid', 'od_marginal_abandoned', 'od_refinancing_abandoned', 'aid_loan_repayment_received', 'od_aid_loan_loss',
       'state_arrears_paid_housing_aid', 'od_stake_gain', 'od_stake_loss', 'od_stake_left', 'od_stake_returned', 'liquidation_surplus_received', 'od_holding_written_off', 'od_reserves_overdraft_abandoned',

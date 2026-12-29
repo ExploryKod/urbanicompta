@@ -6,6 +6,9 @@
  * take their share in the order they are given; whoever is left has no job.
  */
 
+import { bedriddenOf } from '../../../../shared/population/OutbreakCatalog.js';
+import { travellerOf } from '../../../../shared/population/ExpeditionPolicy.js';
+
 const RANK = Object.freeze({ fit: 0, sick: 1 });
 
 /**
@@ -47,4 +50,36 @@ export function workplacesOfHouse(citizens, statusOf, shares) {
     for (let i = 0; i < workers; i += 1) assignment.set(hired[next++].id, workplaceId);
   }
   return assignment;
+}
+
+/**
+ * What ails a citizen for the hiring: an explorer on his journey holds no post, like the invalid, and one an illness keeps in bed is sick.
+ * @param {{ id: string }} citizen
+ * @param {{ type: string }} house the house they live in
+ * @param {(citizen: object, houseType: string) => 'fit' | 'sick' | 'invalid'} statusOf by the scores alone
+ */
+export function statusInHouse(citizen, house, statusOf) {
+  if (travellerOf(house) === citizen.id) return 'invalid';
+  const status = statusOf(citizen, house.type);
+  return status === 'fit' && bedriddenOf(house).includes(citizen.id) ? 'sick' : status;
+}
+
+/**
+ * The names behind the counts of the workplaces, crew by crew, the sick last: `workplacesOfHouse` read back. A house's residents were hired in their order, crew after crew.
+ * @param {ReadonlyArray<{ id: string, crews: ReadonlyArray<{ skill: string, sources: Record<string, number> }> }>} workplaces the crews in the order they are served
+ * @param {Map<string, ReadonlyArray<{ id: string, workplaceId: string | null }>>} hired the residents of each house in the order they are hired (`hiringOrderOf`)
+ * @returns {Map<string, Array<{ skill: string, byHouse: Record<string, string[]> }>>}
+ */
+export function staffNamesOf(workplaces, hired) {
+  return new Map(workplaces.map(({ id, crews }) => {
+    const served = {};
+    return [id, crews.map(({ skill, sources }) => ({
+      skill,
+      byHouse: Object.fromEntries(Object.entries(sources).map(([houseId, workers]) => {
+        const from = served[houseId] ?? 0;
+        served[houseId] = from + workers;
+        return [houseId, (hired.get(houseId) ?? []).filter(({ workplaceId }) => workplaceId === id).slice(from, from + workers).map((citizen) => citizen.id)];
+      })),
+    }))];
+  }));
 }

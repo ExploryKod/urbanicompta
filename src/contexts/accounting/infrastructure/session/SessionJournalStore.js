@@ -239,6 +239,10 @@ export class SessionJournalStore {
                 entry.resource = options.resource;
             }
 
+            if (options.payslip) {
+                entry.payslip = options.payslip;
+            }
+
             // Every écriture is booked as it is written: its legs (the two the catalog gives its type in the chart of accounts of its account,
             // or the ones the writer brings) and its journal code, which must balance. An informative line is no écriture and has none.
             if (isEcriture(type)) {

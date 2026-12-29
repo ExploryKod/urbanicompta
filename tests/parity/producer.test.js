@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { newestFirst } from '../helpers/journalOrder.js';
 import { RecordLedgerEntry } from '../../src/contexts/accounting/application/commands/journal/RecordLedgerEntry.js';
-import { SettleProducerCharges } from '../../src/contexts/accounting/application/services/SettleProducerCharges.js';
+import { SettleProducerCharges, namedPeopleIn } from '../helpers/settleProducerCharges.js';
 import { entryLegsOf, isEcriture, cashChangeOfLegs } from '../../src/contexts/accounting/domain/policies/EntryLegsPolicy.js';
 import { accountKeyOf } from '../../src/contexts/accounting/domain/policies/AccountKeyPolicy.js';
 import { isLucrativeBuilding } from '../../src/contexts/accounting/domain/policies/ProducerChargePolicy.js';
@@ -198,16 +198,18 @@ const BUSINESS = (type) => houseEnterprises(type).enterprises.find((enterprise) 
       const nameOf = (row) => buildingNameOf(row.type, row);
       const owner = buildings.find((building) => building.type === 'House-Mayor');
       const rental = owner ? houseEnterpriseOf('House-Mayor', 'rental') : null;
+      const { staff, residents } = namedPeopleIn(buildings, households);
       months.push({
+        people: { staff: Object.fromEntries([...staff].map(([id, crews]) => [id, crews.map(({ byHouse }) => byHouse)])), residents: Object.fromEntries(residents) },
         written: { turn: time, ...getTimeInfo(time) }, delivered: { turn: time - 1, ...getTimeInfo(time - 1) }, events,
         buildings: buildings.map((building) => {
           const definition = getBuildingDefinition(building.type);
           const skill = definition.employment?.requiredSkill;
           return {
             id: building.id, name: nameOf(building), nature: natureOf(building.type), maintenance: maintenance.get(building.type),
-            wage: natureOf(building.type) === 'company' ? wageBySkill.get(skill) : null,
+            wage: natureOf(building.type) === 'company' ? wageBySkill.get(skill) : null, skill: skill ?? null,
             assigned: Object.entries(building.workerSources), absent: Object.entries(building.absentSources), sickAbsent: Object.entries(building.sickAbsentSources),
-            crews: (building.crews ?? []).map((crew) => ({ wage: wageBySkill.get(crew.skill), assigned: Object.entries(crew.sources), absent: Object.entries(crew.absent) })),
+            crews: (building.crews ?? []).map((crew) => ({ skill: crew.skill, wage: wageBySkill.get(crew.skill), assigned: Object.entries(crew.sources), absent: Object.entries(crew.absent) })),
             premiumRate: companiesOf(building.type)?.find((company) => company.id === building.companyId)?.premiumRate ?? null,
             enterprises: natureOf(building.type) !== 'house' ? [] : houseEnterprises(building.type).enterprises.map((enterprise) => {
               const form = legalFormOf(enterprise.id);
@@ -236,6 +238,9 @@ const BUSINESS = (type) => houseEnterprises(type).enterprises.find((enterprise) 
       expect([type, reached.has(type)]).toEqual([type, true]);
     }
     expect(months.some((month) => month.cutOffs.length > 0)).toBe(true);
+    // A wage paid late withholds, for the ones it was owed to.
+    const late = lines.filter((line) => line.payslip?.late);
+    expect(late.some(({ payslip }) => payslip.people.length > 1 && payslip.people.some(({ contribution, tax }) => contribution > 0 && tax > 0))).toBe(true);
 
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, JSON.stringify({ months, lines }));
