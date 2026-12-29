@@ -64,9 +64,6 @@ export const JUICE_PERCENT = Object.freeze(Object.fromEntries(
   Object.entries({ ...RESOURCE_CATEGORY_PRESENTATION, ...WILD_FOODS }).filter(([, { juicePercent }]) => juicePercent > 0).map(([kind, { juicePercent }]) => [kind, juicePercent])
 ));
 
-/** Under this many days of meals held, the city's food is shown as tight (FoodAtHandPolicy.js). */
-export const FOOD_SAFE_DAYS = 3;
-
 /**
  * The days without a meal, which end in a departure or a death, and what a meal makes up for: two of them. Whoever eats a third of his meals or more never gets there, however weak he is; under
  * that he does, slowly.

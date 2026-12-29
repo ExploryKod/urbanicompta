@@ -28,6 +28,13 @@ export function houseLevelOf(house) {
 /** Whether people live there under canvas: no business, no rent, no upkeep. @param {{ type?: string, level?: number }} row any building's row */
 export const isTent = (row) => resolveBuildingKind(row.type) === BUILDING_KIND_HOUSE && houseLevelOf(row) === TENT_LEVEL;
 
+/**
+ * Whether the people of a building have a need its type declares: under a tent they eat and drink, the comfort of a house (what it wears out, its heat, its light) waits for walls (`needsWalls`).
+ * @param {{ type?: string, level?: number }} row
+ * @param {import('../building-catalog/buildingCatalog.js').ResourceRoleFacts} need a 'consumer' entry
+ */
+export const hasNeed = (row, need) => need.needsWalls !== true || !isTent(row);
+
 /** Whether somebody is there to run what the building makes: any workplace (its staff is judged apart), a house with walls and people in it. @param {{ type?: string, level?: number, pop?: number }} row */
 export const hasMakers = (row) => resolveBuildingKind(row.type) !== BUILDING_KIND_HOUSE || (!isTent(row) && residentsCountOf(row) > 0);
 

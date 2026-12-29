@@ -8,9 +8,10 @@ use serde_json::Value;
 use crate::book::PriceBook;
 use crate::collect::Sellers;
 use crate::harvest::is_operational;
+use crate::housing::TENT_LEVEL;
 use crate::price::{PriceCatalog, PriceError};
 use crate::serving::{self, Circuits, Lots};
-use crate::stall::direct_purchase;
+use crate::stall::{bought_directly, direct_purchase};
 use crate::world::{
     Building, Calendar, CutOff, Missed, Outcome, ShortfallMonth, Shortfalls, World, add, amount_of, matches, normalise, take,
 };
@@ -80,20 +81,27 @@ fn consumer_role<'c>(catalog: &'c PriceCatalog, kind: &str, category: Option<&st
     catalog.role_entry(kind, "consumer", category, Some(mode))
 }
 
-/// What a consumer uses in one period: its inhabitants times the amount of its need.
-pub(crate) fn demand_of(building: &Building, need: &Value) -> f64 {
-    building.inhabitants.max(0) as f64 * need["amount"].as_f64().unwrap_or(0.0)
+/// What a consumer uses in the month: its inhabitants times the amount of its need, that of the season for a need that follows the seasons (`monthlyAmountOf`).
+/// None for a need that waits for walls, under a tent (`hasNeed`).
+pub(crate) fn demand_of(building: &Building, need: &Value, season: &str) -> Result<f64, PriceError> {
+    if need["needsWalls"] == true && building.level == TENT_LEVEL {
+        return Ok(0.0);
+    }
+    let amount = if need["amountBySeason"].is_null() { &need["amount"] } else { &need["amountBySeason"][season] };
+    let amount = amount.as_f64().ok_or_else(|| error(format!("a need of \"{}\" gives no amount for \"{season}\"", building.kind)))?;
+    // Without the noise of decimals: three times 0.15 is 0.45 (`monthlyDemandOf`).
+    Ok((building.inhabitants.max(0) as f64 * amount * 1e6).round() / 1e6)
 }
 
 /// What a consumer can still take to hold its stock target.
-pub(crate) fn deficit(catalog: &PriceCatalog, consumer: &Building, category: &str) -> Result<i64, PriceError> {
+pub(crate) fn deficit(catalog: &PriceCatalog, consumer: &Building, category: &str, calendar: &Calendar) -> Result<i64, PriceError> {
     let need = consumer_role(catalog, &consumer.kind, Some(category), "quantity")?;
     let target = need.and_then(|need| Some((need, need["stockTarget"]["periods"].as_f64()?)));
     let Some((need, periods)) = target else {
         return Err(error(format!("\"{}\" holds no stock target for {category}: an unlimited consumer is not ported", consumer.kind)));
     };
     let held = amount_of(&consumer.stocks, total_key_of(need, &consumer.kind)?).max(0);
-    Ok(((demand_of(consumer, need) * periods).ceil() as i64 - held).max(0))
+    Ok(((demand_of(consumer, need, &calendar.season)? * periods).ceil() as i64 - held).max(0))
 }
 
 /// The small needs are filled fully, what is left is shared equally between the others.
@@ -201,7 +209,7 @@ pub fn distribute(
             continue;
         }
         let first = categories.first().copied().ok_or_else(|| error(format!("\"{}\" distributes no good", source.kind)))?;
-        takers.push(Taker { id: id.to_owned(), cap: deficit(catalog, consumer, first)?, funds: households.funds_of(id)? });
+        takers.push(Taker { id: id.to_owned(), cap: deficit(catalog, consumer, first, calendar)?, funds: households.funds_of(id)? });
     }
     let shares = fair_shares(&takers.iter().map(|taker| taker.cap).collect::<Vec<_>>(), available);
 
@@ -436,16 +444,26 @@ pub fn consume(
     }
     let categories = goods(need);
     let total_key = total_key_of(need, &building.kind)?;
-    let demand = demand_of(building, need);
-
-    let wanted = demand.max(0.0).floor() as i64;
+    let demand = demand_of(building, need, &calendar.season)?;
+    // Units are opened whole, and what is left of the last one serves the next months (`MonthlyNeedPolicy.js`).
+    let ahead = match building.outcomes.get(outcome_field) {
+        None => 0.0,
+        Some(last) => last.ahead.ok_or_else(|| error(format!("{outcome_field} of {building_id} does not say what is left of the unit opened (ahead)")))?,
+    };
+    let wanted = (demand - ahead - 1e-9).ceil().max(0.0) as i64;
     let mut remaining = wanted;
     let mut categories_taken = Vec::new();
-    let mut taken_by_category = BTreeMap::new();
+    let (mut taken_by_category, mut taken_by_circuit) = (BTreeMap::new(), BTreeMap::new());
     normalise(&mut building.stocks, &categories, total_key);
     for good in categories {
         let taken = amount_of(&building.stocks, good).min(remaining);
         if taken > 0 {
+            // A good the markets buy straight from its producers keeps its circuit up to here; the others are not followed.
+            if bought_directly(catalog, good)? {
+                let (left, circuits) = serving::use_up(catalog, building, good, taken)?;
+                building.lots.insert(good.to_owned(), left);
+                taken_by_circuit.insert(good.to_owned(), circuits);
+            }
             take(&mut building.stocks, good, taken, &goods(need), total_key);
             remaining -= taken;
             categories_taken.push(good.to_owned());
@@ -460,10 +478,11 @@ pub fn consume(
             month: calendar.month_number(),
             demand,
             taken,
-            total_unfed: (demand - taken as f64).ceil().max(0.0) as i64,
+            total_unfed: remaining,
+            ahead: Some((((ahead + taken as f64 - demand) * 1e6).round() / 1e6).max(0.0)),
             categories_taken,
             taken_by_category,
-            taken_by_circuit: BTreeMap::new(),
+            taken_by_circuit,
         },
     );
     Ok(None)

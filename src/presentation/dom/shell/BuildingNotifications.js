@@ -23,6 +23,7 @@ import {
   goodLabel,
   namesOfBuildings,
   namesOfNaturalResource,
+  namesOfSellers,
   unresolvedTerm,
 } from './CatalogVocabulary.js';
 import { confirmModal } from './ConfirmModal.js';
@@ -159,7 +160,7 @@ function placementNeedsOf(buildingType) {
     }
     for (const input of [...(entry.inputs ?? []), ...(entry.cycle ?? []).flatMap((step) => step.inputs ?? [])]) {
       if (!input.from) continue;
-      const suppliers = namesOfBuildings(input.from.role, [input.category]).join(' ou ');
+      const suppliers = (input.from.buysFromProducers ? namesOfSellers(input.category) : namesOfBuildings(input.from.role, [input.category])).join(' ou ');
       needs.push(`${suppliers}${withinRange(input.from.range)} pour ${goodLabel(input.category).toLowerCase()}`);
     }
   }
@@ -217,13 +218,15 @@ export function showChainGapNotification(buildingType, city) {
  * Why a recipe cannot even reach one of its inputs (see DescribeActivitySupplyAccess.js), in the player's
  * words: which building would fix it — a hub to reach, or an industry to supply it — named from the catalog,
  * never hand-picked here.
- * @param {{ inputCategory: string, role: string, status: 'no-hub' | 'no-supplier' | 'no-collector' }} gap
+ * @param {{ inputCategory: string, role: string, fromMaker: boolean, status: 'no-hub' | 'no-supplier' | 'no-collector' }} gap
  * @returns {string}
  */
 export function describeActivitySupplyGap(gap) {
   const good = goodLabel(gap.inputCategory).toLowerCase();
-  // A missing hub, or a missing collector for the output, is fixed by building a hub; a missing supplier by an industry.
-  const names = namesOfBuildings(gap.status === 'no-supplier' ? 'producer' : gap.role, [gap.inputCategory]);
+  // A missing hub, or a missing collector for the output, is fixed by building a hub (or who makes the good, for a recipe that buys there); a missing supplier by an industry.
+  const names = gap.status === 'no-hub' && gap.fromMaker
+    ? namesOfSellers(gap.inputCategory)
+    : namesOfBuildings(gap.status === 'no-supplier' ? 'producer' : gap.role, [gap.inputCategory]);
   return `${[...new Set(names)].join(' ou ')} nécessaire pour ${good}`;
 }
 

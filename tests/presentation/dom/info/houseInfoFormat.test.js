@@ -3,8 +3,10 @@
  * need one click away.
  */
 import { describe, test, expect } from '@jest/globals';
-import { formatHouseResourcesModel, formatHouseActivityModel } from '../../../../src/presentation/dom/info/presenters/formats/houseInfoFormat.js';
+import { formatHouseResourcesModel as resourcesModelOf, formatHouseActivityModel } from '../../../../src/presentation/dom/info/presenters/formats/houseInfoFormat.js';
 
+/** A house with walls, unless the test says otherwise. */
+const formatHouseResourcesModel = (vm) => resourcesModelOf({ houseLevel: 1, ...vm });
 const needOf = (model, kind) => model.needs.find((need) => need.kind === kind);
 const goodOf = (model, needKind, kind) => needOf(model, needKind).details.find((card) => card.kind === kind);
 
@@ -16,6 +18,9 @@ describe('formatHouseResourcesModel — needs first, goods in detail', () => {
     const model = formatHouseResourcesModel({ buildingType: 'House-Red', lastConsumption: null });
     expect(model.needs.map((need) => need.kind)).toEqual(['food', 'goods', 'heat', 'light', 'services']);
     expect(model.needs[0].kind).toBe('food');
+    // Under a tent, the comfort of a house is no need.
+    const tent = formatHouseResourcesModel({ buildingType: 'House-Red', houseLevel: 0, lastConsumption: null });
+    expect(tent.needs.map((need) => need.kind)).toEqual(['food', 'services']);
   });
 
   test('a fully fed house reads 8/8, met', () => {

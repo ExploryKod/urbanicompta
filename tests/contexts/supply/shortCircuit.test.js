@@ -6,8 +6,8 @@ import { HubServing } from '../../../src/contexts/supply/application/services/Hu
 import { ProducerSales } from '../../../src/contexts/supply/application/services/ProducerSales.js';
 import { askOfHub, directPurchaseCap } from '../../../src/contexts/supply/domain/policies/StallStockPolicy.js';
 import { circuitsOf, drawFromLots } from '../../../src/contexts/supply/domain/policies/HubLotsPolicy.js';
-import { createEmptyStocks, getResourceRoles } from '../../../src/shared/building-catalog/resourceRoleQueries.js';
-import { buildingCatalog } from '../../../src/shared/building-catalog/buildingCatalog.js';
+import { ConsumeResource } from '../../../src/contexts/supply/application/commands/consumption/ConsumeResource.js';
+import { createEmptyStocks } from '../../../src/shared/building-catalog/resourceRoleQueries.js';
 import { referencePriceBook } from '../../helpers/referencePriceBook.js';
 import { repositoryOver } from '../../parity/turnCycle.js';
 
@@ -59,7 +59,7 @@ describe('the short circuit', () => {
   });
 
   test('a market buys what it can sell before it spoils, within the share of the stall one good may fill', () => {
-    const cap = (more) => directPurchaseCap({ deficit: 20, monthlyNeed: 40, lifeLeftTurns: 5, daysPerMonth: 5, heldByStalls: 0, held: 0, heldOfGood: 0, maxStock: 240, maxShare: 0.5, ...more });
+    const cap = (more) => directPurchaseCap({ deficit: 20, monthlyNeeds: Array(12).fill(40), lifeLeftTurns: 5, daysPerMonth: 5, heldByStalls: 0, held: 0, heldOfGood: 0, maxStock: 240, maxShare: 0.5, ...more });
     expect(cap({})).toBe(60);
     expect(cap({ heldByStalls: 50, held: 50, heldOfGood: 50 })).toBe(10);
     expect(cap({ lifeLeftTurns: 30 })).toBe(120);
@@ -72,12 +72,22 @@ describe('the short circuit', () => {
     expect(circuitsOf(takes)).toEqual({ direct: 2, hub: 2, import: 2 });
   });
 
-  // The circuit is told with the baskets opened (`takenByCircuit`): a good bought straight and eaten otherwise would drop out of the figures.
-  test('a good bought straight from the producers is eaten meal by meal', () => {
-    const roles = Object.keys(buildingCatalog).flatMap((type) => getResourceRoles(type));
-    const eaten = new Set(roles.filter((entry) => entry.role === 'consumer' && entry.mealByMeal).flatMap((entry) => entry.categories));
-    const straight = roles.filter((entry) => entry.buysFromProducers).flatMap((entry) => entry.categories);
-    expect(straight.length).toBeGreaterThan(0);
-    expect(straight.filter((good) => !eaten.has(good))).toEqual([]);
+  test('firewood reaches a real house with no warehouse, bought before the cold, and says where it comes from once burnt; a tent takes none', async () => {
+    rows.delete('farm');
+    rows.set('splitter', building('splitter', 'Lumberjack', { stocks: { ...createEmptyStocks(), firewood: 10 } }));
+    // In August nobody heats: the market buys for the winter all the same.
+    const [{ transfers: [sale] }] = await buy();
+    expect(sale).toMatchObject({ category: 'firewood', amount: 10, circuits: { direct: 10 } });
+
+    const burn = async (level) => {
+      const winter = { ...august, monthIndex: 11, turn: 104, month: 'december', season: 'winter' };
+      Object.assign(rows.get('house'), { level, stocks: { ...createEmptyStocks(), firewood: 4, heat: 4 }, lots: { firewood: { splitter: 4 } }, lastHeatConsumption: null, lastHeatConsumptionMonth: null });
+      await new ConsumeResource(repositoryOver(rows)).execute({ buildingId: 'house', period: winter, category: 'firewood' });
+      return rows.get('house');
+    };
+    const { lastHeatConsumption, lots } = await burn(1);
+    expect(lastHeatConsumption).toMatchObject({ taken: 2, takenByCircuit: { firewood: { direct: 2 } } });
+    expect(lots.firewood).toEqual({ splitter: 2 });
+    expect((await burn(0)).lastHeatConsumption).toMatchObject({ demand: 0, taken: 0 });
   });
 });

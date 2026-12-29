@@ -104,6 +104,15 @@ export const MONTH_ABBREVS = Object.freeze([
   'déc.',
 ]);
 
+/** The place in SEASONS of the season a month is in: winter from December to February, then three months each. @param {number} monthIndex 0 to 11 */
+const seasonIndexOfMonth = (monthIndex) => (Math.floor((monthIndex + 1) / 3) + 3) % SEASONS.length;
+
+/** @param {number} monthIndex 0 (January) to 11 @returns {string} one of SEASON_IDS */
+export function seasonIdOfMonth(monthIndex) {
+  if (!Number.isInteger(monthIndex) || monthIndex < 0 || monthIndex >= MONTHS_PER_YEAR) throw new Error(`[TimeCalendar] a month's season needs its index from 0 to ${MONTHS_PER_YEAR - 1}, got ${monthIndex}`);
+  return SEASON_IDS[seasonIndexOfMonth(monthIndex)];
+}
+
 /**
  * The number of a month since the game began, the first one being 1: what a record of a month is dated with (a service given, a need met), so that a month never reads as the same one
  * of another year. It is `getTimeInfo(...).monthNumber`, from a date that names its year and its month.
@@ -138,16 +147,7 @@ export function getTimeInfo(days, daysPerMonth) {
   const monthNumber = Math.floor(adjustedDays / daysPerMonth) + 1;
   const year = Math.floor(adjustedDays / turnsPerYear(daysPerMonth));
 
-  let seasonIndex;
-  if (monthIndexAdjusted >= 8 && monthIndexAdjusted <= 10) {
-    seasonIndex = 2;
-  } else if (monthIndexAdjusted === 11 || monthIndexAdjusted <= 1) {
-    seasonIndex = 3;
-  } else if (monthIndexAdjusted >= 2 && monthIndexAdjusted <= 4) {
-    seasonIndex = 0;
-  } else {
-    seasonIndex = 1;
-  }
+  const seasonIndex = seasonIndexOfMonth(monthIndexAdjusted);
 
   const month = MONTHS[monthIndexAdjusted];
   const season = SEASONS[seasonIndex];

@@ -127,7 +127,9 @@ export function computeBuildingReach(origin, buildings, roadTiles) {
         if (distance <= range && entriesFor(other.type, 'producer', entry.categories).length) reach(other, 'in');
       } else if (entry.role === 'producer') {
         const pullers = [...entriesFor(other.type, 'collector', entry.categories), ...entriesFor(other.type, 'distributor', entry.categories)];
-        if (pullers.some((puller) => distance <= (puller.range ?? Infinity))) reach(other, 'out');
+        // A recipe that buys straight from who makes the good (`buysFromProducers`) comes for it itself.
+        const recipes = getResourceRoles(other.type).flatMap(inputSourcesOf).filter((from) => from.buysFromProducers && entry.categories.includes(from.category));
+        if ([...pullers, ...recipes].some((puller) => distance <= (puller.range ?? Infinity))) reach(other, 'out');
       } else if (entry.role === 'consumer') {
         if (entriesFor(other.type, 'distributor', entry.categories).some((puller) => distance <= (puller.range ?? Infinity))) {
           reach(other, 'in');
@@ -162,7 +164,8 @@ export function computeBuildingReach(origin, buildings, roadTiles) {
         if (Number.isFinite(fromRange)) widestFiniteRange = Math.max(widestFiniteRange, fromRange);
         for (const other of others) {
           if (manhattan(origin, other) > fromRange) continue;
-          if (entriesFor(other.type, from.role, from.category ? [from.category] : entry.categories).length) reach(other, 'in');
+          const sellerRoles = from.buysFromProducers ? [from.role, 'producer'] : [from.role];
+          if (sellerRoles.some((role) => entriesFor(other.type, role, from.category ? [from.category] : entry.categories).length)) reach(other, 'in');
         }
       }
     }

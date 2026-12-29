@@ -1,13 +1,13 @@
 import { billedOf, needsOfSite, sitePercent, subsidyOf, tradesOnSite } from '../../../contexts/construction/application/queries/ReadConstructionSite.js';
 import { formatEuro } from '../../../contexts/accounting/presentation/formatMoney.js';
 import { siteCompanyTypes } from '../../../shared/building-catalog/siteCrewQueries.js';
-import { DEFAULT_SITE_PRIORITY, TENT_SITE_KIND, SITE_GATHERING_RANGE, SITE_WAITS } from '../../../shared/construction-catalog/ConstructionSiteCatalog.js';
+import { DEFAULT_SITE_PRIORITY, TENT_SITE_KIND, SITE_GATHERING_RANGE, SITE_GOOD_VALUES, SITE_WAITS } from '../../../shared/construction-catalog/ConstructionSiteCatalog.js';
 import { companyCanBuild, kindOfSite } from '../../../shared/construction-catalog/constructionSiteQueries.js';
 import { BUILDER_POST, FOUNDER_POSTS } from '../../../shared/population/FounderPostCatalog.js';
 import { getSkillDisplay } from '../../../shared/population/skillCatalog.js';
 import { FIRST_HOUSES_SKILL } from '../../../shared/population/socialCategoryCatalog.js';
 import { howToHoldSkill } from '../shell/BuildingNotifications.js';
-import { buildingName, goodIcon, goodLabel, namesOfBuildings } from '../shell/CatalogVocabulary.js';
+import { buildingName, goodIcon, goodLabel, namesOfSellers } from '../shell/CatalogVocabulary.js';
 import { confirmModal } from '../shell/ConfirmModal.js';
 import { capitalNote, companyCanJoin } from './siteCost.js';
 
@@ -43,8 +43,12 @@ function stateOf(site, { goods }, freeBuilders) {
     case SITE_WAITS.builders:
       return `**Personne pour bâtir.**\n\n${howToFindBuilders(site, freeBuilders)}`;
     case SITE_WAITS.goods: {
-      const hubs = Object.keys(goods).map((good) => namesOfBuildings('hub', [good]).join(', '));
-      return `**Matériaux introuvables** : il n’en reste pas dans la nature à moins de ${SITE_GATHERING_RANGE} cases, et celui qui bâtit ne peut pas en acheter (${[...new Set(hubs)].join(', ')}).`;
+      const missing = Object.keys(goods).filter((good) => (site.goods[good] ?? 0) < goods[good]);
+      const sources = missing.map((good) => `- ${goodIcon(good)} **${goodLabel(good)}** : ${[
+        ...(good in SITE_GOOD_VALUES ? [`la nature, à moins de ${SITE_GATHERING_RANGE} cases`] : []),
+        ...namesOfSellers(good),
+      ].join(', ou ')}`);
+      return `**Matériaux introuvables** : personne n’en a, ou celui qui bâtit ne peut pas en acheter.\n\n## Où en trouver\n${sources.join('\n')}`;
     }
     case SITE_WAITS.money:
       return site.payer === null

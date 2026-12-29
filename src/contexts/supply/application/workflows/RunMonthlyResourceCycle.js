@@ -1,4 +1,5 @@
 import { listQuantityConsumerNeeds } from '../../../../shared/building-catalog/resourceRoleQueries.js';
+import { usedUpOf } from '../../../../shared/population/MonthlyNeedPolicy.js';
 import { getServiceCategories } from '../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
 import { TimeManager } from '../../../../shared/time/TimeManager.js';
 import { listRoleEntries, shelfLifeTurnsAt, stockShapeFor } from '../../domain/policies/ResourceRolePolicy.js';
@@ -150,7 +151,8 @@ export class RunMonthlyResourceCycle {
       });
       await this.traceability.recordHouseConsumptions(
         timeInfo,
-        results.map((r) => ({ ...r, houseId: r.buildingId })),
+        // What the month used up, not the units opened: a log opened last month still burns.
+        results.map((r) => ({ ...r, taken: usedUpOf(r), houseId: r.buildingId })),
         need.totalKey
       );
     }
@@ -162,8 +164,8 @@ export class RunMonthlyResourceCycle {
 
   /**
    * Every building keeping a good that can go bad: its batches are brought in step with its stock, and what has outlived its shelf life is
-   * thrown away and traced. A good of infinite life is not aged at all (see StockAgingPolicy.js); the place's `shelfLifeFactor` (a hub role)
-   * stretches the life of what it keeps.
+   * thrown away and traced. A good of infinite life is not aged at all (see StockAgingPolicy.js); the place built to keep it (`keepingFactorOf`)
+   * stretches its life.
    * @param {{ turn: number }} timeContext
    */
   async #ageStocks(timeContext) {

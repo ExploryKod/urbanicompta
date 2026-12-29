@@ -3,8 +3,8 @@
  *
  * - `glb`: the model of one unit;
  * - `carried`: where it is held, in the units of the person's own model (they face +Z), its size and its turn in degrees;
- * - `pile`: one model per unit, stacked in rows shorter and shorter: `scale`, `step` between two of a row, `rise` between two rows (tiles), and where the pile stands on
- *   the footprint (`across`, `down`: fractions of it).
+ * - `pile`: one model per unit, stacked in rows shorter and shorter: `scale`, `step` between two of a row, `rise` between two rows (tiles), the turn of
+ *   each in degrees, and where the pile stands on the footprint (`across`, `down`: fractions of it).
  */
 const NATURE_KIT = '/resources/kenney_nature-kit/Models/GLTF format/';
 
@@ -12,12 +12,18 @@ export const SITE_GOOD_LOOKS = Object.freeze({
   wood: Object.freeze({
     glb: `${NATURE_KIT}log.glb`,
     carried: Object.freeze({ x: 0, y: 0.32, z: 0.26, scale: 0.7, yawDeg: 90 }),
-    pile: Object.freeze({ scale: 0.7, step: 0.17, rise: 0.11, across: 0.3, down: 0.35 }),
+    pile: Object.freeze({ scale: 0.7, step: 0.17, rise: 0.11, yawDeg: 0, across: 0.3, down: 0.35 }),
+  }),
+  // The boards of a wooden path.
+  plank: Object.freeze({
+    glb: `${NATURE_KIT}path_wood.glb`,
+    carried: Object.freeze({ x: 0, y: 0.34, z: 0.26, scale: 0.45, yawDeg: 0 }),
+    pile: Object.freeze({ scale: 0.4, step: 0.22, rise: 0.03, yawDeg: 90, across: 0.3, down: 0.35 }),
   }),
   rock: Object.freeze({
     glb: `${NATURE_KIT}stone_smallA.glb`,
     carried: Object.freeze({ x: 0, y: 0.3, z: 0.28, scale: 0.7, yawDeg: 0 }),
-    pile: Object.freeze({ scale: 0.6, step: 0.22, rise: 0.1, across: 0.7, down: 0.7 }),
+    pile: Object.freeze({ scale: 0.6, step: 0.22, rise: 0.1, yawDeg: 0, across: 0.7, down: 0.7 }),
   }),
 });
 

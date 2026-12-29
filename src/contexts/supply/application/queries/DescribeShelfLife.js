@@ -1,9 +1,9 @@
 /**
  * Query (CQRS read): how long the stock of one building has left to live, good by good, for the shelf-life screen. For each good the building handles
- * that can go bad: what it holds, the life it has here (its own months times the building's `shelfLifeFactor`) and what is left of each batch, oldest
+ * that can go bad: what it holds, the life it has here (its own months times what the building adds, `keepingFactorOf`) and what is left of each batch, oldest
  * first. A good that never goes bad is not listed. Times are in turns; the screen turns them into months with the calendar's days. Read-only.
  */
-import { listRoleEntries } from '../../domain/policies/ResourceRolePolicy.js';
+import { keepingFactorOf, listRoleEntries } from '../../domain/policies/ResourceRolePolicy.js';
 import { remainingLifeOf, reconcileAges, shelfLifeTurnsOf } from '../../domain/policies/StockAgingPolicy.js';
 import { getDeliveryCycleMonths, getServiceCategories, getShelfLifeMonths } from '../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
 import { TimeManager } from '../../../../shared/time/TimeManager.js';
@@ -43,7 +43,7 @@ export class DescribeShelfLife {
           seen.add(category);
           const months = getShelfLifeMonths(category);
           if (months === Infinity) continue;
-          const factor = listRoleEntries(building.type, 'hub').find((hub) => hub.categories.includes(category))?.shelfLifeFactor ?? 1;
+          const factor = keepingFactorOf(building.type, category);
           const lifeTurns = shelfLifeTurnsOf({ shelfLifeMonths: months, factor, daysPerMonth });
           const amount = building.stocks[category] ?? 0;
           const ages = reconcileAges(building.stockAges?.[category], amount, turn);

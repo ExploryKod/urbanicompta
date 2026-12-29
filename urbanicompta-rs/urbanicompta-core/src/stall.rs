@@ -49,10 +49,11 @@ pub(crate) fn sale_block(catalog: &PriceCatalog, producer: &Building, category: 
     })
 }
 
-/// What a market holds and what its houses eat, for one good (`directPurchaseCap`).
-struct Shelf {
+/// What a market holds and what its houses use up, for one good (`directPurchaseCap`).
+struct Shelf<'s> {
     deficit: i64,
-    monthly_need: f64,
+    /// Each month of the year to come, the current one first: the firewood bought in spring is burnt in winter.
+    monthly_needs: &'s [f64],
     /// Infinite for a good that never goes bad.
     life_left_turns: f64,
     days_per_month: f64,
@@ -69,10 +70,17 @@ fn purchase_cap(shelf: &Shelf) -> i64 {
     let eaten = if shelf.life_left_turns.is_infinite() {
         i64::MAX
     } else {
-        let eaten = (shelf.monthly_need * shelf.life_left_turns.max(0.0) / shelf.days_per_month).floor() as i64;
-        shelf.deficit + eaten - shelf.held_by_stalls
+        shelf.deficit + used_up_within(shelf.monthly_needs, shelf.life_left_turns.max(0.0), shelf.days_per_month).floor() as i64 - shelf.held_by_stalls
     };
     eaten.min(room).max(0)
+}
+
+/// What is used up in so many turns: a year after another of the months to come, a month begun counting for its days (`usedUpWithin`).
+fn used_up_within(monthly_needs: &[f64], turns: f64, days_per_month: f64) -> f64 {
+    let months = (turns / days_per_month).floor();
+    let need_of = |ahead: usize| monthly_needs[ahead % monthly_needs.len()];
+    let used: f64 = (0..months as usize).map(need_of).sum();
+    ((used + need_of(months as usize) * (turns - months * days_per_month) / days_per_month) * 1e6).round() / 1e6
 }
 
 /// What a market asks of a hub (`askOfHub`): a good it holds counts for its equal share of the demand, no more. Returns the units wanted in all, and which goods to ask for.
@@ -117,7 +125,7 @@ pub(crate) fn note_sale(catalog: &PriceCatalog, world: &mut World, calendar: &Ca
 }
 
 /// Whether the catalog has a building that buys this good straight from its producers.
-fn bought_directly(catalog: &PriceCatalog, category: &str) -> Result<bool, PriceError> {
+pub(crate) fn bought_directly(catalog: &PriceCatalog, category: &str) -> Result<bool, PriceError> {
     for kind in catalog.building_types() {
         for entry in entries(catalog, kind, "distributor")? {
             if goods(entry).contains(&category) && direct_purchase(entry)?.is_some() {
@@ -137,11 +145,13 @@ struct Stall<'c> {
     total_key: &'c str,
     direct: Direct,
     deficit: i64,
-    monthly_need: f64,
+    monthly_needs: Vec<f64>,
 }
 
-fn stalls<'c>(catalog: &'c PriceCatalog, world: &World) -> Result<Vec<Stall<'c>>, PriceError> {
+fn stalls<'c>(catalog: &'c PriceCatalog, world: &World, calendar: &Calendar) -> Result<Vec<Stall<'c>>, PriceError> {
     let mut found = Vec::new();
+    let seasons = catalog.figure("derived", "seasonByMonth")?.as_array().into_iter().flatten();
+    let seasons = seasons.map(|season| season.as_str().ok_or_else(|| error(format!("a month's season is no text: {season}")))).collect::<Result<Vec<_>, _>>()?;
     for id in with_role(catalog, world, "distributor", None)? {
         let building = &world.buildings[&id];
         if !is_operational(catalog, building)? {
@@ -151,15 +161,19 @@ fn stalls<'c>(catalog: &'c PriceCatalog, world: &World) -> Result<Vec<Stall<'c>>
             let Some(direct) = direct_purchase(entry)? else { continue };
             let categories = goods(entry);
             let first = categories.first().copied().ok_or_else(|| error(format!("{id} distributes no good")))?;
-            let (mut lacking, mut monthly_need) = (0, 0.0);
+            let (mut lacking, mut monthly_needs) = (0, vec![0.0; seasons.len()]);
             for house in consumers_around(catalog, world, &id, &categories, range_of(&entry["range"])?)? {
                 let house = &world.buildings[&house];
-                lacking += deficit(catalog, house, first)?;
+                lacking += deficit(catalog, house, first, calendar)?;
                 let need = catalog.role_entry(&house.kind, "consumer", Some(first), Some("quantity"))?;
-                monthly_need += need.map_or(0.0, |need| demand_of(house, need));
+                if let Some(need) = need {
+                    for (ahead, total) in monthly_needs.iter_mut().enumerate() {
+                        *total += demand_of(house, need, seasons[(calendar.month_index as usize + ahead) % seasons.len()])?;
+                    }
+                }
             }
             let total_key = total_key_of(entry, &building.kind)?;
-            found.push(Stall { id: id.clone(), kind: building.kind.clone(), entry, categories, total_key, direct, deficit: lacking, monthly_need });
+            found.push(Stall { id: id.clone(), kind: building.kind.clone(), entry, categories, total_key, direct, deficit: lacking, monthly_needs });
         }
     }
     Ok(found)
@@ -174,7 +188,7 @@ fn cap_of(catalog: &PriceCatalog, world: &World, stall: &Stall, all: &[Stall], p
     let life = catalog.shelf_life_months_at(&stall.kind, category)? * f64::from(turn.days_per_month);
     Ok(purchase_cap(&Shelf {
         deficit: stall.deficit,
-        monthly_need: stall.monthly_need,
+        monthly_needs: &stall.monthly_needs,
         life_left_turns: life - (f64::from(now) - f64::from(born)),
         days_per_month: f64::from(turn.days_per_month),
         held_by_stalls: all.iter().filter(|other| other.total_key == stall.total_key).map(|other| amount_of(&world.buildings[&other.id].stocks, stall.total_key)).sum(),
@@ -231,7 +245,7 @@ pub(crate) fn buy_from_producers(
     if offers.is_empty() {
         return Ok(());
     }
-    let stalls = stalls(catalog, world)?;
+    let stalls = stalls(catalog, world, calendar)?;
     // One purse and one delivery a building, whatever the entries of the catalog it buys for.
     let mut buyers: Vec<(&str, Option<i64>, Vec<Moved>)> = Vec::new();
     for stall in &stalls {
@@ -343,7 +357,7 @@ mod tests {
     #[test]
     fn a_market_buys_what_it_sells_in_time_and_asks_its_hubs_for_the_foods_it_lacks() {
         let shelf = |life_left_turns, held_of_good| Shelf {
-            deficit: 20, monthly_need: 40.0, life_left_turns, days_per_month: 5.0, held_by_stalls: held_of_good, held: held_of_good, held_of_good, max_stock: 240, max_share: 0.5,
+            deficit: 20, monthly_needs: &[40.0; 12], life_left_turns, days_per_month: 5.0, held_by_stalls: held_of_good, held: held_of_good, held_of_good, max_stock: 240, max_share: 0.5,
         };
         assert_eq!(purchase_cap(&shelf(5.0, 0)), 60);
         assert_eq!(purchase_cap(&shelf(5.0, 50)), 10);

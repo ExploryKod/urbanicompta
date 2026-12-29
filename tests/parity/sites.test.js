@@ -6,6 +6,7 @@ import { RecordSiteCosts } from '../../src/contexts/accounting/application/servi
 import { depotsAtWork } from '../../src/contexts/employment/domain/policies/SiteWorkforcePolicy.js';
 import { HubServing } from '../../src/contexts/supply/application/services/HubServing.js';
 import { SiteMaterials } from '../../src/contexts/supply/application/services/SiteMaterials.js';
+import { hasResourceRole } from '../../src/contexts/supply/domain/policies/ResourceRolePolicy.js';
 import { kindOfSite, siteQuoteOf } from '../../src/shared/construction-catalog/constructionSiteQueries.js';
 import { workPercentOf } from '../../src/shared/population/HouseMealPolicy.js';
 
@@ -49,10 +50,15 @@ function seeded(seed) {
         return { instanceId: `piece-${one}`, type, category: 'nature', roads: 0, stocks, planted: below(6) === 0, ...at() };
       });
       const hubs = Array.from({ length: below(3) }, (_, one) => {
-        const [wood, rock] = [below(12), below(12)];
-        return { instanceId: `hub-${one}`, type: 'Warehouse', kind: 'building', roads: below(4) === 0 ? 0 : 1, workerNeed: 2, worker: below(5) === 0 ? 0 : 2, stocks: { wood, rock, freightTotal: wood + rock }, ...at() };
+        const [wood, rock, plank] = [below(12), below(12), below(12)];
+        return { instanceId: `hub-${one}`, type: 'Warehouse', kind: 'building', roads: below(4) === 0 ? 0 : 1, workerNeed: 2, worker: below(5) === 0 ? 0 : 2, stocks: { wood, rock, plank, freightTotal: wood + rock + plank }, ...at() };
       });
-      const rows = new Map([camp, ...depots, ...nature, ...hubs].map((row) => [row.instanceId, { ...row, id: row.instanceId, roadCount: row.roads }]));
+      // Who makes the goods sells them to a site too, the nearest first.
+      const makers = Array.from({ length: below(3) }, (_, one) => {
+        const [type, good] = below(3) === 0 ? ['Lumberjack-Industry', 'wood'] : ['Sawmill', 'plank'];
+        return { instanceId: `maker-${one}`, type, kind: 'building', roads: below(4) === 0 ? 0 : 1, workerNeed: 2, worker: below(5) === 0 ? 0 : 2, stocks: { [good]: below(16) }, ...at() };
+      });
+      const rows = new Map([camp, ...depots, ...nature, ...hubs, ...makers].map((row) => [row.instanceId, { ...row, id: row.instanceId, roadCount: row.roads }]));
       const start = structuredClone([...rows.values()]).map((row) => ({ ...row, ...row.employees }));
       const daysPerMonth = [5, 10, 30][below(3)];
       const sites = new Map(Array.from({ length: below(4) }, (_, one) => {
@@ -72,7 +78,7 @@ function seeded(seed) {
         }];
       }));
       const ordered = structuredClone([...sites.values()]);
-      const prices = { wood: 1 + below(5), rock: 1 + below(5) };
+      const prices = { wood: 1 + below(5), rock: 1 + below(5), plank: 1 + below(5) };
       let cash = below(5) === 0 ? 0 : below(40000);
       const cashAtStart = cash;
       const owners = { cash: below(3) === 0 ? 0 : below(30000) };
@@ -104,7 +110,7 @@ function seeded(seed) {
       const buildings = {
         listAllBuildingRows: async () => [...rows.values()].map(copy),
         listNatureItems: async () => [...rows.values()].filter((row) => row.category === 'nature').map(copy),
-        findByResourceRole: async () => [...rows.values()].filter((row) => row.type === 'Warehouse').map(copy),
+        findByResourceRole: async (role, good) => [...rows.values()].filter((row) => hasResourceRole(row.type, role, good)).map(copy),
         findById: async (id) => copy(rows.get(id)),
         updateBuildingFields: async (id, fields) => { rows.set(id, { ...rows.get(id), ...fields }); },
         saveStocks: async (id, stocks) => { rows.set(id, { ...rows.get(id), stocks: { ...rows.get(id).stocks, ...stocks } }); },
@@ -131,13 +137,18 @@ function seeded(seed) {
         days.push({
           turn, lines, cash, companies: { ...companies },
           sites: Object.fromEntries([...sites.values()].map(({ id, goods, workDone, effort, companyWork, builders, crews, trips, waiting, workedTurn }) => [id, { goods, workDone, effort, companyWork, builders, crews, trips, waiting, workedTurn }])),
-          stocks: Object.fromEntries([...rows.values()].filter((row) => row.category === 'nature' || row.type === 'Warehouse' || row.type === 'BuildersYard').map((row) => [row.instanceId, row.stocks])),
+          stocks: Object.fromEntries([...rows.values()].filter((row) => row.instanceId !== 'camp').map((row) => [row.instanceId, row.stocks])),
         });
       }
       games.push({ start, sites: ordered, prices, cash: cashAtStart, companies: companiesAtStart, owners: ownersAtStart, loans: loansAtStart, founders, days });
     }
     const states = games.flatMap((game) => game.days.flatMap((day) => Object.values(day.sites)));
     for (const reason of ['goods', 'builders', 'money']) expect(states.some((site) => site.waiting === reason)).toBe(true);
+    // Planks bought straight from a sawmill, for a real house only.
+    const planked = games.flatMap((game) => game.days.flatMap((day) => Object.entries(day.sites).filter(([, { goods }]) => goods.plank > 0).map(([id]) => game.sites.find((one) => one.id === id))));
+    expect(planked.length).toBeGreaterThan(0);
+    expect(planked.every(({ replaces }) => replaces !== null)).toBe(true);
+    expect(games.some((game) => game.days.some((day) => day.lines.some(({ type, building }) => type === 'producer_revenue' && building.startsWith('maker'))))).toBe(true);
     const types = new Set(games.flatMap((game) => game.days.flatMap((day) => day.lines.map((line) => line.type))));
     expect([...types].sort()).toEqual(['construction', 'construction_subsidy', 'house_works', 'mortgage_drawn', 'mortgage_received', 'od_site_materials', 'producer_purchase', 'producer_revenue', 'works_revenue']);
 

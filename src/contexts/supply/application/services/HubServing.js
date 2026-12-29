@@ -1,6 +1,9 @@
 import { reconcileLots, addToLot, takeFromLots, lotOrigin, lotKeyMovedThrough } from '../../domain/policies/HubLotsPolicy.js';
 import { availableToClient, allocateToClient } from '../../domain/policies/HubClientAllocationPolicy.js';
 import { recordClientDemand, othersWanted } from '../../domain/policies/HubClientDemandPolicy.js';
+import { isOperational } from '../../domain/policies/OperationalGatePolicy.js';
+import { sellableOf } from '../../domain/policies/ProducerSalePolicy.js';
+import { hasResourceRole } from '../../domain/policies/ResourceRolePolicy.js';
 import { eligibleClientTypes, hasOnlyListedClients, resolveInstanceClientPriorities } from '../../../../shared/building-catalog/clientQueries.js';
 
 /**
@@ -9,6 +12,8 @@ import { eligibleClientTypes, hasOnlyListedClients, resolveInstanceClientPriorit
  * who else is waiting, and the bookkeeping that keeps that true (lots by provenance, what each client wanted).
  * The stock itself is still written by whoever moves it; this only says how much and from which lots, and keeps
  * the breakdown in step.
+ *
+ * A building that makes the good and is no hub of it serves whoever buys straight from it (a recipe that says so, a construction site) by the same rule: what it made is one lot, its own.
  */
 export class HubServing {
   /** @type {Promise<object[]> | null} One fetch shared by every call within a tick — see invalidateCache. */
@@ -109,9 +114,28 @@ export class HubServing {
     return reconcileLots(hub.lots?.[category], hub.stocks?.[category] ?? 0);
   }
 
-  /** What a client instance can take of a good from this hub at most, right now. */
+  /** What a seller has for its clients, by lot: a hub's lots, or what a maker made itself. */
+  #lotsForSale(seller, category) {
+    if (hasResourceRole(seller.type, 'hub', category)) return this.lotsOf(seller, category);
+    const made = sellableOf(seller, category);
+    return made > 0 ? { [seller.id]: made } : {};
+  }
+
+  /**
+   * Who sells a good to those who buy it where it is: the hubs that hold it and, with `makers`, the buildings that make it. Only those at work (a road, staff).
+   * @param {string} category
+   * @param {{ makers: boolean }} options
+   * @returns {Promise<object[]>}
+   */
+  async listSellers(category, { makers }) {
+    const hubs = await this.supplyBuildingRepository.findByResourceRole('hub', category);
+    const producers = makers ? (await this.supplyBuildingRepository.findByResourceRole('producer', category)).filter(({ type }) => !hasResourceRole(type, 'hub', category)) : [];
+    return [...hubs, ...producers].filter((seller) => isOperational(seller));
+  }
+
+  /** What a client instance can take of a good from this seller at most, right now. */
   async availableTo(hub, category, client, turn) {
-    const lots = this.lotsOf(hub, category);
+    const lots = this.#lotsForSale(hub, category);
     return availableToClient({
       lots,
       priorityOf: await this.#priorityOf(Object.keys(lots), category),
@@ -130,7 +154,7 @@ export class HubServing {
     if (!(amount > 0)) return [];
     const hub = await this.supplyBuildingRepository.findById(hubId);
     if (!hub) return [];
-    const lots = this.lotsOf(hub, category);
+    const lots = this.#lotsForSale(hub, category);
     const takes = allocateToClient({
       lots,
       priorityOf: await this.#priorityOf(Object.keys(lots), category),
@@ -139,9 +163,10 @@ export class HubServing {
       want: amount,
       priceOf: await this.#priceOf(Object.keys(lots), category, turn),
     });
-    await this.supplyBuildingRepository.updateBuildingFields(hubId, {
-      lots: { ...(hub.lots ?? {}), [category]: takeFromLots(lots, takes) },
-    });
+    // A maker keeps no lots of what it makes: it keeps what it sold, as when a hub collects it (ProducerSales.js).
+    await this.supplyBuildingRepository.updateBuildingFields(hubId, hasResourceRole(hub.type, 'hub', category)
+      ? { lots: { ...(hub.lots ?? {}), [category]: takeFromLots(lots, takes) } }
+      : { collectedByHub: true, activityCollected: { ...(hub.activityCollected ?? {}), [category]: { amount, turn } } });
     return takes;
   }
 

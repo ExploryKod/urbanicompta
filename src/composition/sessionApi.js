@@ -253,8 +253,8 @@ export function createSupplySessionApi(supply) {
   return Object.freeze({
     getClimateOfYear: (year) => supply.getClimateOfYear(year),
     describeScarcity: () => supply.describeScarcity(),
-    /** The food the hamlet holds now, in meals, against the people it has to feed. */
-    describeFoodAtHand: () => supply.describeFoodAtHand(),
+    /** How many people have food, water and heating now, and how long what is there lasts. */
+    describeCityNeeds: () => supply.describeCityNeeds(),
     describeHouseMeals: (houseId) => supply.describeHouseMeals(houseId),
     listHubSupplyViews: () => supply.listHubSupplyViews(),
     listSupplyMapBuildings: () => supply.listSupplyMapBuildings(),

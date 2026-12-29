@@ -40,6 +40,10 @@ class InMemoryRepository {
     return b ? this.#snapshot(b) : null;
   }
 
+  async listAllBuildingRows() {
+    return [...this.raw.values()].map((b) => ({ ...b, instanceId: b.id }));
+  }
+
   async findSupplyView(id) {
     const b = this.raw.get(id);
     return b && { id, collectedByHub: b.flags.collectedByHub === true, isCollecting: b.flags.isCollecting === true };
@@ -98,8 +102,8 @@ describe('Supply — goods warehouse', () => {
     const id = ids('wh', 'near', 'far', 'mill', 'farm');
     const repo = new InMemoryRepository([
       { id: id.wh, type: 'Warehouse', x: 0, y: 0, stocks: {} },
-      { id: id.near, type: 'Lumberjack', x: 5, y: 0, stocks: { wood: 10 } },
-      { id: id.far, type: 'Lumberjack', x: 40, y: 0, stocks: { wood: 10 } },
+      { id: id.near, type: 'Lumberjack-Industry', x: 5, y: 0, stocks: { wood: 10 } },
+      { id: id.far, type: 'Lumberjack-Industry', x: 40, y: 0, stocks: { wood: 10 } },
       { id: id.mill, type: 'Windmill-001', x: 20, y: 20, stocks: {} },
       { id: id.farm, type: 'Farm-Wheat', x: 21, y: 20, stocks: { wheat: 50, food: 50 } },
     ]);
@@ -114,10 +118,10 @@ describe('Supply — goods warehouse', () => {
     expect(repo.raw.get(id.farm).stocks.wheat).toBe(50);
   });
 
-  test('a workshop draws its wood from a warehouse in range for its first step, and idles when there is none', async () => {
+  test('a workshop draws its planks from a warehouse in range for its first step, and idles when there is none', async () => {
     const id = ids('wh', 'shop', 'lonely');
     const repo = new InMemoryRepository([
-      { id: id.wh, type: 'Warehouse', x: 0, y: 0, stocks: { wood: 25, goods: 25 } },
+      { id: id.wh, type: 'Warehouse', x: 0, y: 0, stocks: { plank: 25, goods: 25 } },
       { id: id.shop, type: 'Factory-Furniture', x: 3, y: 3, stocks: {} },
       { id: id.lonely, type: 'Factory-Furniture', x: 50, y: 50, stocks: {} },
     ]);
@@ -126,9 +130,9 @@ describe('Supply — goods warehouse', () => {
 
     purchases.length = 0;
     await produce.execute({ buildingId: id.shop, period: day(0) });
-    expect(repo.raw.get(id.wh).stocks.wood).toBe(15);
+    expect(repo.raw.get(id.wh).stocks.plank).toBe(15);
     // What the workshop drew is bought from the warehouse: the draw is logged as a purchase, never free.
-    expect(purchases).toEqual([expect.objectContaining({ buyerId: id.shop, hubId: id.wh, category: 'wood', quantity: 10 })]);
+    expect(purchases).toEqual([expect.objectContaining({ buyerId: id.shop, hubId: id.wh, category: 'plank', quantity: 10 })]);
 
     const made = await produce.execute({ buildingId: id.shop, period: day(1) });
     expect(made.produced).toBe(true);
@@ -138,7 +142,29 @@ describe('Supply — goods warehouse', () => {
     await produce.execute({ buildingId: id.lonely, period: day(0) });
     const out = await produce.execute({ buildingId: id.lonely, period: day(1) });
     expect(out.produced).toBe(false);
-    expect(repo.raw.get(id.wh).stocks.wood).toBe(15);
+    expect(repo.raw.get(id.wh).stocks.plank).toBe(15);
+  });
+
+  test('without any warehouse, a sawmill buys its trunks from the woodcutter in range, who knows he sold them', async () => {
+    const id = ids('cutter', 'far', 'mill');
+    const repo = new InMemoryRepository([
+      { id: id.cutter, type: 'Lumberjack-Industry', x: 0, y: 0, stocks: { wood: 14 } },
+      { id: id.far, type: 'Lumberjack-Industry', x: 60, y: 60, stocks: { wood: 50 } },
+      { id: id.mill, type: 'Sawmill', x: 3, y: 3, stocks: {} },
+    ]);
+    const produce = new ProduceResource(repo, { hubServing: new HubServing(repo), recordInputPurchase: async (purchase) => { purchases.push(purchase); } });
+    const month = (monthIndex) => ({ season: 'spring', month: 'january', monthIndex, year: 1, dayInMonth: 1, turn: 30 * monthIndex });
+
+    purchases.length = 0;
+    expect((await produce.execute({ buildingId: id.mill, period: month(0) })).produced).toBe(true);
+    expect(repo.raw.get(id.mill).stocks.plank).toBeGreaterThan(0);
+    expect(repo.raw.get(id.cutter)).toMatchObject({ stocks: { wood: 4 }, collectedByHub: true });
+    expect(repo.raw.get(id.cutter).lots).toBeUndefined();
+    expect(purchases).toEqual([expect.objectContaining({ buyerId: id.mill, hubId: id.cutter, category: 'wood', quantity: 10 })]);
+
+    // Too few trunks left in range: nothing is taken nor sawn.
+    expect((await produce.execute({ buildingId: id.mill, period: month(1) })).produced).toBe(false);
+    expect(repo.raw.get(id.cutter).stocks.wood).toBe(4);
   });
 
   test('a producer with a sale window is only collected inside it', async () => {

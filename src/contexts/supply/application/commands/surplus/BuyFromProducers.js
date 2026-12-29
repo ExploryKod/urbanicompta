@@ -2,6 +2,7 @@ import { eligibleClientTypes, listDirectBuyerTypes, resolveSaleOrder } from '../
 import { isRoadNeedMet } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
 import { roundToCentime } from '../../../../../shared/money/roundToCentime.js';
 import { compareIds } from '../../../../../shared/ordering/compareIds.js';
+import { MONTHS_PER_YEAR } from '../../../../../shared/time/TimeCalendar.js';
 import { TimeManager } from '../../../../../shared/time/TimeManager.js';
 import { addToLot, circuitsOf, reconcileLots } from '../../../domain/policies/HubLotsPolicy.js';
 import { hubRoomFor } from '../../../domain/policies/HubStorageOrdersPolicy.js';
@@ -52,7 +53,7 @@ export class BuyFromProducers {
   async execute({ period, collecting }) {
     const offers = await this.#offers(period);
     if (offers.length === 0) return [];
-    const stalls = await this.#stalls();
+    const stalls = await this.#stalls(period.monthIndex);
     if (stalls.length === 0) return [];
     await this.pricing.priceBook.ensure(period);
 
@@ -108,7 +109,7 @@ export class BuyFromProducers {
    * The working markets that buy straight, with what they hold and what the houses they reach need, one per entry of the catalog that does. `place` is the building itself, what it holds and
    * what it can still spend: the entries of one building share it.
    */
-  async #stalls() {
+  async #stalls(monthIndex) {
     const stalls = [];
     const distributors = (await this.supplyBuildingRepository.findByResourceRole('distributor')).filter(works).sort((a, b) => compareIds(a.id, b.id));
     for (const { id, type, x, y, stocks, stockAges, lots } of distributors) {
@@ -117,12 +118,12 @@ export class BuyFromProducers {
         const category = entry.categories[0];
         const houses = (await this.supplyBuildingRepository.findByResourceRole('consumer', entry.categories))
           .filter((house) => isRoadNeedMet(house.type, house.roadCount) && isWithinRange({ x, y }, house, getRangeForRole(type, 'distributor', category)));
-        const total = (figureOf) => houses.reduce((sum, house) => sum + figureOf(house, category), 0);
+        const total = (figureOf, month) => houses.reduce((sum, house) => sum + figureOf(house, category, month), 0);
         stalls.push({
           id, type, x, y, place, entry,
           totalKey: getTotalKeyForRole(type, 'distributor', category),
-          deficit: total(computeConsumerDeficit),
-          monthlyNeed: total(computeConsumerDemand),
+          deficit: total(computeConsumerDeficit, monthIndex),
+          monthlyNeeds: Array.from({ length: MONTHS_PER_YEAR }, (_, ahead) => total(computeConsumerDemand, (monthIndex + ahead) % MONTHS_PER_YEAR)),
         });
       }
     }
@@ -135,7 +136,7 @@ export class BuyFromProducers {
     const [oldest] = reconcileAges(producer.stockAges?.[category], producer.stocks[category], turn);
     return directPurchaseCap({
       deficit: stall.deficit,
-      monthlyNeed: stall.monthlyNeed,
+      monthlyNeeds: stall.monthlyNeeds,
       lifeLeftTurns: life - (turn - oldest[0]),
       daysPerMonth,
       heldByStalls: stalls.filter(({ totalKey }) => totalKey === stall.totalKey).reduce((sum, { place, totalKey }) => sum + (place.stocks[totalKey] ?? 0), 0),

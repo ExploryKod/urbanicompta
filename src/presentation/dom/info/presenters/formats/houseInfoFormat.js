@@ -5,6 +5,7 @@
 import { FOUNDER_POSTS } from '../../../../../shared/population/FounderPostCatalog.js';
 import { PORTIONS_PER_MEAL } from '../../../../../shared/population/MealCatalog.js';
 import { freshPortions } from '../../../../../shared/population/HouseMealPolicy.js';
+import { usedUpOf } from '../../../../../shared/population/MonthlyNeedPolicy.js';
 import { monthNumberOf } from '../../../../../shared/time/TimeCalendar.js';
 import { WILD_FOODS } from '../../../../../shared/resource-catalog/WildFoodCatalog.js';
 import {
@@ -12,7 +13,9 @@ import {
   getHouseDwellingLevelLabel,
   maxPopulationForLevel,
 } from '../../../../../contexts/housing/application/queries/HouseDwellingLevelPresentation.js';
+import { listDirectBuyerTypes } from '../../../../../shared/building-catalog/clientQueries.js';
 import { getBuildingDefinition } from '../../../../../shared/building-catalog/index.js';
+import { hasNeed } from '../../../../../shared/building-identity/houseLevel.js';
 import { isRoadNeedMet } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
 import {
   getResidentialGroupTitle,
@@ -24,7 +27,7 @@ import { HEALTH_SICK_BELOW } from '../../../../../shared/population/HealthFactor
 import { HUNGER_CAUSES } from '../../../../../shared/population/HungerCauseCatalog.js';
 import { HUNGER_STAGES } from '../../../../../shared/population/MealCatalog.js';
 import { hungerByStage } from '../../../../../shared/population/HouseMealPolicy.js';
-import { buildingIconHtml, buildingName, circuitTexts, goodIcon, goodLabel, goodUnit } from '../../../shell/CatalogVocabulary.js';
+import { buildingIconHtml, buildingName, circuitTexts, goodIcon, goodLabel, goodUnit, seasonalNeedText } from '../../../shell/CatalogVocabulary.js';
 import {
   getConsumerEntries,
   getQuantityConsumerEntry,
@@ -234,7 +237,10 @@ const formatNumber = (value) => Number(value).toLocaleString('fr-FR', { maximumF
  * @param {import('../../buildingInfoTypes.js').BuildingInfoViewModel} vm
  */
 export function formatHouseResourcesModel(vm) {
-  const entries = vm.buildingType ? getConsumerEntries(vm.buildingType) : [getQuantityConsumerEntry()];
+  // A tent shows only the needs its people have (`needsWalls`).
+  const entries = vm.buildingType
+    ? getConsumerEntries(vm.buildingType).filter((entry) => hasNeed({ type: vm.buildingType, level: vm.houseLevel }, entry))
+    : [getQuantityConsumerEntry()];
   const serviceCategories = new Set(getServiceCategories());
   const isService = (entry) => entry.categories.some((category) => serviceCategories.has(category));
 
@@ -378,12 +384,15 @@ function needOf(entry, last, pop, shortfall) {
     const eaten = whole(last?.takenByCategory?.[category]);
     const emoji = goodIcon(category);
     const label = goodLabel(category);
+    // By the circuit they came by, for the goods a market can buy in more than one way.
+    const origins = eaten > 0 && listDirectBuyerTypes(category).length > 0 ? circuitTexts(category, last.takenByCircuit[category]) : [];
     return {
       kind: category,
       icon: emoji,
       label,
       met: eaten > 0,
       valueText: last ? String(eaten) : NO_MEAL_YET,
+      ...(origins.length > 0 ? { detailText: origins.join(', ') } : {}),
       ariaLabel: last ? `${label} : ${eaten} consommé le mois dernier` : `${label} : pas encore de repas`,
     };
   });
@@ -392,8 +401,12 @@ function needOf(entry, last, pop, shortfall) {
   const label = goodLabel(totalKey);
   const totalCard = last
     ? (() => {
-        const eaten = whole(last.taken);
-        const need = whole(last.demand);
+        const eaten = usedUpOf(last);
+        const need = last.demand;
+        // A need that follows the seasons may ask for nothing this month.
+        if (need === 0 && entry.amountBySeason) {
+          return { kind: totalKey, icon: emoji, label, met: true, percent: null, valueText: '0', ariaLabel: `${label} : aucun besoin en cette saison`, keywords: [] };
+        }
         const met = need > 0 && eaten >= need;
         return {
           kind: totalKey,
@@ -401,8 +414,8 @@ function needOf(entry, last, pop, shortfall) {
           label,
           met,
           percent: need > 0 ? Math.min(100, Math.floor((100 * eaten) / need)) : null,
-          valueText: `${eaten}/${need}`,
-          ariaLabel: `${label} : ${eaten} sur ${need} nécessaires le mois dernier${met ? ', besoin couvert' : ', besoin non couvert'}`,
+          valueText: `${formatNumber(eaten)}/${formatNumber(need)}`,
+          ariaLabel: `${label} : ${formatNumber(eaten)} sur ${formatNumber(need)} nécessaires le mois dernier${met ? ', besoin couvert' : ', besoin non couvert'}`,
           keywords: met ? [] : unmetKeywords(shortfall, totalKey, last.month),
         };
       })()
@@ -421,7 +434,9 @@ function needOf(entry, last, pop, shortfall) {
   const rate = Number(entry.amount);
   const inhabitants = last && rate > 0 ? whole(last.demand / rate) : whole(pop);
   // (The result is the figure above it: only the working is said here, with the unit the catalog gives the need.)
-  const formula = `Besoin : ${inhabitants} hab. × ${formatNumber(rate)} ${goodUnit(totalKey, rate)}`;
+  const formula = entry.amountBySeason
+    ? `Besoin par habitant et par mois : ${seasonalNeedText(entry.amountBySeason, (amount) => `${formatNumber(amount)} ${goodUnit(totalKey, amount)}`)}`
+    : `Besoin : ${inhabitants} hab. × ${formatNumber(rate)} ${goodUnit(totalKey, rate)}`;
 
   return { kind: totalKey, card: { ...totalCard, detailText: formula }, details: categoryCards };
 }

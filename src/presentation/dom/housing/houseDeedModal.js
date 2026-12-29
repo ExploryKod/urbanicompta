@@ -1,6 +1,7 @@
 import { formatEuro } from '../../../contexts/accounting/presentation/formatMoney.js';
 import { DEPARTURE_CAUSES } from '../../../shared/population/DepartureCauseCatalog.js';
-import { buildingName } from '../shell/CatalogVocabulary.js';
+import { HOUSE_SITE_KIND, SITE_KINDS } from '../../../shared/construction-catalog/ConstructionSiteCatalog.js';
+import { buildingName, goodAmount, goodIcon, namesOfSellers } from '../shell/CatalogVocabulary.js';
 import { confirmModal } from '../shell/ConfirmModal.js';
 import { WEALTHY_HOME_LEVEL } from '../../../shared/population/ImmigrationCatalog.js';
 import { showInfoToast, showSuccessToast, showWarningToast } from '../shell/ToastNotifier.js';
@@ -26,6 +27,7 @@ function tentText({ quote, company, offer, rent }) {
   const price = [
     '## Prix d’une vraie maison',
     `- 🌱 Terrain, versé à la ville : **${euros(quote.land)}**\n- 🔨 Travaux des professionnels : **${euros(quote.works)}**${quote.subsidy > 0 ? `\n- 🏛️ Part de la ville : **−${euros(quote.subsidy)}**` : ''}\n- 🧾 Reste à payer : **${euros(quote.own)}**`,
+    `## Matériaux, compris dans les travaux\n${Object.entries(SITE_KINDS[HOUSE_SITE_KIND].goods).map(([good, units]) => `- ${goodIcon(good)} **${goodAmount(good, units)}** : ${namesOfSellers(good).join(', ')}`).join('\n')}`,
   ];
   const loan = [
     '## Prêter aux habitants',

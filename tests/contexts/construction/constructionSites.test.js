@@ -45,7 +45,7 @@ describe('the construction sites', () => {
     const worked = await playDay({ site: site('a'), depot: yardOf(), cityCash: 100000 });
     expect(worked.bills).toEqual([billedOf(worked.site)]);
     expect(worked.site.crews).toEqual({ yard: 2 });
-    expect(worked.yard.wood).toBe(30 - worked.site.goods.wood);
+    expect(worked.yard.rock).toBe(30 - worked.site.goods.rock);
     const broke = await playDay({ site: site('a'), depot: yardOf(), cityCash: 0 });
     expect(broke.bills).toEqual([]);
     expect([broke.site.workDone, broke.site.waiting, broke.yard.wood]).toEqual([0, 'money', 30]);
@@ -101,14 +101,14 @@ describe('the construction sites', () => {
   });
 
   test('the goods a cancelled site had not used go to the site that lacks them', async () => {
-    const rows = new Map([site('a', { goods: { wood: 6, rock: 2 }, workDone: 600 }), site('b', { x: 2 })].map((row) => [row.id, row]));
+    const rows = new Map([site('a', { goods: { plank: 6, rock: 2 }, workDone: 600 }), site('b', { x: 2 })].map((row) => [row.id, row]));
     const reused = [];
     const cancel = new CancelConstructionSite({
       sites: { list: async () => [...rows.values()], findById: async (id) => rows.get(id), save: async (row) => { rows.set(row.id, row); }, remove: async (id) => { rows.delete(id); } },
       recordAbandon: async () => {}, recordReuse: async ({ good, units }) => { reused.push([good, units]); },
     });
     await cancel.execute({ city: null, id: 'a', turn: 4 });
-    expect(rows.get('b').goods).toEqual({ wood: 5, rock: 1 });
-    expect(reused).toEqual([['rock', 1], ['wood', 5]]);
+    expect(rows.get('b').goods).toEqual({ plank: 5, rock: 1 });
+    expect(reused).toEqual([['plank', 5], ['rock', 1]]);
   });
 });

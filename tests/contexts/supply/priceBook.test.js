@@ -1,6 +1,7 @@
 import { describe, test, expect } from '@jest/globals';
 import { PriceBook } from '../../../src/contexts/supply/application/services/PriceBook.js';
-import { MARGIN_BY_STAGE, priceThrough, unitPriceAtStage } from '../../../src/shared/resource-catalog/ValueChainCatalog.js';
+import { MARGIN_BY_STAGE, priceFromCost, priceThrough, unitPriceAtStage } from '../../../src/shared/resource-catalog/ValueChainCatalog.js';
+import { getResourceRoles } from '../../../src/shared/building-catalog/resourceRoleQueries.js';
 import { getGoodCategories, marketPriceOf, unsoldRiskDiscount } from '../../../src/shared/resource-catalog/ResourceCategoryCatalog.js';
 import { shelfLifeMonthsAt } from '../../../src/contexts/supply/domain/policies/ResourceRolePolicy.js';
 import { scaleEuros } from '../../../src/shared/money/fixedPoint.js';
@@ -79,6 +80,25 @@ describe('PriceBook — prices built on the cost of the stock', () => {
     for (const book of [reference, dearWages, contributions]) expect(book.sellingPrice(farm, 'wheat', period)).toBe(marketPriceOf('wheat'));
     expect(dearWages.sellingPrice(pottery, good, period)).toBeGreaterThan(reference.sellingPrice(pottery, good, period));
     expect(contributions.sellingPrice(pottery, good, period)).toBeGreaterThan(reference.sellingPrice(pottery, good, period));
+  });
+
+  test('who makes a good that rots sells it at its cost plus its margin: only who buys to sell on carries the risk of the unsold', async () => {
+    const lumberjack = { id: 'lumberjack-1', type: 'Lumberjack' };
+    const book = await ready([]);
+
+    expect(unsoldRiskDiscount(shelfLifeMonthsAt(lumberjack.type, 'firewood'))).toBeGreaterThan(0);
+    expect(book.sellingPrice(lumberjack, 'firewood', period)).toBeCloseTo(book.stockUnitCost(lumberjack, 'firewood', period) * (1 + MARGIN_BY_STAGE.producer), 2);
+  });
+
+  test('a sawmill that buys its trunks from the woodcutter prices them at his price, and at the warehouse\'s once one trades them', async () => {
+    const sawmill = { id: 'sawmill-1', type: 'Sawmill' };
+    const trunk = { id: 'woodcutter-1', type: 'Lumberjack-Industry' };
+    const direct = await ready([]);
+    const traded = await ready([{ buyerId: 'warehouse-1', category: 'wood', stage: 'hub', quantity: 10, amount: 100 }]);
+
+    const [recipe] = getResourceRoles(sawmill.type).filter(({ role }) => role === 'producer');
+    const dearer = traded.stockUnitCost(sawmill, 'plank', period) - direct.stockUnitCost(sawmill, 'plank', period);
+    expect(dearer * recipe.amount).toBeCloseTo(recipe.inputs[0].amount * (priceFromCost('hub', 10) - direct.sellingPrice(trunk, 'wood', period)), 0);
   });
 
   test('a plant\'s energy is priced on its cost, fuel included: a dearer delivery of coal reaches the energy it sells', async () => {

@@ -211,6 +211,7 @@ pub fn building_of(row: &Value) -> (String, Building) {
                     demand: value["demand"].as_f64().expect("a demand"),
                     taken: whole(&value["taken"]),
                     total_unfed: whole(&value["totalUnfed"]),
+                    ahead: value["ahead"].as_f64(),
                     categories_taken: names(&value["categoriesTaken"]),
                     taken_by_category: map_of(&value["takenByCategory"], whole),
                     taken_by_circuit: map_of(&value["takenByCircuit"], |circuits| map_of(circuits, whole)),

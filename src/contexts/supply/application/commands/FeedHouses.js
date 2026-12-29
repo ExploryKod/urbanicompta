@@ -8,7 +8,7 @@ import { consumptionOfMeals, mealDay, mealsOfHouses, packProvisions, portionsIn 
 import { houseIsOutsideHealth } from '../../../../shared/population/workforceQueries.js';
 import { WILD_FOODS } from '../../../../shared/resource-catalog/WildFoodCatalog.js';
 import { compareIds } from '../../../../shared/ordering/compareIds.js';
-import { circuitsOf, drawFromLots, reconcileLots, takeFromLots } from '../../domain/policies/HubLotsPolicy.js';
+import { lotsOnceUsedUp } from '../../domain/policies/HubLotsPolicy.js';
 import { isWithinRange, manhattanDistance } from '../../domain/policies/ResourceRangePolicy.js';
 import { hasResourceRole } from '../../domain/policies/ResourceRolePolicy.js';
 import { takeCategoryAmount } from '../../domain/value-objects/ResourceStock.js';
@@ -182,21 +182,8 @@ const hasWaterInReach = (house, waters) => waters.some((piece) => isWithinRange(
 const stocksAfter = ({ stocks }, need, opened) =>
   Object.entries(opened).reduce((left, [kind, baskets]) => takeCategoryAmount(left, kind, baskets, need.categories, need.totalKey), stocks);
 
-/**
- * What is left of the lots of a house once it has opened these baskets, and the circuit each basket came by (HubLotsPolicy.js).
- * @returns {{ lots: Record<string, Record<string, number>>, circuits: Record<string, Record<string, number>> }}
- */
-function lotsAfter(house, opened) {
-  const lots = { ...(house.lots ?? {}) };
-  const circuits = {};
-  for (const [kind, baskets] of Object.entries(opened)) {
-    const held = reconcileLots(lots[kind], house.stocks[kind]);
-    const takes = drawFromLots(held, baskets);
-    lots[kind] = takeFromLots(held, takes);
-    circuits[kind] = circuitsOf(takes, { madeHere: hasResourceRole(house.type, 'producer', kind) });
-  }
-  return { lots, circuits };
-}
+/** What is left of the lots of a house once it has opened these baskets, and the circuit each basket came by. */
+const lotsAfter = (house, opened) => lotsOnceUsedUp(house, opened, (kind) => hasResourceRole(house.type, 'producer', kind));
 
 /** The pieces of nature that hold wild food around a house, the nearest first: one entry per kind of food. */
 function wildFoodInReach(house, nature) {

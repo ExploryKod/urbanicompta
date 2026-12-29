@@ -90,7 +90,8 @@ function world() {
       for (const buildingId of ids) await command.execute({ buildingId, period: calendar });
       months.push({ calendar, rows: structuredClone([...rows.values()]), purchases: purchases.splice(0) });
     }
-    expect(months.some((month) => month.purchases.length > 0)).toBe(true);
+    // From a hub, and straight from who makes the good where the recipe says so.
+    for (const seller of ['hub-', 'full-']) expect(months.some((month) => month.purchases.some(({ hubId }) => hubId.startsWith(seller)))).toBe(true);
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, JSON.stringify({ start, daysPerMonth: DAYS, order: ids, deals: [...deals], yields, months }));
   });

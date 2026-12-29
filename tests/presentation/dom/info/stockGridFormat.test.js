@@ -25,8 +25,8 @@ describe('stock grid', () => {
   });
 
   test('a market has a section per thing it sells, and an amount that is missing throws', () => {
-    const foods = getResourceRoles('Market-Stall-Red').find((entry) => entry.buysFromProducers).categories;
-    const circuits = { ...Object.fromEntries(foods.map((category) => [category, {}])), wheat: { hub: 5, direct: 7 } };
+    const boughtStraight = getResourceRoles('Market-Stall-Red').filter((entry) => entry.buysFromProducers).flatMap((entry) => entry.categories);
+    const circuits = { ...Object.fromEntries(boughtStraight.map((category) => [category, {}])), wheat: { hub: 5, direct: 7 } };
     const vm = { buildingType: 'Market-Stall-Red', supplyView: { circuits }, stocks: { ...createEmptyStocks(), wheat: 12 } };
     const sections = marketStockSections(vm);
     expect(sections.map((section) => section.id)).toEqual(['food', 'goods', 'heat', 'light']);

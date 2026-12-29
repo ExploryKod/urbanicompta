@@ -24,7 +24,7 @@ describe('DescribeActivitySupplyAccess', () => {
     const id = ids('house');
     const repo = new InMemoryRepository([{ id: id.house, type: 'House-Red', x: 0, y: 0 }]);
     const gaps = await new DescribeActivitySupplyAccess(repo).execute({ id: id.house, type: 'House-Red', x: 0, y: 0 });
-    expect(gaps).toContainEqual({ category: 'decoratedPot', inputCategory: 'pot', role: 'hub', status: 'no-hub' });
+    expect(gaps).toContainEqual({ category: 'decoratedPot', inputCategory: 'pot', role: 'hub', fromMaker: false, status: 'no-hub' });
   });
 
   test('a warehouse is reachable, but nobody in the city makes plain pots: no-supplier, not no-hub', async () => {
@@ -34,7 +34,7 @@ describe('DescribeActivitySupplyAccess', () => {
       { id: id.wh, type: 'Warehouse', x: 3, y: 0 },
     ]);
     const gaps = await new DescribeActivitySupplyAccess(repo).execute({ id: id.house, type: 'House-Red', x: 0, y: 0 });
-    expect(gaps).toContainEqual({ category: 'decoratedPot', inputCategory: 'pot', role: 'hub', status: 'no-supplier' });
+    expect(gaps).toContainEqual({ category: 'decoratedPot', inputCategory: 'pot', role: 'hub', fromMaker: false, status: 'no-supplier' });
   });
 
   test('a warehouse is reachable and an operational pottery workshop exists: no gap at all for pots', async () => {
@@ -55,7 +55,7 @@ describe('DescribeActivitySupplyAccess', () => {
       { id: id.wh, type: 'Warehouse', x: 3, y: 0, worker: 0 },
     ]);
     const gaps = await new DescribeActivitySupplyAccess(repo).execute({ id: id.house, type: 'House-Red', x: 0, y: 0 });
-    expect(gaps).toContainEqual({ category: 'decoratedPot', inputCategory: 'pot', role: 'hub', status: 'no-hub' });
+    expect(gaps).toContainEqual({ category: 'decoratedPot', inputCategory: 'pot', role: 'hub', fromMaker: false, status: 'no-hub' });
   });
 
   test('an import deal needs a trade warehouse to be collected: without one, no-collector names it (a plain warehouse does not hold deals)', async () => {
@@ -65,7 +65,7 @@ describe('DescribeActivitySupplyAccess', () => {
       { id: id.wh, type: 'Warehouse', x: 3, y: 0 },
     ]);
     const gaps = await new DescribeActivitySupplyAccess(repo).execute({ id: id.merchants, type: 'House-Blue', x: 0, y: 0 });
-    expect(gaps).toContainEqual({ category: 'dealCoal', inputCategory: 'dealCoal', role: 'hub', status: 'no-collector' });
+    expect(gaps).toContainEqual({ category: 'dealCoal', inputCategory: 'dealCoal', role: 'hub', fromMaker: false, status: 'no-collector' });
   });
 
   test('with an operational trade warehouse, the import deals have a collector', async () => {

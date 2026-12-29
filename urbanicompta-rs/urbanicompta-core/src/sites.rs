@@ -345,7 +345,7 @@ impl<M: Market> Materials<'_, '_, M> {
         Ok(draws)
     }
 
-    /// The trees and rocks around the site first, then the warehouses, with the money there is.
+    /// The trees and rocks around the site first, then who sells the good in the city (its makers and the warehouses, the nearest first), with the money there is.
     fn plan(&self, site: &Site, good: &str, wanted: i64, purse: &mut i64) -> Result<Vec<Draw>, PriceError> {
         let catalog = self.figures.catalog;
         let mut draws = self.plan_on_map((site.x, site.y), good, wanted)?;
@@ -353,7 +353,7 @@ impl<M: Market> Materials<'_, '_, M> {
         if left == 0 {
             return Ok(draws);
         }
-        for id in self.nearest((site.x, site.y), |hub| Ok(catalog.has_role(&hub.kind, "hub", good)? && is_operational(catalog, hub)?))? {
+        for id in self.nearest((site.x, site.y), |seller| Ok(catalog.sells_on_the_spot(&seller.kind, good, true)? && is_operational(catalog, seller)?))? {
             if left == 0 {
                 break;
             }
@@ -441,7 +441,7 @@ impl<M: Market> Materials<'_, '_, M> {
                 Draw::Hub { id, units, price } => {
                     serving::take(self.figures.catalog, self.world, self.day.market, &id, good, &site.id, units, i64::from(turn))?;
                     let hub = self.world.buildings.get_mut(&id).expect("a hub planned from the world");
-                    let (categories, total_key) = self.figures.catalog.role_shape(&hub.kind, "hub", good)?;
+                    let (categories, total_key) = self.figures.catalog.seller_shape(&hub.kind, good)?;
                     take(&mut hub.stocks, good, units, &categories, total_key);
                     let amount = units * price;
                     if amount == 0 {
@@ -480,7 +480,7 @@ impl<M: Market> Materials<'_, '_, M> {
             }
         }
         // What a company takes from the map costs it nothing: its bill is the city's cost.
-        let amount = gathered * self.figures.value_of(good)?;
+        let amount = if gathered > 0 { gathered * self.figures.value_of(good)? } else { 0 };
         if amount > 0 && buyer.is_none() {
             lines.push(Request {
                 kind: "od_site_materials".to_owned(),

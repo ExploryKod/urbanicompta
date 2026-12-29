@@ -107,6 +107,8 @@ est une étape de plus, séparée, qu'on peut ajouter après (même point d'entr
   - **Le grenier achète aussi sous plafond** (`CollectResourceToHub`, même règle que le marché) : sa ligne de crédit est ce qu'il a vendu sur les `SUPPLIER_CREDIT_MONTHS_BY_STAGE` derniers mois (grenier : 12, marché : 1), car il achète une récolte d'un coup
     et la revend sur l'année. Une récolte que le grenier ne peut pas payer reste aux fermes (raison `no_budget`) : c'est le risque d'invendu que portent les fermes (étape 4). À surveiller en jouant : des fermes qui gardent leur récolte.
 - **Étape 4 : faite, option A** (le risque d'invendu est porté par le vendeur, dans son prix).
+  - **Changé le 2026-12-29** : seuls ceux qui achètent pour revendre (entrepôt, grenier, marché) portent encore cette décote. Un producteur vend à son coût plus sa marge, ou au prix du marché pour une récolte : ce qui pourrit
+    chez lui est déjà sa perte, la décote le pénalisait deux fois. Ce qui suit décrit la règle d'avant pour les producteurs.
   - Tout vendeur d'un bien (ferme, grenier, marché) retire à son prix la part `unsoldRiskDiscount(durée de conservation chez lui)` (`ResourceCategoryCatalog.js` ; `PriceBook.sellingPrice`) : 20 % au plus pour un stock qui ne se garde pas,
     en ligne droite jusqu'à 0 pour un stock qui se garde un an ou plus. La durée est celle du lieu (`shelfLifeMonthsAt`, durée du bien × facteur du lieu) : le grenier (×4) ne porte presque rien, une ferme de chou beaucoup.
     Rien n'est déclaré par bien. Un stock reste valorisé au coût (`stockUnitCost`), pas à ce prix. Les services n'ont pas de risque.

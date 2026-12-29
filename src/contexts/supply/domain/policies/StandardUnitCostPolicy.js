@@ -25,17 +25,18 @@ export function monthlyUnitsOf(entry) {
 /**
  * The inputs a producer uses in a month at full staffing: what each cycle takes (spread over its interval) and what the role takes every month.
  * @param {object} entry the producer role
- * @returns {Array<{ category: string, amount: number }>}
+ * @returns {Array<{ category: string, amount: number, fromMaker: boolean }>} `fromMaker`: the recipe can buy it straight from who makes it (`buysFromProducers`)
  */
 export function monthlyInputsOf(entry) {
   const inputs = [];
+  const add = (input, amount) => inputs.push({ category: input.category, amount, fromMaker: input.from?.buysFromProducers === true });
   if (entry.cycle) {
     for (const step of entry.cycle) {
-      for (const input of step.inputs ?? []) inputs.push({ category: input.category, amount: input.amount / (entry.cycle[0].when?.interval ?? 1) });
+      for (const input of step.inputs ?? []) add(input, input.amount / (entry.cycle[0].when?.interval ?? 1));
     }
   }
   // An input only some months ask for (the fodder of the winter) is spread over the year.
-  for (const input of entry.inputs ?? []) inputs.push({ category: input.category, amount: input.when ? (input.amount * input.when.values.length) / MONTHS_PER_YEAR : input.amount });
+  for (const input of entry.inputs ?? []) add(input, input.when ? (input.amount * input.when.values.length) / MONTHS_PER_YEAR : input.amount);
   return inputs;
 }
 
@@ -51,7 +52,7 @@ export function monthlyInputsOf(entry) {
  * @param {(skill: string, level: number) => number} params.wageRateOf
  * @param {(buildingType: string) => number} params.maintenanceCostOf
  * @param {number} params.employerContributionRate the employer's social contribution, a fraction of the gross wage: part of what a worker costs
- * @param {(category: string) => number} params.inputPriceOf the unit price of an input, where the producer buys it
+ * @param {(category: string, fromMaker: boolean) => number} params.inputPriceOf the unit price of an input, where the producer buys it (`fromMaker`: see monthlyInputsOf)
  * @returns {number | null} null for a building with no workforce declared (a house's own business pays no wage yet): it keeps the reference price
  */
 export function standardUnitCostOf({ buildingType, category, wageRateOf, maintenanceCostOf, employerContributionRate, inputPriceOf }) {
@@ -64,6 +65,6 @@ export function standardUnitCostOf({ buildingType, category, wageRateOf, mainten
   if (!(units > 0)) throw new Error(`[cost] "${buildingType}" makes no unit of "${category}" a month: its cost per unit is undefined`);
   // A worker costs the gross wage and the employer's contribution on it.
   const labour = costedPostsOf(buildingType) * wageRateOf(employment.requiredSkill, employment.requiredSkillLevel ?? 1) * (1 + employerContributionRate);
-  const inputs = monthlyInputsOf(entry).reduce((sum, input) => sum + input.amount * inputPriceOf(input.category), 0);
+  const inputs = monthlyInputsOf(entry).reduce((sum, input) => sum + input.amount * inputPriceOf(input.category, input.fromMaker), 0);
   return roundToCentime((labour + maintenanceCostOf(buildingType) + inputs) / units);
 }

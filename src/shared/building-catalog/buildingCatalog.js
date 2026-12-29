@@ -131,6 +131,7 @@
  *   periods of its own demand (pop × `amount`) it wants to hold. A distributor
  *   fills only the gap up to that target; omitted means the consumer takes
  *   whatever it is offered. See ResourceRolePolicy.computeConsumerDeficit.
+ * @property {boolean} [needsWalls] On a 'consumer' role of a house: the need waits for walls, a tent does not have it (`hasNeed`, houseLevel.js).
  * @property {boolean} [mealByMeal] On a 'consumer' role: its stock is eaten a meal a day (FeedHouses.js), so the once-a-period consumption leaves it alone.
  * @property {string} [totalKey] Which stock field aggregates this role's
  *   categories (e.g. 'food' for wheat/carrot/cabbage/fruit/game). Required
@@ -163,6 +164,10 @@
  * @property {number} [shelfLifeFactor] On a 'hub' entry: how many times longer the goods it holds keep than their own
  *   shelf life (ResourceCategoryCatalog.js), because the place is built to keep them (a granary, a warehouse). Omitted
  *   means 1. A good whose shelf life is infinite never goes bad, whatever the factor.
+ * @property {Readonly<Record<string, number>>} [shelfLifeFactorByGood] On a 'hub' or a 'distributor' entry: the same factor for the goods named, before
+ *   `shelfLifeFactor` (firewood, which rots outside and hardly does under a roof). Read by `keepingFactorOf`.
+ * @property {Readonly<Record<string, number>>} [amountBySeason] On a 'quantity' 'consumer' entry whose need follows the seasons (the heating): the units a
+ *   resident uses up a month in each season. `amount` is then its mean over the year, for what is reckoned by the year; a month is read with `monthlyAmountOf`.
  * @property {boolean} [unlimitedSupplierCredit] On a 'hub' entry: what the hub buys is not held back by its money and its suppliers' credit (see
  *   SupplierCreditPolicy.js). For a hub whose trade is not measured by its sales in the journal (the trade warehouse buys the merchants' deals and the imports
  *   to pass them on abroad). Omitted means the hub buys within its means.
@@ -204,7 +209,8 @@
  * @property {{ range: number, maxShare: number }} [buysFromProducers] On a 'distributor': it also buys its goods straight from their producers while they sell, with no hub between
  *   them (the short circuit). `range`: Manhattan tiles to a producer (`Infinity`: anywhere); `maxShare`: the share of its `maxStock` one good bought so may fill. The producer sells first
  *   to whoever ranks first among its clients, a hub being one of them (resolveSaleOrder in clientQueries.js). What such an entry sells is followed from its producer to the house that eats it
- *   (HubLotsPolicy.js). See BuyFromProducers.js.
+ *   (HubLotsPolicy.js). See BuyFromProducers.js. On the `from` of a recipe's input, `true`: the building also buys that input straight from who makes it, a seller among the hubs in
+ *   the range of `from`, the nearest first (HubServing.listSellers), as a construction site does for its goods.
  * @property {number} [emptyRate] On a 'hub' role: units of a good it gives to the other hubs per tick when its order
  *   for that good is "empty" (see EmptyHubGoods.js). Required on any hub that can be ordered to empty.
  * @property {string} [outcomeField] On a 'quantity' 'consumer' role: the row field its outcome (units wanted, taken,

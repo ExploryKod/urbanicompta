@@ -4,7 +4,7 @@
  */
 import { isTent } from '../shared/building-identity/houseLevel.js';
 import { siteCompanyTypes } from '../shared/building-catalog/siteCrewQueries.js';
-import { HOUSE_SITE_KIND } from '../shared/construction-catalog/ConstructionSiteCatalog.js';
+import { FIREWOOD_MAKER, HOUSE_SITE_KIND, TIMBER_CHAIN } from '../shared/construction-catalog/ConstructionSiteCatalog.js';
 import { skillsToBuild } from '../shared/construction-catalog/constructionSiteQueries.js';
 import { houseIsOutsideHealth } from '../shared/population/workforceQueries.js';
 
@@ -23,13 +23,17 @@ export async function guideHousing({ houses, time, monthStarts, announce, desk, 
   const lost = settlers.filter(({ movedOut }) => movedOut?.turn === time && movedOut.causes.includes('mortgageUnpaid')).length;
   if (lost > 0) await announce({ milestoneId: 'mortgage-lost', occurrence: time, params: { houses: lost } });
 
-  const tents = settlers.filter((house) => isTent(house) && house.pop > 0);
-  if (tents.length === 0) return;
-  await announce({ milestoneId: 'first-tent' });
-  if (!monthStarts) return;
+  const lived = settlers.filter(({ pop }) => pop > 0);
+  const tents = lived.filter(isTent);
+  if (tents.length > 0) await announce({ milestoneId: 'first-tent' });
+  if (!monthStarts || lived.length === 0) return;
 
+  const standing = new Set((await listRows()).map(({ type }) => type));
+  if (tents.length < lived.length && !standing.has(FIREWOOD_MAKER)) await announce({ milestoneId: 'homes-without-firewood' });
+  if (tents.length === 0) return;
+  if (Object.values(TIMBER_CHAIN).some((type) => !standing.has(type))) await announce({ milestoneId: 'tents-without-planks' });
   const yards = new Set(skillsToBuild(HOUSE_SITE_KIND).flatMap(siteCompanyTypes));
-  if (!(await listRows()).some(({ type }) => yards.has(type))) await announce({ milestoneId: 'tents-without-yard', params: { yardType: [...yards][0] } });
+  if (![...yards].some((type) => standing.has(type))) await announce({ milestoneId: 'tents-without-yard', params: { yardType: [...yards][0] } });
   const { company, tents: plots, fund, costOfMoney, settings } = await desk.describeCompany();
   const free = plots.filter(({ building }) => !building);
   if (company && free.some(({ missing }) => missing === 0)) await announce({ milestoneId: 'company-can-build' });

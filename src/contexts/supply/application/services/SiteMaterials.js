@@ -2,16 +2,15 @@ import { SITE_GATHERING_RANGE } from '../../../../shared/construction-catalog/Co
 import { WILD_FOODS } from '../../../../shared/resource-catalog/WildFoodCatalog.js';
 import { depositKindsOf } from '../../../../shared/building-catalog/depositQueries.js';
 import { compareIds } from '../../../../shared/ordering/compareIds.js';
-import { isOperational } from '../../domain/policies/OperationalGatePolicy.js';
 import { isWithinRange, manhattanDistance } from '../../domain/policies/ResourceRangePolicy.js';
-import { getCategoriesForRole, getTotalKeyForRole } from '../../domain/policies/ResourceRolePolicy.js';
+import { sellerStockShape } from '../../domain/policies/ResourceRolePolicy.js';
 import { takeCategoryAmount } from '../../domain/value-objects/ResourceStock.js';
 
 const nearestTo = (place) => (a, b) => manhattanDistance(place, a) - manhattanDistance(place, b) || a.y - b.y || a.x - b.x || compareIds(a.id, b.id);
 
 /**
- * Where the goods of a construction site come from: the trees and the rocks of the map around it first, which cost nothing, then the warehouses of the city, the nearest
- * first, which the construction company pays (the city, for the founders). The land a company planted is its own: nothing is taken there. The server does the same (urbanicompta-rs/urbanicompta-core/src/sites.rs).
+ * Where the goods of a construction site come from: the trees and the rocks of the map around it first, which cost nothing, then who sells them in the city, those who make them as well as the
+ * warehouses, the nearest first, which the construction company pays (the city, for the founders). Planks are never found on the map: they are always bought. The land a company planted is its own: nothing is taken there. The server does the same (urbanicompta-rs/urbanicompta-core/src/sites.rs).
  */
 export class SiteMaterials {
   /**
@@ -85,12 +84,11 @@ export class SiteMaterials {
   }
 
   async #plan(site, good, wanted, purse) {
-    const { buildings, hubServing, priceOf, currentTurn } = this.deps;
+    const { hubServing, priceOf, currentTurn } = this.deps;
     const draws = await this.#planOnMap(site, good, wanted);
     let left = wanted - draws.reduce((sum, { units }) => sum + units, 0);
     if (left === 0) return draws;
-    const hubs = (await buildings.findByResourceRole('hub', good)).filter((hub) => isOperational(hub)).sort(nearestTo(site));
-    for (const hub of hubs) {
+    for (const hub of (await hubServing.listSellers(good, { makers: true })).sort(nearestTo(site))) {
       if (left === 0) break;
       const held = Math.min(left, await hubServing.availableTo(hub, good, site.id, currentTurn()));
       if (held <= 0) continue;
@@ -116,8 +114,8 @@ export class SiteMaterials {
     const { buildings, hubServing, currentTurn, onBought } = this.deps;
     await hubServing.take({ hubId: hub.id, category: good, client: site.id, amount: units, turn: currentTurn() });
     const { stocks } = await buildings.findById(hub.id);
-    const shape = [getCategoriesForRole(hub.type, 'hub', good), getTotalKeyForRole(hub.type, 'hub', good)];
-    await buildings.saveStocks(hub.id, { ...stocks, ...takeCategoryAmount(stocks, good, units, ...shape) });
+    const { categories, totalKey } = sellerStockShape(hub.type, good);
+    await buildings.saveStocks(hub.id, { ...stocks, ...takeCategoryAmount(stocks, good, units, categories, totalKey) });
     await onBought({ site, hubId: hub.id, good, units, unitPrice, buyerId });
   }
 }

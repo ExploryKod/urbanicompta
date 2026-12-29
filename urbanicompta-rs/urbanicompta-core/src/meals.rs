@@ -217,11 +217,9 @@ fn open_basket(market: &[Baskets], opened: &mut Portions, reserve: &mut Portions
 fn lots_after(catalog: &PriceCatalog, house: &Building, opened: &Portions) -> Result<(BTreeMap<String, Lots>, BTreeMap<String, Circuits>), PriceError> {
     let (mut lots, mut circuits) = (house.lots.clone(), BTreeMap::new());
     for (good, baskets) in opened {
-        let mut held = serving::lots_of(house, good);
-        let takes = serving::draw_from(&held, *baskets)?;
-        serving::take_from(&mut held, &takes);
-        lots.insert(good.clone(), held);
-        circuits.insert(good.clone(), serving::circuits_of(&takes, catalog.has_role(&house.kind, "producer", good)?));
+        let (left, came_by) = serving::use_up(catalog, house, good, *baskets)?;
+        lots.insert(good.clone(), left);
+        circuits.insert(good.clone(), came_by);
     }
     Ok((lots, circuits))
 }
@@ -494,7 +492,7 @@ pub fn feed_houses(catalog: &PriceCatalog, world: &mut World, citizens: &Citizen
             total_unfed += i64::from(figures.hunger(missed_by(&table, id))?.1);
         }
         let count = table.hunger.len() as i64;
-        let outcome = Outcome { month: day.month_number, demand: count as f64, taken: count - total_unfed, total_unfed, categories_taken, taken_by_category, taken_by_circuit };
+        let outcome = Outcome { month: day.month_number, demand: count as f64, taken: count - total_unfed, total_unfed, ahead: None, categories_taken, taken_by_category, taken_by_circuit };
         house.outcomes.insert(field.to_owned(), outcome);
         house.meal_table = Some(table);
     }

@@ -101,7 +101,7 @@ describe('Supply — raw-material producer and its natural resource', () => {
 
     const first = await produce.execute({ buildingId: 'lj', period: PERIOD });
     expect(first.produced).toBe(true);
-    expect(rows.get('lj').stocks.wood).toBeGreaterThan(0);
+    expect(rows.get('lj').stocks.firewood).toBeGreaterThan(0);
     expect([...naturals.keys()]).toEqual(['far']);
 
     // Next month the last tree goes; the month after, there is nothing left to work with.

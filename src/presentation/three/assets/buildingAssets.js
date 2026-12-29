@@ -206,7 +206,7 @@ const penAsset = ({ type, emoji, inside }) => ({
 const FODDER_GLB = '/resources/kenney_nature-kit/Models/GLTF format/crops_wheatStageB.glb';
 const PERCH_GLB = '/resources/kenney_nature-kit/Models/GLTF format/log.glb';
 
-/** The lumberjack's mesh, shared by both lumberjacks (they differ only in the economy catalog). */
+/** The mesh of who fells trees, shared by both trades (they differ in the economy catalog, and in their button). */
 const LUMBERJACK_MESH = {
   source: 'kenneyCityKit',
   geometry: {
@@ -2816,19 +2816,27 @@ export const BUILDING_ASSETS = Object.freeze({
     },
     tags: ['industry', 'building'],
   },
-  // Bûcheron — RÉASSIGNÉ au kit Kenney Industrial building-o (geometry copied
+  // Boisilleur — RÉASSIGNÉ au kit Kenney Industrial building-o (geometry copied
   // from Kenney-Industrial-building-o; economy/footprint keyed to 'Lumberjack').
   // Raw-material producer, see buildingEconomy.js.
-  // Its wood is the households' fuel (wood is an energy of the 'housing' consumption group), so it is listed with the power
-  // plants (theme 'energy'), after the nuclear plant. The industrial one feeds the workshops and stays with the 'wood' theme.
+  // Its firewood is the households' fuel (an energy of the 'housing' consumption group), so it is listed with the power
+  // plants (theme 'energy'), after the nuclear plant.
   'Lumberjack': {
     ...LUMBERJACK_MESH,
-    button: { ...LUMBERJACK_MESH.button, theme: 'energy' },
+    button: { ...LUMBERJACK_MESH.button, theme: 'energy', label: 'Boisilleur', tooltip: 'Boisilleur' },
   },
-  // Same mesh, another catalog entry (name and clients differ, see buildingEconomy.js).
-  'Lumberjack-Industry': {
+  // Bûcheron — same mesh, another trade: the trunks that build (see buildingEconomy.js). It opens the 'wood' theme, before the sawmill.
+  'Lumberjack-Industry': LUMBERJACK_MESH,
+  // Scierie — RÉASSIGNÉ au kit Kenney Industrial building-p.
+  Sawmill: {
     ...LUMBERJACK_MESH,
-    button: { ...LUMBERJACK_MESH.button, label: 'Bûcheron industriel', tooltip: 'Bûcheron industriel' },
+    geometry: { ...LUMBERJACK_MESH.geometry, buildingId: 'Kenney-Industrial-building-p' },
+    button: {
+      ...LUMBERJACK_MESH.button,
+      label: 'Scierie',
+      tooltip: 'Scierie',
+      icon: { kind: 'png', value: '/resources/kenney_city-kit-industrial_2.0/Previews/building-p.png' },
+    },
   },
   // Dépôt de chantier — a fenced yard with its wood and stones (level 1); a workshop of the industrial kit once builders of the BTP organise it (level 2)
   'BuildersYard': {

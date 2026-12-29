@@ -147,15 +147,30 @@ impl PriceBook {
             .ok_or_else(|| PriceError::new(format!("no upkeep for \"{building_type}\"")))?;
         let labour = workforce.workers * wage * (1.0 + month.costing.employer_contribution_rate);
         let mut inputs = 0.0;
-        for (input, amount) in output.inputs {
-            // Where the producer buys it: what the warehouses paid plus their margin, the reference chain before any delivery.
-            let price = match month.hub_cost_by_good.get(input) {
+        for input in output.inputs {
+            // Where the producer buys it: what the warehouses paid plus their margin; before any delivery, who makes it when the recipe buys there, or the reference chain.
+            let price = match month.hub_cost_by_good.get(input.good) {
                 Some(paid) => catalog.price_from_cost(Stage::Hub, *paid)?,
-                None => catalog.unit_price_at_stage(Stage::Hub, input)?,
+                None if input.from_maker => Self::maker_price(catalog, month, input.good)?,
+                None => catalog.unit_price_at_stage(Stage::Hub, input.good)?,
             };
-            inputs += amount * (price as f64 / 100.0);
+            inputs += input.units * (price as f64 / 100.0);
         }
         Ok(Some(to_centimes((labour + maintenance + inputs) / output.units)))
+    }
+
+    /// The price who makes a good asks for it, the dearest type's when several make it: the buyer's own price covers it whoever sold.
+    fn maker_price(catalog: &PriceCatalog, month: &Month, good: &str) -> Result<i64, PriceError> {
+        if let Some(market) = catalog.market_price(good)? {
+            return Ok(market);
+        }
+        let mut dearest = None;
+        for kind in catalog.building_types() {
+            if catalog.makes(kind, good)? {
+                dearest = dearest.max(Self::standard_cost(catalog, month, kind, good)?);
+            }
+        }
+        dearest.map_or_else(|| catalog.unit_price_at_stage(Stage::Producer, good), |cost| catalog.price_from_cost(Stage::Producer, cost))
     }
 
     /// What a unit in a building's stock cost it, without margin.
@@ -192,25 +207,19 @@ impl PriceBook {
         if service && !makes {
             return catalog.unit_price_at_stage(stage, category);
         }
-        // The price less the risk of the stock going bad unsold.
-        let with_risk = |price: i64| -> Result<i64, PriceError> {
-            if service {
-                return Ok(price);
-            }
-            Ok(scale(price, &[1.0 - catalog.unsold_risk_discount(building_type, category)?]))
-        };
         if stage == Stage::Producer || makes {
             if let Some(market) = catalog.market_price(category)? {
                 return Ok(market);
             }
             let cost = if catalog.base_value(category)? > 0 { Self::standard_cost(catalog, month, building_type, category)? } else { None };
             return match cost {
-                Some(cost) => with_risk(catalog.price_from_cost(Stage::Producer, cost)?),
+                Some(cost) => catalog.price_from_cost(Stage::Producer, cost),
                 None => catalog.unit_price_at_stage(stage, category),
             };
         }
         let cost = Self::paid_cost(catalog, month, stage, building_id, category)?;
-        let price = with_risk(catalog.price_from_cost(stage, cost)?)?;
+        // Who buys to sell on carries the risk of the stock going bad unsold; a producer does not.
+        let price = scale(catalog.price_from_cost(stage, cost)?, &[1.0 - catalog.unsold_risk_discount(building_type, category)?]);
         // At the shelf the price follows supply and demand, once: the stages before do not.
         if stage != Stage::Distributor {
             return Ok(price);

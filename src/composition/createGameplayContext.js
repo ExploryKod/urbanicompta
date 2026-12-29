@@ -29,6 +29,7 @@ import { getSharedEventBus } from './sharedEventBus.js';
 import { residentsCountOf } from '../shared/population/residentsCount.js';
 import { staffFigureOf } from '../shared/building-catalog/staffingFigures.js';
 import { levelOfRow } from '../shared/building-identity/houseLevel.js';
+import { usedUpOf } from '../shared/population/MonthlyNeedPolicy.js';
 import { AdvanceTutorial } from '../contexts/gameplay/application/services/AdvanceTutorial.js';
 import { TUTORIAL_DISPATCHES, TUTORIAL_FIELD, TUTORIAL_START_TOOLS, TUTORIAL_STEPS, TUTORIAL_TOASTS } from '../contexts/gameplay/domain/catalogs/TutorialCatalog.js';
 
@@ -37,11 +38,11 @@ let sharedGameplay = null;
 
 /**
  * The categories a building was supplied with: each consumer need of the catalog files its last outcome under its `outcomeField` (ConsumeResource), and
- * a need that drew something (`taken` > 0) was reached by what serves it.
+ * a need that used something up was reached by what serves it.
  */
 function suppliedCategoriesOf(row) {
   return getConsumerEntries(row.type)
-    .filter((entry) => entry.outcomeField && row[entry.outcomeField]?.taken > 0)
+    .filter((entry) => entry.outcomeField && row[entry.outcomeField] && usedUpOf(row[entry.outcomeField]) > 0)
     .flatMap((entry) => entry.categories);
 }
 

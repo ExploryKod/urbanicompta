@@ -363,6 +363,8 @@ pub struct Outcome {
     pub demand: f64,
     pub taken: i64,
     pub total_unfed: i64,
+    /// What is left of the last unit opened, for the months to come (`MonthlyNeedPolicy.js`); none for the meals, whose baskets the table keeps.
+    pub ahead: Option<f64>,
     pub categories_taken: Vec<String>,
     pub taken_by_category: BTreeMap<String, i64>,
     /// The same units by the circuit they came by, for the goods followed from their producer; empty for the others.

@@ -1,4 +1,4 @@
-/* The city's levels in the top bar (cityLevelsHud.js): one frame, three figures side by side. On a narrow screen the sign and the figure alone. */
+/* The city's needs and levels in the top bar (cityLevelsHud.js): one frame, four figures side by side. On a narrow screen the sign and the figure alone. */
 .city-levels {
   display: flex;
   flex: none;
@@ -67,6 +67,19 @@
   }
 }
 
+/* Four figures between the two corners of a phone */
+@media screen and (max-width: 420px) {
+  .city-levels__chip {
+    gap: 2px;
+    min-width: 40px;
+    padding: 0 4px;
+  }
+
+  .city-levels__figure {
+    font-size: 14px;
+  }
+}
+
 /* The server's detail unfolds over the same room on a phone. */
 @media screen and (max-width: 1024px) {
   .hud-bar:has(.server-chip__detail:not([hidden])) .city-levels {
@@ -102,32 +115,45 @@
   font-weight: 700;
 }
 
-/* The food there is against the people to feed (foodGauge.js) */
-.food-gauge {
-  margin: 12px 0 16px;
-  font-size: 14px;
-  line-height: 1.4;
-  --food-color: var(--success);
+/* A bar for each need (needGauges.js): its length is who is covered, its colour how long the reserve lasts, the red end who goes without */
+.need-gauges {
+  display: grid;
+  gap: 16px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
 }
 
-.food-gauge--tight { --food-color: #e08a00; }
-.food-gauge--short { --food-color: #cc2f2f; }
+.need-gauge {
+  font-size: 14px;
+  line-height: 1.4;
+  --need-color: var(--success);
+}
 
-.food-gauge__head {
+.need-gauge--tight,
+.need-gauge--empty { --need-color: #e08a00; }
+
+.need-gauge__head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   margin: 0;
   font-weight: 700;
 }
 
-.food-gauge__ratio {
+.need-gauge__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.need-gauge__reserve {
+  margin-left: auto;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
-.food-gauge__bar {
+.need-gauge__bar {
   display: flex;
   height: 16px;
   margin: 6px 0;
@@ -136,32 +162,25 @@
   overflow: hidden;
 }
 
-.food-gauge__bar span {
-  background: var(--food-color);
+.need-gauge__part {
+  background: var(--need-color);
   transition: width 0.3s ease;
 }
 
-.food-gauge__bar .food-gauge__gathered {
-  opacity: 0.5;
-}
+/* Raw water: they drink, but it may make them ill */
+.need-gauge__part--raw { opacity: 0.5; }
+.need-gauge__part--uncovered { background: #cc2f2f; }
 
-/* How long the gathering lasts: a second bar, with its own colour whatever the first one says */
-.food-gauge__wild {
-  margin-top: 12px;
-  --food-color: var(--success);
-}
-
-.food-gauge__wild--tight { --food-color: #e08a00; }
-
-.food-gauge__sentence,
-.food-gauge__gatherers {
+.need-gauge__sentence {
   margin: 0;
 }
 
-.food-gauge--short .food-gauge__sentence {
-  color: var(--food-color);
+.need-gauge__sentence--lacking {
+  color: #cc2f2f;
   font-weight: 700;
 }
+
+.need-gauge--later { color: #5b6470; }
 
 .city-levels__title--part {
   margin-top: 16px;

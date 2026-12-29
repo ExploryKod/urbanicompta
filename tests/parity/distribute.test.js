@@ -38,7 +38,8 @@ function seeded(seed) {
       return id;
     };
     const distributors = typesWith('distributor').flatMap((type) => [1, 2].map(() => place(type, {})));
-    const houses = typesWith('consumer').flatMap((type) => [1, 2, 3, 4].map(() => place(type, { pop: below(9) })));
+    // One house of each type is a tent, which has no need of the comfort of a house.
+    const houses = typesWith('consumer').flatMap((type) => [0, 1, 1, 2].map((level) => place(type, { pop: below(9), level })));
     const start = structuredClone([...rows.values()]);
 
     const repository = {

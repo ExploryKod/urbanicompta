@@ -23,6 +23,7 @@
 export const SKILL_CATALOG = Object.freeze({
   fermier: Object.freeze({ label: 'Fermier', emoji: '🌾' }),
   'construction-simple': Object.freeze({ label: 'Bâtisseur-artisan', emoji: '🔨' }),
+  'travail-du-bois': Object.freeze({ label: 'Travail du bois', emoji: '🪚' }),
   btp: Object.freeze({ label: 'Bâtisseur du BTP', emoji: '👷' }),
   artisanat: Object.freeze({ label: 'Artisanat', emoji: '🏺' }),
   'artisanat-specialise': Object.freeze({ label: 'Artisanat spécialisé', emoji: '🕯️' }),

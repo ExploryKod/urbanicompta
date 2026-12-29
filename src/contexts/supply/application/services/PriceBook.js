@@ -7,6 +7,7 @@ import {
 } from '../../../../shared/resource-catalog/ValueChainCatalog.js';
 import { MONTHS_PER_YEAR } from '../../../../shared/time/TimeCalendar.js';
 import { getResourceBaseValue, getServiceCategories, marketPriceOf, unsoldRiskDiscount } from '../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
+import { buildingCatalog } from '../../../../shared/building-catalog/buildingCatalog.js';
 import { getResourceRoles } from '../../../../shared/building-catalog/resourceRoleQueries.js';
 import { shelfLifeMonthsAt } from '../../domain/policies/ResourceRolePolicy.js';
 import { standardUnitCostOf } from '../../domain/policies/StandardUnitCostPolicy.js';
@@ -23,14 +24,15 @@ const monthKeyOf = (period) => (period.year || 0) * MONTHS_PER_YEAR + (period.mo
  *
  * - A crop sells at the price of the market (`marketPrice` in ResourceCategoryCatalog.js), whatever its field's work cost and with no discount for the unsold.
  * - Any other **producer** sells at its standard cost plus its margin: its month at full staffing (workers at the labour market's wage, upkeep, the
- *   inputs it draws at the price its warehouse sells them at) over the units it makes (see StandardUnitCostPolicy). So a wage, a minimum wage, a
+ *   inputs it draws at the price its warehouse sells them at, or who makes them when it buys there and no warehouse trades them) over the units it makes (see StandardUnitCostPolicy). So a wage, a minimum wage, a
  *   customs duty on its fuel reach its price. The energy and the water its plant or tank makes are priced the same way.
  * - A **warehouse** and a **market** sell at the average price they paid for the good over the last `COST_WINDOW_MONTHS` months of deliveries,
  *   marked up by their own margin: a change upstream reaches the shelves as the new deliveries replace the old (the timing effect of a weighted
  *   average cost). It is read from the deliveries logged (nothing is stored), so it is the average price of what came in, not of the exact units
  *   still on the shelf.
- * - Every seller of a good cuts its price by the risk of its stock going bad unsold, derived from how long its place keeps the good (see unsoldRiskDiscount): a
- *   farm of cabbages earns less than a farm of wheat, a stall less than a granary. A stock is still valued at cost (`stockUnitCost`), not at this price.
+ * - Who buys to sell on (a warehouse, a granary, a market) cuts its price by the risk of its stock going bad unsold, derived from how long its place keeps the good
+ *   (see unsoldRiskDiscount): a stall earns less than a granary. A producer does not: it bought nothing, sells as it makes, and what rots at its place is already its
+ *   loss. A stock is still valued at cost (`stockUnitCost`), not at this price.
  * - A service no producer makes (a school's lessons) is priced at its base value, outside the chain.
  *
  * A market that starts selling a good is priced on what it pays for it this very month (`noteDelivery`): a stall supplied straight from the fields is cheaper from its first day.
@@ -124,10 +126,25 @@ export class PriceBook {
     return now ? roundToCentime(now.amount / now.quantity) : openingUnitCost(stage, category);
   }
 
-  /** The price a warehouse sells a good at, as a producer's input: what the warehouses paid for it plus their margin, the reference chain before any delivery. */
-  #inputPriceOf(state, category) {
+  /**
+   * What a producer pays for an input: what the warehouses paid for it plus their margin. Before any delivery to a warehouse, the reference chain, or the price of who makes it for a
+   * recipe that buys there (`fromMaker`): no middleman stands between them yet.
+   */
+  #inputPriceOf(state, category, fromMaker) {
     const paid = state.hubCostByGood.get(category);
-    return paid === undefined ? unitPriceAtStage('hub', category) : priceFromCost('hub', paid);
+    if (paid !== undefined) return priceFromCost('hub', paid);
+    return fromMaker ? this.#makerPriceOf(state, category) : unitPriceAtStage('hub', category);
+  }
+
+  /** The price who makes a good asks for it; the dearest when several types make it, so that the buyer's own price covers it whoever sold. */
+  #makerPriceOf(state, category) {
+    const market = marketPriceOf(category);
+    if (market !== null) return market;
+    const costs = Object.keys(buildingCatalog)
+      .filter((type) => getResourceRoles(type).some((entry) => entry.role === 'producer' && entry.categories.includes(category)))
+      .map((type) => this.#standardCost(state, type, category))
+      .filter((cost) => cost !== null);
+    return costs.length === 0 ? unitPriceAtStage('producer', category) : priceFromCost('producer', Math.max(...costs));
   }
 
   /** @returns {number | null} the standard cost of a unit a producer type makes, null when its catalog entry declares no workforce */
@@ -142,7 +159,7 @@ export class PriceBook {
           wageRateOf: state.costing.wageRateOf,
           maintenanceCostOf: state.costing.maintenanceCostOf,
           employerContributionRate: state.costing.employerContributionRate,
-          inputPriceOf: (input) => this.#inputPriceOf(state, input),
+          inputPriceOf: (input, fromMaker) => this.#inputPriceOf(state, input, fromMaker),
         }),
       );
     }
@@ -188,7 +205,7 @@ export class PriceBook {
     };
   }
 
-  /** A good's price less the risk its seller carries of the stock going bad unsold; a service keeps its price. */
+  /** A good's price less the risk its reseller carries of the stock going bad unsold; a service keeps its price. */
   #withUnsoldRisk(building, category, price) {
     if (getServiceCategories().includes(category)) return price;
     return scaleEuros(price, 1 - unsoldRiskDiscount(shelfLifeMonthsAt(building.type, category)));
@@ -210,7 +227,7 @@ export class PriceBook {
       if (market !== null) return market;
       // A good with no reference value (a service-like one) has nothing to be marked up from: it stays at the reference chain.
       const cost = getResourceBaseValue(category) > 0 ? this.#standardCost(state, building.type, category) : null;
-      return cost === null ? unitPriceAtStage(stage, category) : this.#withUnsoldRisk(building, category, priceFromCost('producer', cost));
+      return cost === null ? unitPriceAtStage(stage, category) : priceFromCost('producer', cost);
     }
     const cost = this.#paidCost(state, building, stage, category);
     const price = this.#withUnsoldRisk(building, category, priceFromCost(stage, cost));

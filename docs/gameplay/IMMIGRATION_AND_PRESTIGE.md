@@ -71,6 +71,39 @@ règle de paliers (`LevelPolicy.js`, seuils dans `CityLevelCatalog.js`) et ne fo
 - **Économie** : le nombre de travailleurs, la part des habitants qui ont un emploi, puis dès le niveau 3 la production par habitant. Celle-ci n'est connue qu'après six mois de comptes.
 - **Santé** : la santé physique, la santé mentale et la part des habitants qui ne sont pas malades. Sans colon elle n'est pas mesurée, et le HUD montre une icône à la place du chiffre.
 
+### Les besoins, avant les niveaux
+
+Le premier indicateur, **Besoins**, dit combien de besoins sont couverts pour tout le monde (`2/3`). Son panneau (`needGauges.js`) a **une barre par besoin** : nourriture, eau, chauffage
+(`CityNeedCatalog.js`, `CityNeedPolicy.js`, lu par `DescribeCityNeeds.js`, rien n'est enregistré).
+
+- **Une seule barre** répond à deux questions : sa longueur dit qui est couvert (le bout rouge : ceux qui ne le sont pas), sa couleur dit combien de temps tient la réserve. Les jours et le nombre d'habitants sont
+  aussi écrits, la couleur n'est jamais seule à le dire.
+- **La réserve** est tout ce qui est là, divisé par ce que la ville consomme en un jour, si plus rien ne rentre. Sous 3 jours elle est orange, sauf si la cueillette et la chasse du jour nourrissent tout le monde.
+- **Nourriture** : maisons, marchés, greniers. Une récolte encore chez le producteur ne compte pas.
+- **Eau** : l'eau filtrée des maisons et des citernes. Qui boit de l'eau brute est couvert, d'une teinte plus claire. L'eau et le bois sont donnés pour un mois entier : le reste du mois compte dans la réserve.
+- **Chauffage** : maisons, marchés et entrepôts, à partir de la première vraie maison (on ne chauffe pas une tente). Le bois de chauffage des entrepôts compte, puisque c'est là qu'il attend l'hiver et que rien
+  d'autre ne s'en sert (les chantiers et les ateliers prennent du bois brut ou des planches, d'autres biens). Les jours de réserve suivent les mois à venir : ceux où l'on ne brûle rien passent sans rien coûter. Hors du froid, personne ne manque de rien : la barre montre la part
+  du prochain froid déjà en réserve, et le besoin ne compte pas dans le `2/3`.
+- **Un besoin plus petit qu'une unité** (`MonthlyNeedPolicy.js`, `consume` côté serveur) : six habitants usent 0,6 bougie par mois. Une bougie s'ouvre entière et ce qu'il en reste (`ahead`, dans la fiche de la
+  maison) sert les mois suivants : trois bougies en cinq mois. Arrondir chaque mois vers le bas faisait qu'une petite maison ne brûlait jamais rien. La règle vaut pour le bois, l'éclairage et les objets. Un mois sans
+  bois n'est ni dû ni rattrapé.
+- **Pas de logement** : personne ne vit sans toit dans le jeu, la barre serait toujours pleine. Elle viendra si l'on décide qu'il existe des sans-abri.
+
+### Le chauffage suit les saisons, et le bois se garde à l'abri
+
+- **Un habitant brûle** 0,25 bûche par mois en hiver, 0,15 en automne, rien au printemps ni en été (`amountBySeason` du besoin, `buildingEconomy.js`). Le total de l'année est celui d'avant (1,2 bûche) : il faut
+  autant de boisilleurs, mais il faut s'y prendre à l'avance.
+- **Un seul besoin, deux lectures** : `monthlyAmountOf` pour ce qui se passe un mois donné (consommation, commandes des marchés, fiche de la maison) ; `amount`, la moyenne de l'année, pour ce qui se compte à
+  l'année (bilan d'approvisionnement, coût de la vie, ouverture du commerce). Les salaires ne sautent donc pas d'une saison à l'autre.
+- **Le bois de chauffage pourrit dehors** : 6 mois chez le boisilleur, 36 à l'abri d'un entrepôt ou d'un marché (`shelfLifeFactorByGood`, `keepingFactorOf`). Ce qui est coupé au printemps et reste dehors est perdu avant l'hiver.
+  Le facteur est propre au bois : l'entrepôt ne garde pas le pain plus longtemps pour autant.
+- **Le marché est un abri aussi** : le bois y arrive avec son âge. Sans cela, une bûche de l'été se vendrait en hiver au prix de ce qui va périr, et le marché y perdrait.
+- **Le marché achète au boisilleur, sans entrepôt**, comme il achète aux champs (`buysFromProducers`) : la première vraie maison est chauffée avant que la ville sache tenir un entrepôt. Il achète toute l'année, car il
+  compte ce que les maisons brûleront avant que le bois ne pourrisse, mois par mois (`directPurchaseCap`, `purchase_cap`), et non le besoin du jour, nul en été. Sa part directe s'arrête à la moitié de l'étal
+  (30 bûches) : une grande ville garde donc un entrepôt pour l'hiver.
+- **Aucun effet sur le prix du boisilleur** : il vend au coût de sa coupe plus sa marge. La décote d'invendu (`unsoldRiskDiscount`) ne pèse que sur ceux qui achètent pour revendre (entrepôt, grenier, marché), pour tous les
+  biens : un producteur n'a rien acheté, vend au fil de sa production, et ce qui pourrit chez lui est déjà sa perte.
+
 ## Les demandeurs de logement
 
 - Quand toutes les maisons sont prises, les groupes attendent, **par catégorie sociale**. Une maison qui se construit est alors remplie **le jour même**.

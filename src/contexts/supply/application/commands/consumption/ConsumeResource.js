@@ -1,6 +1,9 @@
+import { listDirectBuyerTypes } from '../../../../../shared/building-catalog/clientQueries.js';
+import { lotsOnceUsedUp } from '../../../domain/policies/HubLotsPolicy.js';
 import { takeAcrossCategories } from '../../../domain/value-objects/ResourceStock.js';
 import { matchesSchedule } from '../../../domain/policies/ResourceSchedulePolicy.js';
 import { isLockedForPeriod, buildLockUpdate } from '../../../domain/policies/PeriodLockPolicy.js';
+import { aheadAfter, aheadOf, unitsToOpen } from '../../../../../shared/population/MonthlyNeedPolicy.js';
 import { monthNumberOf } from '../../../../../shared/time/TimeCalendar.js';
 import {
   computeConsumerDemand,
@@ -9,6 +12,7 @@ import {
   getTotalKeyForRole,
   getPeriodLockForRole,
   getRoleEntry,
+  hasResourceRole,
 } from '../../../domain/policies/ResourceRolePolicy.js';
 
 /**
@@ -17,7 +21,8 @@ import {
  * `periodLock` (see PeriodLockPolicy.js). `amount` on that role is read as a
  * per-capita rate (demand = pop × amount) — the only way 'consumer'
  * interprets `amount` differently from producer/collector/distributor, which
- * treat it as a flat quantity. Drains the total (whichever categories have
+ * treat it as a flat quantity. Units are opened whole and what is left of one
+ * serves the next months (`ahead`, see MonthlyNeedPolicy.js). Drains the total (whichever categories have
  * stock), not a specific one — "was demand met" (`totalUnfed`) is the
  * primary answer, but `categoriesTaken` also records which distinct
  * categories contributed this period, for a diet-variety-style need (see
@@ -53,8 +58,9 @@ export class ConsumeResource {
    *   taken?: number,
    *   totalUnfed?: number,
    *   categoriesTaken?: string[],
- *   takenByCategory?: Record<string, number>,
-   * }>}
+   *   takenByCategory?: Record<string, number>,
+   *   takenByCircuit?: Record<string, Record<string, number>>,
+   * }>} `takenByCircuit`: the same units by the circuit they came by, for the goods a market buys straight from their producers
    */
   async execute({ buildingId, period, category }) {
     const building = await this.supplyBuildingRepository.findById(buildingId);
@@ -83,27 +89,34 @@ export class ConsumeResource {
 
     const categories = getCategoriesForRole(building.type, 'consumer', category, 'quantity');
     const totalKey = getTotalKeyForRole(building.type, 'consumer', category, 'quantity');
-    const demand = computeConsumerDemand(building, category);
+    const demand = computeConsumerDemand(building, category, period.monthIndex);
+    // What the building used up is filed under the field this need declares (`outcomeField`), so that one
+    // need's outcome (its diet) is never overwritten by another's (the goods it wears out).
+    const { outcomeField } = getRoleEntry(building.type, 'consumer', { category, consumption: 'quantity' });
+    if (!outcomeField) {
+      throw new Error(`[ConsumeResource] "${building.type}" consumer of ${categories.join(', ')} declares no outcomeField`);
+    }
+    const ahead = aheadOf(building[outcomeField], `${outcomeField} of ${buildingId}`);
+    const due = unitsToOpen({ demand, ahead });
 
-    const { nextStock, taken, categoriesTaken, takenByCategory } = takeAcrossCategories(building.stocks, categories, totalKey, demand);
-    const totalUnfed = Math.max(0, Math.ceil(demand - taken));
+    const { nextStock, taken, categoriesTaken, takenByCategory } = takeAcrossCategories(building.stocks, categories, totalKey, due);
+    const totalUnfed = due - taken;
+
+    // A good the markets buy straight from its producers keeps its circuit up to here (CircuitCatalog.js); the others are not followed.
+    const followed = Object.fromEntries(Object.entries(takenByCategory).filter(([good]) => listDirectBuyerTypes(good).length > 0));
+    const { lots, circuits: takenByCircuit } = lotsOnceUsedUp(building, followed, (good) => hasResourceRole(building.type, 'producer', good));
 
     await this.supplyBuildingRepository.saveStocks(buildingId, nextStock);
+    if (Object.keys(followed).length > 0) await this.supplyBuildingRepository.updateBuildingFields(buildingId, { lots });
     if (periodLock) {
-      // What the building used up is filed under the field this need declares (`outcomeField`), so that one
-      // need's outcome (its diet) is never overwritten by another's (the goods it wears out).
-      const { outcomeField } = getRoleEntry(building.type, 'consumer', { category, consumption: 'quantity' });
-      if (!outcomeField) {
-        throw new Error(`[ConsumeResource] "${building.type}" consumer of ${categories.join(', ')} declares no outcomeField`);
-      }
       await this.supplyBuildingRepository.updateBuildingFields(
         buildingId,
         buildLockUpdate(building, periodLock, period, categories[0], {
-          [outcomeField]: { month: monthNumberOf(period), demand, taken, totalUnfed, categoriesTaken, takenByCategory },
+          [outcomeField]: { month: monthNumberOf(period), demand, taken, totalUnfed, ahead: aheadAfter({ demand, ahead, taken }), categoriesTaken, takenByCategory, takenByCircuit },
         })
       );
     }
 
-    return { consumed: true, buildingId, pop, demand, taken, totalUnfed, categoriesTaken, takenByCategory };
+    return { consumed: true, buildingId, pop, demand, taken, totalUnfed, categoriesTaken, takenByCategory, takenByCircuit };
   }
 }

@@ -12,7 +12,7 @@ describe('CatalogVocabulary — words the catalog decides', () => {
     expect(buildingName('Windmill-001')).toBe('Grenier');
     expect(goodAmount('wheat', 1)).toBe('1 panier');
     expect(goodAmount('wheat', 12)).toBe('12 paniers');
-    expect(goodAmount('wood', 3)).toBe('3 bûches');
+    expect(goodAmount('firewood', 3)).toBe('3 bûches');
   });
 
   test('who holds a role for a good comes from the catalog: the windmill takes wheat, the warehouse does not', () => {

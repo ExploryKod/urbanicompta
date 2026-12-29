@@ -54,7 +54,7 @@ describe('the first stages of a city', () => {
     expect(told({ houses: [], tradeOpening: { first: true, cities, staffed: false } })).toEqual(['first-trade']);
     expect(told({ houses: [], tradeOpening: { first: false, cities, staffed: true } })).toEqual(['trade-opens']);
     const { body } = milestoneDraft('first-trade', { cities, staffed: false });
-    expect(body).toContain('**Bois** : Olivea');
+    expect(body).toContain('**Bois brut** : Olivea');
     expect(body).toContain('**Blé** : Ateli');
     expect(body).toContain('**Négoce**');
   });

@@ -53,7 +53,7 @@ import { findNaturalSourcesInRange, isWithinRange } from '../contexts/supply/dom
 import { SupplyTraceability } from '../contexts/supply/infrastructure/presentation/SupplyTraceability.js';
 import { GetBuildingSupplyView } from '../contexts/supply/application/queries/GetBuildingSupplyView.js';
 import { DescribeActivitySupplyAccess } from '../contexts/supply/application/queries/DescribeActivitySupplyAccess.js';
-import { DescribeFoodAtHand } from '../contexts/supply/application/queries/DescribeFoodAtHand.js';
+import { DescribeCityNeeds } from '../contexts/supply/application/queries/DescribeCityNeeds.js';
 import { DescribeFoodCycles } from '../contexts/supply/application/queries/DescribeFoodCycles.js';
 import { RecordFoodDay } from '../contexts/supply/application/commands/RecordFoodDay.js';
 import { DexieFoodSeasonRepository } from '../contexts/supply/infrastructure/dexie/DexieFoodSeasonRepository.js';
@@ -722,15 +722,17 @@ export function createSupplyContext({
       return feedHouses.gatheringPlaces({ season: SEASON_IDS[TimeManager.getTimeInfo(getSessionGameTime()).seasonIndex] });
     },
 
-    /** What the farms can expect in a year against the citizens' meals and the granaries' room — see DescribeFoodForecast.js. */
-    async describeFoodAtHand() {
-      const [food, gathering] = await Promise.all([
-        new DescribeFoodAtHand(supplyBuildingRepositoryImpl).execute({ daysPerMonth: TimeManager.DAYS_PER_MONTH }),
-        feedHouses.describeGathering({ season: SEASON_IDS[TimeManager.getTimeInfo(getSessionGameTime()).seasonIndex] }),
+    /** How many people have food, water and heating now, and how long what is there lasts — see DescribeCityNeeds.js. The food also says how the gathering goes. */
+    async describeCityNeeds() {
+      const { monthNumber, dayInMonth, seasonIndex } = TimeManager.getTimeInfo(getSessionGameTime());
+      const [needs, gathering] = await Promise.all([
+        new DescribeCityNeeds(supplyBuildingRepositoryImpl).execute({ daysPerMonth: TimeManager.DAYS_PER_MONTH, monthNumber, dayInMonth }),
+        feedHouses.describeGathering({ season: SEASON_IDS[seasonIndex] }),
       ]);
-      return { ...food, gathering };
+      return { ...needs, food: { ...needs.food, gathering } };
     },
 
+    /** What the farms can expect in a year against the citizens' meals and the granaries' room — see DescribeFoodForecast.js. */
     async describeFoodForecast() {
       return describeFoodForecastQuery.execute();
     },

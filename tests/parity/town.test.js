@@ -190,7 +190,7 @@ async function drawnCities() {
 
 (file ? describe : describe.skip)('the town of the month', () => {
   test('writes what drawn months do', async () => {
-    const draw = seeded(11);
+    const draw = seeded(7);
     const citizenDraw = seeded(23);
     const deathDraw = seeded(53);
     const hungerDraw = seeded(71);

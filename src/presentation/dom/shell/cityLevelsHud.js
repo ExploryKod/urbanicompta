@@ -1,15 +1,20 @@
 /**
- * The city's levels, always on screen: prestige, economy, health (CityLevelCatalog.js), one figure each in the top bar. Under the mouse, or on a press (which keeps it open), a panel
- * unfolds with every factor of the level.
+ * The city's needs (CityNeedPolicy.js), then its levels: prestige, economy, health (CityLevelCatalog.js), always on screen, one figure each in the top bar. Under the mouse, or on a press
+ * (which keeps it open), a panel unfolds with a bar for each need, or with every factor of the level.
  * They follow the funds, as the budget's dot does: read again each time those are drawn (`urbanicompta:funds-shown`), so once a day and after what the player builds.
  */
 import { readCityLevels } from '../../../composition/cityLevels.js';
 import { CITY_LEVELS } from '../../../shared/population/CityLevelCatalog.js';
+import { CITY_MEAL_WORDS } from '../../../shared/population/MealCatalog.js';
 import { arrivalsList, explorersList } from './arrivalsList.js';
 import { FUNDS_SHOWN_EVENT } from './budgetPulseHud.js';
-import { foodGauge } from './foodGauge.js';
 import { helpButton } from './HelpButton.js';
 import { levelGauges, levelTitle } from './levelGauges.js';
+import { needGauges, needsMetOf } from './needGauges.js';
+
+const NEEDS = 'needs';
+/** What the bar shows, in its order: the needs come first, before any level. */
+const CHIPS = Object.freeze({ [NEEDS]: Object.freeze({ label: 'Besoins', emoji: CITY_MEAL_WORDS.needed.emoji }), ...CITY_LEVELS });
 
 const el = (tag, className, text) => {
   const node = document.createElement(tag);
@@ -33,7 +38,7 @@ function iconOf(src) {
 
 /** @param {string} kind */
 function chipOf(kind) {
-  const { label, emoji } = CITY_LEVELS[kind];
+  const { label, emoji } = CHIPS[kind];
   const button = el('button', 'city-levels__chip');
   button.type = 'button';
   button.dataset.level = kind;
@@ -47,11 +52,23 @@ function chipOf(kind) {
   return { button, figure };
 }
 
+/** What a chip says: its figure (null when there is nothing to measure yet) and the same in words. */
+function sayingOf(kind, reading) {
+  if (kind !== NEEDS) return { figure: reading.level === null ? null : String(reading.level), words: levelTitle(kind, reading.level) };
+  const needs = needsMetOf(reading);
+  const { label } = CHIPS[NEEDS];
+  return needs === null
+    ? { figure: null, words: `${label} : personne n’habite encore ici` }
+    : { figure: `${needs.met}/${needs.asked}`, words: `${label} : ${needs.met} sur ${needs.asked} ${needs.met >= 2 ? 'couverts' : 'couvert'} pour tous` };
+}
+
 function drawPanel(panel, kind, reading) {
-  const title = el('p', 'city-levels__title', levelTitle(kind, reading.level));
+  const title = el('p', 'city-levels__title', sayingOf(kind, reading).words);
   panel.replaceChildren(title);
-  const food = kind === 'economy' ? foodGauge(reading.food) : null;
-  if (food) panel.append(food);
+  if (kind === NEEDS) {
+    panel.append(needGauges(reading));
+    return;
+  }
   panel.append(reading.level === null
     ? el('p', 'level-gauges__goal', 'Les fondateurs ne tombent pas malades : elle se mesure dès qu’un groupe s’installe.')
     : levelGauges(kind, reading));
@@ -66,7 +83,7 @@ function drawPanel(panel, kind, reading) {
 export function initCityLevelsHud(deps) {
   const root = document.getElementById('city-levels');
   if (!root) throw new Error('cityLevelsHud: #city-levels is missing from game.html');
-  const chips = Object.fromEntries(Object.keys(CITY_LEVELS).map((kind) => [kind, chipOf(kind)]));
+  const chips = Object.fromEntries(Object.keys(CHIPS).map((kind) => [kind, chipOf(kind)]));
   root.replaceChildren(...Object.values(chips).map(({ button }) => button));
 
   const panel = el('div', 'city-levels__panel');
@@ -121,10 +138,9 @@ export function initCityLevelsHud(deps) {
 
   const show = () => {
     for (const [kind, { button, figure }] of Object.entries(chips)) {
-      const level = levels?.[kind].level;
-      if (levels === null) figure.replaceChildren(iconOf(UNREAD_ICON));
-      else figure.replaceChildren(level === null ? iconOf(NOT_MEASURED_ICON) : String(level));
-      button.setAttribute('aria-label', levels === null ? `${CITY_LEVELS[kind].label} : lecture impossible` : levelTitle(kind, level));
+      const said = levels === null ? { figure: iconOf(UNREAD_ICON), words: `${CHIPS[kind].label} : lecture impossible` } : sayingOf(kind, levels[kind]);
+      figure.replaceChildren(said.figure ?? iconOf(NOT_MEASURED_ICON));
+      button.setAttribute('aria-label', said.words);
     }
     if (opened !== null) open(opened, kept);
   };

@@ -28,13 +28,13 @@ test('the city\'s levels and the chief advisor\'s report are read on the starter
     });
 
     expect(await trade.countPartners()).toBeGreaterThan(0);
-    const { prestige, economy, health } = await readCityLevels(sessionApi);
+    const { needs, prestige, economy, health } = await readCityLevels(sessionApi);
     expect(prestige.measures.inhabitants).toBeGreaterThan(0);
     for (const { level } of [prestige, economy, health]) expect(Number.isInteger(level)).toBe(true);
 
     // The starter city holds food for the people it has to feed.
-    expect(economy.food.toFeed).toBeGreaterThan(0);
-    expect(economy.food.held).toBeGreaterThan(0);
+    for (const { people } of [needs.food, needs.water, needs.heat]) expect(people).toBeGreaterThan(0);
+    expect(needs.food.days).toBeGreaterThan(0);
 
     const facts = await readAdvisorFacts({ ...sessionApi, trade });
     expect(facts.arrivals.cityKnown).toBe(prestige.level > 0);

@@ -17,10 +17,10 @@ export const HAUL_WORK_PER_UNIT = 100;
 export const SITE_PRIORITY_BOXES = 5;
 export const DEFAULT_SITE_PRIORITY = 3;
 
-/** How far from the site its builders cut wood and pick up stone on the map, in tiles (Manhattan). Beyond, the goods come from a warehouse. */
+/** How far from the site its builders cut wood and pick up stone on the map, in tiles (Manhattan). Beyond, the goods are bought, from who makes them or from a warehouse. */
 export const SITE_GATHERING_RANGE = 12;
 
-/** What a unit taken from the map is worth in the city's books, in euros (it costs no money): the value it brings to the building. */
+/** What a unit taken from the map is worth in the city's books, in euros (it costs no money): the value it brings to the building. Only what is found on the map is here: planks are always bought. */
 export const SITE_GOOD_VALUES = Object.freeze({ wood: 1, rock: 1 });
 
 /** The works anybody of the trade can do. */
@@ -40,7 +40,8 @@ const SIMPLE_WORKS = Object.freeze({
  * `monthlyRate`: what the company bills the city for a builder's month of work, in euros, on top of the price of the building; its wages come out of it.
  *
  * `tent`: put up by the founders and those of the free time only, with what they have: two well-fed founders take two days. It costs nothing.
- * `house`: the real house that takes the place of a tent, by paid builders only: 8 units to bring (800 points) and 5200 to build, sixty builder's days, ten for a crew of six.
+ * `house`: the real house that takes the place of a tent, by paid builders only: 8 units to bring (800 points) and 5200 to build, sixty builder's days, ten for a crew of six. It is the one
+ * kind that takes planks: they are made in the city (TIMBER_CHAIN), from the time its people live in tents.
  */
 export const SITE_KINDS = Object.freeze({
   tent: Object.freeze({
@@ -57,7 +58,7 @@ export const SITE_KINDS = Object.freeze({
     maxBuilders: 6,
     work: 5200,
     workPerTile: 0,
-    goods: Object.freeze({ wood: 6, rock: 2 }),
+    goods: Object.freeze({ plank: 6, rock: 2 }),
     goodsPerTile: Object.freeze({}),
     monthlyRate: 14,
   }),
@@ -114,6 +115,9 @@ export const SITE_KIND_BY_TYPE = Object.freeze({
   WaterTank: 'vital',
   'Windmill-001': 'vital',
   'Market-Stall-Red': 'vital',
+  Lumberjack: 'vital',
+  'Lumberjack-Industry': 'vital',
+  Sawmill: 'vital',
   CoalPlant: 'large',
   PetrolPlant: 'large',
   NuclearPlant: 'large',
@@ -130,11 +134,20 @@ export const FIRST_TANK = 'WaterTank';
 /** The first food a city produces, sells and keeps, in the order it is built: the field, the market, the granary. */
 export const FIRST_CHAIN = Object.freeze({ field: 'Farm-Wheat', market: 'Market-Stall-Red', granary: 'Windmill-001' });
 
+/** What makes the planks of the real houses, in the order it is built: who fells the trees, then who saws them. The builders come after (docs/gameplay/TENTS_AND_HOUSES.md). */
+export const TIMBER_CHAIN = Object.freeze({ logs: 'Lumberjack-Industry', planks: 'Sawmill' });
+
+/** Who splits the firewood of the real houses: a tent is not heated. */
+export const FIREWOOD_MAKER = 'Lumberjack';
+
 /**
- * The first workplaces of a city, each after what it needs to exist: the yard that builds the others, the water, then the food. The dépêches and the construction bar follow this order.
+ * The first workplaces of a city, each after what it needs to exist: the yard that builds the others, the water, the food, then the planks of the real houses. The dépêches and the
+ * construction bar follow this order.
  * @type {ReadonlyArray<string>}
  */
-export const FIRST_WORKPLACES = Object.freeze([...Object.keys(SITE_KIND_BY_TYPE).filter((type) => SITE_KIND_BY_TYPE[type] === 'yard'), FIRST_TANK, ...Object.values(FIRST_CHAIN)]);
+export const FIRST_WORKPLACES = Object.freeze([
+  ...Object.keys(SITE_KIND_BY_TYPE).filter((type) => SITE_KIND_BY_TYPE[type] === 'yard'), FIRST_TANK, ...Object.values(FIRST_CHAIN), ...Object.values(TIMBER_CHAIN),
+]);
 
 /** Why a site did not move on the last day played. */
 export const SITE_WAITS = Object.freeze({

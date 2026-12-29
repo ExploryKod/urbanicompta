@@ -1,4 +1,5 @@
 import { LEVEL_FACTORS } from '../population/CityLevelCatalog.js';
+import { RESERVE_SAFE_DAYS } from '../population/CityNeedCatalog.js';
 import { EXPEDITION_MAX_GROUPS, PRESTIGE_LEVELS, WEALTHY_HOME_LEVEL } from '../population/ImmigrationCatalog.js';
 import { DEPARTURE_CAUSES, DISTRESS_SPEEDS } from '../population/DepartureCauseCatalog.js';
 import {
@@ -575,11 +576,11 @@ export const HELP = Object.freeze({
       { label: 'La liste d’attente', text: `Une ville attirante a des demandeurs même quand ses maisons sont pleines : ils occupent une maison neuve **dès qu’elle est construite**.` },
     ],
   },
-  // The "?" of the food bar, in the economy's panel under the top bar (foodGauge.js). The names of the buildings come from the catalog.
+  // The "?" of the food bar, in the needs' panel under the top bar (needGauges.js). The names of the buildings come from the catalog.
   'city.food': {
     about: 'la nourriture de la ville',
     title: 'La nourriture de la ville',
-    message: 'La première barre compare les repas **prêts à manger** au nombre d’habitants. Elle est pleine quand tout le monde peut manger demain.\n\nLa seconde dit combien de temps tient ce qui a été **cueilli et chassé**, aujourd’hui compris, si personne ne rapporte plus rien.',
+    message: `La **longueur** de la barre dit combien d’habitants mangent. Le bout **rouge**, ce sont ceux qui n’ont rien.\n\nSa **couleur** dit combien de temps tient la réserve, toute la nourriture comprise, si plus rien ne rentre : **vert** à partir de **${RESERVE_SAFE_DAYS} jours**, ou quand la cueillette et la chasse suffisent chaque jour ; **orange** en dessous.`,
     figures: { inHouses: 'count', inMarkets: 'count', inHubs: 'count', atProducers: 'count', gathered: 'count', markets: 'text', hubs: 'text' },
     items: [
       { label: '🏠 Dans les maisons', text: '{inHouses} repas' },
@@ -591,6 +592,20 @@ export const HELP = Object.freeze({
       { label: `${DRINK_WORDS.raw.emoji} Et l’eau ?`, text: `Sans citerne, ceux qui cueillent rapportent aussi l’eau des mares, chacun pour **${DRINKING.peoplePerForager} habitants**. Les fruits et les légumes en donnent un peu. Cette eau n’est pas filtrée : elle peut rendre malade (${illness.icon} ${illness.label.toLowerCase()}, **${illness.days} jours** au lit). Sans assez à boire, on travaille moins bien, puis on part.` },
       { label: '🌾 Récoltes pas encore vendues', text: '{atProducers} repas, **non comptés** : personne ne peut les manger tant qu’ils restent chez le producteur.' },
       { label: '📅 Et sur l’année ?', text: 'Ce que la ville **produit** face à ce qu’elle **mange** :\n\n> supplyBalance' },
+    ],
+  },
+  // The "?" of the heating bar, in the same panel. What is burnt, how long it keeps and where come from the catalog.
+  'city.heat': {
+    about: 'le chauffage de la ville',
+    title: 'Se chauffer, et préparer l’hiver',
+    message: 'On ne se chauffe que pendant la **saison froide**, mais on peut faire des réserves **toute l’année**.\n\nPendant le froid, la barre dit combien d’habitants sont chauffés. Le reste de l’année, elle montre la **part du prochain froid** déjà en réserve.',
+    figures: { inHouses: 'count', inMarkets: 'count', inHubs: 'count', markets: 'text', hubs: 'text', bySeason: 'text', keeping: 'text' },
+    items: [
+      { label: '🍂 Par habitant et par mois', text: '{bySeason}' },
+      { label: '🌧️ Dehors, la réserve pourrit', text: '{keeping}' },
+      { label: '🏠 Dans les maisons', text: '{inHouses}' },
+      { label: '🛒 {markets}', text: '{inMarkets}' },
+      { label: '📦 {hubs}', text: '{inHubs}' },
     ],
   },
   // The "?" of the Cycles tab (FoodCyclesView.js).

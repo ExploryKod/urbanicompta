@@ -4,7 +4,7 @@
  * need, the capacity and the per-good ceiling of each working granary (its storage orders), what the markets buy straight. Read-only, nothing is persisted.
  */
 import { isOperational, staffingShare } from '../../domain/policies/OperationalGatePolicy.js';
-import { directPurchaseOf, getCategoriesForRole, listRoleEntries } from '../../domain/policies/ResourceRolePolicy.js';
+import { directPurchaseOf, listRoleEntries, shelfLifeMonthsAt } from '../../domain/policies/ResourceRolePolicy.js';
 import { getShelfLifeMonths } from '../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
 import { hubRoomFor } from '../../domain/policies/HubStorageOrdersPolicy.js';
 import { foodForecastOf } from '../../domain/policies/FoodForecastPolicy.js';
@@ -52,14 +52,12 @@ export class DescribeFoodForecast {
     const byCategory = {};
     let total = 0;
     for (const granary of granaries) {
-      const goods = getCategoriesForRole(granary.type, 'hub');
       total += granary.maxStock;
-      const granaryEntry = listRoleEntries(granary.type, 'hub').find((entry) => entry.categories.some((category) => goods.includes(category)));
       for (const category of Object.keys(plantedByCategory)) {
         // An empty granary: what a good can still go in is the room its own ceiling gives it (nil when the granary refuses or empties it).
         const room = hubRoomFor(granary, category, {});
         // A good that goes bad before the next harvest feeds the citizens only for the part of the year it lasts.
-        const lifeMonths = getShelfLifeMonths(category) * (granaryEntry?.shelfLifeFactor ?? 1);
+        const lifeMonths = shelfLifeMonthsAt(granary.type, category);
         byCategory[category] = (byCategory[category] ?? 0) + Math.floor(room * Math.min(1, lifeMonths / MONTHS_PER_YEAR));
       }
     }

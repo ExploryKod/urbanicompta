@@ -12,7 +12,7 @@ import {
     buildSupplyTraceabilityExport,
     chainTotalKey,
 } from './SupplyTraceabilityPresenter.js';
-import { listQuantityConsumerNeeds } from '../../../../shared/building-catalog/resourceRoleQueries.js';
+import { listQuantityConsumerNeeds, monthlyAmountOf } from '../../../../shared/building-catalog/resourceRoleQueries.js';
 import { html } from '../../shell/safeHtml.js';
 
 /** @type {{ supply: object } | null} */
@@ -308,10 +308,10 @@ export async function exportSupplyTraceabilityToJSON() {
  * tagged with that need's totalKey. Returns the same shape as computeMonthlyDietStats.
  * @param {Array<object>} transactions
  * @param {string} needTotalKey  e.g. 'goods', 'heat', 'light'
- * @param {number} needAmount    per-capita monthly demand (from catalog need.amount)
+ * @param {object} need    the need of the catalog: what a resident uses up in a month may follow the seasons
  * @returns {{ dataByYearMonth: Record<string, object>, years: Set<number> }}
  */
-export function computeMonthlyNeedStats(transactions, needTotalKey, needAmount) {
+export function computeMonthlyNeedStats(transactions, needTotalKey, need) {
     const dataByYearMonth = {};
     const years = new Set();
     const chronological = [...transactions].sort((a, b) => (a.turn - b.turn) || (a.id - b.id));
@@ -320,6 +320,7 @@ export function computeMonthlyNeedStats(transactions, needTotalKey, needAmount) 
 
     years.forEach(year => {
         for (let month = 0; month < 12; month++) {
+            const needAmount = monthlyAmountOf(need, month);
             // Population per house that month (last tick wins)
             const monthPopulation = {};
             chronological
@@ -361,12 +362,12 @@ const MONTHS_FR_NEED = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', '
  * @param {HTMLElement} container
  * @param {Array<object>} transactions
  * @param {string} needTotalKey
- * @param {number} needAmount  per-capita monthly demand
+ * @param {object} need  the need of the catalog
  * @param {string} needLabel
  * @param {number|null} selectedYear
  */
-function renderNeedStats(container, transactions, needTotalKey, needAmount, needLabel, selectedYear) {
-    const { dataByYearMonth } = computeMonthlyNeedStats(transactions, needTotalKey, needAmount);
+function renderNeedStats(container, transactions, needTotalKey, need, needLabel, selectedYear) {
+    const { dataByYearMonth } = computeMonthlyNeedStats(transactions, needTotalKey, need);
     const filtered = Object.values(dataByYearMonth)
         .filter(d => selectedYear === null || d.year === selectedYear)
         .sort((a, b) => a.year !== b.year ? b.year - a.year : b.month - a.month);
@@ -673,7 +674,7 @@ async function renderSatisfactionChart() {
         banner.className = 'supply-need-demand-banner';
         banner.innerHTML = html`
             <span class="supply-need-demand-label">Besoin actuel de la ville :</span>
-            <span class="supply-need-demand-value">${monthlyDemand % 1 === 0 ? monthlyDemand : monthlyDemand.toFixed(1)} unités de <strong>${needLabel}</strong> / mois</span>
+            <span class="supply-need-demand-value">${monthlyDemand % 1 === 0 ? monthlyDemand : monthlyDemand.toFixed(1)} unités de <strong>${needLabel}</strong> / mois${selectedNeed.amountBySeason ? ' en moyenne' : ''}</span>
             <span class="supply-need-demand-annual">(${annualDemand % 1 === 0 ? annualDemand : annualDemand.toFixed(0)} / an — pour ${totalPop} habitants)</span>
         `;
         container.appendChild(banner);
@@ -700,7 +701,7 @@ async function renderSatisfactionChart() {
             t.transactionType === 'house_consumption' && t.foodType === activeChartCategory
         );
         if (hasConsumptionLog) {
-            renderNeedStats(container, transactions, activeChartCategory, selectedNeed.amount, goodLabel(activeChartCategory) || activeChartCategory, selectedYear);
+            renderNeedStats(container, transactions, activeChartCategory, selectedNeed, goodLabel(activeChartCategory) || activeChartCategory, selectedYear);
         } else {
             const hasDeliveries = transactions.some(t =>
                 t.transactionType === 'distributor_to_consumer' && needCategories.includes(t.foodType)

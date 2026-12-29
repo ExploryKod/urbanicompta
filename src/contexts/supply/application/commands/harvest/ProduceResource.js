@@ -7,7 +7,7 @@ import {
 } from '../../../domain/value-objects/ResourceStock.js';
 import { matchesSchedule } from '../../../domain/policies/ResourceSchedulePolicy.js';
 import { isLockedForPeriod, buildLockUpdate } from '../../../domain/policies/PeriodLockPolicy.js';
-import { getResourceRoles, getCategoriesForRole, getTotalKeyForRole, stockShapeFor } from '../../../domain/policies/ResourceRolePolicy.js';
+import { getResourceRoles, sellerStockShape, stockShapeFor } from '../../../domain/policies/ResourceRolePolicy.js';
 import {
   findNaturalSourcesInRange,
   isWithinRange,
@@ -52,7 +52,8 @@ const SLOW_PRODUCTION_MS = 20;
  *     `activityShortfall[category]` says so, as for a `cycle`. An input with
  *     `from: { role, range }` is not read from the building's own stock but
  *     drawn from the nearest working buildings of that role (a warehouse hub)
- *     within `range` that hold the good, taken only once every input is there.
+ *     within `range` that hold the good, taken only once every input is there. With
+ *     `buysFromProducers`, who makes the good sells it too, the nearest first.
  *   - `cycle: [steps]` — the entry is a CHAIN of steps instead of one production. Each step is
  *     `{ id, when, amount | factor, inputs?, missed?, wait? }`: the first sets a base (`amount`), each
  *     next one multiplies the running value (`factor`), and the product is credited to the stock only
@@ -145,26 +146,14 @@ export class ProduceResource {
   }
 
   /**
-   * Where an input declared with `from` would be drawn from: the nearest working buildings of that role
-   * within range holding the good, as `[{ holderId, category, amount }]`, or null when together they
+   * Where an input declared with `from` would be drawn from: the nearest sellers at work (the hubs, and who makes it
+   * when the recipe `buysFromProducers`) within range, as `[{ holderId, category, amount }]`, or null when together they
    * cannot cover `need`. Nothing is taken here — the caller commits once every input is covered.
    */
   async #planDraw(building, input, need, turn) {
-    const { role, range = Infinity } = input.from;
-    const holders = (await this.supplyBuildingRepository.findByResourceRole(role, input.category))
-      .filter(
-        (holder) =>
-          holder.id !== building.id &&
-          holder.x != null &&
-          holder.y != null &&
-          isWithinRange(building, holder, range) &&
-          isOperational({
-            type: holder.type,
-            roadCount: holder.roadCount,
-            worker: holder.worker,
-            workerNeed: holder.workerNeed,
-          })
-      )
+    const { range = Infinity, buysFromProducers = false } = input.from;
+    const holders = (await this.hubServing.listSellers(input.category, { makers: buysFromProducers }))
+      .filter((holder) => holder.id !== building.id && holder.x != null && holder.y != null && isWithinRange(building, holder, range))
       .sort(
         (a, b) => manhattanDistance(building, a) - manhattanDistance(building, b) || compareIds(a.id, b.id)
       );
@@ -214,9 +203,7 @@ export class ProduceResource {
       await this.hubServing.take({ hubId: draw.holderId, category: draw.category, client: building.id, amount: draw.amount, turn });
       await this.hubServing.recordDemand({ hubId: draw.holderId, category: draw.category, client: building.id, turn, wanted: 0, served: draw.amount });
       await this.recordInputPurchase({ period, buyerId: building.id, hubId: draw.holderId, category: draw.category, quantity: draw.amount });
-      // The holder's stock is written under the aggregate ITS role files the good under.
-      const categories = getCategoriesForRole(holder.type, 'hub', draw.category);
-      const totalKey = getTotalKeyForRole(holder.type, 'hub', draw.category);
+      const { categories, totalKey } = sellerStockShape(holder.type, draw.category);
       await this.supplyBuildingRepository.saveStocks(draw.holderId, {
         ...holder.stocks,
         ...takeCategoryAmount(holder.stocks, draw.category, draw.amount, categories, totalKey),

@@ -21,7 +21,7 @@ d'abord, et les fondateurs ne savaient bâtir que des tentes et un dépôt.
 
 ## Bâtir d'avance (`SITE_KINDS`, `ConstructionSiteCatalog.js`)
 
-Les fondateurs, et les habitants à leur temps libre, bâtissent les tentes et tous les bâtiments de **niveau 0** (ceux où travaillent les habitants d'une tente) : dépôt, citerne, grenier, marché, fermes. Il n'y a pas de
+Les fondateurs, et les habitants à leur temps libre, bâtissent les tentes et tous les bâtiments de **niveau 0** (ceux où travaillent les habitants d'une tente) : dépôt, citerne, grenier, marché, fermes, bûcheron, scierie, boisilleur. Il n'y a pas de
 nombre maximum : c'est leur temps qui limite. Un fondateur tient un seul poste, et celui qui perçoit les impôts ne bâtit pas. Quand la ville a besoin de percepteurs, les bras gratuits manquent et le dépôt prend le relais.
 
 Le relais est automatique : dès que plus personne n'est affecté à bâtir gratuitement, l'entreprise vient sur ces chantiers et le dépôt embauche ([CONSTRUCTION_SITES.md](CONSTRUCTION_SITES.md)). Le joueur le règle donc par
@@ -46,7 +46,8 @@ nécessaire**, et non une règle de construction.
 - **La provenance suit la denrée jusqu'au repas** (`CircuitCatalog.js`) : `direct`, `hub` (passée par un grenier), `import` ou `unknown`. Elle se lit sur le lot (`circuitOf`). Elle est gardée sur chaque livraison
   (`circuits`, table de traçabilité) et sur ce que mange chaque maison (`lastConsumption.takenByCircuit`), pour de futures statistiques ou une préférence d'achat. Le joueur la voit dans le stock du marché, les
   ressources d'une maison et les ventes d'un champ.
-- **Pour une autre denrée** : ajouter `buysFromProducers` à l'entrée du distributeur dans `buildingEconomy.js`. Elle doit être mangée repas par repas (vérifié par `shortCircuit.test.js`), sinon sa provenance se perdrait.
+- **Pour une autre denrée** : ajouter `buysFromProducers` à l'entrée du distributeur dans `buildingEconomy.js`. C'est le cas du bois de chauffage. Sa provenance suit
+  d'elle-même, qu'elle soit mangée repas par repas ou usée une fois par mois (`lotsOnceUsedUp`, `use_up` côté serveur ; `takenByCircuit` dans la fiche de chaque besoin).
 - **Comment le joueur l'apprend** : l'étape `reserve` du tutoriel, ou la dépêche `granary-needed` dans une partie libre. Le texte est commun (`reserveStory.js`) et ses mois et ses prix viennent des catalogues.
 
 ## Le grenier : une maison entière y travaille (`roomByStaff`)

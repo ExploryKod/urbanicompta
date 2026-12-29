@@ -93,16 +93,16 @@ impl<M: Market> Harvest<'_, M> {
         self.world.buildings.get_mut(self.id).expect("the producer stays in the world")
     }
 
-    /// Where an input declared with `from` would be drawn from: the nearest working holders in range, or `None` when they cannot cover it.
+    /// Where an input declared with `from` would be drawn from: the nearest sellers at work in range (the hubs, and who makes it when the recipe buys there), or `None` when they cannot cover it.
     fn plan_draw<'e>(&mut self, input: &'e Value, need: i64) -> Result<Option<Vec<(String, &'e str, i64)>>, PriceError> {
-        let role = good(&input["from"]["role"])?;
+        let makers = input["from"]["buysFromProducers"] == true;
         let category = good(&input["category"])?;
         let reach = if input["from"]["range"].is_null() { i64::MAX } else { range(&input["from"]["range"])? };
         let building = self.building();
         let mut holders: Vec<(i64, &String)> = Vec::new();
         for (id, holder) in &self.world.buildings {
             if id != self.id
-                && self.catalog.has_role(&holder.kind, role, category)?
+                && self.catalog.sells_on_the_spot(&holder.kind, category, makers)?
                 && distance(building, holder) <= reach
                 && is_operational(self.catalog, holder)?
             {
@@ -170,8 +170,7 @@ impl<M: Market> Harvest<'_, M> {
                 quantity: amount,
             });
             let holder = self.world.buildings.get_mut(&hub_id).expect("a holder planned from the world");
-            // The holder's stock is written under the aggregate its own role files the good under.
-            let (categories, total_key) = self.catalog.role_shape(&holder.kind, "hub", category)?;
+            let (categories, total_key) = self.catalog.seller_shape(&holder.kind, category)?;
             take(&mut holder.stocks, category, amount, &categories, total_key);
         }
         for (category, amount) in plan.own {

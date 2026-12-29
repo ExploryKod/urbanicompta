@@ -107,11 +107,11 @@ const WAREHOUSE_ACCESS = Object.freeze({ kind: 'activityAccess' });
  * once it is at it, one level AHEAD of the buildings they staff (a tier's list can only be met if its buildings can be
  * run already), exactly as the old ladder did:
  *   0 (tente)   — where everybody starts, for free. Only the vital trades, no business, no rent. It becomes a cabane on a building site somebody pays for.
- *                 Skills: farmer and simple building work (artisans), food sale and storage (merchants), water (savants).
+ *                 Skills: farmer, simple building work and woodwork (artisans: a cabane is built with planks, so they are made from here), food sale and storage (merchants), water (savants).
  *   1 (cabane)  — needs food (a market), water (a tank), a dispensary (Doctor).
  *                 Skills: the deals with the trade cities (merchants), medicine and primary teaching (savants).
  *   2           — + one retail good, fire cover (fire station), a warehouse within reach of its business, energy (a plant).
- *                 Skills: the pottery, wood and oil chains, energy and public works, the macadam (artisans), handling and finance (merchants), fire (savants).
+ *                 Skills: the pottery, firewood, furniture and oil chains, energy and public works, the macadam (artisans), handling and finance (merchants), fire (savants).
  *   3           — + two retail goods, a hospital, a police station, a café-restaurant (the Taverne).
  *                 Skills: the other industry chains and telecoms (artisans), hospitality (merchants), the hospital and police (savants).
  *   4, 5, 6     — placeholders made of the services the old ladder kept (public bath, school, theatre, cinema, library) and
@@ -130,7 +130,7 @@ export const SOCIAL_CATEGORY = Object.freeze({
         maxPopulation: TIER_MAX_POPULATION[0],
         rentalValue: TIER_RENTAL_VALUE[0],
         requirements: Object.freeze([]),
-        skills: Object.freeze({ fermier: 1, 'construction-simple': 1 }),
+        skills: Object.freeze({ fermier: 1, 'construction-simple': 1, 'travail-du-bois': 1 }),
       }),
       1: Object.freeze({
         maxPopulation: TIER_MAX_POPULATION[1],

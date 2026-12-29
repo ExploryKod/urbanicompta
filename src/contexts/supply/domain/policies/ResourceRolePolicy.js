@@ -1,7 +1,9 @@
 import { buildingCatalog } from '../../../../shared/building-catalog/buildingCatalog.js';
+import { hasNeed } from '../../../../shared/building-identity/houseLevel.js';
 import { getShelfLifeMonths } from '../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
 import { shelfLifeTurnsOf } from './StockAgingPolicy.js';
 import { matchesSchedule } from './ResourceSchedulePolicy.js';
+import { monthlyDemandOf } from '../../../../shared/population/MonthlyNeedPolicy.js';
 import { MONTH_IDS } from '../../../../shared/time/TimeCalendar.js';
 import {
   getResourceRoles,
@@ -10,6 +12,8 @@ import {
   getMaxStockForBuilding,
   stockRoomOf,
   shelfLifeMonthsAt,
+  keepingFactorOf,
+  monthlyAmountOf,
   getCategoriesForTotalKey,
   getTotalKeyForCategory,
 } from '../../../../shared/building-catalog/resourceRoleQueries.js';
@@ -24,7 +28,7 @@ import {
  * ceiling) live in shared/building-catalog/resourceRoleQueries.js and are
  * re-exported here so Supply keeps a single import point.
  */
-export { getResourceRoles, getAllCategoriesForRole, getResourceStockShape, getMaxStockForBuilding, stockRoomOf, shelfLifeMonthsAt };
+export { getResourceRoles, getAllCategoriesForRole, getResourceStockShape, getMaxStockForBuilding, stockRoomOf, shelfLifeMonthsAt, keepingFactorOf };
 
 /**
  * The categories and aggregate a stock write about `category` must use, so that the right total stays in sync: the entry's own `totalKey` when it
@@ -104,6 +108,17 @@ export function hasResourceRole(buildingType, role, category) {
  */
 export function getCategoriesForRole(buildingType, role, category, consumption) {
   return findRoleEntry(buildingType, role, { category, consumption })?.categories ?? [];
+}
+
+/**
+ * The shape a seller's stock is written in when a good leaves it: a hub files the good under the aggregate of its own role, who makes it under the good's.
+ * @param {string} buildingType
+ * @param {string} category
+ * @returns {{ categories: readonly string[], totalKey: string }}
+ */
+export function sellerStockShape(buildingType, category) {
+  if (!hasResourceRole(buildingType, 'hub', category)) return stockShapeFor(category);
+  return { categories: getCategoriesForRole(buildingType, 'hub', category), totalKey: getTotalKeyForRole(buildingType, 'hub', category) };
 }
 
 /**
@@ -223,7 +238,7 @@ export function getScheduleForRole(buildingType, role, category, consumption) {
 }
 
 /**
- * The life of a good in the place a building keeps it, in turns: its months in the calendar's days, times the `shelfLifeFactor` of the hub role that keeps it (1 where there is none: a field, a stall).
+ * The life of a good in the place a building keeps it, in turns: its months in the calendar's days, times what the place adds to it (`keepingFactorOf`: 1 for a field, a yard).
  * The one rule the aging of the stocks and the price of a fresh or stale unit both read.
  * @param {string} buildingType
  * @param {string} category
@@ -231,8 +246,7 @@ export function getScheduleForRole(buildingType, role, category, consumption) {
  * @returns {number} `Infinity` for a good that never goes bad
  */
 export function shelfLifeTurnsAt(buildingType, category, daysPerMonth) {
-  const factor = listRoleEntries(buildingType, 'hub').find((hub) => hub.categories.includes(category))?.shelfLifeFactor ?? 1;
-  return shelfLifeTurnsOf({ shelfLifeMonths: getShelfLifeMonths(category), factor, daysPerMonth });
+  return shelfLifeTurnsOf({ shelfLifeMonths: getShelfLifeMonths(category), factor: keepingFactorOf(buildingType, category), daysPerMonth });
 }
 
 /** @type {Map<string, { unit: string, values?: ReadonlyArray<string> }>} the derived collection schedules (the catalog does not change while the game runs) */
@@ -357,18 +371,19 @@ export function getStockTargetForRole(buildingType, role, category, consumption)
 }
 
 /**
- * What a consumer eats in one period: inhabitants × the per-capita `amount` of its
- * 'quantity' consumer role. The single formula behind both the meal (ConsumeResource)
+ * What a consumer uses up in a month: inhabitants × the per-capita amount of its
+ * 'quantity' consumer role that month (the heating follows the seasons, `monthlyAmountOf`). The single formula behind both the meal (ConsumeResource)
  * and the deficit a distributor fills (`computeConsumerDeficit`).
  *
- * @param {{ type: string, pop?: number }} building
- * @param {string} [category] Any good the need covers, to pick which of the building's needs (default: its primary one).
- * @returns {number}
+ * @param {{ type: string, pop?: number, level?: number }} building
+ * @param {string | undefined} category Any good the need covers, to pick which of the building's needs (undefined: its primary one).
+ * @param {number} monthIndex the month, 0 (January) to 11
+ * @returns {number} none for a need that waits for walls, under a tent
  */
-export function computeConsumerDemand(building, category) {
+export function computeConsumerDemand(building, category, monthIndex) {
   const pop = Number.isFinite(building.pop) ? Math.max(0, Math.floor(building.pop)) : 0;
-  const perCapita = getAmountForRole(building.type, 'consumer', category, 'quantity') ?? 0;
-  return pop * perCapita;
+  const need = findRoleEntry(building.type, 'consumer', { category, consumption: 'quantity' });
+  return need && hasNeed(building, need) ? monthlyDemandOf(pop, monthlyAmountOf(need, monthIndex)) : 0;
 }
 
 /**
@@ -377,12 +392,14 @@ export function computeConsumerDemand(building, category) {
  * its role declares no target — such a consumer takes whatever it is offered.
  *
  * @param {{ type: string, pop?: number, stocks?: Record<string, number> }} building
+ * @param {string | undefined} category
+ * @param {number} monthIndex the month, 0 (January) to 11
  * @returns {number}
  */
-export function computeConsumerDeficit(building, category) {
+export function computeConsumerDeficit(building, category, monthIndex) {
   const target = getStockTargetForRole(building.type, 'consumer', category, 'quantity');
   if (!target) return Infinity;
   const totalKey = getTotalKeyForRole(building.type, 'consumer', category, 'quantity');
   const held = Math.max(0, building.stocks?.[totalKey] ?? 0);
-  return Math.max(0, Math.ceil(computeConsumerDemand(building, category) * target.periods) - held);
+  return Math.max(0, Math.ceil(computeConsumerDemand(building, category, monthIndex) * target.periods) - held);
 }

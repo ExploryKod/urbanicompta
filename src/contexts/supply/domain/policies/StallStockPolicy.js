@@ -7,7 +7,7 @@
  * The most units of a good a market still buys straight from a producer.
  * @param {object} params
  * @param {number} params.deficit what the houses it reaches would take now
- * @param {number} params.monthlyNeed what they eat in a month
+ * @param {ReadonlyArray<number>} params.monthlyNeeds what they use up in each month of the year to come, the current one first: the firewood bought in spring is burnt in winter
  * @param {number} params.lifeLeftTurns the turns the producer's oldest units have left on the stall (`Infinity`: they never go bad)
  * @param {number} params.daysPerMonth
  * @param {number} params.heldByStalls what every working market already holds for these houses, all goods of the need together
@@ -17,9 +17,21 @@
  * @param {number} params.maxShare the share of `maxStock` one good may fill
  * @returns {number}
  */
-export function directPurchaseCap({ deficit, monthlyNeed, lifeLeftTurns, daysPerMonth, heldByStalls, held, heldOfGood, maxStock, maxShare }) {
-  const eatenInTime = lifeLeftTurns === Infinity ? Infinity : deficit + Math.floor((monthlyNeed * Math.max(0, lifeLeftTurns)) / daysPerMonth);
-  return Math.max(0, Math.min(eatenInTime - heldByStalls, maxStock - held, Math.floor(maxStock * maxShare) - heldOfGood));
+export function directPurchaseCap({ deficit, monthlyNeeds, lifeLeftTurns, daysPerMonth, heldByStalls, held, heldOfGood, maxStock, maxShare }) {
+  const usedInTime = lifeLeftTurns === Infinity ? Infinity : deficit + Math.floor(usedUpWithin(monthlyNeeds, Math.max(0, lifeLeftTurns), daysPerMonth));
+  return Math.max(0, Math.min(usedInTime - heldByStalls, maxStock - held, Math.floor(maxStock * maxShare) - heldOfGood));
+}
+
+const PRECISION = 1e6;
+
+/** What is used up in so many turns: a year after another of the months to come, a month begun counting for its days. */
+function usedUpWithin(monthlyNeeds, turns, daysPerMonth) {
+  const months = Math.floor(turns / daysPerMonth);
+  const needOf = (ahead) => monthlyNeeds[ahead % monthlyNeeds.length];
+  let used = 0;
+  for (let ahead = 0; ahead < months; ahead += 1) used += needOf(ahead);
+  // Without the noise of decimals: 0.9 and 1.5 a few times over are whole units.
+  return Math.round((used + (needOf(months) * (turns - months * daysPerMonth)) / daysPerMonth) * PRECISION) / PRECISION;
 }
 
 /**

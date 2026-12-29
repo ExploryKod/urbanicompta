@@ -92,7 +92,7 @@ fn the_sites_go_up_as_in_js() {
                 assert_eq!(site.progress(), day["sites"][&site.id], "{}, {place}", site.id);
             }
             let stocks = object(&day["stocks"]);
-            for (id, building) in world.buildings.iter().filter(|(id, _)| ["piece", "hub", "yard"].iter().any(|kind| id.starts_with(kind))) {
+            for (id, building) in world.buildings.iter().filter(|(id, _)| ["piece", "hub", "yard", "maker"].iter().any(|kind| id.starts_with(kind))) {
                 let theirs = stocks.get(id).unwrap_or_else(|| panic!("{id} is gone in the JS, {place}"));
                 assert_eq!(held(building.stocks.clone().into_iter()), held(object(theirs).iter().map(|(good, units)| (good.clone(), whole(units)))), "{id}, {place}");
             }

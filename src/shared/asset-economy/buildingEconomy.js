@@ -64,7 +64,7 @@ const MERCHANT_IMPORT_DEAL_GOODS = [
   'dealCarrot', 'dealCabbage', 'dealPot', 'dealPlate', 'dealAmphora', 'dealWoodImport',
 ];
 const STORED_GOODS = [
-  'wood', 'rock', 'iron', 'gold', ...RETAIL_GOODS, ...LIGHT_GOODS, ...RAW_FARM_GOODS,
+  'wood', 'plank', 'firewood', 'rock', 'iron', 'gold', ...RETAIL_GOODS, ...LIGHT_GOODS, ...RAW_FARM_GOODS,
   ...ARTISAN_ACTIVITY_GOODS, ...SAVANT_ACTIVITY_GOODS,
   // MERCHANT_ACTIVITY_GOODS (deal goods) intentionally excluded: they go to TradeWarehouse only.
 ];
@@ -88,10 +88,13 @@ const MARKET_WAREHOUSE_RANGE = Infinity;
 const MARKET_GOODS_MAX_STOCK = 120;
 /** Units of goods a citizen uses up per month (a quarter: one unit per four citizens). */
 const CITIZEN_MONTHLY_GOODS_NEED = 0.25;
-/** What a citizen burns to keep warm, per month, and the goods that can supply it (wood today; coal, oil... later). */
-const HEAT_GOODS = ['wood'];
+/** What a citizen burns to keep warm, and the goods that can supply it (firewood today; coal, oil... later). */
+const HEAT_GOODS = ['firewood'];
 const HEAT_TOTAL_KEY = 'heat';
-const CITIZEN_MONTHLY_HEAT_NEED = 0.1;
+/** Units a citizen burns a month, by season: nobody heats in spring nor in summer, and autumn asks less than winter. */
+const CITIZEN_HEAT_BY_SEASON = Object.freeze({ spring: 0, summer: 0, autumn: 0.15, winter: 0.25 });
+/** The same spread over the year, whose seasons all last as long. */
+const CITIZEN_MONTHLY_HEAT_NEED = Object.values(CITIZEN_HEAT_BY_SEASON).reduce((sum, amount) => sum + amount, 0) / Object.keys(CITIZEN_HEAT_BY_SEASON).length;
 /** Heat one market stall can hold at once. */
 const MARKET_HEAT_MAX_STOCK = 60;
 /** What a citizen burns to see at night, per month, and what one market stall can hold of it. */
@@ -187,8 +190,8 @@ const twoMonthCycle = ({ first, second, base, factor, inputs }) => ({
   sale: { schedule: { unit: 'monthIndex', interval: 2, offset: 1 } },
 });
 
-/** A raw-material producer of wood from the trees around it; its name and who it serves first vary. */
-const lumberjack = ({ displayName, clients, clientsOnly = false, requiredSkill = 'artisanat', pollution }) => ({
+/** Who fells the trees around it: its trade, the good it makes of them and who it serves first vary. */
+const lumberjack = ({ displayName, good, clients, clientsOnly = false, requiredSkill, pollution }) => ({
   displayName,
   placementNotice: true,
   construction: { price: 45, category: 'industry' },
@@ -199,7 +202,7 @@ const lumberjack = ({ displayName, clients, clientsOnly = false, requiredSkill =
   landPurchase: { use: 'forest', resource: 'wood', buysBelowSources: 2, tilesPerPurchase: 4 },
   resourceRoles: [{
     role: 'producer',
-    categories: ['wood'],
+    categories: [good],
     schedule: { unit: 'always' },
     amount: 10,
     source: { resource: 'wood', range: 6, consume: 1 },
@@ -322,6 +325,8 @@ const HUB_MAX_STOCK = FARMS_PER_HUB * FARM_ANNUAL_YIELD;
  */
 const GRANARY_SHELF_LIFE_FACTOR = 4;
 const WAREHOUSE_SHELF_LIFE_FACTOR = 2;
+/** Firewood rots in the rain and hardly does under a roof: what is cut all year waits for the cold in a warehouse, then on the market's stall. */
+const SHELTERED_LIFE_FACTORS = Object.freeze({ firewood: 6 });
 
 /** A citizen's need: `amount` units per inhabitant per month (see ConsumeResource.js). */
 const HOUSE_DIET_CONSUMER = {
@@ -343,6 +348,7 @@ const HOUSE_DIET_CONSUMER = {
 const HOUSE_GOODS_CONSUMER = {
   role: 'consumer',
   categories: [...RETAIL_GOODS],
+  needsWalls: true,
   totalKey: GOODS_TOTAL_KEY,
   amount: CITIZEN_MONTHLY_GOODS_NEED,
   stockTarget: { periods: 1 },
@@ -433,14 +439,16 @@ const serviceConsumer = (category) => ({
 });
 
 /**
- * A third need, parallel to the others: what a citizen burns to keep warm. Wood serves it today; any other
+ * A third need, parallel to the others: what a citizen burns to keep warm. Firewood serves it today; any other
  * good added to `HEAT_GOODS` serves it too — a citizen is warm as soon as ANY of them covers the need.
  */
 const HOUSE_HEAT_CONSUMER = {
   role: 'consumer',
   categories: [...HEAT_GOODS],
+  needsWalls: true,
   totalKey: HEAT_TOTAL_KEY,
   amount: CITIZEN_MONTHLY_HEAT_NEED,
+  amountBySeason: CITIZEN_HEAT_BY_SEASON,
   stockTarget: { periods: 1 },
   schedule: { unit: 'always' },
   periodLock: { field: 'lastHeatConsumptionMonth', unit: 'month' },
@@ -454,6 +462,7 @@ const HOUSE_HEAT_CONSUMER = {
 const HOUSE_LIGHT_CONSUMER = {
   role: 'consumer',
   categories: [...LIGHT_GOODS],
+  needsWalls: true,
   totalKey: LIGHT_TOTAL_KEY,
   amount: CITIZEN_MONTHLY_LIGHT_NEED,
   stockTarget: { periods: 1 },
@@ -486,7 +495,10 @@ const HOUSE_RESOURCE_ROLES = [
 const MARKET_MAX_STOCK = FARMS_PER_HUB * CITIZENS_FED_PER_FARM * CITIZEN_MONTHLY_NEED;
 /** Tiles between a market and the silos it draws on: no limit. Any granary of the hamlet can feed any market, the nearest first (HubPriorityPolicy.js). */
 const MARKET_SILO_RANGE = Infinity;
-/** The share of a stall one good bought straight from the fields may fill: a stall is never full of a single harvest, so the granary can still bring the other foods. First value, to tune by playing. */
+/**
+ * The share of a stall one good bought straight from its producers may fill: a stall is never full of a single harvest, so the granary can still bring the other foods; and a market does not put
+ * all its money in firewood that keeps for years. First value, to tune by playing.
+ */
 const MARKET_DIRECT_SHARE = 0.5;
 /**
  * Among granaries equally near a market, the one lying in the first of these orientations (seen from the market, north toward smaller `y`, east toward larger `x`) is drawn on
@@ -520,14 +532,17 @@ const MARKET_RESOURCE_ROLES = [{
   schedule: { unit: 'always' },
   hubLink: { sourceLinkField: 'goodsHubId', range: MARKET_WAREHOUSE_RANGE, hubTypes: ['Warehouse'], selection: 'nearest', directionOrder: MARKET_HUB_DIRECTION_ORDER },
 },
-// What keeps the houses warm, drawn from a warehouse like the goods above (its own hub link, ceiling, total).
+// What keeps the houses warm (its own hub link, ceiling, total). Bought straight from who splits it, as the food is from the fields, so the first real houses are warm before the city has a
+// warehouse. It stocks for the winter to come from the spring on, up to its share of the stall; the warehouse keeps the rest.
 {
   role: 'distributor',
   categories: [...HEAT_GOODS],
   range: Infinity,
   totalKey: HEAT_TOTAL_KEY,
   maxStock: MARKET_HEAT_MAX_STOCK,
+  shelfLifeFactorByGood: SHELTERED_LIFE_FACTORS,
   schedule: { unit: 'always' },
+  buysFromProducers: { range: Infinity, maxShare: MARKET_DIRECT_SHARE },
   hubLink: { sourceLinkField: 'heatHubId', range: MARKET_WAREHOUSE_RANGE, hubTypes: ['Warehouse'], selection: 'nearest', directionOrder: MARKET_HUB_DIRECTION_ORDER },
 },
 // What lights the houses, drawn from a warehouse the same way.
@@ -869,24 +884,42 @@ export const BUILDING_ECONOMY = {
   // natureEconomy.js), each month's production fells `consume` of them, and the
   // same range gates its placement. Retune or reuse it for any natural resource.
   //
-  // Two entries of the same producer that differ in name and in whom its wood goes to (`clients`, which the player
-  // can reorder or stop in the Clients tab): the lumberjack is the households' fuel, the industrial one is for
-  // workshops. Same mesh and footprint (see buildingAssets.js / buildingFootprint.js).
-  // The lumberjack's wood goes to the warehouse each month, and only the markets draw it from there (their heat
-  // distributor, HEAT_GOODS) to sell it on to the houses: never to a workshop or to a house's own business.
+  // Two trades, two goods out of the same trees (docs/gameplay/TENTS_AND_HOUSES.md). Same mesh and footprint (see buildingAssets.js / buildingFootprint.js).
+  // The people of a tent can hold both: no real house rises without the planks of the one, nor is warm without the logs of the other.
+  // 'Lumberjack' splits firewood for the markets alone (their heat distributor, HEAT_GOODS), which sell it on to the houses: they buy it from him all year long for the winter, and the
+  // warehouse keeps what they have no room for.
   'Lumberjack': lumberjack({
-    displayName: 'Bûcheron',
+    displayName: 'Boisilleur',
+    good: 'firewood',
+    requiredSkill: 'travail-du-bois',
     clients: ['Market-Stall-Red'],
     clientsOnly: true,
     pollution: 1,
   }),
+  // 'Lumberjack-Industry' fells the trunks that build: raw for the sites and the merchants, sawn for the real houses and the furniture.
   'Lumberjack-Industry': lumberjack({
-    displayName: 'Bûcheron industriel',
-    // One of the chains opened at level 3 (specialised crafts).
-    requiredSkill: 'artisanat-specialise',
-    clients: ['Factory-Furniture', 'Market-Stall-Red', 'House-Blue'],
+    displayName: 'Bûcheron',
+    good: 'wood',
+    requiredSkill: 'travail-du-bois',
+    clients: ['Sawmill', 'House-Blue'],
     pollution: 2,
   }),
+  // The sawmill: a month's trunks become the planks of three real houses (ConstructionSiteCatalog.js). It buys the trunks from who fells them as well as from a warehouse
+  // (`buysFromProducers`), and the sites buy its planks from it the same way: the chain stands before the city has a merchant who handles goods.
+  Sawmill: {
+    displayName: 'Scierie',
+    placementNotice: true,
+    construction: { price: 50, category: 'industry' },
+    employment: { sector: 3, workerNeed: 2, requiredSkill: 'travail-du-bois', pollution: 2 },
+    resourceRoles: [{
+      role: 'producer',
+      categories: ['plank'],
+      schedule: { unit: 'always' },
+      amount: 20,
+      inputs: [{ category: 'wood', amount: 10, from: { role: 'hub', range: WAREHOUSE_RANGE, buysFromProducers: true } }],
+      periodLock: { field: 'lastProductionMonth', unit: 'month' },
+    }],
+  },
 
   // The mine: draws stone, iron and gold out of the rocks around it, each a producer entry of its own (a producer may have several outputs). What a rock holds is
   // declared with its piece (naturePropCatalog.js); the mine takes `amount` a month of each from the stocks of the rocks in range, and a rock left with nothing
@@ -967,14 +1000,14 @@ export const BUILDING_ECONOMY = {
     resourceRoles: [{
       role: 'producer',
       categories: ['furniture'],
-      // Cutting takes the wood (from a warehouse in range) and waits for it if it is late; assembling
-      // multiplies: 10 furniture every two months for 10 wood, sold once complete.
+      // Cutting takes the planks (from the sawmill or a warehouse in range) and waits for them if they are late; assembling
+      // multiplies: 10 furniture every two months for 10 planks, sold once complete.
       ...twoMonthCycle({
         first: 'cutting',
         second: 'assembling',
         base: 2,
         factor: 5,
-        inputs: [{ category: 'wood', amount: 10, from: { role: 'hub', range: WAREHOUSE_RANGE } }],
+        inputs: [{ category: 'plank', amount: 10, from: { role: 'hub', range: WAREHOUSE_RANGE, buysFromProducers: true } }],
       }),
     }],
   },
@@ -1044,6 +1077,7 @@ export const BUILDING_ECONOMY = {
         emptyRate: HUB_EMPTY_RATE,
         maxStock: WAREHOUSE_MAX_STOCK,
         shelfLifeFactor: WAREHOUSE_SHELF_LIFE_FACTOR,
+        shelfLifeFactorByGood: SHELTERED_LIFE_FACTORS,
         hubLink: { linksField: 'linkedDistributors', linkTargetIdField: 'distributorId', allocationField: 'allocatedStocks' },
       },
     ],

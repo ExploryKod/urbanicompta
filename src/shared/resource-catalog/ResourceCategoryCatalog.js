@@ -40,7 +40,10 @@ export const RESOURCE_CATEGORY_PRESENTATION = Object.freeze({
   uranium: Object.freeze({ vatCategory: 'other', emoji: '☢️', label: 'Uranium', unit: unitOf('fût', 'fûts'), baseValue: 8.0, transportWeight: 1, colors: Object.freeze({ dark: '#558B2F', pale: '#DCEDC8' }) }),
   exoticWood: Object.freeze({ vatCategory: 'luxury', emoji: '🌳', label: 'Bois exotique', unit: unitOf('bille', 'billes'), baseValue: 4.0, transportWeight: 2, colors: Object.freeze({ dark: '#7B1F2E', pale: '#E3A4AE' }) }),
   dattes: Object.freeze({ vatCategory: 'essential', emoji: '🌴', label: 'Dattes',  unit: BASKET, baseValue: 1.2, climateSensitivity: 0.5,  colors: Object.freeze({ dark: '#795548', pale: '#D7CCC8' }) }),
-  wood:   Object.freeze({ vatCategory: 'essential', emoji: '🪵', label: 'Bois', unit: unitOf('bûche', 'bûches'), baseValue: 1.0, transportWeight: 3, colors: Object.freeze({ dark: '#6D4C2C', pale: '#D4BC8C' }) }),
+  // Two goods out of the same trees: the logs that are split and burnt, and the raw trunk that builds, is sawn or is sold abroad. The trees hold the trunk's good.
+  firewood: Object.freeze({ vatCategory: 'essential', emoji: '🪓', label: 'Bois de chauffage', unit: unitOf('bûche', 'bûches'), baseValue: 1.0, transportWeight: 3, colors: Object.freeze({ dark: '#A1552A', pale: '#EBC3A0' }) }),
+  wood:   Object.freeze({ vatCategory: 'other', emoji: '🪵', label: 'Bois brut', unit: unitOf('tronc', 'troncs'), baseValue: 1.0, transportWeight: 3, colors: Object.freeze({ dark: '#6D4C2C', pale: '#D4BC8C' }) }),
+  plank:  Object.freeze({ vatCategory: 'other', emoji: '🪚', label: 'Planches', unit: unitOf('planche', 'planches'), baseValue: 1.2, transportWeight: 3, colors: Object.freeze({ dark: '#B07B3E', pale: '#F1DCB5' }) }),
   // Wild food (see WildFoodCatalog.js). It has no price: nobody sells it, whoever gathers it eats it.
   game: Object.freeze({ emoji: '🦌', label: 'Gibier', unit: BASKET }),
   berries: Object.freeze({ emoji: '🫐', label: 'Baies', unit: BASKET }),
@@ -69,7 +72,7 @@ export const RESOURCE_CATEGORY_PRESENTATION = Object.freeze({
   cabbageSoup: Object.freeze({ vatCategory: 'essential', emoji: '🍲', label: 'Soupe au chou', unit: unitOf('bol', 'bols'), baseValue: 1.2, colors: Object.freeze({ dark: '#2E7D32', pale: '#C8E6C9' }) }),
   carrotCake: Object.freeze({ vatCategory: 'luxury', emoji: '🥕', label: 'Carrot cake', unit: unitOf('gâteau', 'gâteaux'), baseValue: 6.0, colors: Object.freeze({ dark: '#D98A2E', pale: '#F5D9A8' }) }),
   book:   Object.freeze({ vatCategory: 'luxury', emoji: '📚', label: 'Livre', unit: unitOf('livre', 'livres'),     baseValue: 15.0, colors: Object.freeze({ dark: '#5B4636', pale: '#C9B79C' }) }),
-  dealWood:        Object.freeze({ emoji: '🤝', label: 'Export bois',       unit: unitOf('vente', 'ventes'), standsFor: 'wood', colors: Object.freeze({ dark: '#6D4C2C', pale: '#D4BC8C' }) }),
+  dealWood:        Object.freeze({ emoji: '🤝', label: 'Export bois brut',  unit: unitOf('vente', 'ventes'), standsFor: 'wood', colors: Object.freeze({ dark: '#6D4C2C', pale: '#D4BC8C' }) }),
   dealDecoratedPot: Object.freeze({ emoji: '🤝', label: 'Export pot décoré', unit: unitOf('vente', 'ventes'), standsFor: 'decoratedPot', colors: Object.freeze({ dark: '#C9702B', pale: '#F0C79A' }) }),
   dealRock:        Object.freeze({ emoji: '🤝', label: 'Export pierre',     unit: unitOf('vente', 'ventes'), standsFor: 'rock', colors: Object.freeze({ dark: '#78909C', pale: '#CFD8DC' }) }),
   dealIron:        Object.freeze({ emoji: '🤝', label: 'Export fer',        unit: unitOf('vente', 'ventes'), standsFor: 'iron', colors: Object.freeze({ dark: '#546E7A', pale: '#B0BEC5' }) }),
@@ -89,7 +92,7 @@ export const RESOURCE_CATEGORY_PRESENTATION = Object.freeze({
   dealPetrol:      Object.freeze({ kind: 'importDeal', importGood: 'petrol', emoji: '🤝', label: 'Import pétrole', unit: unitOf('accord', 'accords'), baseValue: 0, colors: Object.freeze({ dark: '#4E342E', pale: '#BCAAA4' }) }),
   dealWheat:       Object.freeze({ kind: 'importDeal', importGood: 'wheat', emoji: '🤝', label: 'Import blé', unit: unitOf('accord', 'accords'), baseValue: 0, colors: Object.freeze({ dark: '#F9A825', pale: '#FFF59D' }) }),
   dealUranium:     Object.freeze({ kind: 'importDeal', importGood: 'uranium', emoji: '🤝', label: 'Import uranium', unit: unitOf('accord', 'accords'), baseValue: 0, colors: Object.freeze({ dark: '#558B2F', pale: '#DCEDC8' }) }),
-  dealWoodImport:  Object.freeze({ kind: 'importDeal', importGood: 'wood', emoji: '🤝', label: 'Import bois', unit: unitOf('accord', 'accords'), baseValue: 0, colors: Object.freeze({ dark: '#6D4C2C', pale: '#D4BC8C' }) }),
+  dealWoodImport:  Object.freeze({ kind: 'importDeal', importGood: 'wood', emoji: '🤝', label: 'Import bois brut', unit: unitOf('accord', 'accords'), baseValue: 0, colors: Object.freeze({ dark: '#6D4C2C', pale: '#D4BC8C' }) }),
   dealCarrot:      Object.freeze({ kind: 'importDeal', importGood: 'carrot', emoji: '🤝', label: 'Import carotte', unit: unitOf('accord', 'accords'), baseValue: 0, colors: Object.freeze({ dark: '#EF6C00', pale: '#FFCC80' }) }),
   dealCabbage:     Object.freeze({ kind: 'importDeal', importGood: 'cabbage', emoji: '🤝', label: 'Import chou', unit: unitOf('accord', 'accords'), baseValue: 0, colors: Object.freeze({ dark: '#388E3C', pale: '#A5D6A7' }) }),
   dealPot:         Object.freeze({ kind: 'importDeal', importGood: 'pot', emoji: '🤝', label: 'Import pot', unit: unitOf('accord', 'accords'), baseValue: 0, colors: Object.freeze({ dark: '#BF5B3A', pale: '#E8B9A3' }) }),
@@ -132,7 +135,7 @@ export const RESOURCE_CATEGORY_PRESENTATION = Object.freeze({
  */
 export const HOUSEHOLD_CONSUMPTION_GROUPS = Object.freeze([
   Object.freeze({ id: 'food', coicop: '01', label: 'Alimentation', categories: Object.freeze(['wheat', 'cabbage', 'carrot', 'turnip', 'melon', 'pumpkin', 'egg', 'milk', 'dattes', 'bread', 'cabbageSoup']) }),
-  Object.freeze({ id: 'housing', coicop: '04', label: 'Logement, eau et énergie', categories: Object.freeze(['water', 'energy', 'wood', 'oil', 'candle']) }),
+  Object.freeze({ id: 'housing', coicop: '04', label: 'Logement, eau et énergie', categories: Object.freeze(['water', 'energy', 'firewood', 'oil', 'candle']) }),
   Object.freeze({ id: 'equipment', coicop: '05', label: 'Équipement du ménage', categories: Object.freeze(['furniture', 'plate', 'pot', 'amphora']) }),
   Object.freeze({ id: 'health', coicop: '06', label: 'Santé', categories: Object.freeze(['doctor', 'hospital']) }),
   Object.freeze({ id: 'leisure', coicop: '09', label: 'Loisirs et culture', categories: Object.freeze(['library', 'theatre', 'cinema']) }),
@@ -222,12 +225,14 @@ export function getResourceBaseValue(category) {
 /**
  * How long a good keeps, in months, before it goes bad, kept where it has no better place than a field or a stall. `Infinity` for a good that never
  * does: it is then not aged at all, whatever the place it is kept in. The months are the calendar's (they do not change with the days a month has).
- * A place that keeps a good longer says so with a `shelfLifeFactor` on its hub role (a granary for the food, a warehouse for the other goods).
+ * A place that keeps a good longer says so on its role, with a `shelfLifeFactor` (a granary for the food, a warehouse for the other goods) or a `shelfLifeFactorByGood` (firewood under a roof).
  * Every good that can sit in a stock must be here: `getShelfLifeMonths` throws for one that is not. First values, to tune with a play-through: a year's
  * food has to keep from one harvest to the next in a granary, so the crops that feed the citizens live a quarter of that unprotected.
  */
 export const SHELF_LIFE_MONTHS = Object.freeze({
-  wheat: 6, carrot: 3, cabbage: 2, turnip: 3, melon: 1, pumpkin: 6, egg: 1, milk: 1, dattes: 6, olive: 1, oil: 18, carrotCake: 1, bread: 1, cabbageSoup: 1, wood: 36,
+  wheat: 6, carrot: 3, cabbage: 2, turnip: 3, melon: 1, pumpkin: 6, egg: 1, milk: 1, dattes: 6, olive: 1, oil: 18, carrotCake: 1, bread: 1, cabbageSoup: 1, wood: 36, plank: Infinity,
+  // Outside: logs split in spring are lost before the first cold.
+  firewood: 6,
   coal: Infinity, petrol: Infinity, uranium: Infinity, exoticWood: Infinity, candle: Infinity,
   decoratedPot: Infinity, decoratedPlate: Infinity, gildedPot: Infinity, gildedPlate: Infinity, book: Infinity, furniture: Infinity, plate: Infinity, pot: Infinity, amphora: Infinity,
   rock: Infinity, clay: Infinity, iron: Infinity, gold: Infinity, bandwidth: Infinity,
@@ -257,8 +262,8 @@ export function getFreshnessPriceCurve(category) {
 }
 
 /**
- * The risk of an unsold stock, as a cut in the seller's price: a seller whose stock keeps less than a year (`horizonMonths`, the span over which a harvest is sold) carries the risk that
- * part of it goes bad before it is sold, and sells cheaper for it. The cut is `maxDiscount` for a stock that keeps no time and falls in a straight line to nothing at the horizon: it
+ * The risk of an unsold stock, as a cut in the price of who buys to sell on (never a producer's): a reseller whose stock keeps less than a year (`horizonMonths`, the span over which a
+ * harvest is sold) carries the risk that part of it goes bad before it is sold, and sells cheaper for it. The cut is `maxDiscount` for a stock that keeps no time and falls in a straight line to nothing at the horizon: it
  * is derived from the shelf life, never declared per good. A good that keeps a year or more carries none. First values, to tune with a play-through.
  */
 export const UNSOLD_RISK = Object.freeze({ horizonMonths: 12, maxDiscount: 0.2 });
@@ -293,7 +298,7 @@ export function getShelfLifeMonths(category) {
  * tune with a play-through.
  */
 const DELIVERY_CYCLE_MONTHS = Object.freeze({
-  wheat: 12, carrot: 12, cabbage: 12, turnip: 12, melon: 12, pumpkin: 12, egg: 1, milk: 1, dattes: 12, olive: 12, oil: 12, carrotCake: 1, bread: 1, cabbageSoup: 1, wood: 12,
+  wheat: 12, carrot: 12, cabbage: 12, turnip: 12, melon: 12, pumpkin: 12, egg: 1, milk: 1, dattes: 12, olive: 12, oil: 12, carrotCake: 1, bread: 1, cabbageSoup: 1, wood: 12, firewood: 12,
 });
 
 /**

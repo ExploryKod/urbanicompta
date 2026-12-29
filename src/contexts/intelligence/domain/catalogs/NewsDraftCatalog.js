@@ -12,6 +12,7 @@
 import { getFoundingCamp } from '../../../../shared/gameplay/foundingCamp.js';
 import { reserveStory } from '../../../../shared/gameplay/reserveStory.js';
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
+import { FIREWOOD_MAKER, FIRST_CHAIN, TIMBER_CHAIN } from '../../../../shared/construction-catalog/ConstructionSiteCatalog.js';
 import { SKILL_CATALOG } from '../../../../shared/population/skillCatalog.js';
 import { lowestHouseTierForWorkers } from '../../../../shared/population/workforceQueries.js';
 import { FORAGING_MIN_WORK_PERCENT, HUNGER_STAGES, HUNGER_WINDOW_DAYS, STARVATION_DAYS } from '../../../../shared/population/MealCatalog.js';
@@ -443,6 +444,33 @@ const MILESTONE_DRAFTS = {
     ],
     teaser: 'Des toiles claquent au vent…',
   }),
+  'tents-without-planks': () => {
+    const { logs, planks } = TIMBER_CHAIN;
+    const nameOf = (type) => getBuildingDefinition(type).displayName;
+    const { emoji, label } = SKILL_CATALOG[getBuildingDefinition(planks).employment.requiredSkill];
+    return told('guidance', {
+      title: 'Pas de vraie maison sans planches',
+      body: [
+        'Une tente se monte sans rien. Une **vraie maison** demande des **planches**.',
+        `## De l’arbre à la planche\n- 🌲 **${nameOf(logs)}** : il abat les arbres autour de lui\n- 🪚 **${nameOf(planks)}** : elle lui achète ses troncs et les scie`,
+        `Les deux embauchent des habitants qui savent le **${label.toLowerCase()}** (${emoji}), même s’ils dorment sous la **tente** : autant de salaires dès maintenant. Placés **près l’un de l’autre**, ils se passent d’entrepôt.`,
+      ],
+      teaser: 'On entend une hache au loin…',
+    });
+  },
+  'homes-without-firewood': () => {
+    const { displayName, employment } = getBuildingDefinition(FIREWOOD_MAKER);
+    const { emoji, label } = SKILL_CATALOG[employment.requiredSkill];
+    return told('guidance', {
+      title: 'De vrais murs, mais pas de feu',
+      body: [
+        'On ne chauffe pas une tente. Une **vraie maison**, si : ses habitants brûlent des **bûches** en automne et en hiver.',
+        `Un bâtiment « **${displayName}** » les fend, près des arbres. Il embauche des habitants qui savent le **${label.toLowerCase()}** (${emoji}).`,
+        `« **${getBuildingDefinition(FIRST_CHAIN.market).displayName}** » les lui achète **toute l’année** et les garde **à l’abri** : dehors, elles pourrissent avant l’hiver.`,
+      ],
+      teaser: 'Une cheminée attend son premier feu…',
+    });
+  },
   'tents-without-yard': ({ yardType }) => told('guidance', {
     title: 'Personne pour bâtir de vraies maisons',
     body: [

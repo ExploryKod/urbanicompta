@@ -1,4 +1,5 @@
 import { buildingCatalog } from '../../../../../shared/building-catalog/buildingCatalog.js';
+import { keepingFactorOf } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
 import { getShelfLifeMonths, listShelfLifeGoods } from '../../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
 import { MONTHS_PER_YEAR } from '../../../../../shared/time/TimeCalendar.js';
 import { buildingName, goodAmount, goodIcon, goodLabel } from '../../../shell/CatalogVocabulary.js';
@@ -61,26 +62,15 @@ export function shelfLifeBarsModel(board) {
     });
 }
 
-/**
- * The places built to keep goods longer, from their hub role's `shelfLifeFactor`.
- * @returns {Array<{ name: string, factor: number, categories: readonly string[] }>}
- */
-function keepingPlaces() {
-  const places = [];
-  for (const [type, definition] of Object.entries(buildingCatalog)) {
-    for (const entry of definition.resourceRoles ?? []) {
-      if (entry.role === 'hub' && entry.shelfLifeFactor > 0) places.push({ name: buildingName(type), factor: entry.shelfLifeFactor, categories: entry.categories });
-    }
-  }
-  return places;
-}
+/** The places built to keep a good longer than outside. @param {string} category @returns {Array<{ name: string, factor: number }>} */
+const keepingPlacesOf = (category) =>
+  Object.keys(buildingCatalog).map((type) => ({ type, factor: keepingFactorOf(type, category) })).filter(({ factor }) => factor !== 1).map(({ type, factor }) => ({ name: buildingName(type), factor }));
 
 /**
  * How long each good keeps, by itself and in the places built to keep it longer; and the goods that never go bad.
  * @returns {{ perishable: Array<{ icon: string, label: string, baseText: string, places: string[] }>, lasting: string[] }}
  */
 export function shelfLifeReferenceModel() {
-  const places = keepingPlaces();
   const perishable = [];
   const lasting = [];
   for (const category of listShelfLifeGoods()) {
@@ -93,7 +83,7 @@ export function shelfLifeReferenceModel() {
       icon: goodIcon(category),
       label: goodLabel(category),
       baseText: formatMonths(baseMonths),
-      places: places.filter((place) => place.categories.includes(category)).map((place) => `${place.name} : ${formatMonths(baseMonths * place.factor)}`),
+      places: keepingPlacesOf(category).map((place) => `${place.name} : ${formatMonths(baseMonths * place.factor)}`),
     });
   }
   return { perishable, lasting };

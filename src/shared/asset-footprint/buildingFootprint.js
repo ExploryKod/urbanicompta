@@ -75,6 +75,8 @@ export const BUILDING_FOOTPRINT = Object.freeze({
   'Insurance': Object.freeze({ width: 2, depth: 2 }),
   'Lumberjack': Object.freeze({ width: 1, depth: 2 }),
   'Lumberjack-Industry': Object.freeze({ width: 1, depth: 2 }),
+  // The sawmill wears Kenney industrial building-p (2x1).
+  Sawmill: Object.freeze({ width: 2, depth: 1 }),
   // A house reserves one uniform 2x2 plot — the widest of the house models — whatever model it wears at its
   // level: the plot is the house's land (it is what road access and collision read), and its model sits in the
   // middle of it, so evolving never reaches past the plot.

@@ -67,11 +67,15 @@ fn shortfall_month(month: &ShortfallMonth) -> Value {
 }
 
 fn outcome(outcome: &Outcome) -> Value {
-    json!({
+    let mut row = json!({
         "month": outcome.month, "demand": outcome.demand, "taken": outcome.taken, "totalUnfed": outcome.total_unfed,
         "categoriesTaken": outcome.categories_taken, "takenByCategory": outcome.taken_by_category,
         "takenByCircuit": outcome.taken_by_circuit,
-    })
+    });
+    if let Some(ahead) = outcome.ahead {
+        row["ahead"] = json!(ahead);
+    }
+    row
 }
 
 fn map<T>(entries: &BTreeMap<String, T>, row: impl Fn(&T) -> Value) -> Value {

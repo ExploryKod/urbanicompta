@@ -93,7 +93,7 @@ const file = process.env.PREFAB_DAY_OUT;
         // The journal lines the days wrote (their wording is not compared).
         lines: (await bench.journalWritten()).map((line) => ({ ...line, description: '' })), funds, yieldFactors, dealVolumes, vatRates, worldIndex, importDuty,
         reachCategories: getSuppliedCategories(), needs: listQuantityConsumerNeeds().map((need) => need.categories),
-        staffing: getOrCreateEmploymentContext().getStaffingPlan(),
+        staffing: getOrCreateEmploymentContext().getStaffingPlan(), difficulty: await accounting.getDifficultyLevel(),
       }));
     } finally {
       bench.stop();

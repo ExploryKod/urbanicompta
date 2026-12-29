@@ -451,14 +451,14 @@ export class SupplyTraceability {
   }
 
   /**
-   * A recipe's input drawn from a hub: the hub sells it to the building at its price (the value chain's), logged like
-   * any other sale of the chain so the month's settlement credits the hub and charges the building.
+   * A recipe's input drawn from a hub, or bought straight from who makes it (`hubId` is then its producer): it is sold to the building at the seller's price, logged
+   * like any other sale of the chain so the month's settlement credits the seller and charges the building.
    * @param {{ period: object, buyerId: string, hubId: string, category: string, quantity: number }} purchase
    */
   async recordInputPurchase({ period, buyerId, hubId, category, quantity }) {
     const hub = await this.supplyBuildingRepository.findRowById(hubId);
     const buyer = await this.supplyBuildingRepository.findRowById(buyerId);
-    if (!hub || !buyer) throw new Error(`[traceability] an input purchase names ${!hub ? `an unknown warehouse ${hubId}` : `an unknown building ${buyerId}`}`);
+    if (!hub || !buyer) throw new Error(`[traceability] an input purchase names ${!hub ? `an unknown seller ${hubId}` : `an unknown building ${buyerId}`}`);
     await this.priceBook.ensure(period);
     await this.traceabilityRepository.recordHubToBuilding(
       turnOf(period),

@@ -327,7 +327,7 @@ export const TUTORIAL_DISPATCHES = Object.freeze([
       title: 'Des maisons qui grandissent',
       body: `L'eau coule enfin jusqu'à vos maisons « {building:House-Purple} » et « {building:House-Red} ». C'est un pas vers **l'évolution** : une maison `
         + `dont les besoins sont comblés passe au niveau supérieur, abrite plus d'habitants et leur donne de **nouveaux savoirs**.\n\n`
-        + `Vos habitants dorment encore sous la **tente**. Des professionnels doivent d'abord y bâtir une **vraie maison**, que la SCI des fondateurs ou un prêt de la ville peut payer.\n> administrator > housing\n\n`
+        + `Vos habitants dorment encore sous la **tente**. Des professionnels doivent d'abord y bâtir une **vraie maison**, faite de **planches**, que la SCI des fondateurs ou un prêt de la ville peut payer.\n> administrator > housing\n\n`
         + `Une maison « {building:House-Purple} » passe ensuite du **niveau 1 au niveau 2** avec :\n`
         + `- 🛣️ une **route** ;\n`
         + `- 👤 au moins un **habitant** ;\n`
@@ -345,6 +345,30 @@ export const TUTORIAL_DISPATCHES = Object.freeze([
         { src: '/resources/kenney_city-kit-suburban_20/Previews/building-type-s.png', label: 'Niveau 2' },
       ],
       image: { src: '/tuto/services.png', alt: 'L’onglet « Services » d’une maison : sa route, et ses besoins pour l’évolution (population, nourriture, eau, soins médicaux)' },
+    },
+  },
+  {
+    // The planks the real houses are made of: who fells, who saws, who builds. The people of a tent hold both trades, so nothing stands in the way (docs/gameplay/TENTS_AND_HOUSES.md).
+    // Without it no house leaves the tent, and the script never ends ('houses-evolved').
+    id: 'timber-chain',
+    when: [{ newsRead: 'house-evolution' }],
+    delay: 2,
+    // Who splits the firewood comes with them: a tent is not heated, the first real house is.
+    unlocks: ['Lumberjack-Industry', 'Sawmill', 'Lumberjack'],
+    news: {
+      title: 'Du bois pour les vraies maisons',
+      body: `Une tente se monte avec ce qu'on a. Une **vraie maison** demande des **planches**, et il faut les faire.\n\n`
+        + `## De l'arbre à la maison\n`
+        + `- 🌲 « **{building:Lumberjack-Industry}** » : il abat les arbres autour de lui\n`
+        + `- 🪚 « **{building:Sawmill}** » : elle lui achète ses troncs et les scie\n`
+        + `- 🔨 « **{building:BuildersYard}** » : ses salariés portent les planches au chantier\n\n`
+        + `Les deux premiers embauchent des « {building:House-Red} » ({skillicon:travail-du-bois} « {skill:travail-du-bois} »), **même sous la tente**. Placez-les près l'un de l'autre, et près des arbres.\n\n`
+        + `## Et pour l'hiver\n`
+        + `Une vraie maison **se chauffe**, pas une tente. « **{building:Lumberjack}** » fend les bûches, et « {building:Market-Stall-Red} » les lui achète toute l'année.`,
+      teaser: 'On entend une hache au loin…',
+      blocking: false,
+      illustrations: ['Lumberjack-Industry', 'Sawmill'],
+      action: { kind: 'buildTool', toolId: 'Lumberjack-Industry' },
     },
   },
   {

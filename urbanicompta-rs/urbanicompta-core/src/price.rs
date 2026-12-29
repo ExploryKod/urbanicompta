@@ -28,7 +28,15 @@ pub struct Workforce<'c> {
 #[derive(Debug)]
 pub struct Output<'c> {
     pub units: f64,
-    pub inputs: Vec<(&'c str, f64)>,
+    pub inputs: Vec<DrawnInput<'c>>,
+}
+
+/// An input of a month, and whether the recipe can buy it straight from who makes it (`buysFromProducers`).
+#[derive(Debug)]
+pub struct DrawnInput<'c> {
+    pub good: &'c str,
+    pub units: f64,
+    pub from_maker: bool,
 }
 
 impl fmt::Display for PriceError {
@@ -330,6 +338,16 @@ impl PriceCatalog {
         Ok((categories, total_key))
     }
 
+    /// The shape a seller's stock is written in when a good leaves it (`sellerStockShape`): a hub's own role files the good, who makes it uses the good's.
+    pub fn seller_shape<'c>(&'c self, building_type: &str, category: &'c str) -> Result<(Vec<&'c str>, &'c str), PriceError> {
+        if self.has_role(building_type, "hub", category)? { self.role_shape(building_type, "hub", category) } else { self.stock_shape(category, None) }
+    }
+
+    /// Whether a building type sells a good where it stands: a hub of it or, with `makers`, who makes it (`listSellers`).
+    pub fn sells_on_the_spot(&self, building_type: &str, category: &str, makers: bool) -> Result<bool, PriceError> {
+        Ok(self.has_role(building_type, "hub", category)? || (makers && self.makes(building_type, category)?))
+    }
+
     fn covers(role: &Value, category: &str) -> bool {
         role["categories"].as_array().is_some_and(|categories| categories.iter().any(|kept| kept == category))
     }
@@ -380,8 +398,11 @@ impl PriceCatalog {
             .ok_or_else(|| PriceError(format!("\"{building_type}\" has no producer role for \"{category}\"")))?;
         let cycle = role["cycle"].as_array();
         let mut inputs = Vec::new();
-        let input_of = |input: &Value| -> Result<(String, f64), PriceError> {
-            Ok((text(&input["category"], "an input's good")?.to_owned(), number(&input["amount"], "an input's amount")?))
+        let input_of = |input: &Value, share: f64| -> Result<DrawnInput<'_>, PriceError> {
+            let name = text(&input["category"], "an input's good")?;
+            let (known, _) = self.goods.get_key_value(name).ok_or_else(|| missing(format_args!("\"{name}\"")))?;
+            let units = number(&input["amount"], "an input's amount")? * share;
+            Ok(DrawnInput { good: known.as_str(), units, from_maker: input["from"]["buysFromProducers"] == true })
         };
         let units = if let Some(steps) = cycle {
             let first = steps.first().ok_or_else(|| missing(format_args!("a step in the cycle of \"{building_type}\"")))?;
@@ -399,35 +420,31 @@ impl PriceCatalog {
         if let Some(steps) = cycle {
             let interval = steps[0]["when"]["interval"].as_f64().unwrap_or(1.0);
             for input in steps.iter().filter_map(|step| step["inputs"].as_array()).flatten() {
-                let (name, amount) = input_of(input)?;
-                inputs.push((name, amount / interval));
+                let mut drawn = input_of(input, 1.0)?;
+                drawn.units /= interval;
+                inputs.push(drawn);
             }
         }
         for input in role["inputs"].as_array().into_iter().flatten() {
-            let (name, amount) = input_of(input)?;
             // One only some months ask for is spread over the year.
             let share = input["when"]["values"].as_array().map_or(1.0, |months| months.len() as f64 / 12.0);
-            inputs.push((name, amount * share));
+            inputs.push(input_of(input, share)?);
         }
         if !(units > 0.0) {
             return Err(PriceError(format!("\"{building_type}\" makes no unit of \"{category}\" a month")));
         }
-        let inputs = inputs
-            .into_iter()
-            .map(|(name, amount)| {
-                let (known, _) = self.goods.get_key_value(&name).ok_or_else(|| missing(format_args!("\"{name}\"")))?;
-                Ok((known.as_str(), amount))
-            })
-            .collect::<Result<_, PriceError>>()?;
         Ok(Output { units, inputs })
     }
 
     /// The life of a good where the building keeps it, in months: infinite for a good that never goes bad.
     pub fn shelf_life_months_at(&self, building_type: &str, category: &str) -> Result<f64, PriceError> {
-        let hub = self.roles(building_type)?.iter().find(|role| role["role"] == "hub" && Self::covers(role, category));
-        let factor = hub.and_then(|role| role["shelfLifeFactor"].as_f64()).unwrap_or(1.0);
+        // What the hub or the stall built to keep it adds (`keepingFactorOf`): nothing in a field or a yard.
+        let mut keepers = self.roles(building_type)?.iter().filter(|role| (role["role"] == "hub" || role["role"] == "distributor") && Self::covers(role, category));
+        let factor = keepers.find_map(|role| role["shelfLifeFactorByGood"][category].as_f64().or_else(|| role["shelfLifeFactor"].as_f64())).unwrap_or(1.0);
+        // A deal keeps as long as the good it stands for, unless it says how long itself.
         let mut good = category;
-        while let Some(other) = self.good(good)?["standsFor"].as_str() {
+        while self.resources["SHELF_LIFE_MONTHS"][good].is_null() {
+            let Some(other) = self.good(good)?["standsFor"].as_str() else { break };
             good = other;
         }
         let months = &self.resources["SHELF_LIFE_MONTHS"][good];

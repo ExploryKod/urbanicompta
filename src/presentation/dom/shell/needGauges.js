@@ -1,0 +1,158 @@
+import { getDaysPerMonth } from '../../../config/events.js';
+import { getTotalKeyForCategory, shelfLifeMonthsAt, typesHoldingRole } from '../../../shared/building-catalog/resourceRoleQueries.js';
+import { CITY_NEEDS } from '../../../shared/population/CityNeedCatalog.js';
+import { getShelfLifeMonths } from '../../../shared/resource-catalog/ResourceCategoryCatalog.js';
+import { turnsPerYear } from '../../../shared/time/TimeCalendar.js';
+import { goodIcon, goodLabel, goodUnit, namesOfBuildings, seasonalNeedText } from './CatalogVocabulary.js';
+import { helpButton } from './HelpButton.js';
+
+const el = (tag, className, text) => {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+const count = (value) => value.toLocaleString('fr-FR');
+const inhabitants = (value) => `${count(value)} ${value >= 2 ? 'habitants' : 'habitant'}`;
+
+/** "12 habitants sur 72 n’ont pas mangé hier." @param {{ people: number }} need @param {number} some @param {string} one @param {string} more */
+const lacking = ({ people }, some, one, more) => `${inhabitants(some)} sur ${count(people)} ${some >= 2 ? more : one}.`;
+
+/** What each bar says in words: who lacks it, or that nobody does. */
+const SENTENCES = Object.freeze({
+  food(need) {
+    if (need.missed > 0) return lacking(need, need.missed, 'n’a pas mangé hier', 'n’ont pas mangé hier');
+    if (need.uncovered > 0) return lacking(need, need.uncovered, 'n’aura rien à manger demain', 'n’auront rien à manger demain');
+    return need.gatheringFeedsAll ? 'La cueillette et la chasse nourrissent tout le monde.' : 'Tout le monde mange.';
+  },
+  water(need) {
+    if (!need.measured) return 'Mesurée dès le premier jour joué.';
+    const thirst = need.uncovered > 0 ? lacking(need, need.uncovered, 'n’a pas assez bu hier', 'n’ont pas assez bu hier') : null;
+    const raw = need.raw > 0 ? `${inhabitants(need.raw)} ${need.raw >= 2 ? 'boivent' : 'boit'} de l’eau brute, qui peut rendre malade.` : null;
+    return [thirst, raw].filter(Boolean).join(' ') || 'Tout le monde boit de l’eau filtrée.';
+  },
+  heat: (need) => (need.uncovered > 0 ? lacking(need, need.uncovered, 'n’a pas de quoi se chauffer', 'n’ont pas de quoi se chauffer') : 'Tout le monde est chauffé.'),
+});
+
+/** Why the gathering will not bring as much any more; null when all goes well, or when there are no gatherers and the city does without. */
+function gatheringTroubleOf({ gathering: { foragers, idle }, uncovered }) {
+  if (foragers === 0) return uncovered > 0 ? 'Personne ne cueille ni ne chasse.' : null;
+  if (idle === foragers) return 'Cueillette à l’arrêt : plus rien à portée en cette saison.';
+  return idle > 0 ? `${count(idle)} ${idle >= 2 ? 'chasseurs-cueilleurs ne trouvent' : 'chasseur-cueilleur ne trouve'} plus rien.` : null;
+}
+
+function reserveWords(days) {
+  if (days === 0) return 'aucune réserve';
+  if (days >= turnsPerYear(getDaysPerMonth())) return 'réserve de plus d’un an';
+  return `réserve de ${count(days)} ${days >= 2 ? 'jours' : 'jour'}`;
+}
+
+/** The "?" of a need, where its figures are explained. */
+const HELP_OF = Object.freeze({
+  food: ({ inHouses, inMarkets, inHubs, atProducers, gathered, categories }) => helpButton('city.food', { figures: {
+    ...Object.fromEntries(Object.entries({ inHouses, inMarkets, inHubs, atProducers, gathered }).map(([place, meals]) => [place, Math.floor(meals)])),
+    markets: namesOfBuildings('distributor', categories).join(' / '), hubs: namesOfBuildings('hub', categories).join(' / '),
+  } }),
+  heat: ({ inHouses, inMarkets, inHubs, amountBySeason, categories }) => helpButton('city.heat', { figures: {
+    inHouses: Math.floor(inHouses), inMarkets, inHubs,
+    markets: namesOfBuildings('distributor', categories).join(' / '), hubs: namesOfBuildings('hub', categories).join(' / '),
+    bySeason: `${seasonalNeedText(amountBySeason, (amount) => `**${amount.toLocaleString('fr-FR')} ${goodUnit(burntUnit(categories), amount)}**`)}.`,
+    keeping: categories.map(keepingWords).join(' '),
+  } }),
+});
+
+/** What counts what is burnt: the good itself while there is only one. @param {ReadonlyArray<string>} categories */
+const burntUnit = (categories) => (categories.length === 1 ? categories[0] : getTotalKeyForCategory(categories[0]));
+
+/** "Bois : 6 mois dehors, 36 mois à l’abri (Entrepôt, Marché)." @param {string} good */
+function keepingWords(good) {
+  const outside = getShelfLifeMonths(good);
+  if (outside === Infinity) return `${goodLabel(good)} : se garde sans limite.`;
+  const shelter = typesHoldingRole('hub', [good])[0];
+  const places = [...namesOfBuildings('hub', [good]), ...namesOfBuildings('distributor', [good])].join(', ');
+  return `${goodLabel(good)} : **${outside} mois** dehors, **${shelfLifeMonthsAt(shelter, good)} mois** à l’abri (${places}).`;
+}
+
+/** One bar of parts of a whole; what is left of it stays empty. @param {number} whole @param {ReadonlyArray<[string, number]>} parts @param {string} words */
+function barOf(whole, parts, words) {
+  const bar = el('div', 'need-gauge__bar');
+  bar.setAttribute('role', 'img');
+  bar.setAttribute('aria-label', words);
+  for (const [part, amount] of parts) {
+    if (amount === 0) continue;
+    const span = el('span', `need-gauge__part need-gauge__part--${part}`);
+    span.style.width = `${(100 * amount) / whole}%`;
+    bar.append(span);
+  }
+  return bar;
+}
+
+/** The people: its length is the share of them who are covered, its colour how long the reserve lasts; the rest, in red, are those who go without. */
+const peopleBarOf = (need, words) => barOf(need.people, [['covered', need.covered - (need.raw ?? 0)], ['raw', need.raw ?? 0], ['uncovered', need.uncovered]], words);
+
+/** Out of the cold nobody lacks heating: what is read is the reserve put aside for the next one. */
+function reserveForTheCold({ held, coldNeed, categories }) {
+  const unit = burntUnit(categories);
+  const kept = Math.floor(held);
+  const asked = Math.ceil(coldNeed - 1e-9);
+  const share = `${Math.min(100, Math.floor((100 * kept) / asked))} % du prochain froid`;
+  return [
+    el('strong', 'need-gauge__reserve', share),
+    barOf(asked, [['covered', Math.min(asked, kept)]], `${goodLabel('heat')} : ${share} en réserve`),
+    el('p', 'need-gauge__sentence', `Pas de chauffage en cette saison. En réserve : ${count(kept)} ${goodUnit(unit, kept)}, sur ${count(asked)} pour passer le prochain froid.`),
+  ];
+}
+
+/** @param {keyof typeof CITY_NEEDS} id */
+function needGauge(id, need) {
+  const box = el('li', `need-gauge need-gauge--${need.reserve}`);
+  const sign = el('span', 'need-gauge__sign', goodIcon(id));
+  sign.setAttribute('aria-hidden', 'true');
+  const name = el('span', 'need-gauge__name', goodLabel(id));
+  if (HELP_OF[id]) name.append(HELP_OF[id](need));
+  const head = el('p', 'need-gauge__head');
+  head.append(sign, name);
+  box.append(head);
+  if (need.people === 0) {
+    // Nobody heats a tent.
+    box.classList.add('need-gauge--later');
+    box.append(el('p', 'need-gauge__sentence', 'Compte à partir de la première vraie maison.'));
+    return box;
+  }
+  if (need.heating === false) {
+    const [share, bar, words] = reserveForTheCold(need);
+    head.append(share);
+    box.append(bar, words);
+    return box;
+  }
+  const measured = need.measured !== false;
+  const reserve = reserveWords(need.days);
+  head.append(el('strong', 'need-gauge__reserve', reserve));
+  const sentence = SENTENCES[id](need);
+  if (measured) box.append(peopleBarOf(need, `${goodLabel(id)} : ${count(need.covered)} sur ${inhabitants(need.people)}, ${reserve}`));
+  box.append(el('p', `need-gauge__sentence${measured && need.uncovered > 0 ? ' need-gauge__sentence--lacking' : ''}`, sentence));
+  const trouble = id === 'food' ? gatheringTroubleOf(need) : null;
+  if (trouble) box.append(el('p', 'need-gauge__sentence', trouble));
+  return box;
+}
+
+/** The needs somebody has now and that can be read today. @param {Record<string, { people: number, measured?: boolean, heating?: boolean }>} needs */
+const judged = (needs) => Object.keys(CITY_NEEDS).map((id) => needs[id]).filter(({ people, measured, heating }) => people > 0 && measured !== false && heating !== false);
+
+/**
+ * How many needs are covered for everybody, among those there are.
+ * @param {Awaited<ReturnType<import('../../../contexts/supply/application/queries/DescribeCityNeeds.js').DescribeCityNeeds['execute']>>} needs
+ * @returns {{ met: number, asked: number } | null} null while nobody needs anything
+ */
+export function needsMetOf(needs) {
+  const asked = judged(needs);
+  return asked.length === 0 ? null : { met: asked.filter(({ uncovered }) => uncovered === 0).length, asked: asked.length };
+}
+
+/** A bar for each need of the city. @param {Parameters<typeof needsMetOf>[0]} needs @returns {HTMLElement} */
+export function needGauges(needs) {
+  if (needs.food.people === 0) return el('p', 'need-gauge__sentence', 'Personne n’habite encore ici.');
+  const list = el('ul', 'need-gauges');
+  list.append(...Object.keys(CITY_NEEDS).map((id) => needGauge(id, needs[id])));
+  return list;
+}

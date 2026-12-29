@@ -87,6 +87,25 @@ export function drawFromLots(lots, amount) {
 }
 
 /**
+ * What is left of the lots of a building once it has used up these units, and the circuit each unit came by. Read before its stocks are written.
+ * @param {{ lots?: Record<string, Record<string, number>> | null, stocks: Record<string, number> }} holder
+ * @param {Record<string, number>} usedUp units by good
+ * @param {(good: string) => boolean} isMadeHere see `circuitsOf`
+ * @returns {{ lots: Record<string, Record<string, number>>, circuits: Record<string, Record<string, number>> }}
+ */
+export function lotsOnceUsedUp({ lots: before, stocks }, usedUp, isMadeHere) {
+  const lots = { ...(before ?? {}) };
+  const circuits = {};
+  for (const [good, units] of Object.entries(usedUp)) {
+    const held = reconcileLots(lots[good], stocks[good]);
+    const takes = drawFromLots(held, units);
+    lots[good] = takeFromLots(held, takes);
+    circuits[good] = circuitsOf(takes, { madeHere: isMadeHere(good) });
+  }
+  return { lots, circuits };
+}
+
+/**
  * Make lots agree with the stock they break down: what the lots miss goes to the unattributed lot, what they
  * overshoot is trimmed (unattributed first, then the other lots in key order).
  * @param {Record<string, number> | null | undefined} lots

@@ -99,6 +99,14 @@ pub(crate) fn draw_from(lots: &Lots, amount: i64) -> Result<Vec<(String, i64)>, 
     Ok(taken.into_iter().collect())
 }
 
+/// What is left of the lots of one good of a building once it has used up these units, and the circuit each came by (`lotsOnceUsedUp`). Read before its stocks are written.
+pub(crate) fn use_up(catalog: &PriceCatalog, holder: &Building, good: &str, units: i64) -> Result<(Lots, Circuits), PriceError> {
+    let mut held = lots_of(holder, good);
+    let takes = draw_from(&held, units)?;
+    take_from(&mut held, &takes);
+    Ok((held, circuits_of(&takes, catalog.has_role(&holder.kind, "producer", good)?)))
+}
+
 /// The units a building made itself and may sell (`sellableOf`): what was delivered to it keeps the lot it came with.
 pub(crate) fn sellable(producer: &Building, category: &str) -> i64 {
     lots_of(producer, category).get(UNATTRIBUTED).copied().unwrap_or(0)
@@ -303,6 +311,15 @@ fn others_wanted(demand: Option<&BTreeMap<String, Demand>>, client: &str, turn: 
     wanted
 }
 
+/// What a seller has for its clients, by lot: a hub's lots, or what a maker made itself (`listSellers`).
+fn lots_for_sale(catalog: &PriceCatalog, seller: &Building, seller_id: &str, category: &str) -> Result<Lots, PriceError> {
+    if catalog.has_role(&seller.kind, "hub", category)? {
+        return Ok(lots_of(seller, category));
+    }
+    let made = sellable(seller, category);
+    Ok(if made > 0 { Lots::from([(seller_id.to_owned(), made)]) } else { Lots::new() })
+}
+
 /// What one client takes for `want` units, per lot: first what its rank entitles it to, then what nobody above it left.
 /// The cheapest lot is served first.
 fn allocate(
@@ -316,7 +333,7 @@ fn allocate(
     turn: i64,
 ) -> Result<(Lots, Vec<(String, i64)>), PriceError> {
     let hub = world.buildings.get(hub_id).ok_or_else(|| PriceError::new(format!("no building {hub_id}")))?;
-    let lots = lots_of(hub, category);
+    let lots = lots_for_sale(catalog, hub, hub_id, category)?;
     let want = want.unwrap_or_else(|| lots.values().sum()).max(0);
 
     let mut profiles: BTreeMap<&str, Priority> = BTreeMap::new();
@@ -416,7 +433,14 @@ pub fn take(
     }
     let (mut lots, takes) = allocate(catalog, world, market, hub_id, category, client, Some(amount), turn)?;
     take_from(&mut lots, &takes);
-    hub_mut(world, hub_id)?.lots.insert(category.to_owned(), lots);
+    let seller = hub_mut(world, hub_id)?;
+    if catalog.has_role(&seller.kind, "hub", category)? {
+        seller.lots.insert(category.to_owned(), lots);
+    } else {
+        // A maker keeps no lots of what it makes: it keeps what it sold, as when a hub collects it.
+        seller.marks.collected_by_hub = true;
+        seller.marks.activity_collected.insert(category.to_owned(), (amount, turn));
+    }
     Ok(takes)
 }
 

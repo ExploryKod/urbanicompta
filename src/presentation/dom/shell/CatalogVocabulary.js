@@ -98,6 +98,15 @@ export function namesOfBuildings(role, categories, { houses = true } = {}) {
 }
 
 /**
+ * The names of the buildings that sell a good where they stand: who makes it, then the hubs that keep it.
+ * @param {string} category
+ * @returns {string[]}
+ */
+export function namesOfSellers(category) {
+  return [...new Set([...namesOfBuildings('producer', [category]), ...namesOfBuildings('hub', [category])])];
+}
+
+/**
  * The circuits some units of a good came by, in words, the shortest first ("Circuit court : 12", "Grenier : 8").
  * @param {string} category
  * @param {Record<string, number>} units by circuit (CircuitCatalog)
@@ -164,6 +173,15 @@ export function monthName(supplyMonth) {
 /** @param {string} supplySeason e.g. 'autumn' @returns {string} e.g. "Automne". */
 export function seasonName(supplySeason) {
   return toDisplaySeason(supplySeason) ?? unresolvedTerm('season name', supplySeason);
+}
+
+/**
+ * A need that follows the seasons, in words: "0,15 bûche (automne), 0,25 bûche (hiver), rien le reste de l’année".
+ * @param {Readonly<Record<string, number>>} amountBySeason @param {(amount: number) => string} wordsOf an amount with its unit
+ */
+export function seasonalNeedText(amountBySeason, wordsOf) {
+  const asked = Object.entries(amountBySeason).filter(([, amount]) => amount > 0).map(([season, amount]) => `${wordsOf(amount)} (${seasonName(season).toLowerCase()})`);
+  return [...asked, ...(asked.length < Object.keys(amountBySeason).length ? ['rien le reste de l’année'] : [])].join(', ');
 }
 
 /**

@@ -109,10 +109,10 @@ pub(crate) fn consumers_around(catalog: &PriceCatalog, world: &World, at: &str, 
     Ok(found)
 }
 
-fn demand_of(catalog: &PriceCatalog, world: &World, consumers: &[String], category: &str) -> Result<i64, PriceError> {
+fn demand_of(catalog: &PriceCatalog, world: &World, consumers: &[String], category: &str, calendar: &Calendar) -> Result<i64, PriceError> {
     let mut demand = 0;
     for consumer in consumers.iter().filter_map(|id| world.buildings.get(id)) {
-        demand += deficit(catalog, consumer, category)?;
+        demand += deficit(catalog, consumer, category, calendar)?;
     }
     Ok(demand)
 }
@@ -145,7 +145,7 @@ fn run_city(
                 if field.is_some_and(|field| !before.links.contains_key(field)) {
                     links::link_entry_to_any_hub(catalog, world, &id, entry)?;
                 }
-                let demand = demand_of(catalog, world, &consumers, category)?;
+                let demand = demand_of(catalog, world, &consumers, category, calendar)?;
                 let draw = transfer(catalog, world, economy, calendar, &id, entry, demand, turn.days_per_month)?;
                 let marks = &mut world.buildings.get_mut(&id).expect("the distributor").marks;
                 if index == 0 {
@@ -176,7 +176,7 @@ fn run_city(
             }
             // A house still waiting once the stall has done what it could.
             if index == 0 && entry["consumption"] != "flag" {
-                let demand = demand_of(catalog, world, &consumers, category)?;
+                let demand = demand_of(catalog, world, &consumers, category, calendar)?;
                 world.buildings.get_mut(&id).expect("the distributor").marks.unmet_demand = demand;
             }
         }

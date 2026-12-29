@@ -5,12 +5,14 @@ import { describePlacementNeeds, describeActivitySupplyGap } from '../../../src/
 describe('describePlacementNeeds', () => {
   test('a raw-material producer names the natural resource it draws on', () => {
     const message = describePlacementNeeds('Lumberjack');
-    expect(message).toContain('Bûcheron requiert : ');
+    expect(message).toContain('Boisilleur requiert : ');
     expect(message).toMatch(/Sapin.*à moins de 6 cases/);
   });
 
   test('a workshop names where its supplies come from', () => {
-    expect(describePlacementNeeds('Factory-Furniture')).toMatch(/Entrepôt à moins de 12 cases pour bois/);
+    // Both also buy from who makes them.
+    expect(describePlacementNeeds('Factory-Furniture')).toMatch(/requiert : Scierie ou Entrepôt à moins de 12 cases pour planches/);
+    expect(describePlacementNeeds('Sawmill')).toMatch(/requiert : Bûcheron ou Entrepôt à moins de 12 cases pour bois brut/);
   });
 
   test('a building that depends on nothing says nothing', () => {
@@ -28,13 +30,14 @@ describe('describePlacementNeeds', () => {
 
 describe('describeActivitySupplyGap', () => {
   test('names the hub to build when none is reachable', () => {
-    expect(describeActivitySupplyGap({ inputCategory: 'pot', role: 'hub', status: 'no-hub' })).toBe(
+    expect(describeActivitySupplyGap({ inputCategory: 'pot', role: 'hub', fromMaker: false, status: 'no-hub' })).toBe(
       'Entrepôt nécessaire pour pot'
     );
+    expect(describeActivitySupplyGap({ inputCategory: 'plank', role: 'hub', fromMaker: true, status: 'no-hub' })).toMatch(/^Scierie ou Entrepôt nécessaire/);
   });
 
   test('names the industry to build when the hub is reachable but nothing supplies it', () => {
-    expect(describeActivitySupplyGap({ inputCategory: 'pot', role: 'hub', status: 'no-supplier' })).toBe(
+    expect(describeActivitySupplyGap({ inputCategory: 'pot', role: 'hub', fromMaker: false, status: 'no-supplier' })).toBe(
       'Atelier de pots nécessaire pour pot'
     );
   });

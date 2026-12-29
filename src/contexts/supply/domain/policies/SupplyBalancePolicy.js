@@ -1,5 +1,5 @@
 import { buildingCatalog } from '../../../../shared/building-catalog/buildingCatalog.js';
-import { getQuantityConsumerEntries } from '../../../../shared/building-catalog/resourceRoleQueries.js';
+import { getQuantityConsumerEntries, keepingFactorOf } from '../../../../shared/building-catalog/resourceRoleQueries.js';
 import { getShelfLifeMonths } from '../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
 import { MONTHS_PER_YEAR } from '../../../../shared/time/TimeCalendar.js';
 import { monthlyUnitsOf } from './StandardUnitCostPolicy.js';
@@ -114,11 +114,11 @@ export function chainVerdictOf({ judged, buildingsMissing, goods }) {
 export function declaredCalendarOf(category) {
   let producer = null;
   let store = null;
-  for (const definition of Object.values(buildingCatalog)) {
+  for (const [type, definition] of Object.entries(buildingCatalog)) {
     for (const entry of definition.resourceRoles ?? []) {
       if (!entry.categories.includes(category)) continue;
       if (!producer && entry.role === 'producer' && entry.gatheredOverMonth === true) producer = entry;
-      if (!store && entry.role === 'hub') store = entry;
+      if (!store && entry.role === 'hub') store = type;
     }
   }
   if (!producer) return null;
@@ -127,6 +127,6 @@ export function declaredCalendarOf(category) {
     harvest: producer.schedule,
     sale: producer.sale?.schedule ?? null,
     keepsMonths: Number.isFinite(keepsMonths) ? keepsMonths : null,
-    keepsInStoreMonths: Number.isFinite(keepsMonths) ? keepsMonths * (store?.shelfLifeFactor ?? 1) : null,
+    keepsInStoreMonths: Number.isFinite(keepsMonths) ? keepsMonths * (store ? keepingFactorOf(store, category) : 1) : null,
   };
 }

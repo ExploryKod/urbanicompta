@@ -4,7 +4,7 @@
  * producers sold on, what was sold to the houses, what was lost to spoilage, and what is in stock now at each stage (see SupplyBalancePolicy.js). The theory
  * comes from the catalog and the buildings standing now; what happened comes from the transfers logged.
  */
-import { hasMakers } from '../../../../shared/building-identity/houseLevel.js';
+import { hasMakers, hasNeed } from '../../../../shared/building-identity/houseLevel.js';
 import { isOperational } from '../../domain/policies/OperationalGatePolicy.js';
 import { listRoleEntries } from '../../domain/policies/ResourceRolePolicy.js';
 import { listQuantityConsumerNeeds } from '../../../../shared/building-catalog/resourceRoleQueries.js';
@@ -61,7 +61,7 @@ export class DescribeSupplyBalance {
     const balances = [];
     // A need with no total (water, energy: services handed out as a flag) has no stock to make, so no balance.
     for (const need of listQuantityConsumerNeeds().filter((entry) => entry.totalKey)) {
-      const consumers = await this.supplyBuildingRepository.findByResourceRole('consumer', need.categories);
+      const consumers = (await this.supplyBuildingRepository.findByResourceRole('consumer', need.categories)).filter((house) => hasNeed(house, need));
       const producers = (await this.supplyBuildingRepository.findByResourceRole('producer', need.categories)).filter(hasMakers);
       const hubs = await this.supplyBuildingRepository.findByResourceRole('hub', need.categories);
       const distributors = await this.supplyBuildingRepository.findByResourceRole('distributor', need.categories);

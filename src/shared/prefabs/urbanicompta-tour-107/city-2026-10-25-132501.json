@@ -2149,6 +2149,7 @@
         "demand": 1.5,
         "taken": 0,
         "totalUnfed": 2,
+        "ahead": 0,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
@@ -2158,6 +2159,7 @@
         "demand": 0.6000000000000001,
         "taken": 0,
         "totalUnfed": 1,
+        "ahead": 0,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
@@ -2167,6 +2169,7 @@
         "demand": 0.6000000000000001,
         "taken": 0,
         "totalUnfed": 1,
+        "ahead": 0,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
@@ -2176,6 +2179,7 @@
         "demand": 24,
         "taken": 24,
         "totalUnfed": 0,
+        "ahead": 0,
         "categoriesTaken": [
           "water"
         ],
@@ -2189,6 +2193,7 @@
         "demand": 6,
         "taken": 6,
         "totalUnfed": 0,
+        "ahead": 0,
         "categoriesTaken": [
           "energy"
         ],
@@ -3470,6 +3475,7 @@
         "demand": 3,
         "taken": 0,
         "totalUnfed": 3,
+        "ahead": 0,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
@@ -3479,6 +3485,7 @@
         "demand": 1.2000000000000002,
         "taken": 0,
         "totalUnfed": 2,
+        "ahead": 0,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
@@ -3488,6 +3495,7 @@
         "demand": 1.2000000000000002,
         "taken": 0,
         "totalUnfed": 2,
+        "ahead": 0,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
@@ -3497,6 +3505,7 @@
         "demand": 48,
         "taken": 48,
         "totalUnfed": 0,
+        "ahead": 0,
         "categoriesTaken": [
           "water"
         ],
@@ -3510,6 +3519,7 @@
         "demand": 12,
         "taken": 12,
         "totalUnfed": 0,
+        "ahead": 0,
         "categoriesTaken": [
           "energy"
         ],
@@ -3920,6 +3930,7 @@
         "demand": 3,
         "taken": 0,
         "totalUnfed": 3,
+        "ahead": 0,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
@@ -3929,6 +3940,7 @@
         "demand": 1.2000000000000002,
         "taken": 0,
         "totalUnfed": 2,
+        "ahead": 0,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
@@ -3938,6 +3950,7 @@
         "demand": 1.2000000000000002,
         "taken": 0,
         "totalUnfed": 2,
+        "ahead": 0,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
@@ -3947,6 +3960,7 @@
         "demand": 48,
         "taken": 48,
         "totalUnfed": 0,
+        "ahead": 0,
         "categoriesTaken": [
           "water"
         ],
@@ -3960,6 +3974,7 @@
         "demand": 12,
         "taken": 12,
         "totalUnfed": 0,
+        "ahead": 0,
         "categoriesTaken": [
           "energy"
         ],
@@ -4656,6 +4671,7 @@
         "demand": 1.5,
         "taken": 0,
         "totalUnfed": 2,
+        "ahead": 0,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
@@ -4665,6 +4681,7 @@
         "demand": 0.6000000000000001,
         "taken": 0,
         "totalUnfed": 1,
+        "ahead": 0,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
@@ -4674,6 +4691,7 @@
         "demand": 0.6000000000000001,
         "taken": 0,
         "totalUnfed": 1,
+        "ahead": 0,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
@@ -4683,6 +4701,7 @@
         "demand": 24,
         "taken": 0,
         "totalUnfed": 24,
+        "ahead": 0,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
@@ -4692,6 +4711,7 @@
         "demand": 6,
         "taken": 0,
         "totalUnfed": 6,
+        "ahead": 0,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
@@ -5097,6 +5117,7 @@
         "demand": 3,
         "taken": 0,
         "totalUnfed": 3,
+        "ahead": 0,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
@@ -5106,6 +5127,7 @@
         "demand": 1.2000000000000002,
         "taken": 0,
         "totalUnfed": 2,
+        "ahead": 0,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
@@ -5115,6 +5137,7 @@
         "demand": 1.2000000000000002,
         "taken": 0,
         "totalUnfed": 2,
+        "ahead": 0,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
@@ -5124,6 +5147,7 @@
         "demand": 48,
         "taken": 48,
         "totalUnfed": 0,
+        "ahead": 0,
         "categoriesTaken": [
           "water"
         ],
@@ -5137,6 +5161,7 @@
         "demand": 12,
         "taken": 12,
         "totalUnfed": 0,
+        "ahead": 0,
         "categoriesTaken": [
           "energy"
         ],
@@ -5378,6 +5403,7 @@
         "demand": 3,
         "taken": 0,
         "totalUnfed": 3,
+        "ahead": 0,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
@@ -5387,6 +5413,7 @@
         "demand": 1.2000000000000002,
         "taken": 0,
         "totalUnfed": 2,
+        "ahead": 0,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
@@ -5396,6 +5423,7 @@
         "demand": 1.2000000000000002,
         "taken": 0,
         "totalUnfed": 2,
+        "ahead": 0,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
@@ -5405,6 +5433,7 @@
         "demand": 48,
         "taken": 48,
         "totalUnfed": 0,
+        "ahead": 0,
         "categoriesTaken": [
           "water"
         ],
@@ -5418,6 +5447,7 @@
         "demand": 12,
         "taken": 12,
         "totalUnfed": 0,
+        "ahead": 0,
         "categoriesTaken": [
           "energy"
         ],
@@ -5849,6 +5879,7 @@
         "demand": 3,
         "taken": 0,
         "totalUnfed": 3,
+        "ahead": 0,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
@@ -5858,6 +5889,7 @@
         "demand": 1.2000000000000002,
         "taken": 0,
         "totalUnfed": 2,
+        "ahead": 0,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
@@ -5867,6 +5899,7 @@
         "demand": 1.2000000000000002,
         "taken": 0,
         "totalUnfed": 2,
+        "ahead": 0,
         "categoriesTaken": [],
         "takenByCategory": {}
       },
@@ -5876,6 +5909,7 @@
         "demand": 48,
         "taken": 48,
         "totalUnfed": 0,
+        "ahead": 0,
         "categoriesTaken": [
           "water"
         ],
@@ -5889,6 +5923,7 @@
         "demand": 12,
         "taken": 12,
         "totalUnfed": 0,
+        "ahead": 0,
         "categoriesTaken": [
           "energy"
         ],

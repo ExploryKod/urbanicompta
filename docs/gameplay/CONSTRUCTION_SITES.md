@@ -6,7 +6,8 @@ Un bâtiment posé n'est pas debout : c'est un **chantier** qui avance chaque jo
 
 ## Régler les délais et les prix
 
-- Durée ≈ travail du chantier ÷ (bâtisseurs × `BUILDER_DAILY_WORK`). Le travail est `work` + `workPerTile` × cases, plus `HAUL_WORK_PER_UNIT` par unité de bois ou de pierre à apporter.
+- Durée ≈ travail du chantier ÷ (bâtisseurs × `BUILDER_DAILY_WORK`). Le travail est `work` + `workPerTile` × cases, plus `HAUL_WORK_PER_UNIT` par unité de bois, de planche ou de pierre à apporter.
+- Seule la vraie maison demande des **planches** (`plank`), toujours achetées : [TENTS_AND_HOUSES.md](TENTS_AND_HOUSES.md).
 - `maxBuilders` : le nombre de bâtisseurs qui peuvent travailler ensemble. `SITE_GATHERING_RANGE` : jusqu'où ils cherchent.
 - **Devis** (`siteQuoteOf`) = prix du bâtiment au catalogue + journées de travail au tarif `monthlyRate` du genre de chantier. Le prix seul (10 à 30 €) ne paierait pas les salaires : l'entreprise ferait
   faillite à chaque petite maison. `monthlyRate` doit rester au-dessus du salaire et des cotisations d'un bâtisseur, sinon l'entreprise perd de l'argent en travaillant.
@@ -16,7 +17,7 @@ Un bâtiment posé n'est pas debout : c'est un **chantier** qui avance chaque jo
 
 | Qui | Bâtiment | Ce qu'il bâtit | Payé par |
 |---|---|---|---|
-| Bâtisseurs-amateurs (fondateurs) | aucun | les **tentes** des trois catégories, et les bâtiments de niveau 0 : dépôt, citerne, grenier, marché, fermes, sans nombre maximum ([FIRST_STAGES.md](FIRST_STAGES.md)) | personne |
+| Bâtisseurs-amateurs (fondateurs) | aucun | les **tentes** des trois catégories, et les bâtiments de niveau 0 : dépôt, citerne, grenier, marché, fermes, bûcheron, scierie, boisilleur, sans nombre maximum ([FIRST_STAGES.md](FIRST_STAGES.md)) | personne |
 | Bâtisseurs artisans | dépôt, niveau 1 (un enclos) | les mêmes, et tout ce qui est simple | le dépôt |
 | Bâtisseurs du BTP | dépôt, niveau 2 (un atelier) | les gros chantiers | le dépôt, plus cher |
 
@@ -41,7 +42,7 @@ Une **vraie maison** prend la place d'une tente : c'est un chantier de professio
 
 1. Les organisateurs remplissent la cour avec le bois et la pierre de la nature proche (`unitsPerOrganiser` chacun, jusqu'à `yardGoods`). Cela ne coûte rien.
 2. Chantier après chantier (par boîte de priorité, 1 d'abord, puis le plus ancien) : les fondateurs, puis chaque dépôt. Les biens de la cour arrivent d'abord, puis ceux de la nature autour du chantier
-   (jamais une pièce plantée), puis ceux achetés à un entrepôt, avec l'argent de l'entreprise (celui de la ville pour les fondateurs).
+   (jamais une pièce plantée), puis ceux achetés au vendeur le plus proche, qui les fait ou qui les stocke (scierie, bûcheron, entrepôt), avec l'argent de l'entreprise (celui de la ville pour les fondateurs).
 3. L'entreprise **facture le travail du jour**, payé aussitôt. Si la ville ne peut pas payer, l'entreprise n'envoie personne ce jour-là.
 
 Un jour n'est travaillé qu'une fois (`workedTurn`) : une pose en cours de journée rejoue la simulation, pas les chantiers. Un chantier compte dans les limites (un seul par hameau, tant par entrepôt), mais
@@ -60,7 +61,7 @@ fiche d'un dépôt et par celle d'un chantier.
 - **Les trajets** : le chantier garde d'où vient chaque unité du dernier jour (`trips`, écrit par le JS et par le serveur). Le bâtisseur va à cet arbre, ce rocher, cet entrepôt ou cette cour, et revient l'unité dans
   les mains (`TaskPeopleController.js`). Une unité demande une journée (`HAUL_WORK_PER_UNIT` = `BUILDER_DAILY_WORK`) : c'est ce qui laisse le temps de le voir. Le travail de construction a été réduit d'autant, donc la
   durée et le devis d'un chantier n'ont pas changé.
-- **Les tas** : une bûche ou une pierre par unité pas encore utilisée, dix au plus par tas (`siteWorks.js`, `siteGoodsAssets.js`).
+- **Les tas** : un tronc, une planche ou une pierre par unité pas encore utilisée, dix au plus par tas (`siteWorks.js`, `siteGoodsAssets.js`).
 - **Le pourcentage** : le calcul est fait une fois par jour ; l'étiquette glisse de l'ancien chiffre au nouveau pendant la journée qui suit et ne le dépasse jamais.
 
 ## Les comptes

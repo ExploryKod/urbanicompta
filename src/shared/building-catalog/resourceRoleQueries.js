@@ -1,5 +1,6 @@
 import { buildingCatalog, getBuildingDefinition } from './buildingCatalog.js';
 import { RESOURCE_CATEGORY_PRESENTATION, getShelfLifeMonths } from '../resource-catalog/ResourceCategoryCatalog.js';
+import { seasonIdOfMonth } from '../time/TimeCalendar.js';
 
 /**
  * Catalog-derived questions about goods and stocks that MORE THAN ONE
@@ -370,15 +371,35 @@ export function getAnnualSupplyEntry(buildingType) {
 }
 
 /**
- * How many months a good keeps in the stock of a building: its own life, times the `shelfLifeFactor` of the hub role that keeps it (1 where there is none: a field, a stall). A seller's price carries
- * the risk of that span (see unsoldRiskDiscount).
+ * What a resident uses up of a need in a given month: the need's `amount`, or that of the month's season for one that follows the seasons (`amountBySeason`).
+ * @param {import('./buildingCatalog.js').ResourceRoleFacts} need a 'consumer' entry
+ * @param {number} monthIndex 0 (January) to 11
+ * @returns {number}
+ */
+export function monthlyAmountOf(need, monthIndex) {
+  if (!need.amountBySeason) return need.amount;
+  const season = seasonIdOfMonth(monthIndex);
+  const amount = need.amountBySeason[season];
+  if (!(amount >= 0)) throw new Error(`[building-catalog] the need of ${need.categories.join(', ')} gives no amount for "${season}"`);
+  return amount;
+}
+
+/** How many times longer than outside a good keeps in a building: what the hub or the stall built to keep it declares, 1 where there is none (a field, a yard). @param {string} buildingType @param {string} category */
+export function keepingFactorOf(buildingType, category) {
+  const factors = getResourceRoles(buildingType)
+    .filter((entry) => (entry.role === 'hub' || entry.role === 'distributor') && entry.categories.includes(category))
+    .map((entry) => entry.shelfLifeFactorByGood?.[category] ?? entry.shelfLifeFactor);
+  return factors.find((factor) => factor !== undefined) ?? 1;
+}
+
+/**
+ * How many months a good keeps in the stock of a building: its own life, times what the place adds to it (`keepingFactorOf`). A seller's price carries the risk of that span (see unsoldRiskDiscount).
  * @param {string} buildingType
  * @param {string} category
  * @returns {number} `Infinity` for a good that never goes bad
  */
 export function shelfLifeMonthsAt(buildingType, category) {
-  const factor = getResourceRoles(buildingType).find((entry) => entry.role === 'hub' && entry.categories.includes(category))?.shelfLifeFactor ?? 1;
-  return getShelfLifeMonths(category) * factor;
+  return getShelfLifeMonths(category) * keepingFactorOf(buildingType, category);
 }
 
 /**

@@ -131,7 +131,7 @@ export class RunCityResourceCycle {
       const hubOutcome = await this.transferHubToHub.execute({
         targetId: distributor.id,
         period: { month, year: timeInfo?.year, monthIndex: timeInfo?.monthIndex, turn: timeInfo?.turn ?? timeInfo?.days ?? 0 },
-        demand: await this.#demandOf(consumersInRange, category),
+        demand: await this.#demandOf(consumersInRange, category, timeInfo.monthIndex),
         category,
       });
 
@@ -197,7 +197,7 @@ export class RunCityResourceCycle {
     // what it could: that is the shortfall its no-food icon reports (its main supply only).
     if (isPrimary && getConsumptionModeForRole(distributor.type, 'distributor', category) !== 'flag') {
       await this.supplyBuildingRepository.updateBuildingFields(distributor.id, {
-        unmetDemand: await this.#demandOf(consumersInRange, category),
+        unmetDemand: await this.#demandOf(consumersInRange, category, timeInfo.monthIndex),
       });
     }
   }
@@ -207,9 +207,10 @@ export class RunCityResourceCycle {
    * distribution applies), each read fresh from the repository.
    * @param {object[]} consumerRefs
    * @param {string} category Any good of the need the units are counted for.
+   * @param {number} monthIndex
    * @returns {Promise<number>}
    */
-  async #demandOf(consumerRefs, category) {
+  async #demandOf(consumerRefs, category, monthIndex) {
     const ids = new Set(
       consumerRefs.map(resolveInstanceIdFromBuildingRef).filter((id) => typeof id === 'string' && id.length > 0)
     );
@@ -217,7 +218,7 @@ export class RunCityResourceCycle {
     for (const id of ids) {
       const consumer = await this.supplyBuildingRepository.findById(id);
       if (!consumer || !isRoadNeedMet(consumer.type, consumer.roadCount)) continue;
-      demand += computeConsumerDeficit(consumer, category);
+      demand += computeConsumerDeficit(consumer, category, monthIndex);
     }
     return demand;
   }

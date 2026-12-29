@@ -5,7 +5,7 @@
  * a transfer from one building to another, which carries the age of what it moves (`takeOldestAges` then `addAges`).
  *
  * A good lives `shelfLifeMonths` (declared per good, `Infinity` for one that never goes bad), times the factor of the place it is kept (a granary, a
- * warehouse: `shelfLifeFactor` on its hub role). An infinite life stays infinite whatever the factor, and its stock is not aged at all.
+ * warehouse: see `keepingFactorOf`). An infinite life stays infinite whatever the factor, and its stock is not aged at all.
  */
 
 import { getShelfLifeMonths } from '../../../../shared/resource-catalog/ResourceCategoryCatalog.js';

@@ -74,6 +74,7 @@ export function createSiteWorks({ scene, host, getGroundElevation }) {
       for (const { x, y } of pilePlaces(units, pile)) {
         const unit = templates[at].clone(true);
         unit.scale.setScalar(pile.scale);
+        unit.rotation.y = THREE.MathUtils.degToRad(pile.yawDeg);
         unit.position.set(
           site.x - 0.5 + site.width * pile.across + x,
           KENNEY_GLB_PLATFORM_HEIGHT + GROUND_LIFT + getGroundElevation(site.x, site.y) + y,

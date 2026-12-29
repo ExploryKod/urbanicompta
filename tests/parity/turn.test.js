@@ -42,7 +42,7 @@ const hash = (text) => [...text].reduce((value, char) => (value * 31 + char.char
     useDaysPerMonthForTests(DAYS);
     const warned = jest.spyOn(console, 'warn').mockImplementation(() => {});
     const failed = jest.spyOn(console, 'error');
-    const below = seeded(7);
+    const below = seeded(17);
     const rows = new Map();
     const taken = new Set();
     let next = 0;
@@ -160,10 +160,11 @@ const hash = (text) => [...text].reduce((value, char) => (value * 31 + char.char
         } else {
           const hub = pick((row) => has(row.type, 'hub'));
           const goods = getResourceRoles(hub.type).filter((entry) => entry.role === 'hub').flatMap((entry) => entry.categories);
-          const good = goods[below(goods.length)];
+          const held = goods.filter((one) => (hub.stocks[one] ?? 0) > 0);
+          // A good it holds, when it holds any: there is nothing to see of an order about another.
+          const good = (held.length > 0 ? held : goods)[below((held.length > 0 ? held : goods).length)];
           hub.hubStorageOrders = { ...hub.hubStorageOrders, [good]: { mode: 'empty', maxPercent: 30 } };
           const others = [...rows.values()].filter((row) => row.type === hub.type && row.id !== hub.id);
-          const held = goods.filter((one) => (hub.stocks[one] ?? 0) > 0);
           hub.hubTransfers = held.flatMap((one) => others.map((other) => ({ good: one, toId: other.id, units: 1 + below(50), state: 'moving' })));
           steps.push({ kind: 'order', hubId: hub.id, good, transfers: hub.hubTransfers, ...changes() });
         }
