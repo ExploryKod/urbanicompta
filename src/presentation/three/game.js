@@ -63,7 +63,10 @@ import { getSimulationMode, SIMULATION_MODES } from '../../config/simulationMode
 import { createServerMode } from './serverMode.js';
 import { DayGivenUp, ServerRefusal } from '../../composition/remoteSimulation.js';
 import { onNewsModalClosed, presentIncomingNewsEvents, waitForNewsModalClosed } from '../dom/intelligence/NewsEventModal.js';
-import { createHudTicker } from '../dom/shell/HudTicker.js';
+import { createAlertCircles } from '../dom/alerts/AlertCircles.js';
+import { buildingProblemAlerts } from '../dom/alerts/buildingProblems.js';
+import { cityEventOf } from '../../composition/intelligenceCatalog.js';
+import { QUIET_EVENTS_ID, isNewsGroupSilenced } from '../../config/newsGroups.js';
 import { gatherReminderFacts, readRentDebts } from '../../composition/reminderFacts.js';
 import { stocksStandingIn } from '../../shared/resource-catalog/WildFoodPolicy.js';
 import { SEASON_IDS } from '../../shared/time/TimeCalendar.js';
@@ -73,7 +76,7 @@ import { TimeManager } from '../../shared/time/TimeManager.js';
 import { staffFigureOf } from '../../shared/building-catalog/staffingFigures.js';
 import { BUILDING_KIND_FARM, resolveBuildingKind } from '../../shared/building-identity/BuildingKind.js';
 import { formatEuro } from '../../contexts/accounting/presentation/formatMoney.js';
-import { bindSessionRuntime } from '../../composition/sessionRuntime.js';
+import { bindSessionRuntime, getSessionGameTime } from '../../composition/sessionRuntime.js';
 import { syncSessionHud } from '../../composition/syncSessionHud.js';
 import { recordDeaths, resetCumulativeDeaths } from '../../composition/gameplayMortalityState.js';
 import { PENDING_DEATHS_KEY } from '../../core/persistence/saves/gameSnapshot.js';
@@ -140,12 +143,12 @@ import {
   showDemolitionRefusedNotification,
   showClientPriorityNotification,
   showPlacementNeedsNotification,
-  showExplorerReadyNotification,
-  showPlaceBookedNotification,
-  showPopulationArrivalNotification,
-  showPopulationDepartureNotification,
+  buildPopulationDepartureMessage,
+  explorerReadyText,
+  placeBookedText,
+  populationArrivalText,
 } from '../dom/shell/BuildingNotifications.js';
-import { hideToast, showErrorToast, showInfoToast, showSuccessToast, showToast, showWarningToast } from '../dom/shell/ToastNotifier.js';
+import { hideToast, showErrorToast, showInfoToast, showToast } from '../dom/shell/ToastNotifier.js';
 import { showFlashToast } from '../dom/shell/flashToast.js';
 import { setFreeBuildersReader } from '../dom/tools/BuildToolHoverPreview.js';
 import { confirmSiteCancellation, howToFindBuilders, showConstructionSite } from '../dom/construction/constructionSiteModal.js';
@@ -206,10 +209,9 @@ function resolveEditorStackIdFromObject(object) {
 ensureGameRuntimeBootstrapped();
 
 /** Stops the previous game's listener when a new game is created in the same page. */
-let stopPopulationDepartureToasts = null;
-let stopPopulationArrivalToasts = null;
-let stopPlaceBookedToasts = null;
-let stopExplorerReadyToasts = null;
+let stopCityEvents = [];
+/** The previous game's circles, taken off the page when a new game is created. */
+let alertCircles = null;
 let stopCompanyLiquidationToasts = null;
 let stopSiteDeliveries = null;
 let stopBuildingCollapseToasts = null;
@@ -700,13 +702,30 @@ export function createGame(gameStore, assetManager, citySize = null) {
     await syncSessionHud({ housing, employment, gameUI });
   }
 
+  /** The city's events being written: the database must not go before they are (`settle`). */
+  let cityEventWrites = Promise.resolve();
+
+  /**
+   * Tells what happened in the city: written for the Archives, and shown by a circle unless the player has turned that kind off.
+   * @param {string} kind (CityEventCatalog.js) @param {string} text @param {ReadonlyArray<{ instanceId: string, type: string }>} [buildings] the ones it speaks of that still stand
+   */
+  function tellCityEvent(kind, text, buildings = []) {
+    const { label, icon, tone, quiet } = cityEventOf(kind);
+    const turn = getSessionGameTime();
+    cityEventWrites = cityEventWrites
+      .then(() => sessionApi.intelligence.recordCityEvent({ kind, text, buildings, turn }))
+      .catch((error) => console.error('[game] An event of the city could not be written:', error));
+    if (quiet && isNewsGroupSilenced(QUIET_EVENTS_ID)) return;
+    alertCircles.addEvent({ id: `event-${kind}`, title: label, icon, tone, line: { text, buildings } });
+  }
+
   /** The buildings whose site is finished, one after the other: the map, the jobs, the links and the HUD follow as after a placement. */
   let deliveries = Promise.resolve();
   async function onSiteDelivered({ instanceId, buildingType, x, y, replaced }) {
     await scene.update(city, time, { meshAt: { x, y } });
     await showSites();
     if (replaced) {
-      showSuccessToast(`Une tente est devenue une maison : ${buildingName(buildingType)}.`);
+      tellCityEvent('siteDelivered', `Une tente est devenue une maison : ${buildingName(buildingType)}.`, [{ instanceId, type: buildingType }]);
       if (constructionPause) return;
       await syncEmploymentAfterBuildingChange(scene, city, buildingType);
       await refreshPlacementPresentation();
@@ -714,7 +733,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
       return;
     }
     await recordBuildingHistory('placed', { id: instanceId, type: buildingType, x, y });
-    showSuccessToast(`Chantier terminé : ${buildingName(buildingType)}.`);
+    tellCityEvent('siteDelivered', `Chantier terminé : ${buildingName(buildingType)}.`, [{ instanceId, type: buildingType }]);
     if (isLimitedBuilding(buildingType)) syncLimitedBuildingButtons();
     if (constructionPause) {
       await noteChangesInConstructionMode([{ event: 'placed', buildingType, instanceId, x, y }]);
@@ -744,18 +763,15 @@ export function createGame(gameStore, assetManager, citySize = null) {
   localStorage.setItem('speed', String(DEFAULT_TICK_MS));
 
   registerAppService('gameUI', gameUI);
-  // Inhabitants who leave because a house's standing changed: say so, with the reason
-  stopPopulationDepartureToasts?.();
-  stopPopulationDepartureToasts = getSharedEventBus().subscribe(
-    'housing.populationDeparted',
-    showPopulationDepartureNotification
-  );
-  stopPopulationArrivalToasts?.();
-  stopPopulationArrivalToasts = getSharedEventBus().subscribe('housing.populationArrived', showPopulationArrivalNotification);
-  stopPlaceBookedToasts?.();
-  stopPlaceBookedToasts = getSharedEventBus().subscribe('housing.placeBooked', showPlaceBookedNotification);
-  stopExplorerReadyToasts?.();
-  stopExplorerReadyToasts = getSharedEventBus().subscribe('housing.explorerReady', showExplorerReadyNotification);
+  // What happens in the city on its own: a circle tells it, the Archives keep it (tellCityEvent)
+  for (const stop of stopCityEvents) stop();
+  stopCityEvents = Object.entries({
+    'housing.populationDeparted': (event) => tellCityEvent('departure', buildPopulationDepartureMessage(event), event.buildings),
+    'housing.populationArrived': (event) => tellCityEvent('arrival', populationArrivalText(event), event.buildings),
+    'housing.placeBooked': (event) => tellCityEvent('booking', placeBookedText(event), event.buildings),
+    'housing.explorerReady': (event) => tellCityEvent('explorerReady', explorerReadyText(event), event.buildings),
+    'gameplay.disasterStruck': ({ name, description, cost }) => tellCityEvent('disaster', `${name} : une maison détruite. ${description} Réparation : ${formatEuro(cost)}.`),
+  }).map(([type, tell]) => getSharedEventBus().subscribe(type, tell));
   // A company liquidated for its debts: the map follows (see onCompanyLiquidated)
   stopCompanyLiquidationToasts?.();
   stopCompanyLiquidationToasts = getSharedEventBus().subscribe('gameplay.companyLiquidated', (event) => {
@@ -1246,11 +1262,30 @@ export function createGame(gameStore, assetManager, citySize = null) {
     },
   });
 
-  // The bar of reminders under the HUD: the rules of the catalog, read against the hamlet each time it changes (a placement, a demolition, a day).
-  const hudTicker = createHudTicker(document.getElementById('hud-ticker'));
+  // The circles of alert: the reminders (the rules of the catalog, read against the hamlet each time it changes: a placement, a demolition, a day), the problems of the buildings as
+  // the map finds them, and what has just happened (tellCityEvent).
+  alertCircles?.destroy();
+  alertCircles = createAlertCircles(document.getElementById('alert-circles'), {
+    isPaused: () => isPause,
+    stands: (instanceId) => scene.hasBuilding(instanceId),
+    goToBuilding: (instanceId) => scene.lookAtBuilding(instanceId),
+  });
+  registerAppService('alertCircles', alertCircles);
+  /** The reminders of the last reading. @type {ReturnType<typeof remindersFor>} */
+  let reminders = [];
+
+  /** Until the opening is over (the dépêches that guide the player), the circles say nothing. */
+  function showProblems() {
+    if (isEditorMode() || !openingOver) return;
+    alertCircles.setProblems([
+      ...reminders.map(({ id, title, icon, text }) => ({ id: `reminder-${id}`, title, icon, tone: 'warning', count: 1, lines: [{ text }] })),
+      ...buildingProblemAlerts(scene.listBuildingAlerts()),
+    ]);
+  }
+
   /** The rents owed change once a month, with the settlement: read once a month, not at every refresh. */
   let rentDebtsReading = { month: null, debts: { debtors: 0, total: 0 } };
-  /** The game's opening (the dépêches that guide the player) is over: until then the bar says nothing, the dépêches do the talking. */
+  /** The game's opening (the dépêches that guide the player) is over: until then the circles say nothing, the dépêches do the talking. */
   let openingOver = false;
 
   async function refreshHudReminders() {
@@ -1260,7 +1295,8 @@ export function createGame(gameStore, assetManager, citySize = null) {
       rentDebtsReading = { month, debts: await readRentDebts() };
     }
     const facts = await gatherReminderFacts({ city, rentDebts: rentDebtsReading.debts, activeToolId, openingOver });
-    hudTicker.show(remindersFor(facts, { euro: formatEuro }));
+    reminders = remindersFor(facts, { euro: formatEuro });
+    showProblems();
   }
   awaitBudgetReady().then(() => {
     openingOver = true;
@@ -1367,6 +1403,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
 
   async function refreshEmploymentPresentationForCity() {
     await scene.refreshEmploymentPresentation(city);
+    showProblems();
   }
 
   /** ECS + presentation sync for player interactions (no full turn economy). */
@@ -2072,7 +2109,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
   async function onBuildingCollapsed(event) {
     const victims = event.deaths > 0 ? ` : ${event.deaths} mort${event.deaths > 1 ? 's' : ''}` : ', sans victime';
     const lost = resolveBuildingKind(event.buildingType) === BUILDING_KIND_FARM ? 'est perdue faute d\'entretien' : 's\'est effondré';
-    showErrorToast(`🏚️ ${event.name} ${lost}${victims}.`, { timeout: 8000 });
+    tellCityEvent('collapse', `${event.name} ${lost}${victims}.`);
     await scene.update(city, time);
     if (isLimitedBuilding(event.buildingType)) syncLimitedBuildingButtons();
     await syncEmploymentAfterBuildingChange(scene, city, event.buildingType);
@@ -2367,10 +2404,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
    * and the map, the construction buttons (its place is free again) and the HUD follow, as after the player's own demolition.
    */
   async function onCompanyLiquidated(event) {
-    showFlashToast('error', `🏦 Faillite : ${event.name}.`, {
-      title: `Faillite : ${event.name}`,
-      message: 'L’entreprise ne pouvait plus payer ses dettes.\n\nSes comptes sont **liquidés** et le bâtiment est **démoli**.',
-    });
+    tellCityEvent('bankruptcy', `${event.name} ne pouvait plus payer ses dettes : ses comptes sont liquidés et le bâtiment est démoli.`);
     await scene.update(city, time);
     if (isLimitedBuilding(event.buildingType)) syncLimitedBuildingButtons();
     await syncEmploymentAfterBuildingChange(scene, city, event.buildingType);
@@ -3208,6 +3242,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
     async settle() {
       serverMode?.giveUp();
       await game.whenDayDone();
+      await cityEventWrites;
       await settleHudRefresh();
     },
 

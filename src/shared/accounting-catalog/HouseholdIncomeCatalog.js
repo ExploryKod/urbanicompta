@@ -1,7 +1,7 @@
 /** The écritures that bring money into a household (its personal account): a wage, a benefit, its share of a business. What the city gives back of an advance of tax is no income. */
 export const HOUSEHOLD_INCOME_TYPES = Object.freeze([
   'household_wage', 'public_wage', 'household_benefit', 'household_sickness_benefit', 'household_insurance_benefit',
-  'household_participation', 'household_dividend', 'private_dividend_received', 'household_exploration_pay',
+  'household_participation', 'household_dividend', 'private_dividend_received', 'household_exploration_pay', 'household_gathering_aid',
 ]);
 
 /** The account of a household, apart from the one of its business. */

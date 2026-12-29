@@ -128,6 +128,12 @@ export const SITE_KIND_BY_TYPE = Object.freeze({
   TradeWarehouse: 'large',
 });
 
+/**
+ * The upkeep of the city's buildings, done by the construction companies: how much of it one of their workers does in a month, in euros, and the trade hired for it. It must stay above what such a
+ * worker costs (wage and contributions). What no worker is there to do goes to craftsmen from outside, and the money leaves the city (docs/gameplay/PLAN_CITY_ECONOMY.plan.md). A first value.
+ */
+export const YARD_UPKEEP = Object.freeze({ skill: 'construction-simple', eurosPerWorker: 15 });
+
 /** What filters the water. */
 export const FIRST_TANK = 'WaterTank';
 

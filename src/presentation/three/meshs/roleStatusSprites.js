@@ -91,7 +91,7 @@ function transactedThisMonth(view, time) {
 const HUB_ROOM_ALERT = Object.freeze({ open: null, full: 'hub-full', closed: 'hub-closed' });
 
 /** Hub: shows for the month in which goods really came in — not merely while its collection window is open — and while it takes nothing more in. */
-async function applyHubSprites(ctx, mesh, instanceId) {
+async function applyHubSprites(ctx, mesh, instanceId, wrong) {
   ['isCollecting', 'isCollecting-bg', 'hub-full', 'hub-full-bg', 'hub-closed', 'hub-closed-bg'].forEach((name) => ctx.assetManager.removeStatusSprite(mesh, name));
   if (!isStaffedAndConnected(mesh)) return;
 
@@ -100,6 +100,7 @@ async function applyHubSprites(ctx, mesh, instanceId) {
   // Nothing more can be sold to it: it is full, or its empty places are closed for lack of workers.
   const alert = view ? HUB_ROOM_ALERT[hubRoomStateOf(view)] : null;
   if (alert) {
+    wrong.push(alert);
     const { spriteColor, backgroundColor } = ctx.statusIcons[alert];
     setSprite(ctx, mesh, alert, { visible: ctx.mapFilterOn('alerts'), color: spriteColor, backgroundColor });
   }
@@ -161,7 +162,7 @@ function timeContextOf(time) {
  * shows each one on its own (a future "Activité" tab). Its own sprites are all cleared first, so one point of
  * the cycle never lingers into the next.
  */
-async function applyProducerCycleSprites(ctx, mesh, instanceId, saleEntry, asset, { inHouse }) {
+async function applyProducerCycleSprites(ctx, mesh, instanceId, saleEntry, asset, { inHouse, wrong }) {
   // The business of a house is not a general alert, a cycle or an exchange of the city: its icons answer to their own filter.
   const filterOf = (general) => (inHouse ? 'activities' : general);
   const graphics = asset?.cycleGraphics ?? [];
@@ -207,6 +208,7 @@ async function applyProducerCycleSprites(ctx, mesh, instanceId, saleEntry, asset
     // Right after its sale window closes with goods unsold (no room, no hub, no worker there…), it says so for a
     // moment: the problem is on the producer's side of the sale, not in what it made.
     const failed = isThisMonth(view?.lastFailedSale, ctx.time);
+    if (failed && !inHouse) wrong.push('failed-sell');
     const failedMeta = ctx.statusIcons[failedStatus];
     setSprite(ctx, mesh, failedStatus, {
       visible: failed ? ctx.mapFilterOn(filterOf('alerts')) : false,
@@ -216,6 +218,7 @@ async function applyProducerCycleSprites(ctx, mesh, instanceId, saleEntry, asset
 
     // Right now, its recipe is waiting on an input it could not get (a raw material shortage, not a sale problem).
     const shortage = view?.activityShortfall?.[saleEntry.categories[0]] === true;
+    if (shortage && !inHouse) wrong.push('input-shortage');
     const shortfallMeta = ctx.statusIcons[shortfallStatus];
     setSprite(ctx, mesh, shortfallStatus, {
       visible: shortage ? ctx.mapFilterOn(filterOf('alerts')) : false,
@@ -231,13 +234,15 @@ async function applyProducerCycleSprites(ctx, mesh, instanceId, saleEntry, asset
  * @param {{ mesh: import('three').Object3D, type: string, instanceId: string }} building
  */
 export async function applyRoleStatusSprites(ctx, { mesh, type, instanceId }) {
+  /** What the sprites below find wrong, whether or not the map shows its alerts. @type {string[]} */
+  const wrong = [];
   const roles = getResourceRoles(type);
 
   // A mesh that follows the calendar (a planted field) is told the month through the hook its adapter put on it.
   mesh.userData?.applyMonth?.(TimeManager.getTimeInfo(ctx.time).monthIndex);
 
   if (roles.some((entry) => entry.role === 'hub')) {
-    await applyHubSprites(ctx, mesh, instanceId);
+    await applyHubSprites(ctx, mesh, instanceId, wrong);
   }
   if (roles.some(isQuantityDistributorEntry)) {
     await applyDistributorSprites(ctx, mesh, instanceId);
@@ -245,6 +250,8 @@ export async function applyRoleStatusSprites(ctx, { mesh, type, instanceId }) {
   const asset = ASSET_CATALOG[type];
   const saleEntry = roles.find((entry) => entry.role === 'producer' && entry.sale);
   if (asset?.cycleGraphics || saleEntry) {
-    await applyProducerCycleSprites(ctx, mesh, instanceId, saleEntry, asset, { inHouse: resolveBuildingKind(type) === BUILDING_KIND_HOUSE });
+    await applyProducerCycleSprites(ctx, mesh, instanceId, saleEntry, asset, { inHouse: resolveBuildingKind(type) === BUILDING_KIND_HOUSE, wrong });
   }
+  // Given whole, once all is known: the circles of alert may read it at any time (scene.listBuildingAlerts).
+  if (mesh.userData) mesh.userData.activityAlerts = wrong;
 }

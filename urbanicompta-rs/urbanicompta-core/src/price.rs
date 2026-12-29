@@ -436,6 +436,31 @@ impl PriceCatalog {
         Ok(Output { units, inputs })
     }
 
+    /// The share of its maker's wages and upkeep a good bears (`costShareOf`): all of them when it is the only one made there, else by what the month's output of each good is worth.
+    pub fn cost_share(&self, building_type: &str, category: &str) -> Result<f64, PriceError> {
+        let mut goods = Vec::new();
+        for role in self.roles(building_type)?.iter().filter(|role| role["role"] == "producer") {
+            for good in role["categories"].as_array().into_iter().flatten() {
+                goods.push(text(good, "a good made")?);
+            }
+        }
+        if goods.len() == 1 {
+            return Ok(1.0);
+        }
+        let (mut total, mut own) = (0.0, 0.0);
+        for good in goods {
+            let value = self.monthly_output(building_type, good)?.units * self.base_value(good)? as f64;
+            if !(value > 0.0) {
+                return Err(PriceError(format!("\"{building_type}\" makes \"{good}\", worth nothing: its share of the wages is undefined")));
+            }
+            total += value;
+            if good == category {
+                own += value;
+            }
+        }
+        Ok(own / total)
+    }
+
     /// The life of a good where the building keeps it, in months: infinite for a good that never goes bad.
     pub fn shelf_life_months_at(&self, building_type: &str, category: &str) -> Result<f64, PriceError> {
         // What the hub or the stall built to keep it adds (`keepingFactorOf`): nothing in a field or a yard.

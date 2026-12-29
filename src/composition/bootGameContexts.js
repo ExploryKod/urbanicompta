@@ -91,6 +91,7 @@ export function bootGameContexts() {
     // What makes people wait longer, or not, before they leave (DeparturePacePolicy.js).
     readPace: async () => ({
       patience: patienceOf(await accounting.getDifficultyLevel()),
+      gatheringAid: (await accounting.getSalarySettings()).gatheringAid,
       benefitPercent: Math.round((await accounting.getSocialRates()).unemploymentBenefitRate * 100),
     }),
   });

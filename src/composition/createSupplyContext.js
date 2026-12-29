@@ -42,7 +42,7 @@ import { SiteMaterials } from '../contexts/supply/application/services/SiteMater
 import { instanceIdFromHouseRow } from '../shared/building-identity/index.js';
 import { getNaturalSources, getQuantityConsumerEntries, getSuppliedCategories, getTotalKeyForCategory } from '../shared/building-catalog/resourceRoleQueries.js';
 import { YearClimate } from '../contexts/supply/application/services/YearClimate.js';
-import { cropHarvestFactor } from '../shared/climate/ClimatePolicy.js';
+import { cropHarvestFactor, hasRawWater } from '../shared/climate/ClimatePolicy.js';
 import { ClimateRepository } from '../contexts/supply/infrastructure/dexie/ClimateRepository.js';
 import { coverOf, scarcityFactorOf } from '../contexts/supply/domain/policies/ScarcityPolicy.js';
 import { SCARCE_NEEDS } from '../shared/resource-catalog/ScarcityCatalog.js';
@@ -687,7 +687,9 @@ export function createSupplyContext({
     /** A day of every house: its people gather and eat a meal — see FeedHouses.js. @param {object} timeInfo @param {number} turn */
     async feedHouses(timeInfo, turn) {
       const daysPerMonth = TimeManager.DAYS_PER_MONTH;
-      const run = () => feedHouses.execute({ season: SEASON_IDS[timeInfo.seasonIndex], monthNumber: timeInfo.monthNumber, turn, daysPerMonth });
+      const season = SEASON_IDS[timeInfo.seasonIndex];
+      const rawWater = hasRawWater({ phase: (await yearClimate.of(timeInfo.year)).phase, season });
+      const run = () => feedHouses.execute({ season, monthNumber: timeInfo.monthNumber, turn, daysPerMonth, rawWater });
       const fed = await (typeof supplyBuildingRepositoryImpl.inUnitOfWork === 'function' ? supplyBuildingRepositoryImpl.inUnitOfWork(run) : run());
       // The month's figure of the diet: who had eaten his fill on its last day.
       if ((turn + 1) % daysPerMonth === 0) {

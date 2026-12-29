@@ -42,7 +42,7 @@ const hash = (text) => [...text].reduce((value, char) => (value * 31 + char.char
     useDaysPerMonthForTests(DAYS);
     const warned = jest.spyOn(console, 'warn').mockImplementation(() => {});
     const failed = jest.spyOn(console, 'error');
-    const below = seeded(17);
+    const below = seeded(19);
     const rows = new Map();
     const taken = new Set();
     let next = 0;

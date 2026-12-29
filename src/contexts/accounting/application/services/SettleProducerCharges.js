@@ -26,6 +26,9 @@ import { payableServiceBills } from '../../domain/policies/ServiceSolvencyPolicy
 import { buildingsAtWork, payeesOfMonth, paySlotsOf, planPublicPays } from '../../domain/policies/HouseholdPayPlanPolicy.js';
 import { payslipOf, shareOut } from '../../domain/policies/PayslipPolicy.js';
 import { assertSicknessCover } from '../../../../shared/accounting-catalog/SicknessCoverCatalog.js';
+import { YARD_UPKEEP } from '../../../../shared/construction-catalog/ConstructionSiteCatalog.js';
+import { crewFactsOf } from '../../../../shared/building-catalog/siteCrewQueries.js';
+import { compareIds } from '../../../../shared/ordering/compareIds.js';
 import { MONTHS_PER_YEAR } from '../../../../shared/time/TimeCalendar.js';
 import { payslipLegs, planWithholding } from '../../domain/policies/WithholdingPolicy.js';
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
@@ -116,6 +119,7 @@ export class SettleProducerCharges {
     this.#refusedFlows = new Set();
     this.#stateUnpaid = [];
     this.#neglected = new Set();
+    this.#upkeepPaid = 0;
     await this.#settle({ time, deliveredTime });
     // What the State could not pay this month, for the player to be told (the Treasury was empty): by kind of payment, in euros.
     const unpaid = {};
@@ -181,7 +185,7 @@ export class SettleProducerCharges {
     // were removed (2026-10-10, "suppress it for now") — a resident is either a worker or unemployed, the
     // city no longer directly employs a fixed share of the population.
     const publicPay = await this.deps.getPublicPay();
-    for (const field of ['benefitBase', 'unemploymentBenefitRate', 'employerContributionRate', 'employeeContributionRate', 'administratorStipend']) {
+    for (const field of ['benefitBase', 'unemploymentBenefitRate', 'employerContributionRate', 'employeeContributionRate', 'administratorStipend', 'gatheringAid']) {
       if (!Number.isFinite(publicPay[field])) throw new Error(`[producer] the hamlet's ${field} is not a number (${publicPay[field]}): the month cannot be settled`);
     }
     const households = await this.deps.listHouses();
@@ -209,14 +213,11 @@ export class SettleProducerCharges {
       : null;
     const wageRateOf = await this.deps.getWageRateOf();
     const publicPays = planPublicPays({ buildings, households, publicPay, wageRateOf });
-    const { benefitByHouse, unemployedCountByHouse, stipendByHouse, sicknessByHouse, missedByHouse } = publicPays;
-    // What the city pays a house is taxed and spent like a wage: the benefit, the sickness allowance and the stipend together.
+    const { benefitByHouse, unemployedCountByHouse, gatheringByHouse, gatherersByHouse, stipendByHouse, sicknessByHouse, missedByHouse } = publicPays;
+    // What the city pays a house is taxed and spent like a wage: the benefit, the paid gathering, the sickness allowance and the stipend together.
     const publicPayByHouse = new Map(benefitByHouse);
-    for (const [houseId, allowance] of sicknessByHouse) {
-      publicPayByHouse.set(houseId, centimes((publicPayByHouse.get(houseId) ?? 0) + allowance));
-    }
-    for (const [houseId, stipend] of stipendByHouse) {
-      publicPayByHouse.set(houseId, centimes((publicPayByHouse.get(houseId) ?? 0) + stipend));
+    for (const [houseId, amount] of [...gatheringByHouse, ...sicknessByHouse, ...stipendByHouse]) {
+      publicPayByHouse.set(houseId, centimes((publicPayByHouse.get(houseId) ?? 0) + amount));
     }
 
     const { payable, wagesByBuilding } = this.#planMonth({ bills, pairs, houseSales, bankInterest, buildings, fundsByHouse, taxRate, benefitByHouse: publicPayByHouse, wageRateOf, employeeRate: publicPay.employeeContributionRate });
@@ -226,13 +227,13 @@ export class SettleProducerCharges {
     const slots = paySlotsOf({ buildings, crewsOf: (id) => wagesByBuilding.get(id).crews, publicPays });
     const withholding = planWithholding({ slots, employeeRate: publicPay.employeeContributionRate, taxRate });
     // Who each pay is for: its line says so (PayslipPolicy.js).
-    const payees = payeesOfMonth({ buildings, publicPay, wageRateOf, people: await this.deps.getNamedPeople() });
+    const payees = payeesOfMonth({ buildings, publicPay, wageRateOf, people: await this.deps.getNamedPeople(), gatherersByHouse });
     const rates = { employeeRate: publicPay.employeeContributionRate, employerRate: publicPay.employerContributionRate };
     // What each household receives in the month, net of the contribution: a wage paid late is taxed on top of it.
     const receivedByHouse = new Map();
     for (const { key, houseId, gross } of slots) receivedByHouse.set(houseId, (receivedByHouse.get(houseId) ?? 0) + gross - withholding.get(key).contribution);
 
-    // What the city pays the households: the benefit of the unemployed and the stipend of the administrators. The city withholds the tax itself.
+    // What the city pays the households: the benefit of the unemployed, the treasure it shares with those who gather and the stipend of the administrators. The city withholds the tax itself.
     for (const household of households) {
       const benefit = benefitByHouse.get(household.id);
       if (benefit > 0) {
@@ -249,6 +250,23 @@ export class SettleProducerCharges {
         await this.#recordPayslip({
           kind: 'household_benefit', houseId: household.id, gross: toCentimes(benefit), withheld: withholding.get(`benefit|${household.id}`), payees: payees.ofPublic('benefit', household.id), rates, payerId: null, flow: `benefit:${household.id}`,
           key: `${household.id}:benefit`, description: `${LINE_LABELS.household_benefit} - ${monthLabel}`, time, timeInfo, hamletId, monthLabel, nameOf,
+        });
+      }
+      const shared = gatheringByHouse.get(household.id);
+      if (shared > 0) {
+        await this.#record(
+          { kind: 'gathering_aid', amount: shared, holder: null, counterparty: household.id, accountKind: null, flow: `gathering:${household.id}` },
+          {
+            time,
+            key: buildProducerLineBusinessKey('gathering_aid', household.id, timeInfo, hamletId),
+            description: `${LINE_LABELS.gathering_aid} : ${gatherersByHouse.get(household.id)} cueill. pour ${nameOf(household.id)} - ${monthLabel}`,
+            buildingInstanceId: household.id,
+            timeInfo,
+          },
+        );
+        await this.#recordPayslip({
+          kind: 'household_gathering_aid', houseId: household.id, gross: toCentimes(shared), withheld: withholding.get(`gathering|${household.id}`), payees: payees.ofPublic('gathering', household.id), rates, payerId: null, flow: `gathering:${household.id}`,
+          key: `${household.id}:gathering`, description: `${LINE_LABELS.household_gathering_aid} - ${monthLabel}`, time, timeInfo, hamletId, monthLabel, nameOf,
         });
       }
       const allowance = sicknessByHouse.get(household.id);
@@ -454,6 +472,8 @@ export class SettleProducerCharges {
         }
       }
     }
+
+    await this.#payUpkeepWorkers({ buildings, wagesByBuilding, time, timeInfo, hamletId, monthLabel, nameOf });
 
     // What the buildings lost to spoilage in the month: an informative line each (the manque à gagner), on the account of the building or of its
     // enterprise. It moves no money, it only tells the player what the loss would have sold for.
@@ -845,7 +865,7 @@ export class SettleProducerCharges {
    * A household's pay as a payslip, and what its payer withheld from it. The household's écriture credits the gross to what the payer owes it and debits what
    * reaches its account (the net) and what was withheld (431, 4421): it has more than two legs when something is withheld. The city receives the contribution and
    * the tax from the payer (an employer remits what it withheld; the city retains what it withholds from its own pay), each on its own account.
-   * @param {{ kind: 'household_wage' | 'public_wage' | 'household_benefit', houseId: string, gross: number, withheld: { contribution: number, tax: number }, payees: Array<object>, rates: { employeeRate: number, employerRate: number }, payerId: string | null,
+   * @param {{ kind: 'household_wage' | 'public_wage' | 'household_benefit' | 'household_gathering_aid', houseId: string, gross: number, withheld: { contribution: number, tax: number }, payees: Array<object>, rates: { employeeRate: number, employerRate: number }, payerId: string | null,
    *   flow: string, key: string, description: string, time: number, timeInfo: object, hamletId: string, monthLabel: string, nameOf: (id: string) => string }} payslip
    *   `gross` and what is withheld in centimes; `payees` who it is for (PayslipPolicy.js); `payerId` the employer, null for the city; `key` tells this payslip from another of the same kind that month
    */
@@ -921,14 +941,46 @@ export class SettleProducerCharges {
         });
       }
     }
+    if (paid && isUpkeepPayment(line)) this.#upkeepPaid += Math.round(line.amount * 100);
     return paid;
   }
 
+  /**
+   * The upkeep paid in the month, to those who did it: each construction company for as much as its workers can do (YARD_UPKEEP), one line for all the buildings. The rest went to craftsmen
+   * from outside: no account of the city receives it.
+   * @param {{ buildings: ReadonlyArray<{ id: string, type: string }>, wagesByBuilding: Map<string, { crews: ReadonlyArray<{ workers: number }> }>, time: number, timeInfo: object, hamletId: string,
+   *   monthLabel: string, nameOf: (id: string) => string }} month
+   */
+  async #payUpkeepWorkers({ buildings, wagesByBuilding, time, timeInfo, hamletId, monthLabel, nameOf }) {
+    let left = this.#upkeepPaid;
+    const yards = buildings.filter(({ type }) => crewFactsOf(type)).sort((a, b) => compareIds(a.id, b.id));
+    for (const { id } of yards) {
+      const workers = wagesByBuilding.get(id).crews.reduce((sum, crew) => sum + crew.workers, 0);
+      const done = Math.min(left, workers * YARD_UPKEEP.eurosPerWorker * 100);
+      if (done <= 0) continue;
+      left -= done;
+      await this.#record({ kind: 'upkeep_revenue', amount: done / 100, holder: id, counterparty: null, flow: null }, {
+        time,
+        key: buildProducerLineBusinessKey('upkeep_revenue', id, timeInfo, hamletId),
+        description: `${LINE_LABELS.upkeep_revenue} ${nameOf(id)} - ${monthLabel}`,
+        buildingInstanceId: id,
+        timeInfo,
+      });
+    }
+  }
+
+  /** The upkeep paid this month, in centimes: reset by each settlement. */
+  #upkeepPaid = 0;
   /** The flows whose payment by the State was refused this month, and what the State left unpaid: reset by each settlement. */
   #refusedFlows = new Set();
   #stateUnpaid = [];
   /** The buildings whose upkeep was not paid this month: reset by each settlement. */
   #neglected = new Set();
+}
+
+/** Whether a line pays for an upkeep: whoever bears it, or the State alone (a subsidy no account receives). @param {{ kind: string, flow?: string | null }} line */
+function isUpkeepPayment({ kind, flow }) {
+  return kind === 'maintenance' || (kind === 'subsidy_housing' && !flow);
 }
 
 /**

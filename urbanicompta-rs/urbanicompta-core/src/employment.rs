@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use serde_json::Value;
 
 use crate::depots::{Crew, CrewFacts, DepotStaff, SiteDemand, depot_plans, skills_asked_by};
+use crate::housing::TENT_LEVEL;
 use crate::links::road_met;
 use crate::meals::{HungerFigures, hands_lost};
 use crate::payslips::{CrewNames, People, Residents};
@@ -135,12 +136,16 @@ pub fn named_people(catalog: &PriceCatalog, world: &World, citizens: &Citizens) 
         let Some(category) = catalog.category_of(&house.kind)? else { continue };
         let citizens = citizens.get(id).map_or(&[][..], Vec::as_slice);
         hired.insert(id, hiring_order(category, house, citizens, sick_below, invalid_after).into_iter().map(|index| &citizens[index]).collect());
-        let ids = |keep: &dyn Fn(&Citizen) -> bool| citizens.iter().filter(|citizen| keep(citizen)).map(|citizen| citizen.id.clone()).collect();
+        let ids = |keep: &dyn Fn(&Citizen) -> bool| -> Vec<String> {
+            citizens.iter().filter(|citizen| keep(citizen)).map(|citizen| citizen.id.clone()).collect()
+        };
         let invalid = |citizen: &Citizen| is_invalid(category, citizen, invalid_after);
         let residents = if category["seeksWork"] == false {
             Residents { founders: ids(&|_| true), ..Residents::default() }
         } else {
-            Residents { unemployed: ids(&|citizen| citizen.workplace_id.is_none() && !invalid(citizen)), invalid: ids(&invalid), founders: Vec::new() }
+            // The fit first: they are the ones who gather, whether or not the city pays them for it.
+            let unemployed = |sick: bool| ids(&|citizen| citizen.workplace_id.is_none() && !invalid(citizen) && is_sick(house, citizen, sick_below) == sick);
+            Residents { unemployed: [unemployed(false), unemployed(true)].concat(), invalid: ids(&invalid), founders: Vec::new() }
         };
         people.residents.insert(id.clone(), residents);
     }
@@ -196,9 +201,17 @@ pub fn distribute_workers(
     // The posts of the day are the row's.
     let mut opened = Vec::new();
     let inhabitants = world.buildings.values().map(|building| building.inhabitants).sum();
+    // What the buildings of the city cost to keep up in a month, in euros: the construction companies hire for it.
+    let upkeeps = catalog.figure("derived", "maintenanceByType")?;
+    let mut upkeep = 0.0;
     for (id, building) in &world.buildings {
         let definition = catalog.definition(&building.kind)?;
-        if catalog.category_of(&building.kind)?.is_some() {
+        let house = catalog.category_of(&building.kind)?.is_some();
+        // A tent has no walls to keep up.
+        if !house || building.level != TENT_LEVEL {
+            upkeep += upkeeps[&building.kind].as_f64().ok_or_else(|| error(format!("the catalog gives no upkeep for \"{}\"", building.kind)))?;
+        }
+        if house {
             sources.push((id.clone(), building));
             connected.push(road_met(catalog, building)?);
             continue;
@@ -256,7 +269,7 @@ pub fn distribute_workers(
         Ok(found)
     };
     let held = |skill: &str| Ok(qualifying(skill, 1)?.into_iter().any(|index| sources[index].1.inhabitants > 0));
-    let plans = depot_plans(catalog, &depots, sites, held, month_opens)?;
+    let plans = depot_plans(catalog, &depots, sites, upkeep, held, month_opens)?;
     let market: Vec<Workplace> = market
         .into_iter()
         .flat_map(|workplace| match plans.get(&workplace.id) {

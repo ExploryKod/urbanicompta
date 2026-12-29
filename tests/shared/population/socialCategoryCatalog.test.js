@@ -44,13 +44,13 @@ describe('SOCIAL_CATEGORY — single source for the social categories', () => {
     }
   });
 
-  test('what a house needs to evolve, level by level: water, food, a dispensary and a primary school; then goods, fire, a warehouse and energy; then a hospital, the police and a café-restaurant', () => {
+  test('what a house needs to evolve, level by level: food, a dispensary and a primary school; then goods, fire, a warehouse and energy; then a hospital, the police and a café-restaurant', () => {
     const { artisans } = SOCIAL_CATEGORY;
     // Level 1 → 2
-    expect(namesOf(artisans.tiers[2])).toEqual(['water', 'doctor', 'primarySchool']);
+    expect(namesOf(artisans.tiers[2])).toEqual(['doctor', 'primarySchool']);
     expect(kindsOf(artisans.tiers[2])).toContain('demandMet');
     // Level 2 → 3
-    expect(namesOf(artisans.tiers[3])).toEqual(['water', 'doctor', 'primarySchool', 'fire', 'energy']);
+    expect(namesOf(artisans.tiers[3])).toEqual(['doctor', 'primarySchool', 'fire', 'energy']);
     expect(kindsOf(artisans.tiers[3])).toEqual(expect.arrayContaining(['goodsVariety', 'activityAccess']));
     expect(artisans.tiers[3].requirements).toContainEqual({ kind: 'goodsVariety', min: 1, outcomeField: 'lastGoodsConsumption' });
     // Level 3 → 4

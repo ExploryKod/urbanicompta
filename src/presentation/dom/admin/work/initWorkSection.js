@@ -5,6 +5,7 @@ import { WorkSectionPresenter } from './WorkSectionPresenter.js';
 
 /**
  * @param {{
+ *   accounting: object,
  *   employment: object,
  *   construction: object,
  *   housing: object,

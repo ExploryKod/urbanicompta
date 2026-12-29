@@ -106,6 +106,11 @@ impl Choices {
         })
     }
 
+    /// The phase of the city's climate in the year being played.
+    pub fn climate_phase(&self) -> &str {
+        &self.climate_phase
+    }
+
     /// The city's harvest factor of a year whose climate was not drawn yet: the years are drawn in order (`YearClimate.js`). None for
     /// a year already drawn.
     pub fn new_climate(&mut self, catalog: &PriceCatalog, year: i64, random: &mut Random) -> Result<Option<f64>, PriceError> {

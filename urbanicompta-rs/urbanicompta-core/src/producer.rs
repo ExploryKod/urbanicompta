@@ -29,6 +29,7 @@ pub(crate) fn label(kind: &str) -> &'static str {
         "employer_contribution" => "Cotisations patronales",
         "social_contribution" => "Cotisations sociales perçues",
         "maintenance" => "Entretien",
+        "upkeep_revenue" => "Entretien de la ville fait par",
         "premises_rent_paid" => "Loyer du local",
         "premises_rent_received" => "Loyer du local perçu",
         "wage_debt_paid" => "Salaires impayés réglés",
@@ -55,6 +56,8 @@ pub(crate) fn label(kind: &str) -> &'static str {
         "payroll_tax_refund" => "Impôt sur le revenu remboursé aux foyers",
         "unemployment_benefit" => "Allocation chômage versée",
         "household_benefit" => "Allocation chômage perçue",
+        "gathering_aid" => "Partage du trésor, cueillette payée",
+        "household_gathering_aid" => "Cueillette payée par la ville",
         "sickness_benefit" => "Indemnités maladie et invalidité versées",
         "household_sickness_benefit" => "Indemnités maladie et invalidité perçues",
         "insurance_benefit" => "Indemnités d’assurance versées",
@@ -76,6 +79,8 @@ pub(crate) fn label(kind: &str) -> &'static str {
 pub struct Rates {
     company_upkeep_subsidy: f64,
     public_upkeep_subsidy: f64,
+    /// The upkeep one worker of a construction company does in a month, in centimes.
+    yard_upkeep: i64,
     sickness_indemnity: f64,
     sickness_waiting: f64,
     invalidity_pension: f64,
@@ -99,6 +104,10 @@ impl Rates {
         Ok(Self {
             company_upkeep_subsidy: figure("producerCharges", "COMPANY_MAINTENANCE_SUBSIDY_PERCENT")?,
             public_upkeep_subsidy: figure("producerCharges", "HOUSING_MAINTENANCE_SUBSIDY_PERCENT")?,
+            yard_upkeep: catalogs["constructionSites"]["YARD_UPKEEP"]["eurosPerWorker"]
+                .as_i64()
+                .map(|euros| euros * 100)
+                .ok_or_else(|| LedgerError::Catalog { what: "constructionSites.YARD_UPKEEP".to_owned() })?,
             sickness_indemnity: figure("sicknessCover", "SICKNESS_INDEMNITY_RATE")?,
             sickness_waiting: figure("sicknessCover", "SICKNESS_WAITING_SHARE")?,
             invalidity_pension: figure("sicknessCover", "INVALIDITY_PENSION_RATE")?,
@@ -202,6 +211,8 @@ pub struct Household {
     pub pop: u32,
     pub invalid: u32,
     pub salaried: u32,
+    /// Those who gather of their free time, whom the city may pay for it.
+    pub gatherers: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -233,6 +244,8 @@ pub struct PublicPay {
     pub employee_rate: f64,
     /// A month of one administrator, in euros.
     pub stipend: f64,
+    /// A month of one of those who gather, in euros; 0: gathering is free (`GatheringAidCatalog.js`).
+    pub gathering_aid: f64,
     /// The social security pays the sick.
     pub social_security_covers: bool,
     pub insurance_mandatory: bool,
@@ -361,6 +374,8 @@ struct Run<'a> {
     refused: BTreeSet<String>,
     /// What each household is paid in the month, net of the contribution: a wage paid late is taxed on top of it.
     received: BTreeMap<String, i64>,
+    /// The upkeep paid in the month.
+    upkeep_paid: i64,
     settlement: Settlement,
 }
 
@@ -392,11 +407,17 @@ impl<'a> Run<'a> {
     }
 
     /// Who the city pays in a house, by kind of pay.
-    fn payees_of_city(&self, word: &str, house: &str) -> Result<Vec<Payee>, LedgerError> {
+    fn payees_of_city(&self, word: &str, house: &str, gatherers: u32) -> Result<Vec<Payee>, LedgerError> {
         let month = self.month;
         let residents = month.people.residents.get(house).ok_or_else(|| unnamed(format!("the city pays the house {house} and nobody there is named")))?;
         if word != "sickness" {
-            return Ok(equal_payees(if word == "benefit" { &residents.unemployed } else { &residents.founders }));
+            // Those who gather for pay come first among those without a job; the others draw the benefit.
+            let (paid, others) = residents.unemployed.split_at((gatherers as usize).min(residents.unemployed.len()));
+            return Ok(equal_payees(match word {
+                "benefit" => others,
+                "gathering" => paid,
+                _ => &residents.founders,
+            }));
         }
         let mut sick = Vec::new();
         for building in month.buildings.iter().filter(|building| building.nature == Nature::Company) {
@@ -476,6 +497,10 @@ impl<'a> Run<'a> {
         }
         let (kind, amount, counterparty, flow) = (charge.kind.clone(), charge.amount, charge.counterparty.clone(), charge.flow.clone());
         if self.line(charge, date, key.clone(), description.clone(), building)? {
+            // Whoever bears an upkeep pays it, or the State alone, by a subsidy no account receives.
+            if kind == "maintenance" || (kind == "subsidy_housing" && flow.is_none()) {
+                self.upkeep_paid += amount;
+            }
             return Ok(true);
         }
         self.refused.extend(flow);
@@ -799,7 +824,10 @@ struct Bill<'m> {
 #[derive(Default)]
 struct Public {
     unemployed: u32,
+    /// Those paid to gather, who draw no benefit.
+    gatherers: u32,
     benefit: i64,
+    gathering: i64,
     allowance: i64,
     stipend: i64,
 }
@@ -822,7 +850,7 @@ pub fn settle_producer_charges(
     let standing: BTreeSet<&str> = month.buildings.iter().map(|building| building.id.as_str()).collect();
     let names = month.buildings.iter().map(|building| (building.id.as_str(), building.name.as_str())).collect();
     let mut run =
-        Run { journal, chart, payables, rates, hamlet, month, names, refused: BTreeSet::new(), received: BTreeMap::new(), settlement: Settlement::default() };
+        Run { journal, chart, payables, rates, hamlet, month, names, refused: BTreeSet::new(), received: BTreeMap::new(), upkeep_paid: 0, settlement: Settlement::default() };
     let written = month.written;
 
     // Who sends whom: the assigned, and the ones who work (the absent are not paid).
@@ -864,8 +892,12 @@ pub fn settle_producer_charges(
     let mut public: BTreeMap<&str, Public> = BTreeMap::new();
     for household in households {
         let workers: u32 = assigned.iter().flatten().filter(|(house, _)| *house == household.id).map(|(_, workers)| workers).sum();
-        let unemployed = (household.pop - household.invalid).saturating_sub(workers);
+        let without_job = (household.pop - household.invalid).saturating_sub(workers);
+        let gatherers = if public_pay.gathering_aid > 0.0 { household.gatherers.min(without_job) } else { 0 };
+        let unemployed = without_job - gatherers;
         let entry = public.entry(&household.id).or_default();
+        entry.gatherers = gatherers;
+        entry.gathering = to_centimes(f64::from(gatherers) * public_pay.gathering_aid);
         entry.unemployed = unemployed;
         entry.benefit = scale(to_centimes(f64::from(unemployed) * public_pay.benefit_base), &[public_pay.unemployment_rate]);
         entry.stipend = to_centimes(f64::from(household.salaried) * public_pay.stipend);
@@ -949,7 +981,7 @@ pub fn settle_producer_charges(
     }
     let mut gross: BTreeMap<&str, i64> = public
         .iter()
-        .map(|(house, pay)| (*house, pay.benefit + pay.allowance + pay.stipend))
+        .map(|(house, pay)| (*house, pay.benefit + pay.gathering + pay.allowance + pay.stipend))
         .filter(|(_, amount)| *amount > 0)
         .collect();
     for (house, wages) in &received {
@@ -968,7 +1000,7 @@ pub fn settle_producer_charges(
         }
     }
     for (house, pay) in &public {
-        for (kind, amount) in [("benefit", pay.benefit), ("sickness", pay.allowance), ("stipend", pay.stipend)] {
+        for (kind, amount) in [("benefit", pay.benefit), ("gathering", pay.gathering), ("sickness", pay.allowance), ("stipend", pay.stipend)] {
             if amount > 0 {
                 slots.push(Slot { key: format!("{kind}|{house}"), house_id: (*house).to_owned(), wage: false, gross: amount });
             }
@@ -993,6 +1025,10 @@ pub fn settle_producer_charges(
                 format!("{} : {} chôm. pour {name} - {}", label("unemployment_benefit"), pay.unemployed, month.label),
             ),
             (
+                "gathering_aid", "household_gathering_aid", "gathering", pay.gathering,
+                format!("{} : {} cueill. pour {name} - {}", label("gathering_aid"), pay.gatherers, month.label),
+            ),
+            (
                 "sickness_benefit", "household_sickness_benefit", "sickness", pay.allowance,
                 format!("{} pour {name} - {}", label("sickness_benefit"), month.label),
             ),
@@ -1008,7 +1044,7 @@ pub fn settle_producer_charges(
             let flow = format!("{word}:{house}");
             let key = run.key(state_kind, house);
             run.settle(charge(state_kind, amount, None, Some(house), Some(flow.clone())), written, key, description, house)?;
-            let payees = run.payees_of_city(word, house)?;
+            let payees = run.payees_of_city(word, house, pay.gatherers)?;
             run.payslip(Pay {
                 kind: house_kind,
                 house,
@@ -1175,6 +1211,27 @@ pub fn settle_producer_charges(
                 share_lines(&mut run, id, enterprise, sharing)?;
             }
         }
+    }
+
+    // The upkeep paid goes to the construction companies, as much as their workers can do; craftsmen from outside did the rest.
+    let mut left = run.upkeep_paid;
+    let mut yards: Vec<(&str, i64)> = month
+        .buildings
+        .iter()
+        .zip(&payrolls)
+        .filter(|(building, _)| !building.crews.is_empty())
+        .map(|(building, payroll)| (building.id.as_str(), i64::from(payroll.workers)))
+        .collect();
+    yards.sort_unstable();
+    for (id, workers) in yards {
+        let done = left.min(workers * run.rates.yard_upkeep);
+        if done <= 0 {
+            continue;
+        }
+        left -= done;
+        let description = format!("{} {} - {}", label("upkeep_revenue"), run.name(id)?, month.label);
+        let key = run.key("upkeep_revenue", id);
+        run.settle(charge("upkeep_revenue", done, Some(id), None, None), written, key, description, id)?;
     }
 
     // What spoilage cost, for the player: it moves no money.

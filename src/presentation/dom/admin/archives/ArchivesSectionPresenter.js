@@ -106,13 +106,8 @@ export class ArchivesSectionPresenter {
       if (hamletName === undefined) {
         throw new Error(`[archives] news ${item.id} belongs to an unknown hamlet ${item.hamletId}`);
       }
-      let when = `Tour ${item.turn}`;
-      try {
-        const info = TimeManager.getTimeInfo(item.turn);
-        when = `${info.month} — an ${info.year + 1}`;
-      } catch {
-        /* keep fallback */
-      }
+      const info = TimeManager.getTimeInfo(item.turn);
+      const when = `${info.month} — an ${info.year + 1}`;
       const element = (tag, className, text) => {
         const node = document.createElement(tag);
         if (className) node.className = className;

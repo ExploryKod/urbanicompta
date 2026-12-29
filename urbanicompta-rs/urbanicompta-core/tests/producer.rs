@@ -116,6 +116,7 @@ fn month_of(value: &Value) -> Month {
                 pop: count(&house["pop"]),
                 invalid: count(&house["invalid"]),
                 salaried: count(&house["salaried"]),
+                gatherers: count(&house["gatherers"]),
             })
             .collect(),
         owner: value["owner"].as_object().map(|_| Owner {
@@ -168,6 +169,7 @@ fn month_of(value: &Value) -> Month {
             employer_rate: number(&pay["employerContributionRate"]),
             employee_rate: number(&pay["employeeContributionRate"]),
             stipend: number(&pay["administratorStipend"]),
+            gathering_aid: number(&pay["gatheringAid"]),
             social_security_covers: text(pay, "sicknessCover") == "secu",
             insurance_mandatory: flag(pay, "insuranceMandatory"),
         },

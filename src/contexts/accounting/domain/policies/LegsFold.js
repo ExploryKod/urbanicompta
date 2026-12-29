@@ -206,6 +206,24 @@ export class LegsFold {
   }
 
   /**
+   * What the lines of each type moved of the cash of every account together (the State's, the houses', the companies') in a fiscal year, or one month of it: the two sides of a payment cancel out.
+   * @param {{ hamletId?: string | null, year: number, month?: number | null }} scope
+   * @returns {Map<string, number>} by type, in centimes, below nothing when paid out
+   */
+  cashByType({ hamletId = null, year, month = null }) {
+    if (typeof year !== 'number') throw new Error('[fold] the cash by type is read for a fiscal year');
+    const sum = new Map();
+    const add = (type, centimes) => sum.set(type, (sum.get(type) ?? 0) + centimes);
+    for (const accountKey of new Set([...this.#scopes.values()].map((scope) => scope.accountKey))) {
+      this.#forEachMonth({ hamletId, accountKey, year, month }, ({ types, closedTypes }) => {
+        for (const [type, centimes] of types) add(type, centimes);
+        for (const [type, amount] of closedTypes) if (isEcriture(type)) add(type, cashChangeOfLegs(entryLegsOf({ type, amount, accountBuildingId: accountKey }).legs));
+      });
+    }
+    return sum;
+  }
+
+  /**
    * @param {{ hamletId?: string | null, accountKey?: string | null }} [scope]
    * @returns {number[]} the fiscal years the account has écritures in, in order
    */

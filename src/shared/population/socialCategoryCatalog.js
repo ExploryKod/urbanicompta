@@ -47,9 +47,8 @@ export const REAL_HOUSE = Object.freeze({ kind: 'realHouse' });
 const population = (min) => Object.freeze({ kind: 'population', min });
 /** The diet is fully met (a market reaches the house with food). */
 const FOOD = Object.freeze({ kind: 'demandMet' });
-/** A quantity need served by a building (water by a tank, energy by a plant), fully met this period. */
+/** A quantity need served by a building (energy by a plant), fully met this period. Water is none of them: a house can always drink raw water, so no level waits for a tank (MealCatalog.js). */
 const need = (category, outcomeField) => Object.freeze({ kind: 'serviceDemandMet', category, outcomeField });
-const WATER = need('water', 'lastWaterConsumption');
 const ENERGY = need('energy', 'lastEnergyConsumption');
 /** How many months a service building's coverage flag holds a house as served: the tiers' requirements and the development index read the same window. */
 export const SERVICE_COVERAGE_PERIODS = 2;
@@ -108,7 +107,7 @@ const WAREHOUSE_ACCESS = Object.freeze({ kind: 'activityAccess' });
  * run already), exactly as the old ladder did:
  *   0 (tente)   — where everybody starts, for free. Only the vital trades, no business, no rent. It becomes a cabane on a building site somebody pays for.
  *                 Skills: farmer, simple building work and woodwork (artisans: a cabane is built with planks, so they are made from here), food sale and storage (merchants), water (savants).
- *   1 (cabane)  — needs food (a market), water (a tank), a dispensary (Doctor).
+ *   1 (cabane)  — needs food (a market), a dispensary (Doctor), a primary school. Not water: raw water is drunk everywhere, and a tank only keeps it from making people ill.
  *                 Skills: the deals with the trade cities (merchants), medicine and primary teaching (savants).
  *   2           — + one retail good, fire cover (fire station), a warehouse within reach of its business, energy (a plant).
  *                 Skills: the pottery, firewood, furniture and oil chains, energy and public works, the macadam (artisans), handling and finance (merchants), fire (savants).
@@ -141,20 +140,20 @@ export const SOCIAL_CATEGORY = Object.freeze({
       2: Object.freeze({
         maxPopulation: TIER_MAX_POPULATION[2],
         rentalValue: TIER_RENTAL_VALUE[2],
-        requirements: Object.freeze([ROAD, population(1), FOOD, WATER, covered('doctor'), covered('primarySchool')]),
+        requirements: Object.freeze([ROAD, population(1), FOOD, covered('doctor'), covered('primarySchool')]),
         skills: Object.freeze({ artisanat: 1, energie: 1, btp: 1 }),
       }),
       3: Object.freeze({
         maxPopulation: TIER_MAX_POPULATION[3],
         rentalValue: TIER_RENTAL_VALUE[3],
-        requirements: Object.freeze([ROAD, population(4), FOOD, WATER, covered('doctor'), covered('primarySchool'), goods(1), covered('fire'), WAREHOUSE_ACCESS, ENERGY]),
+        requirements: Object.freeze([ROAD, population(4), FOOD, covered('doctor'), covered('primarySchool'), goods(1), covered('fire'), WAREHOUSE_ACCESS, ENERGY]),
         skills: Object.freeze({ 'artisanat-specialise': 1, telecoms: 1, 'energie-nucleaire': 1 }),
       }),
       4: Object.freeze({
         maxPopulation: TIER_MAX_POPULATION[4],
         rentalValue: TIER_RENTAL_VALUE[4],
         requirements: Object.freeze([
-          ROAD, population(8), FOOD, WATER, covered('doctor'), covered('primarySchool'), goods(2), covered('fire'), WAREHOUSE_ACCESS, ENERGY,
+          ROAD, population(8), FOOD, covered('doctor'), covered('primarySchool'), goods(2), covered('fire'), WAREHOUSE_ACCESS, ENERGY,
           covered('hospital'), covered('police'), covered('pub'),
         ]),
         skills: Object.freeze({}),
@@ -163,7 +162,7 @@ export const SOCIAL_CATEGORY = Object.freeze({
         maxPopulation: TIER_MAX_POPULATION[5],
         rentalValue: TIER_RENTAL_VALUE[5],
         requirements: Object.freeze([
-          ROAD, population(12), FOOD, WATER, covered('doctor'), covered('primarySchool'), goods(3), covered('fire'), WAREHOUSE_ACCESS, ENERGY,
+          ROAD, population(12), FOOD, covered('doctor'), covered('primarySchool'), goods(3), covered('fire'), WAREHOUSE_ACCESS, ENERGY,
           covered('hospital'), covered('police'), covered('pub'), covered('school'),
         ]),
         skills: Object.freeze({}),
@@ -172,7 +171,7 @@ export const SOCIAL_CATEGORY = Object.freeze({
         maxPopulation: TIER_MAX_POPULATION[6],
         rentalValue: TIER_RENTAL_VALUE[6],
         requirements: Object.freeze([
-          ROAD, population(16), FOOD, WATER, covered('doctor'), covered('primarySchool'), goods(4), covered('fire'), WAREHOUSE_ACCESS, ENERGY,
+          ROAD, population(16), FOOD, covered('doctor'), covered('primarySchool'), goods(4), covered('fire'), WAREHOUSE_ACCESS, ENERGY,
           covered('hospital'), covered('police'), covered('pub'), covered('school'),
           covered('theatre'), covered('cinema'), covered('library'),
         ]),
@@ -202,21 +201,21 @@ export const SOCIAL_CATEGORY = Object.freeze({
       2: Object.freeze({
         maxPopulation: TIER_MAX_POPULATION[2],
         rentalValue: TIER_RENTAL_VALUE[2],
-        requirements: Object.freeze([ROAD, population(1), FOOD, WATER, covered('doctor'), covered('primarySchool')]),
+        requirements: Object.freeze([ROAD, population(1), FOOD, covered('doctor'), covered('primarySchool')]),
         // 'manutention' (the warehouses), 'finance' (the bank) and 'assurance' (the insurance companies): the group's own Commerces sector.
         skills: Object.freeze({ finance: 1, manutention: 1, assurance: 1 }),
       }),
       3: Object.freeze({
         maxPopulation: TIER_MAX_POPULATION[3],
         rentalValue: TIER_RENTAL_VALUE[3],
-        requirements: Object.freeze([ROAD, population(4), FOOD, WATER, covered('doctor'), covered('primarySchool'), goods(1), covered('fire'), WAREHOUSE_ACCESS, ENERGY]),
+        requirements: Object.freeze([ROAD, population(4), FOOD, covered('doctor'), covered('primarySchool'), goods(1), covered('fire'), WAREHOUSE_ACCESS, ENERGY]),
         skills: Object.freeze({ hospitality: 1 }),
       }),
       4: Object.freeze({
         maxPopulation: TIER_MAX_POPULATION[4],
         rentalValue: TIER_RENTAL_VALUE[4],
         requirements: Object.freeze([
-          ROAD, population(8), FOOD, WATER, covered('doctor'), covered('primarySchool'), goods(2), covered('fire'), WAREHOUSE_ACCESS, ENERGY,
+          ROAD, population(8), FOOD, covered('doctor'), covered('primarySchool'), goods(2), covered('fire'), WAREHOUSE_ACCESS, ENERGY,
           covered('hospital'), covered('police'), covered('pub'),
         ]),
         skills: Object.freeze({}),
@@ -225,7 +224,7 @@ export const SOCIAL_CATEGORY = Object.freeze({
         maxPopulation: TIER_MAX_POPULATION[5],
         rentalValue: TIER_RENTAL_VALUE[5],
         requirements: Object.freeze([
-          ROAD, population(12), FOOD, WATER, covered('doctor'), covered('primarySchool'), goods(3), covered('fire'), WAREHOUSE_ACCESS, ENERGY,
+          ROAD, population(12), FOOD, covered('doctor'), covered('primarySchool'), goods(3), covered('fire'), WAREHOUSE_ACCESS, ENERGY,
           covered('hospital'), covered('police'), covered('pub'), covered('school'),
         ]),
         skills: Object.freeze({}),
@@ -234,7 +233,7 @@ export const SOCIAL_CATEGORY = Object.freeze({
         maxPopulation: TIER_MAX_POPULATION[6],
         rentalValue: TIER_RENTAL_VALUE[6],
         requirements: Object.freeze([
-          ROAD, population(16), FOOD, WATER, covered('doctor'), covered('primarySchool'), goods(4), covered('fire'), WAREHOUSE_ACCESS, ENERGY,
+          ROAD, population(16), FOOD, covered('doctor'), covered('primarySchool'), goods(4), covered('fire'), WAREHOUSE_ACCESS, ENERGY,
           covered('hospital'), covered('police'), covered('pub'), covered('school'),
           covered('theatre'), covered('cinema'), covered('library'),
         ]),
@@ -264,13 +263,13 @@ export const SOCIAL_CATEGORY = Object.freeze({
       2: Object.freeze({
         maxPopulation: TIER_MAX_POPULATION[2],
         rentalValue: TIER_RENTAL_VALUE[2],
-        requirements: Object.freeze([ROAD, population(1), FOOD, WATER, covered('doctor'), covered('primarySchool')]),
+        requirements: Object.freeze([ROAD, population(1), FOOD, covered('doctor'), covered('primarySchool')]),
         skills: Object.freeze({ incendie: 1 }),
       }),
       3: Object.freeze({
         maxPopulation: TIER_MAX_POPULATION[3],
         rentalValue: TIER_RENTAL_VALUE[3],
-        requirements: Object.freeze([ROAD, population(4), FOOD, WATER, covered('doctor'), covered('primarySchool'), goods(1), covered('fire'), WAREHOUSE_ACCESS, ENERGY]),
+        requirements: Object.freeze([ROAD, population(4), FOOD, covered('doctor'), covered('primarySchool'), goods(1), covered('fire'), WAREHOUSE_ACCESS, ENERGY]),
         // The hospital (hospital medicine) and the police station gate tier 4: ready one tier ahead.
         skills: Object.freeze({ 'medecine-hospitaliere': 1, securite: 1 }),
       }),
@@ -278,7 +277,7 @@ export const SOCIAL_CATEGORY = Object.freeze({
         maxPopulation: TIER_MAX_POPULATION[4],
         rentalValue: TIER_RENTAL_VALUE[4],
         requirements: Object.freeze([
-          ROAD, population(8), FOOD, WATER, covered('doctor'), covered('primarySchool'), goods(2), covered('fire'), WAREHOUSE_ACCESS, ENERGY,
+          ROAD, population(8), FOOD, covered('doctor'), covered('primarySchool'), goods(2), covered('fire'), WAREHOUSE_ACCESS, ENERGY,
           covered('hospital'), covered('police'), covered('pub'),
         ]),
         // Ready ahead of tier 5's school.
@@ -288,7 +287,7 @@ export const SOCIAL_CATEGORY = Object.freeze({
         maxPopulation: TIER_MAX_POPULATION[5],
         rentalValue: TIER_RENTAL_VALUE[5],
         requirements: Object.freeze([
-          ROAD, population(12), FOOD, WATER, covered('doctor'), covered('primarySchool'), goods(3), covered('fire'), WAREHOUSE_ACCESS, ENERGY,
+          ROAD, population(12), FOOD, covered('doctor'), covered('primarySchool'), goods(3), covered('fire'), WAREHOUSE_ACCESS, ENERGY,
           covered('hospital'), covered('police'), covered('pub'), covered('school'),
         ]),
         // Ready ahead of tier 6's theatre (the performing arts), cinema (entertainment) and library.
@@ -298,7 +297,7 @@ export const SOCIAL_CATEGORY = Object.freeze({
         maxPopulation: TIER_MAX_POPULATION[6],
         rentalValue: TIER_RENTAL_VALUE[6],
         requirements: Object.freeze([
-          ROAD, population(16), FOOD, WATER, covered('doctor'), covered('primarySchool'), goods(4), covered('fire'), WAREHOUSE_ACCESS, ENERGY,
+          ROAD, population(16), FOOD, covered('doctor'), covered('primarySchool'), goods(4), covered('fire'), WAREHOUSE_ACCESS, ENERGY,
           covered('hospital'), covered('police'), covered('pub'), covered('school'),
           covered('theatre'), covered('cinema'), covered('library'),
         ]),
@@ -342,13 +341,13 @@ export const SOCIAL_CATEGORY = Object.freeze({
       2: Object.freeze({
         maxPopulation: ADMINISTRATORS_MAX,
         rentalValue: ADMINISTRATORS_RENTAL_VALUE[2],
-        requirements: Object.freeze([ROAD, population(1), FOOD, WATER, covered('doctor'), covered('primarySchool')]),
+        requirements: Object.freeze([ROAD, population(1), FOOD, covered('doctor'), covered('primarySchool')]),
         skills: Object.freeze({}),
       }),
       3: Object.freeze({
         maxPopulation: ADMINISTRATORS_MAX,
         rentalValue: ADMINISTRATORS_RENTAL_VALUE[3],
-        requirements: Object.freeze([ROAD, population(4), FOOD, WATER, covered('doctor'), covered('primarySchool'), goods(1), covered('fire'), WAREHOUSE_ACCESS, ENERGY]),
+        requirements: Object.freeze([ROAD, population(4), FOOD, covered('doctor'), covered('primarySchool'), goods(1), covered('fire'), WAREHOUSE_ACCESS, ENERGY]),
         skills: Object.freeze({}),
       }),
     }),

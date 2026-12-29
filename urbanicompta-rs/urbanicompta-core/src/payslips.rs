@@ -8,7 +8,7 @@ use crate::ledger::holder_of;
 use crate::money::{rate_of, round_half_up};
 use crate::pay::{Bands, Withheld, income_tax};
 
-const PAYSLIP_KINDS: [&str; 4] = ["household_wage", "public_wage", "household_benefit", "household_sickness_benefit"];
+const PAYSLIP_KINDS: [&str; 5] = ["household_wage", "public_wage", "household_benefit", "household_gathering_aid", "household_sickness_benefit"];
 
 /// One of those a pay is shared between.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,6 +26,7 @@ pub struct Payee {
 /// The residents of a house the city pays.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Residents {
+    /// The fit first: they are the ones who gather.
     pub unemployed: Vec<String>,
     pub invalid: Vec<String>,
     pub founders: Vec<String>,

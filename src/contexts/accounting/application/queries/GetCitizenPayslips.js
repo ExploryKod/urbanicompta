@@ -5,7 +5,7 @@ import { payslipOf } from '../../domain/policies/PayslipPolicy.js';
 import { planWithholding } from '../../domain/policies/WithholdingPolicy.js';
 
 /** The line each pay of the city is received on (SettleProducerCharges.js). */
-const PUBLIC_LINES = Object.freeze({ benefit: 'household_benefit', sickness: 'household_sickness_benefit', stipend: 'public_wage' });
+const PUBLIC_LINES = Object.freeze({ benefit: 'household_benefit', gathering: 'household_gathering_aid', sickness: 'household_sickness_benefit', stipend: 'public_wage' });
 
 /**
  * The payslips of one citizen: the months already paid, read from the journal, and the running month, estimated as the city stands today by the computation that will settle it.
@@ -47,7 +47,7 @@ export class GetCitizenPayslips {
     const byId = new Map(buildings.map((building) => [building.id, building]));
     const slots = paySlotsOf({ buildings, crewsOf: (id) => payrollCrewsOf(byId.get(id), wageRateOf), publicPays }).filter((slot) => slot.houseId === houseId);
     const withholding = planWithholding({ slots, employeeRate: publicPay.employeeContributionRate, taxRate });
-    const payees = payeesOfMonth({ buildings, publicPay, wageRateOf, people });
+    const payees = payeesOfMonth({ buildings, publicPay, wageRateOf, people, gatherersByHouse: publicPays.gatherersByHouse });
     const rates = { employeeRate: publicPay.employeeContributionRate, employerRate: publicPay.employerContributionRate };
     const lines = slots.map(({ key, gross }) => {
       const [word, workplaceId] = key.split('|');

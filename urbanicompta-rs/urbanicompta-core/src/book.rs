@@ -156,7 +156,8 @@ impl PriceBook {
             };
             inputs += input.units * (price as f64 / 100.0);
         }
-        Ok(Some(to_centimes((labour + maintenance + inputs) / output.units)))
+        let share = catalog.cost_share(building_type, category)?;
+        Ok(Some(to_centimes(((labour + maintenance) * share + inputs) / output.units)))
     }
 
     /// The price who makes a good asks for it, the dearest type's when several make it: the buyer's own price covers it whoever sold.

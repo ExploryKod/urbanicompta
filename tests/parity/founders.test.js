@@ -87,9 +87,11 @@ function seeded(seed) {
         // The water of a tank reaches a house now and then, for all of it or not.
         HOUSES.forEach((house) => { rows.get(house).lastWaterConsumption = { month: monthNumber - below(2), demand: founders, taken: 0, totalUnfed: below(2), categoriesTaken: [], takenByCategory: {} }; });
         const water = HOUSES.map((house) => rows.get(house).lastWaterConsumption);
-        await feed.execute({ season, monthNumber, turn: day, daysPerMonth });
+        // One game in two has a dry summer.
+        const rawWater = !(season === 'summer' && game % 2 === 1);
+        await feed.execute({ season, monthNumber, turn: day, daysPerMonth, rawWater });
         days.push({
-          season, monthNumber, turn: day, foragers, explorers, delivered,
+          season, monthNumber, turn: day, rawWater, foragers, explorers, delivered,
           houses: HOUSES.map((house) => {
             const after = rows.get(house);
             const asked = 1 + below(mealsForGroups(EXPEDITION_MAX_GROUPS));

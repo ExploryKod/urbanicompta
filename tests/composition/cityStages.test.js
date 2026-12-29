@@ -1,10 +1,11 @@
 import { describe, expect, test } from '@jest/globals';
 import { milestoneDraft } from '../../src/contexts/intelligence/domain/catalogs/NewsDraftCatalog.js';
-import { isStableCity, readCityStages } from '../../src/composition/cityStages.js';
+import { readCityStages } from '../../src/composition/cityStages.js';
 
 // The dépêches of the first stages (docs/gameplay/FIRST_STAGES.md): what the city is told depends on who works, who does not, and what stands.
 const tent = (id, type, more = {}) => ({ id, type, level: 0, pop: 6, mealTable: { hunger: {} }, departures: {}, ...more });
-const told = (city) => readCityStages({ time: 9, tutorial: false, taxesCollected: false, rows: [], tradeOpening: null, month: null, ...city }).map(({ milestoneId }) => milestoneId);
+const stagesOf = (city) => readCityStages({ time: 9, tutorial: false, taxesCollected: false, rows: [], tradeOpening: null, month: null, gathering: { aid: 0, treasury: 1000, homes: { count: 2, cost: 400 } }, ...city });
+const told = (city) => stagesOf(city).map(({ milestoneId }) => milestoneId);
 
 describe('the first stages of a city', () => {
   test('people settled with no work for them are told of, until a workplace stands', () => {
@@ -22,11 +23,11 @@ describe('the first stages of a city', () => {
   test('once a market sells what the fields give, the granary is told of: the month without grain, the two prices, whom the fields serve first', () => {
     const houses = [tent('a', 'House-Blue')];
     const rows = [{ type: 'Farm-Wheat' }, { type: 'Market-Stall-Red', employees: { workerSources: { a: 1 } } }];
-    const [stage] = readCityStages({ houses, rows, time: 9, tutorial: false, taxesCollected: false, tradeOpening: null, month: null }).filter(({ milestoneId }) => milestoneId === 'granary-needed');
+    const [stage] = stagesOf({ houses, rows }).filter(({ milestoneId }) => milestoneId === 'granary-needed');
     const { body, action } = milestoneDraft(stage.milestoneId, stage.params);
     for (const word of ['août', 'janvier', '1,69', '2,03', '« Clients »']) expect(body).toContain(word);
     expect(action.toolId).toBe('Windmill-001');
-    expect(readCityStages({ houses, rows, time: 9, tutorial: true, taxesCollected: false, tradeOpening: null, month: null }).map(({ milestoneId }) => milestoneId)).not.toContain('granary-needed');
+    expect(told({ houses, rows, tutorial: true })).not.toContain('granary-needed');
   });
 
   test('a city past its tents hears of an illness only', () => {
@@ -34,19 +35,38 @@ describe('the first stages of a city', () => {
     expect(told({ houses: [house] })).toEqual(['raw-water-illness']);
   });
 
-  test('a city is stable once its chain feeds it, two homes earn a wage, nobody is too hungry to work and nobody wants to leave', () => {
+  // Regression: a city was called stable as soon as its chain had its hands, months before its first harvest, and starved right after.
+  test('a city is stable once a harvest is in and feeds it until the next one, nobody being hungry, leaving nor gone; before that it is told what is missing', () => {
     const at = (workerSources) => ({ workerSources });
-    const rows = [{ type: 'Farm-Wheat' }, { type: 'Windmill-001', employees: at({ a: 2 }) }, { type: 'Market-Stall-Red', employees: at({ b: 1 }) }];
+    const field = { type: 'Farm-Wheat', harvestWork: { year: 1, days: 5, gave: 200 } };
+    const others = [{ type: 'Windmill-001', employees: at({ a: 2 }) }, { type: 'Market-Stall-Red', employees: at({ b: 1 }) }];
     // One bit per day without a meal, the last days.
     const eating = (missed) => ({ hunger: { x: 0 }, missed: { x: missed }, thirst: 0 });
-    const houses = [tent('a', 'House-Purple'), tent('b', 'House-Red')];
-    expect(isStableCity({ houses, rows })).toBe(true);
-    expect(isStableCity({ houses, rows: rows.slice(1) })).toBe(false);
-    expect(isStableCity({ houses, rows: [...rows.slice(0, 2), { type: 'Market-Stall-Red' }] })).toBe(false);
-    expect(isStableCity({ houses: [houses[0], tent('b', 'House-Red', { departures: { jobless: { count: 6 } } })], rows })).toBe(false);
-    expect(isStableCity({ houses: [houses[0], tent('b', 'House-Red', { mealTable: eating(0b11) })], rows })).toBe(true);
-    expect(isStableCity({ houses: [houses[0], tent('b', 'House-Red', { mealTable: eating(0b11111) })], rows })).toBe(false);
-    expect(told({ houses, rows })[0]).toBe('stable-city');
+    // October, months of 5 days: the wheat is sold in August, 10 months away. 12 people eat, 2 of them what they gather.
+    const goal = ({ home = {}, rows = [field, ...others], held = 500, time = 100 } = {}) => stagesOf({
+      houses: [tent('a', 'House-Purple'), tent('b', 'House-Red', home)], rows, time,
+      month: { key: 2, treasury: null, unemployment: 0, bankType: null, monthIndex: 9, daysPerMonth: 5, food: { categories: ['wheat'], people: 12, gathered: 2, held } },
+    }).find(({ milestoneId }) => ['stable-city', 'chain-works'].includes(milestoneId));
+
+    expect(goal().milestoneId).toBe('stable-city');
+    expect(goal({ home: { mealTable: eating(0b11) } }).milestoneId).toBe('stable-city');
+    expect(goal({ rows: [field, others[0], { type: 'Market-Stall-Red' }] })).toBeUndefined();
+    for (const missing of [
+      { rows: [{ type: 'Farm-Wheat', harvestWork: null }, ...others] }, { held: 499 }, { home: { departures: { jobless: { count: 6 } } } }, { home: { mealTable: eating(0b11111) } }, { home: { movedOut: { turn: 90 } } },
+    ]) expect(goal(missing).milestoneId).toBe('chain-works');
+
+    const { milestoneId, params } = goal({ rows: [{ type: 'Farm-Wheat' }, ...others], held: 60 });
+    const { body } = milestoneDraft(milestoneId, params);
+    for (const word of ['première récolte', 'août', '6 jours', '50']) expect(body).toContain(word);
+  });
+
+  test('when those who gather for nothing begin to complain, the city may share its treasure with them; once it does, it is not proposed', () => {
+    const houses = [tent('a', 'House-Blue', { freeTime: { forage: 5, build: 0, explore: 0 }, departures: { jobless: { count: 6 } } })];
+    const [offer] = stagesOf({ houses }).filter(({ milestoneId }) => milestoneId === 'share-treasure');
+    // The real houses come out of the same Treasury: 600 € are left to share, 30 € a month.
+    expect(offer.params).toMatchObject({ gatherers: 5, tents: 2, months: 20 });
+    expect(milestoneDraft(offer.milestoneId, offer.params).body).toContain('> services');
+    expect(told({ houses, gathering: { aid: 6, treasury: 1000, homes: { count: 2, cost: 400 } } })).not.toContain('share-treasure');
   });
 
   test('the first cities that trade open the trade, the next ones are told of apart, and the goods to exchange are named', () => {

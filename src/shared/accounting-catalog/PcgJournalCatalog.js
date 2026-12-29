@@ -209,6 +209,7 @@ const BY_TYPE = Object.freeze({
   household_wage: entry(inflow('421'), 'Personnel - Rémunérations dues', 'household', true, undefined, undefined, 'PA'),
   public_wage: entry(inflow('421'), 'Personnel - Rémunérations dues', 'household', true, undefined, undefined, 'PA'),
   household_benefit: entry(inflow('437'), 'Autres organismes sociaux', 'household', true, undefined, undefined, 'PA'),
+  household_gathering_aid: entry(inflow('421'), 'Personnel - Rémunérations dues', 'household', true, 'Cueillette payée par la ville', undefined, 'PA'),
   household_sickness_benefit: entry(inflow('437'), 'Autres organismes sociaux', 'household', true, undefined, undefined, 'PA'),
   // An insurance company (see InsuranceCatalog.js) pays the household of its member who is sick: a charge of the company (658, the candidate of the general
   // chart, to confirm at the game's accounting audit), what the household receives against the mutual-insurance account (4372). The premium it was paid is
@@ -287,10 +288,13 @@ const BY_TYPE = Object.freeze({
   operating_aid: publicEntry(outflow('65742'), 'Subventions de fonctionnement aux entreprises', 'subsidy-given', 'Aide mensuelle à une entreprise'),
   // The share of the rents the city pays the owner in the households' place (SettleHouseRents.js).
   housing_aid: publicEntry(outflow('65741'), 'Subventions de fonctionnement aux ménages', 'subsidy-given', 'Aide au logement : part des loyers payée par la ville'),
+  // The treasure shared with those who gather, who sell nothing (GatheringAidCatalog.js): an aid of the State, not a wage, and not paid out of the unemployment fund.
+  gathering_aid: publicEntry(outflow('65741'), 'Subventions de fonctionnement aux ménages', 'subsidy-given', 'Partage du trésor : cueillette payée par la ville'),
   service_subsidy: publicEntry(outflow('65738'), 'Subventions de fonctionnement aux autres établissements publics', 'subsidy-given', 'Aide aux services publics'),
   // Classe 7 — produits
   producer_revenue: entry(inflow('707'), 'Ventes de marchandises', 'sales', false, 'Ventes du bâtiment'),
   works_revenue: entry(inflow('704'), 'Travaux', 'sales', false, 'Travaux facturés à la ville'),
+  upkeep_revenue: entry(inflow('704'), 'Travaux', 'sales', false, 'Entretien des bâtiments de la ville'),
   service_sales: entry(inflow('706'), 'Prestations de services', 'sales'),
   subsidy_companies_received: entry(inflow('741'), 'Subventions d’exploitation', 'subsidy-received', false, 'Aide à l’entretien reçue de la ville'),
   operating_aid_received: entry(inflow('741'), 'Subventions d’exploitation', 'subsidy-received', false, 'Aide mensuelle reçue de la ville'),
@@ -525,10 +529,10 @@ export function legsOfType(type, plan) {
 
 /**
  * The types of écriture no other account books the other side of: the city's starting funds, what it builds and repairs, what a building bears of its own
- * upkeep (the repairer is not an actor of the game), what a merchant buys and sells abroad. Every other type is one side of a flow between accounts: its
+ * upkeep and what a construction company is paid for it (`upkeep_revenue`: one line for the buildings of many; craftsmen from outside do the rest), what a merchant buys and sells abroad. Every other type is one side of a flow between accounts: its
  * écriture carries the `transactionId` of the flow, so the other side can be found.
  */
-const NO_COUNTERPART_TYPES = Object.freeze(new Set(['capital_funds', 'construction', 'construction_refund', 'maintenance', 'exceptional_expenses', 'commercial_route', 'contribution', 'liquidation_stock_sale', 'emigration_transfer', 'immigration_fortune']));
+const NO_COUNTERPART_TYPES = Object.freeze(new Set(['capital_funds', 'construction', 'construction_refund', 'maintenance', 'upkeep_revenue', 'exceptional_expenses', 'commercial_route', 'contribution', 'liquidation_stock_sale', 'emigration_transfer', 'immigration_fortune']));
 const NO_COUNTERPART_PREFIXES = Object.freeze(['import_', 'freight_', 'abroad_sale_']);
 /** The opérations diverses that are one side of a flow: the rent a company owes its owner is the owner's receivable. */
 const PAIRED_OPERATIONS = Object.freeze(new Set([

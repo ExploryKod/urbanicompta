@@ -12,12 +12,12 @@ import {
 
 /**
  * The accounts that hold payments of a different nature, rightly booked together: the holdings (261) are the buildings held through their owner and the capital of the
- * companies, the subsidies to the households (65741) are the upkeep of their houses, the aid to their rent and the guarantees. The ledger shows each under its own name: the
+ * companies, the subsidies to the households (65741) are the upkeep of their houses, the aid to their rent, the gathering the city pays and the guarantees. The ledger shows each under its own name: the
  * types below leave their account's flow for one of their own (`cityFlowsOf`), and LINES names them beside the accounts. The books do not change.
  */
 const TYPES_APART = Object.freeze({
   261: ['company_capital_paid', 'shareholder_capital_paid', 'stake_sold', 'liquidation_surplus_received'],
-  65741: ['housing_aid', 'wage_guarantee', 'deposit_guarantee'],
+  65741: ['housing_aid', 'gathering_aid', 'wage_guarantee', 'deposit_guarantee'],
   775: ['house_sale'],
   7626: ['mortgage_interest_received'],
 });
@@ -81,6 +81,7 @@ const LINES = Object.freeze({
   salary: { out: ['6411'] },
   // The unemployment benefit is paid out of the unemployment fund (4378), the sickness allowance out of the health fund (431): see SocialFundsCatalog.js.
   unemploymentBenefit: { out: ['4378'] },
+  gatheringAid: { out: ['gathering_aid'] },
   sicknessBenefit: { out: ['431'] },
   serviceSubsidy: { out: ['65738'] },
   // What the city gives its companies, less what comes back from them: the interest of its loans (7626) and the dividends of its holdings (761).
@@ -105,7 +106,7 @@ const LINES = Object.freeze({
 
 export const INCOME_LINES = ['initialFunds', 'incomeTax', 'payrollTax', 'vat', 'corporateTaxRevenue', 'exports', 'customsImport', 'socialContributions', 'centralBankProfit', 'bankPremiums', 'landSales', 'mortgageInterest', 'benefactorGifts', 'loanCapital'];
 export const EXPENSE_LINES = [
-  'construction', 'companyFunding', 'mortgages', 'constructionSubsidies', 'maintenance', 'salary', 'unemploymentBenefit', 'sicknessBenefit', 'serviceSubsidy', 'companySubsidy', 'housingSubsidy', 'housingAid', 'guarantees', 'repairs', 'commercialRoutes',
+  'construction', 'companyFunding', 'mortgages', 'constructionSubsidies', 'maintenance', 'salary', 'unemploymentBenefit', 'gatheringAid', 'sicknessBenefit', 'serviceSubsidy', 'companySubsidy', 'housingSubsidy', 'housingAid', 'guarantees', 'repairs', 'commercialRoutes',
   'contributions', 'diplomaticGifts', 'explorations', 'imports', 'loanInterest', 'loanRepayment', 'stateArrearsPaid',
 ];
 
@@ -165,6 +166,7 @@ export function cityLedgerYearLinesFromCashFlows(year, flows, { balanceForYear, 
     maintenance: euros('maintenance'),
     salary: euros('salary'),
     unemploymentBenefit: euros('unemploymentBenefit'),
+    gatheringAid: euros('gatheringAid'),
     sicknessBenefit: euros('sicknessBenefit'),
     serviceSubsidy: euros('serviceSubsidy'),
     corporateTaxRevenue: euros('corporateTaxRevenue'),

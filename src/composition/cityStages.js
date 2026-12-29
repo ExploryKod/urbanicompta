@@ -6,6 +6,9 @@ import { isTent } from '../shared/building-identity/houseLevel.js';
 import { skillsAskedBy } from '../shared/building-catalog/siteCrewQueries.js';
 import { FIRST_CHAIN, FIRST_TANK, FIRST_WORKPLACES } from '../shared/construction-catalog/ConstructionSiteCatalog.js';
 import { formatEuro } from '../contexts/accounting/presentation/formatMoney.js';
+import { SUGGESTED_GATHERING_AID } from '../shared/accounting-catalog/GatheringAidCatalog.js';
+import { monthOf } from '../shared/resource-catalog/CropCalendarPolicy.js';
+import { MONTHS_PER_YEAR } from '../shared/time/TimeCalendar.js';
 import { harvestEntryOf } from '../shared/building-catalog/openPosts.js';
 import { DEPARTURE_CAUSES, drivesPeopleAway } from '../shared/population/DepartureCauseCatalog.js';
 import { hungerStagesOf, longestHunger } from '../shared/population/HouseMealPolicy.js';
@@ -30,19 +33,35 @@ const IDLE_HANDS_PERCENT = 30;
 /** Under this many months left in the Treasury at the pace of the last one, the player is told. */
 const TREASURY_WARNING_MONTHS = 4;
 
+/** A stable city has lost nobody to a departure for this many months. */
+const QUIET_MONTHS = 3;
+
 /**
- * The first goal of the game: the first chain feeds the city (a field, a granary and a market at work), two homes or more earn a wage, hunger keeps nobody from working and nobody wants to
- * leave. Hunger is read over the last days and a wish to leave takes days to come, so one good day is not enough.
- * @param {{ houses: ReadonlyArray<object>, rows: ReadonlyArray<{ type: string, employees?: object }> }} city
+ * How far the city is from the first goal of the game, on the first day of a month; null until its first chain works (a field, a granary and a market with their hands, two homes or more that earn
+ * a wage). A chain that works is not enough: a field harvests once a year, and hiring takes the hands that gathered. A city is stable once a harvest is in, what it holds and what it gathers
+ * feed everybody until the next one is sold, hunger keeps nobody from working, and nobody wants to leave nor has left for `QUIET_MONTHS` months.
+ * @param {{ houses: ReadonlyArray<object>, rows: ReadonlyArray<{ type: string, employees?: object, harvestWork?: { gave: number | null } | null }>, time: number,
+ *   month: { monthIndex: number, daysPerMonth: number, food: { categories: ReadonlyArray<string>, people: number, held: number, gathered: number } } }} city `food`: in meals, one a day each
+ * @returns {null | { stable: boolean, harvested: boolean, saleMonth: number, foodDays: number, neededDays: number, calm: boolean }} `saleMonth`: the month (0 to 11) the next harvest is sold in;
+ *   `foodDays`: how long the food lasts, Infinity when gathering alone feeds everybody
  */
-export function isStableCity({ houses, rows }) {
+export function stabilityOf({ houses, rows, time, month: { monthIndex, daysPerMonth, food } }) {
   const homes = houses.filter(({ type, pop }) => !houseIsOutsideHealth(type) && pop > 0);
   const earners = earnersOf(rows);
   const works = (type) => rows.some((row) => row.type === type && earnersOf([row]).size > 0);
-  return rows.some(({ type }) => harvestEntryOf(type)) && works(FIRST_CHAIN.granary) && works(FIRST_CHAIN.market)
-    && homes.filter(({ id }) => earners.has(id)).length > 1
-    && houses.every(({ mealTable }) => hungerStagesOf(mealTable).every(({ unfed }) => !unfed))
-    && !homes.some(({ departures }) => drivesPeopleAway(departures));
+  const fields = rows.map((row) => ({ row, crop: harvestEntryOf(row.type) })).filter(({ crop }) => crop && crop.categories.some((good) => food.categories.includes(good)));
+  if (fields.length === 0 || !works(FIRST_CHAIN.granary) || !works(FIRST_CHAIN.market) || homes.filter(({ id }) => earners.has(id)).length < 2) return null;
+
+  const harvested = fields.some(({ row }) => row.harvestWork?.gave > 0);
+  // The sale of this month is under way: the next one is a month away at least.
+  const monthsLeft = Math.min(...fields.map(({ crop }) => ((monthOf(crop.sale.schedule) - monthIndex - 1 + MONTHS_PER_YEAR) % MONTHS_PER_YEAR) + 1));
+  const neededDays = monthsLeft * daysPerMonth;
+  const eatenFromStock = food.people - food.gathered;
+  const foodDays = eatenFromStock > 0 ? Math.floor(food.held / eatenFromStock) : Infinity;
+  const calm = houses.every(({ mealTable }) => hungerStagesOf(mealTable).every(({ unfed }) => !unfed))
+    && !homes.some(({ departures }) => drivesPeopleAway(departures))
+    && !houses.some(({ movedOut }) => movedOut && movedOut.turn > time - QUIET_MONTHS * daysPerMonth);
+  return { stable: harvested && foodDays >= neededDays && calm, harvested, saleMonth: (monthIndex + monthsLeft) % MONTHS_PER_YEAR, foodDays, neededDays, calm };
 }
 
 /**
@@ -50,13 +69,11 @@ export function isStableCity({ houses, rows }) {
  * @param {object} city
  * @param {number} city.time
  * @param {null | { first: boolean, cities: object[], staffed: boolean }} city.tradeOpening the neighbouring cities that start to trade today, null when none does
- * @param {null | { key: string | number, treasury: { aids: Array<{ id: string, label: string, cost: number }>, income: number, spending: number, monthsLeft: number | null } | null, unemployment: number, bankType: string | null }} city.month
- *   the figures of the month just closed, on its first day only; `key`: the year, for what is told once a year
+ * @param {null | { key: string | number, treasury: { aids: Array<{ id: string, label: string, cost: number }>, income: number, spending: number, monthsLeft: number | null } | null, unemployment: number, bankType: string | null, monthIndex: number, daysPerMonth: number, food: object }} city.month
+ *   the figures of the month just closed, on the first day of the next one only; `key`: the year, for what is told once a year; `monthIndex`, `daysPerMonth`, `food`: see stabilityOf
  */
 function readGoals({ houses, rows, time, tradeOpening, month }) {
   const goals = [];
-  const stable = isStableCity({ houses, rows });
-  if (stable) goals.push({ milestoneId: 'stable-city', params: { marketType: FIRST_CHAIN.market } });
   if (tradeOpening !== null) {
     const { first, cities, staffed } = tradeOpening;
     goals.push(first ? { milestoneId: 'first-trade', params: { cities, staffed } } : { milestoneId: 'trade-opens', occurrence: time, params: { cities } });
@@ -64,6 +81,10 @@ function readGoals({ houses, rows, time, tradeOpening, month }) {
   if (month === null) return goals;
 
   const { key, treasury, unemployment, bankType } = month;
+  const stability = stabilityOf({ houses, rows, time, month });
+  const stable = stability?.stable === true;
+  if (stable) goals.push({ milestoneId: 'stable-city', params: { quietMonths: QUIET_MONTHS } });
+  else if (stability) goals.push({ milestoneId: 'chain-works', params: { chain: FIRST_CHAIN, quietMonths: QUIET_MONTHS, ...stability } });
   if (bankType !== null) goals.push({ milestoneId: 'first-bank', params: { bankType } });
   if (treasury !== null) {
     const { aids, income, spending, monthsLeft } = treasury;
@@ -90,9 +111,11 @@ function readGoals({ houses, rows, time, tradeOpening, month }) {
  * @param {boolean} city.taxesCollected whether a founder collects the taxes
  * @param {object | null} city.tradeOpening the cities that start to trade today (readGoals), null when none does
  * @param {object | null} city.month the figures of the month just closed (readGoals), null on the other days
+ * @param {{ aid: number, treasury: number, homes: { count: number, cost: number } }} city.gathering what the city pays those who gather, in euros a month for each, what its Treasury holds, and what the real
+ *   houses in the place of its tents would take out of it
  * @returns {Array<{ milestoneId: string, occurrence?: string | number, params?: object }>}
  */
-export function readCityStages({ houses, rows, time, tutorial, taxesCollected, tradeOpening, month }) {
+export function readCityStages({ houses, rows, time, tutorial, taxesCollected, tradeOpening, month, gathering }) {
   const told = readGoals({ houses, rows, time, tradeOpening, month });
   const stands = (type) => rows.some((row) => row.type === type);
   const ill = houses.filter(({ outbreak }) => outbreak?.since === time);
@@ -111,10 +134,24 @@ export function readCityStages({ houses, rows, time, tutorial, taxesCollected, t
   }
 
   const earners = earnersOf(rows);
+  const homes = settlers.filter(({ pop }) => pop > 0);
+  // People who gather for nothing begin to complain: the city may share its treasure with them.
+  const gatherers = homes.reduce((sum, { freeTime }) => sum + (freeTime?.forage ?? 0), 0);
+  if (gathering.aid === 0 && gatherers > 0 && homes.some(({ id, departures }) => !earners.has(id) && complains({ departures }))) {
+    const cost = gatherers * SUGGESTED_GATHERING_AID;
+    const { treasury, homes: toBuild } = gathering;
+    told.push({
+      milestoneId: 'share-treasure',
+      params: {
+        gatherers, aidLabel: formatEuro(SUGGESTED_GATHERING_AID), costLabel: formatEuro(cost), treasuryLabel: formatEuro(treasury), tents: toBuild.count, homesLabel: formatEuro(toBuild.cost),
+        // What is left to share once the houses are paid; null when the Treasury cannot even pay them.
+        months: toBuild.cost > treasury ? null : Math.floor((treasury - toBuild.cost) / cost),
+      },
+    });
+  }
   if (earners.size === 0) return told;
   told.push({ milestoneId: 'first-wages' });
 
-  const homes = settlers.filter(({ pop }) => pop > 0);
   if (homes.some(({ id, departures }) => !earners.has(id) && complains({ departures }))) told.push({ milestoneId: 'homes-without-wage' });
   const people = homes.reduce((sum, { pop }) => sum + pop, 0);
   const paid = [...earners.values()].reduce((sum, count) => sum + count, 0);

@@ -10,7 +10,7 @@ const tableOf = (days) => ({
   missed: Object.fromEntries(people.map((id, at) => [id, 2 ** Math.min(days[at], HUNGER_WINDOW_DAYS) - 1])),
   hunger: Object.fromEntries(people.map((id, at) => [id, days[at]])),
 });
-const day = (table, foragers, fish, market = [], canDie = true, provisions = 0) => mealDay({ table, people, foragers, provisions, wild: [{ kind: 'fish', held: fish }], market, mealsPerBasket: 5, turn: 40, canDie, cleanWater: false, rawWaterInReach: true });
+const day = (table, foragers, fish, market = [], canDie = true, provisions = 0) => mealDay({ table, people, foragers, provisions, wild: [{ kind: 'fish', held: fish }], market, mealsPerBasket: 5, turn: 40, canDie, cleanWater: false, rawWater: true });
 const daysOf = ({ table }) => Object.values(table.hunger);
 const wheat = [{ kind: 'wheat', held: 1 }];
 
@@ -40,14 +40,14 @@ describe('a day of a house', () => {
     expect(Object.values(table.hunger)).toEqual([1, 0, 0]);
   });
 
-  test('a house drinks the water of its tank, else what its foragers bring back and the juice of its food; days without a drink weigh on its work and never kill', () => {
-    const drink = (table, foragers, changes) => mealDay({ table, people, foragers, provisions: 0, wild: [], market: [], mealsPerBasket: 5, turn: 40, canDie: true, cleanWater: false, rawWaterInReach: false, ...changes }).table;
+  test('a house drinks the water of its tank, else raw water with nobody to fetch it, and the juice of its food in a drought; days without a drink weigh on its work and never kill', () => {
+    const drink = (table, changes) => mealDay({ table, people, foragers: 0, provisions: 0, wild: [], market: [], mealsPerBasket: 5, turn: 40, canDie: true, cleanWater: false, rawWater: false, ...changes }).table;
     const thirsty = { ...tableOf([0, 0, 0]), thirst: 4 };
-    expect(drink(thirsty, 0, { cleanWater: true })).toMatchObject({ drank: { clean: 300, raw: 0, juice: 0 }, thirst: 1 });
-    expect(drink(thirsty, 1, { rawWaterInReach: true })).toMatchObject({ drank: { clean: 0, raw: 300, juice: 0 }, thirst: 1 });
-    expect(drink(thirsty, 2, {})).toMatchObject({ drank: { clean: 0, raw: 0, juice: 0 }, thirst: 5 });
+    expect(drink(thirsty, { cleanWater: true })).toMatchObject({ drank: { clean: 300, raw: 0, juice: 0 }, thirst: 1 });
+    expect(drink(thirsty, { rawWater: true })).toMatchObject({ drank: { clean: 0, raw: 300, juice: 0 }, thirst: 1 });
+    expect(drink(thirsty, {})).toMatchObject({ drank: { clean: 0, raw: 0, juice: 0 }, thirst: 5 });
     // The juice of a meal of berries each is half a drink: enough to hold, not to quench.
-    expect(drink({ ...thirsty, fresh: { berries: [300] } }, 0, {})).toMatchObject({ drank: { clean: 0, raw: 0, juice: 150 }, thirst: 4 });
+    expect(drink({ ...thirsty, fresh: { berries: [300] } }, {})).toMatchObject({ drank: { clean: 0, raw: 0, juice: 150 }, thirst: 4 });
     expect(workPercentOf({ ...tableOf([0, 0, 0]), thirst: 15 })).toBe(THIRST_STAGES.at(-1).workPercent);
   });
 
@@ -69,14 +69,14 @@ describe('a day of a house', () => {
     const settled = (foragers) => {
       let table = null;
       for (let turn = 0; turn < 60; turn += 1) {
-        ({ table } = mealDay({ table, people: six, foragers, provisions: 0, wild: [{ kind: 'game', held: 99 }], market: [], mealsPerBasket: 5, turn, canDie: false, cleanWater: true, rawWaterInReach: true }));
+        ({ table } = mealDay({ table, people: six, foragers, provisions: 0, wild: [{ kind: 'game', held: 99 }], market: [], mealsPerBasket: 5, turn, canDie: false, cleanWater: true, rawWater: true }));
       }
       return { worst: worstStage(hungerStagesOf(table)).id, table };
     };
     expect([4, 3, 2, 1, 0].map((foragers) => settled(foragers).worst)).toEqual(['fed', 'peckish', 'hungry', 'veryHungry', 'famine']);
     // Four of them put back to gathering get a famished camp on its feet.
     let { table } = settled(0);
-    for (let turn = 60; turn < 120; turn += 1) ({ table } = mealDay({ table, people: six, foragers: 4, provisions: 0, wild: [{ kind: 'game', held: 99 }], market: [], mealsPerBasket: 5, turn, canDie: false, cleanWater: true, rawWaterInReach: true }));
+    for (let turn = 60; turn < 120; turn += 1) ({ table } = mealDay({ table, people: six, foragers: 4, provisions: 0, wild: [{ kind: 'game', held: 99 }], market: [], mealsPerBasket: 5, turn, canDie: false, cleanWater: true, rawWater: true }));
     expect(worstStage(hungerStagesOf(table)).unfed).toBe(false);
   });
 

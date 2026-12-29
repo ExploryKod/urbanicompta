@@ -1,6 +1,7 @@
 import { getResourceRoles } from '../../../../shared/building-catalog/resourceRoleQueries.js';
 import { getServiceCategories } from '../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
 import { formatEuro } from '../../../../contexts/accounting/presentation/formatMoney.js';
+import { GATHERING_AID_WORDS } from '../../../../shared/accounting-catalog/GatheringAidCatalog.js';
 import { goodLabel } from '../../shell/CatalogVocabulary.js';
 import { createSliderRow } from '../sliderRow.js';
 
@@ -20,15 +21,30 @@ export class ServicesSectionPresenter {
     const board = document.getElementById('services-board');
     if (!board) throw new Error('[services] #services-board is missing from the page');
 
-    const [subsidies, rows, houseMaintenanceSubsidyRate, housingAidRate, affordability, aidBoard] = await Promise.all([
+    const [subsidies, rows, houseMaintenanceSubsidyRate, housingAidRate, affordability, aidBoard, gathering, homes] = await Promise.all([
       this.accounting.getServiceSubsidies(),
       this.construction.listAllBuildingRows(),
       this.accounting.getHouseMaintenanceSubsidyRate(),
       this.accounting.getHousingAidRate(),
       this.accounting.getHousingAffordability(),
       this.accounting.getCityAidBoard(),
+      this.accounting.getGatheringAid(),
+      this.construction.housingDesk.describeHomesToBuild(),
     ]);
     const provided = providedServices(rows);
+
+    // Sharing the treasure: gathering stays free work, or the Treasury pays it.
+    const sharing = createSliderRow({
+      label: GATHERING_AID_WORDS.label,
+      scope: 'Par cueilleur',
+      min: this.bounds.gatheringAid.min,
+      max: this.bounds.gatheringAid.max,
+      value: gathering.aid,
+      unit: '€/mois',
+      ariaLabel: 'Partage du trésor, en euros par mois pour chaque habitant qui cueille : à zéro, la cueillette est libre et sans salaire',
+      consequence: (aid) => gatheringConsequence(aid, { ...gathering, homes: { count: homes.count, cost: homes.cost / 100 } }),
+      store: (value) => this.accounting.setSalarySettings({ gatheringAid: value }),
+    });
 
     // The rents: the city pays the share the player sets to the owner, the household owes the rest only.
     const housingAid = createSliderRow({
@@ -60,6 +76,7 @@ export class ServicesSectionPresenter {
 
     board.replaceChildren(
       aidBoardCard(aidBoard),
+      sharing,
       housingAid,
       upkeep,
       upkeepHint,
@@ -80,6 +97,21 @@ export class ServicesSectionPresenter {
     );
   }
 
+}
+
+/**
+ * What sharing the treasure would do at an amount, and with the real houses still to build paid out of the same Treasury.
+ * @param {number} aid
+ * @param {{ gatherers: number, treasury: number, monthsLeftAt: (aid: number, kept: number) => number | null, homes: { count: number, cost: number } }} gathering euros
+ */
+export function gatheringConsequence(aid, { gatherers, treasury, monthsLeftAt, homes }) {
+  if (aid === 0) return 'Cueillette libre : elle ne coûte rien, mais qui n’a ni emploi ni revenu finit par partir.';
+  if (gatherers === 0) return 'Personne ne cueille en ce moment.';
+  const lasts = (left) => (left === null ? 'ne baisserait pas' : `tiendrait ${left} mois`);
+  const cost = `${gatherers} cueilleur${gatherers > 1 ? 's' : ''} : ${formatEuro(aid * gatherers)} par mois. Le trésor ${lasts(monthsLeftAt(aid, 0))}.`;
+  if (homes.cost === 0) return cost;
+  const works = `Remplacer ${homes.count > 1 ? `vos ${homes.count} tentes` : 'votre tente'} par de vraies maisons prendrait aussi ${formatEuro(homes.cost)}`;
+  return `${cost} ${works} : ${homes.cost > treasury ? 'il n’y suffirait pas.' : `il ${lasts(monthsLeftAt(aid, homes.cost))}.`}`;
 }
 
 /**

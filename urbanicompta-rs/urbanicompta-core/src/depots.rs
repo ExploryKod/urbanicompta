@@ -145,11 +145,12 @@ pub struct DepotPost {
 }
 
 /// The posts of the construction companies a road reaches, given by id: the organisers' (fewer when there is no site), the builders' as many as the sites can take, shared equally between the
-/// companies that have an organiser. The builders' posts come down only once the month is paid.
+/// companies that have an organiser, with those the upkeep of the city asks for (`YARD_UPKEEP`; `upkeep`: euros a month). The builders' posts come down only once the month is paid.
 pub fn depot_plans(
     catalog: &PriceCatalog,
     depots: &BTreeMap<&str, &Building>,
     sites: &[SiteDemand],
+    upkeep: f64,
     is_held: impl Fn(&str) -> Result<bool, PriceError>,
     month_opens: bool,
 ) -> Result<BTreeMap<String, DepotPlan>, PriceError> {
@@ -182,6 +183,14 @@ pub fn depot_plans(
         if let Some(skill) = site.skills.iter().find(|skill| !sharing(skill).is_empty()) {
             *wanted.entry(skill).or_default() += site.max_builders;
         }
+    }
+    let work = catalog.figure("constructionSites", "YARD_UPKEEP")?;
+    let per_worker = work["eurosPerWorker"].as_f64().filter(|euros| *euros > 0.0).ok_or_else(|| wrong("the catalog does not say how much upkeep a worker does"))?;
+    let repairer = work["skill"].as_str().ok_or_else(|| wrong("the catalog gives no trade for the upkeep"))?;
+    // The one who keeps each yard does a part of the upkeep.
+    let repairers = (upkeep / per_worker).ceil() as i64 - known.iter().filter(|depot| depot.organised).count() as i64;
+    if repairers > 0 {
+        *wanted.entry(repairer).or_default() += repairers;
     }
 
     let mut plans = BTreeMap::new();

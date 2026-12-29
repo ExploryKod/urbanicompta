@@ -1,6 +1,7 @@
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
 import { costedPostsOf } from '../../../../shared/building-catalog/openPosts.js';
 import { getResourceRoles } from '../../../../shared/building-catalog/resourceRoleQueries.js';
+import { getResourceBaseValue } from '../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
 import { MONTHS_PER_YEAR } from '../../../../shared/time/TimeCalendar.js';
 import { roundToCentime } from '../../../../shared/money/roundToCentime.js';
 
@@ -41,8 +42,31 @@ export function monthlyInputsOf(entry) {
 }
 
 /**
+ * The share of its maker's wages and upkeep a good bears. A type that makes several goods with the same hands (the mine: rock, iron and gold) shares them by what the month's output of each is worth
+ * at the catalog's base values, so each is paid for once and the dearest bears the most; a type that makes one good bears them all on it.
+ * @param {string} buildingType
+ * @param {string} category
+ * @returns {number} 0 to 1
+ */
+export function costShareOf(buildingType, category) {
+  const outputs = getResourceRoles(buildingType)
+    .filter((entry) => entry.role === 'producer')
+    .flatMap((entry) => entry.categories.map((good) => ({ good, units: monthlyUnitsOf(entry) })));
+  if (outputs.length === 1) return 1;
+  let total = 0;
+  let own = 0;
+  for (const { good, units } of outputs) {
+    const value = units * Math.round(getResourceBaseValue(good) * 100);
+    if (!(value > 0)) throw new Error(`[cost] "${buildingType}" makes "${good}", worth nothing: its share of the wages is undefined`);
+    total += value;
+    if (good === category) own += value;
+  }
+  return own / total;
+}
+
+/**
  * The standard cost of one unit a producer makes: its month with the posts it is costed on (its workers at the labour market's wage for the skill and
- * level its workplace requires, its upkeep, the inputs it draws at their price) over the units it makes that month. It is the cost the sale price
+ * level its workplace requires, its upkeep, both for the good's share of them, the inputs it draws at their price) over the units it makes that month. It is the cost the sale price
  * is built on (cost plus the producer's margin): a standard cost, so it does not move with how busy the building is, only with the wage, the upkeep
  * and the price of its inputs.
  *
@@ -66,5 +90,5 @@ export function standardUnitCostOf({ buildingType, category, wageRateOf, mainten
   // A worker costs the gross wage and the employer's contribution on it.
   const labour = costedPostsOf(buildingType) * wageRateOf(employment.requiredSkill, employment.requiredSkillLevel ?? 1) * (1 + employerContributionRate);
   const inputs = monthlyInputsOf(entry).reduce((sum, input) => sum + input.amount * inputPriceOf(input.category, input.fromMaker), 0);
-  return roundToCentime((labour + maintenanceCostOf(buildingType) + inputs) / units);
+  return roundToCentime(((labour + maintenanceCostOf(buildingType)) * costShareOf(buildingType, category) + inputs) / units);
 }

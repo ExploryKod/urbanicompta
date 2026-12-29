@@ -14,6 +14,7 @@ import { depotsAtWork } from '../contexts/employment/domain/policies/SiteWorkfor
 import { resolveGetTimeInfo } from './gameTimeBridge.js';
 import { SITE_WAITS } from '../shared/construction-catalog/ConstructionSiteCatalog.js';
 import { DexieConstructionSiteRepository } from '../contexts/construction/infrastructure/dexie/DexieConstructionSiteRepository.js';
+import { buildingMaintenanceCost } from '../contexts/accounting/domain/policies/BuildingMaintenanceBreakdownPolicy.js';
 import { companyMayWork, isSiteFinished, needsOfSite, tradesOnSite } from '../contexts/construction/domain/policies/SiteWorkPolicy.js';
 import { getSessionGameTime } from './sessionRuntime.js';
 import { getDaysPerMonth } from '../config/events.js';
@@ -96,6 +97,8 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
       .filter((site) => companyMayWork(site, freeBuilders))
       .map((site) => ({ skills: tradesOnSite(site, freeBuilders), maxBuilders: needsOfSite(site).maxBuilders }));
   };
+  /** What the buildings of the hamlet cost to keep up in a month, in euros: the construction companies hire for it. */
+  const upkeepOfCity = async () => (await employmentBuildingRepositoryImpl.listAllSnapshots()).reduce((sum, { type, level }) => sum + buildingMaintenanceCost(type, level), 0);
   const getCityEmploymentSummaryQuery = new GetCityEmploymentSummary(
     employmentBuildingRepositoryImpl,
     staffingPlan,
@@ -295,7 +298,7 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
         resetWorkplaceWorkers: nothing, saveOpenPosts: nothing, saveCrews: nothing, saveWorkers: nothing, saveAppointed: nothing, saveWorkerSources: nothing, saveFreeTime: nothing,
       };
       const forecast = new DistributeCityWorkers(readOnly, { citizenProvidesSkillAtLevel, citizens: { ...citizens, assign: nothing } });
-      const { assignments } = await forecast.execute({ plan: staffingPlan(), freeTime: freeTimePlan(), sites: await openSites(), monthIndex, monthOpens: false, turn: getSessionGameTime() });
+      const { assignments } = await forecast.execute({ plan: staffingPlan(), freeTime: freeTimePlan(), sites: await openSites(), upkeep: await upkeepOfCity(), monthIndex, monthOpens: false, turn: getSessionGameTime() });
       return { assignments };
     },
 
@@ -305,6 +308,7 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
         plan: staffingPlan(),
         freeTime: freeTimePlan(),
         sites: await openSites(),
+        upkeep: await upkeepOfCity(),
         monthIndex: resolveGetTimeInfo()(getSessionGameTime()).monthIndex,
         monthOpens: getSessionGameTime() % getDaysPerMonth() === 0,
         turn: getSessionGameTime(),

@@ -222,6 +222,11 @@ db.version(28).stores({
   foodSeasons: '[hamletId+seasonNumber], hamletId',
 });
 
+// v29: what happened in the city and was told by a circle on the screen (DexieCityEventRepository.js): appended, never edited, read in the Archives.
+db.version(29).stores({
+  cityEvents: '++id, hamletId, turn',
+});
+
 // The residents of a house are its citizens (residentsProjection.js): `pop` is not stored on the house row, it is served on every read of the table from the count the
 // citizens make. The citizens' hooks keep that count: a change moves it at once (what the code reads right after writing is true), and a transaction that fails gives
 // back what it moved.

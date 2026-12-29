@@ -1,0 +1,295 @@
+/*
+ * The circles of alert (AlertCircles.js), in the strip above the bottom buttons (hud.css, .hud-pills): one circle per kind of problem or event, whose ring is its only border.
+ * The strip lets the clicks through to the map: only the circles and the card take them.
+ */
+.alert-circles {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.alert-circles[hidden] {
+  display: none;
+}
+
+.alert-circles__row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.alert-circle,
+.alert-card {
+  --alert-ink: #1f5f99;
+  --alert-pale: #e8f2fb;
+}
+
+.alert-circle[data-tone="urgent"],
+.alert-card[data-tone="urgent"] {
+  --alert-ink: #b3261e;
+  --alert-pale: #fdecea;
+}
+
+.alert-circle[data-tone="warning"],
+.alert-card[data-tone="warning"] {
+  --alert-ink: #b45f00;
+  --alert-pale: #fff3e0;
+}
+
+.alert-circle[data-tone="good"],
+.alert-card[data-tone="good"] {
+  --alert-ink: #2e7d4f;
+  --alert-pale: #e8f5ec;
+}
+
+.alert-circle,
+.alert-circles__more {
+  position: relative;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  border: none;
+  border-radius: 50%;
+  color: #1d2228;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+
+.alert-circle {
+  background: var(--alert-pale);
+}
+
+.alert-circles__more {
+  background: #fff;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.alert-circle:focus-visible,
+.alert-circles__more:focus-visible,
+.alert-card button:focus-visible {
+  outline: 3px solid var(--cta);
+  outline-offset: 2px;
+}
+
+.alert-circle__ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* The ring empties from the top */
+  transform: rotate(-90deg);
+}
+
+.alert-circle__ring circle {
+  fill: none;
+  stroke: var(--alert-ink);
+  stroke-width: 3;
+}
+
+.alert-circle__ring .alert-circle__track {
+  opacity: 0.2;
+}
+
+.alert-circle__ring .alert-circle__left {
+  stroke-dasharray: 100;
+  transition: stroke-dashoffset 1s linear;
+}
+
+.alert-circle__face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.alert-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  font-size: 19px;
+  line-height: 1;
+}
+
+.alert-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.alert-circle__count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 9px;
+  background: var(--alert-ink);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+.alert-circle__count[hidden] {
+  display: none;
+}
+
+/* Once, when the circle comes or holds more */
+.alert-circle--bump {
+  animation: alert-circle-bump 0.6s ease-out;
+}
+
+@keyframes alert-circle-bump {
+  0% { transform: scale(0.6); }
+  45% { transform: scale(1.22) translateY(-4px); }
+  75% { transform: scale(0.96); }
+  100% { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alert-circle--bump {
+    animation: none;
+  }
+
+  .alert-circle__ring .alert-circle__left {
+    transition: none;
+  }
+}
+
+/* What a circle says: a small card above the strip, as wide as a phone allows. */
+.alert-card {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--hud-bottom-height) + env(safe-area-inset-bottom, 0px) + var(--hud-fab-row-gap) + var(--hud-fab-row-height) + 76px);
+  display: flex;
+  flex-direction: column;
+  width: min(360px, calc(100vw - 2 * var(--hud-gutter)));
+  min-height: 150px;
+  max-height: min(340px, 45vh);
+  box-sizing: border-box;
+  padding: 8px 8px 12px 16px;
+  border-radius: 12px;
+  background: #fff;
+  color: #1d2228;
+  text-align: left;
+  pointer-events: auto;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
+  transform: translateX(-50%);
+}
+
+.alert-card[hidden] {
+  display: none;
+}
+
+.alert-card:focus {
+  outline: none;
+}
+
+.alert-card__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.alert-card__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: var(--alert-ink);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.alert-card__close {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  appearance: none;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.alert-card__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding-right: 8px;
+  overflow-y: auto;
+}
+
+.alert-card__text {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.alert-card__places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.alert-card__place,
+.alert-card__open {
+  min-height: 40px;
+  padding: 6px 12px;
+  appearance: none;
+  border: none;
+  border-radius: 8px;
+  background: var(--alert-pale);
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .alert-card__place:hover,
+  .alert-card__open:hover,
+  .alert-card__close:hover {
+    filter: brightness(0.95);
+  }
+}
+
+/* Phone and tablet: the bottom band is lower (hud.css, .hud-pills) */
+@media screen and (max-width: 1024px) {
+  .alert-card {
+    bottom: calc(var(--hud-bottom-height) + env(safe-area-inset-bottom, 0px) + 68px);
+  }
+}
+
+/* A phone held in landscape has little height: the card may take most of it */
+@media screen and (orientation: landscape) and (max-height: 500px) {
+  .alert-card {
+    min-height: 120px;
+    max-height: 55vh;
+  }
+}

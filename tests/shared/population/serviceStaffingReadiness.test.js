@@ -58,7 +58,7 @@ describe('service staffing readiness (no tier-gate deadlock)', () => {
   });
 
   test('the check actually covers the gating services', () => {
-    expect(gatedServices.map(({ id }) => id)).toEqual(expect.arrayContaining(['WaterTank', 'Doctor', 'FireStation', 'PoliceStation', 'CoalPlant', 'School', 'Cinema']));
+    expect(gatedServices.map(({ id }) => id)).toEqual(expect.arrayContaining(['Doctor', 'FireStation', 'PoliceStation', 'CoalPlant', 'School', 'Cinema']));
   });
 
   // A category several buildings provide (the energy plants) only needs ONE of them staffable in time: a later, bigger

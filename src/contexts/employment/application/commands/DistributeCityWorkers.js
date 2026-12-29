@@ -62,6 +62,7 @@ export class DistributeCityWorkers {
    * @param {ReadonlyArray<import('../../domain/policies/StaffingPlanPolicy.js').StaffingRule>} params.plan the hamlet's staffing plan
    * @param {ReadonlyArray<import('../../domain/policies/FreeTimePolicy.js').FreeTimeRule>} params.freeTime what those who find no job do, by social category
    * @param {ReadonlyArray<{ skills: ReadonlyArray<string>, maxBuilders: number }>} params.sites what the construction sites that are not finished ask for
+   * @param {number} params.upkeep what the buildings of the hamlet cost to keep up in a month, in euros: the construction companies hire for it
    * @param {number} params.monthIndex the month of the day, which opens the seasonal posts
    * @param {boolean} params.monthOpens the first day of a month, when the one before is paid
    * @param {number} params.turn the day, which says who of the hungry is missing (`handsLost`)
@@ -72,7 +73,7 @@ export class DistributeCityWorkers {
    *   timings: object,
    * }>}
    */
-  async execute({ plan, freeTime, sites, monthIndex, monthOpens, turn } = {}) {
+  async execute({ plan, freeTime, sites, upkeep, monthIndex, monthOpens, turn } = {}) {
     if (!Array.isArray(freeTime)) throw new Error('[employment] the worker distribution needs the free activities of the hamlet');
     if (!Array.isArray(plan)) throw new Error('[employment] the worker distribution needs the staffing plan of the hamlet');
     if (!Array.isArray(sites) || typeof monthOpens !== 'boolean') throw new Error('[employment] the worker distribution needs the open construction sites and whether a month opens');
@@ -87,7 +88,7 @@ export class DistributeCityWorkers {
     const allWorkplaces = await this.employmentBuildingRepository.listWorkplaces();
     const provides = (house, skill, level) => this.citizenProvidesSkillAtLevel(house, skill, level) && wouldWorkAs(house, skill);
     const holdsSkill = (skill) => laborSources.some((house) => house.pop > 0 && provides(house, skill, 1));
-    const depotPlans = depotPlansOf({ depots: allWorkplaces.filter((b) => b.crews && isEligibleWorkplace(b)), sites, isHeld: holdsSkill, monthOpens });
+    const depotPlans = depotPlansOf({ depots: allWorkplaces.filter((b) => b.crews && isEligibleWorkplace(b)), sites, upkeep, isHeld: holdsSkill, monthOpens });
     const workplaces = allWorkplaces.filter((b) => isEligibleWorkplace(b)).map((workplace) => {
       const depot = depotPlans.get(workplace.id);
       return { ...workplace, workerNeed: depot ? depot.posts.reduce((sum, { need }) => sum + need, 0) : postsNowOf(workplace.type, { monthIndex, inhabitants }) };

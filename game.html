@@ -21,6 +21,7 @@
     <link rel="stylesheet" href="/src/presentation/dom/styles/parameters.css">
     <link rel="stylesheet" href="/src/presentation/dom/styles/legends.css">
     <link rel="stylesheet" href="/src/presentation/dom/styles/hud.css">
+    <link rel="stylesheet" href="/src/presentation/dom/styles/alert-circles.css">
     <link rel="stylesheet" href="/src/presentation/dom/styles/hud-shell-menus.css">
     <link rel="stylesheet" href="/src/presentation/dom/styles/cheat-code-prompt.css">
     <link rel="stylesheet" href="/src/presentation/dom/styles/toolbar-panel.css">
@@ -1641,8 +1642,8 @@
             </nav>
 
             <!--
-                The two status pills, above the bottom buttons: stacked in portrait, side by side in landscape (hud.css, .hud-pills).
-                Keep their texts short: the objective's label is cut with an ellipsis in one line, the ticker scrolls.
+                The tutorial's objective and the circles of alert, above the bottom buttons: stacked in portrait, side by side in landscape (hud.css, .hud-pills).
+                Keep the objective's label short: it is cut with an ellipsis in one line.
             -->
             <div id="hud-pills" class="hud-pills">
                 <!-- The tutorial's objective counter (TutorialObjective.js): tutorial games only. Short label: what is counted ("Marché et Grenier"), never a sentence or a verb -->
@@ -1650,12 +1651,8 @@
                     <span class="tutorial-objective__label"></span>
                     <strong class="tutorial-objective__count"></strong>
                 </div>
-                <!-- Short reminders, one after the other (HudTicker.js); hidden while there is none. -->
-                <div id="hud-ticker" class="hud-ticker" role="status" aria-live="polite" aria-label="Rappels" hidden>
-                    <div class="splide hud-ticker__splide">
-                        <div class="splide__track"><ul class="splide__list"></ul></div>
-                    </div>
-                </div>
+                <!-- One circle per kind of problem or event of the city, drawn by AlertCircles.js -->
+                <div id="alert-circles" class="alert-circles" hidden></div>
             </div>
 
             <!-- The fold toggles of the two bottom groups, outside them so that they stay put whatever the groups do (hudFoldGroup.js) -->
@@ -2371,6 +2368,12 @@
                                         <td class="label-col finances-row-label">Allocations chômage<span class="finances-explanation">Versées aux habitants sans emploi</span></td>
                                         <td class="last-year-col finances-value-negative" data-field="unemploymentBenefitLastYear" id="unemployment-benefit-last-year">0</td>
                                         <td class="this-year-col finances-value-negative" data-field="unemploymentBenefitThisYear" id="unemployment-benefit-this-year">0</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="indicator-col"></td>
+                                        <td class="label-col finances-row-label">Partage du trésor<span class="finances-explanation">Cueillette payée aux habitants</span></td>
+                                        <td class="last-year-col finances-value-negative" data-field="gatheringAidLastYear" id="gathering-aid-last-year">0</td>
+                                        <td class="this-year-col finances-value-negative" data-field="gatheringAidThisYear" id="gathering-aid-this-year">0</td>
                                     </tr>
                                     <tr>
                                         <td class="indicator-col"></td>
@@ -3128,9 +3131,18 @@
                 </div>
                 <div class="administrator-section-content">
                     <div class="archives-board" id="archives-board">
-                        <p class="archives-intro">Dépêches déjà lues, classées par date d’événement.</p>
-                        <div class="archives-news-list" id="archives-news-list"></div>
-                        <div id="archives-pager"></div>
+                        <div class="city-buildings__tabs" role="tablist" aria-label="Archives">
+                            <button type="button" class="city-buildings__tab" id="archives-tab-news" role="tab" aria-controls="archives-panel-news" aria-selected="true">Dépêches</button>
+                            <button type="button" class="city-buildings__tab" id="archives-tab-events" role="tab" aria-controls="archives-panel-events" aria-selected="false">Événements</button>
+                        </div>
+                        <div id="archives-panel-news" class="archives-panel" role="tabpanel" aria-labelledby="archives-tab-news">
+                            <div class="archives-news-list" id="archives-news-list"></div>
+                            <div id="archives-pager"></div>
+                        </div>
+                        <div id="archives-panel-events" class="archives-panel" role="tabpanel" aria-labelledby="archives-tab-events" hidden>
+                            <div class="archives-event-list" id="archives-event-list"></div>
+                            <div id="archives-events-pager"></div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -3196,7 +3208,7 @@
                             <span class="pill-color" style="background: var(--pcg4-bg); color: var(--pcg4-fg);"></span>
                             <span class="pill-label">Douane à l'import</span>
                         </button>
-                        <button class="journal-filter-pill" data-filter="sales" data-types='["producer_revenue","service_sales","abroad_sale_"]'>
+                        <button class="journal-filter-pill" data-filter="sales" data-types='["producer_revenue","service_sales","works_revenue","upkeep_revenue","abroad_sale_"]'>
                             <span class="pill-color" style="background: var(--pcg70-bg); color: var(--pcg70-fg);"></span>
                             <span class="pill-label">Ventes</span>
                         </button>
@@ -3773,7 +3785,7 @@
 
                 <div class="parameters-section">
                     <h4 class="parameters-section-title">Notifications en jeu</h4>
-                    <p class="parameters-control-note">Une dépêche coupée va directement dans les archives.</p>
+                    <p class="parameters-control-note">Ce qui est coupé va directement dans les archives.</p>
                     <!-- One switch per group of dépêches (NewsCategoryCatalog.js), drawn by newsGroupSwitches.js -->
                     <div id="news-group-switches"></div>
                 </div>

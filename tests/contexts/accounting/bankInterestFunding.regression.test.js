@@ -36,7 +36,7 @@ function settle(bankInterest, otherExpenses = []) {
     sumBankInterestByBuilding: async () => bankInterest,
     sumOtherExpensesByBuilding: async () => otherExpenses,
     listHouses: async () => [],
-    getPublicPay: async () => ({ benefitBase: 100, unemploymentBenefitRate: 0, employerContributionRate: 0, employeeContributionRate: 0, administratorStipend: 0 }),
+    getPublicPay: async () => ({ benefitBase: 100, unemploymentBenefitRate: 0, employerContributionRate: 0, employeeContributionRate: 0, administratorStipend: 0, gatheringAid: 0 }),
     getWageRateOf: async () => () => 100,
     getSalaryTax: async () => ({ threshold1: 0, rate1: 0, threshold2: 0, rate2: 0 }),
     getCorporateTaxRate: async () => 0.25,

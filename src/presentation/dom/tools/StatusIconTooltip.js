@@ -29,6 +29,18 @@ function unpaidDebtsMeaning(months) {
   return `Dettes impayées : liquidation ${months === 0 ? 'à la fin du mois' : `dans ${months} mois`}`;
 }
 
+/**
+ * What a status icon means, in a sentence: the hover over the map and the circles of alert (buildingProblems.js) say the same.
+ * @param {string} name
+ * @param {{ liquidationInMonths: number | null, emptyMeaning: string | null, mourningMeaning: string | null }} facts what the building itself adds to a meaning
+ */
+export function statusIconMeaning(name, { liquidationInMonths, emptyMeaning, mourningMeaning }) {
+  if (name === 'unpaid-debts') return unpaidDebtsMeaning(liquidationInMonths);
+  if (name === 'empty-house') return emptyMeaning ?? unresolvedTerm('status icon meaning', name);
+  if (name === 'mourning') return mourningMeaning ?? unresolvedTerm('status icon meaning', name);
+  return MEANINGS[name] ?? unresolvedTerm('status icon meaning', name);
+}
+
 /** Gap between the cursor and the tooltip, in pixels. */
 const OFFSET = 14;
 
@@ -58,9 +70,9 @@ function tooltip() {
  * @param {string[]} spriteNames the status icons showing on the building under the cursor
  * @param {number} clientX
  * @param {number} clientY
- * @param {{ liquidationInMonths: number | null, emptyMeaning: string | null, mourningMeaning: string | null }} facts what the building itself adds to a meaning
+ * @param {Parameters<typeof statusIconMeaning>[1]} facts
  */
-export function updateStatusIconTooltip(spriteNames, clientX, clientY, { liquidationInMonths, emptyMeaning, mourningMeaning }) {
+export function updateStatusIconTooltip(spriteNames, clientX, clientY, facts) {
   const element = tooltip();
   if (spriteNames.length === 0) {
     element.hidden = true;
@@ -69,10 +81,7 @@ export function updateStatusIconTooltip(spriteNames, clientX, clientY, { liquida
   element.replaceChildren(
     ...spriteNames.map((name) => {
       const line = document.createElement('div');
-      if (name === 'unpaid-debts') line.textContent = unpaidDebtsMeaning(liquidationInMonths);
-      else if (name === 'empty-house') line.textContent = emptyMeaning ?? unresolvedTerm('status icon meaning', name);
-      else if (name === 'mourning') line.textContent = mourningMeaning ?? unresolvedTerm('status icon meaning', name);
-      else line.textContent = MEANINGS[name] ?? unresolvedTerm('status icon meaning', name);
+      line.textContent = statusIconMeaning(name, facts);
       return line;
     })
   );

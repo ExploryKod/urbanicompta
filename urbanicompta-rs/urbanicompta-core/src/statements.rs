@@ -72,7 +72,7 @@ pub fn household_year(journal: &Journal, house: &str, year: u32) -> (i64, i64) {
     for line in journal.lines().iter().filter(|line| line.account_key() == Some(account.as_str()) && line.year() == year) {
         *by_type.entry(line.kind.as_str()).or_default() += line.amount;
         // What the payer of a pay kept back, read off the payslip's legs.
-        let payslip = matches!(line.kind.as_str(), "household_wage" | "public_wage" | "household_benefit" | "household_sickness_benefit");
+        let payslip = matches!(line.kind.as_str(), "household_wage" | "public_wage" | "household_benefit" | "household_gathering_aid" | "household_sickness_benefit");
         for leg in line.entry().filter(|_| payslip).into_iter().flat_map(|entry| entry.legs()) {
             match leg.account.as_str() {
                 "431" => contribution += leg.debit - leg.credit,
@@ -86,6 +86,7 @@ pub fn household_year(journal: &Journal, house: &str, year: u32) -> (i64, i64) {
         "household_wage",
         "public_wage",
         "household_benefit",
+        "household_gathering_aid",
         "household_sickness_benefit",
         "household_insurance_benefit",
         "household_participation",

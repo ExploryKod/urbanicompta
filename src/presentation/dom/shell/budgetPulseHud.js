@@ -65,6 +65,13 @@ function drawPanel(panel, pulse) {
   const period = pulse.months === 1 ? 'Ce mois-ci' : `Les ${pulse.months} derniers mois`;
   panel.replaceChildren(title, element('p', 'budget-pulse__reason', pulse.reason), element('p', 'budget-pulse__period', period), lines, till);
   if (debts.childElementCount > 0) panel.append(debts);
+
+  // The Treasury may fill while the city empties: the State, the inhabitants and the companies together, against the outside, over the same months.
+  const outside = element('dl', 'budget-pulse__lines');
+  addLine(outside, 'Venu de l’extérieur', pulse.outside.received, 'in');
+  addLine(outside, 'Parti à l’extérieur', -pulse.outside.spent, 'out');
+  addLine(outside, 'Solde de la ville', pulse.outside.net, pulse.outside.net < 0 ? 'out' : 'in');
+  panel.append(element('p', 'budget-pulse__period', 'Toute la ville : État, habitants et entreprises'), outside);
 }
 
 /** @param {{ accounting: { getBudgetPulse: () => Promise<object> } }} deps */

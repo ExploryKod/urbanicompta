@@ -1,6 +1,7 @@
 /**
  * The city's aids over the last month, and how long its Treasury lasts at this pace, read from the city's own lines of the journal (docs/gameplay/PLAN_SETTLERS.plan.md, §5).
  */
+import { GATHERING_AID_WORDS } from '../../../../shared/accounting-catalog/GatheringAidCatalog.js';
 import { cashChangeOfLegs, isEcriture } from './EntryLegsPolicy.js';
 
 /** The aids, in the order they are shown, each with the lines that make its cost: what was paid, and what was owed instead when the Treasury was empty. */
@@ -9,8 +10,20 @@ const AIDS = Object.freeze({
   houseUpkeep: { label: 'Entretien des maisons', types: ['subsidy_housing'] },
   services: { label: 'Services', types: ['service_subsidy', 'od_state_arrears_service_subsidy'] },
   companies: { label: 'Entreprises (entretien, aide mensuelle, capital, prêts)', types: ['subsidy_companies', 'operating_aid', 'company_capital_paid', 'shareholder_capital_paid', 'aid_loan_paid'] },
+  gathering: { label: GATHERING_AID_WORDS.label, types: ['gathering_aid', 'od_state_arrears_gathering_aid'] },
   unemployment: { label: 'Chômage', types: ['unemployment_benefit', 'od_state_arrears_unemployment_benefit'] },
 });
+
+/**
+ * How many months the Treasury lasts if those who gather are paid `monthly` in all, the rest of the last month staying as it was.
+ * @param {{ board: ReturnType<typeof cityAidBoardOf> | null, treasury: number, monthly: number }} params `board`: null before the first month is settled: nothing else is counted then
+ * @returns {number | null} null when the Treasury does not go down
+ */
+export function monthsLeftSharing({ board, treasury, monthly }) {
+  const others = board === null ? 0 : board.spending - board.income - board.aids.find(({ id }) => id === 'gathering').cost;
+  const drain = others + monthly;
+  return drain > 0 ? Math.max(0, Math.floor(treasury / drain)) : null;
+}
 
 /** Money that comes once and says nothing of the city's pace. */
 const ONE_OFF_TYPES = Object.freeze(['capital_funds', 'loan_capital', 'benefactor_gift', 'stake_sold', 'land_sale']);

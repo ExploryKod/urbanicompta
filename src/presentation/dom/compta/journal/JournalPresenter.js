@@ -253,6 +253,7 @@ function createJournalEntryHTML(entry, accounting, hamletNames) {
     entry.type === 'vat' ||
     entry.type === 'producer_revenue' ||
     entry.type === 'works_revenue' ||
+    entry.type === 'upkeep_revenue' ||
     entry.type === 'corporate_tax_revenue' ||
     entry.type === 'corporate_tax_debt_received' ||
     entry.type === 'contribution_debt_received' ||
@@ -295,6 +296,7 @@ function createJournalEntryHTML(entry, accounting, hamletNames) {
     producer_revenue: 'Ventes HT',
     producer_purchase: 'Achats HT',
     works_revenue: 'Travaux facturés HT',
+    upkeep_revenue: 'Entretien facturé HT',
     producer_wage: 'Salaires des ouvriers',
     household_wage: 'Salaire perçu',
     corporate_tax: 'Impôt sur les sociétés',
@@ -329,6 +331,8 @@ function createJournalEntryHTML(entry, accounting, hamletNames) {
     mortgage_interest_paid: 'Intérêts du prêt immobilier payés',    mortgage_interest_received: 'Intérêts des prêts immobiliers reçus',
     household_exploration_pay: 'Voyage d’explorateur perçu',
     emigration_transfer: 'Argent emporté au départ',
+    gathering_aid: 'Partage du trésor : cueillette payée',
+    household_gathering_aid: 'Cueillette payée par la ville',
     sickness_benefit: 'Indemnités maladie et invalidité versées',
     household_sickness_benefit: 'Indemnités maladie et invalidité perçues',
     insurance_benefit: 'Indemnités d’assurance versées',

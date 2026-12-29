@@ -18,7 +18,6 @@ import { getTimeInfo } from '../shared/time/TimeCalendar.js';
 import { getConsumerEntries, getResourceStockShape } from '../shared/building-catalog/resourceRoleQueries.js';
 import { monthsToHarvestAt } from './harvestTiming.js';
 import { RandomEventsSimulationService } from '../contexts/gameplay/application/services/RandomEventsSimulationService.js';
-import { BrowserDisasterNotificationAdapter } from '../contexts/gameplay/infrastructure/browser/BrowserDisasterNotificationAdapter.js';
 import { LiquidateInsolventCompanies } from '../contexts/gameplay/application/services/LiquidateInsolventCompanies.js';
 import { WearBuildings } from '../contexts/gameplay/application/services/WearBuildings.js';
 import { getOrCreateHousingContext } from './createHousingContext.js';
@@ -130,7 +129,10 @@ export function createGameplayContext(deps = {}) {
     getGameScene: () => getSessionScene(),
     getGameCity: () => getSessionCity(),
     getGameTime: () => getSessionGameTime(),
-    notificationAdapter: new BrowserDisasterNotificationAdapter(),
+    // The house is gone: only what struck it and its cost are left to tell.
+    notificationAdapter: {
+      show: ({ name, description, cost }) => getSharedEventBus().publish({ type: 'gameplay.disasterStruck', name, description, cost }),
+    },
   };
 
   const randomEventsSimulation =

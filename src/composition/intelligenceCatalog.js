@@ -5,3 +5,4 @@
  */
 export { labelForNewsSource } from '../contexts/intelligence/domain/catalogs/NewsSourceCatalog.js';
 export { labelForNewsCategory, newsGroupOf, NEWS_GROUPS } from '../contexts/intelligence/domain/catalogs/NewsCategoryCatalog.js';
+export { cityEventOf } from '../contexts/intelligence/domain/catalogs/CityEventCatalog.js';

@@ -1,5 +1,5 @@
 import { getResourceRoles } from '../../../../shared/building-catalog/resourceRoleQueries.js';
-import { DRINKING, FORAGING_RANGE, PORTIONS_PER_MEAL, RAW_WATER_TYPE } from '../../../../shared/population/MealCatalog.js';
+import { FORAGING_RANGE, PORTIONS_PER_MEAL } from '../../../../shared/population/MealCatalog.js';
 import { awayFrom, bagOf, lackingIn, travellerOf } from '../../../../shared/population/ExpeditionPolicy.js';
 import { gatheringOf } from '../../../../shared/population/GatheringPolicy.js';
 import { bedriddenOf } from '../../../../shared/population/OutbreakCatalog.js';
@@ -40,15 +40,14 @@ export class FeedHouses {
   }
 
   /**
-   * @param {{ season: string, monthNumber: number, turn: number, daysPerMonth: number }} params `season`: a season id of the calendar
+   * @param {{ season: string, monthNumber: number, turn: number, daysPerMonth: number, rawWater: boolean }} params `season`: a season id of the calendar; `rawWater`: whether there is raw water to drink (hasRawWater)
    * @returns {Promise<Array<{ houseId: string, pop: number, taken: number, totalKey: string }>>} who has eaten, house by house
    */
-  async execute({ season, monthNumber, turn, daysPerMonth }) {
+  async execute({ season, monthNumber, turn, daysPerMonth, rawWater }) {
     const { houses, foragers, rows } = await this.#houses();
     const explorers = await this.explorersByHouse(rows);
     const people = await this.citizensByHouse();
     const nature = foragers.size > 0 ? await this.#natureInSeason(season) : [];
-    const waters = foragers.size > 0 ? await this.#rawWaters() : [];
     const touched = new Set();
     const fed = [];
     for (const { row, need } of houses) {
@@ -68,7 +67,7 @@ export class FeedHouses {
         turn,
         canDie: houseIsOutsideHealth(row.type) && this.foundersCanDie(),
         cleanWater: row[WATER_OUTCOME]?.month === monthNumber && row[WATER_OUTCOME].totalUnfed === 0,
-        rawWaterInReach: gatherers > 0 && hasWaterInReach(row, waters),
+        rawWater,
       });
 
       let left = gathered;
@@ -135,7 +134,7 @@ export class FeedHouses {
     for (const { kind, held } of wildFoodInReach(house.row, await this.#natureInSeason(season))) inReach[kind] = (inReach[kind] ?? 0) + held;
     const table = house.row.mealTable ?? null;
     const toFeed = residentsCountOf(house.row) - awayFrom(house.row);
-    return { table, outbreak: house.row.outbreak ?? null, foragers: foragers.get(houseId) ?? 0, inReach, rawWaterInReach: hasWaterInReach(house.row, await this.#rawWaters()), gathering: gatheringOf({ table, foragers: foragers.get(houseId) ?? 0, toFeed, inReach }) };
+    return { table, outbreak: house.row.outbreak ?? null, foragers: foragers.get(houseId) ?? 0, inReach, gathering: gatheringOf({ table, foragers: foragers.get(houseId) ?? 0, toFeed, inReach }) };
   }
 
   /**
@@ -162,11 +161,6 @@ export class FeedHouses {
     return { houses, foragers, rows };
   }
 
-  /** The water of the map. */
-  async #rawWaters() {
-    return (await this.buildings.listNatureItems()).filter(({ type }) => type === RAW_WATER_TYPE);
-  }
-
   /** The pieces of nature that can give a food in this season, with the foods they hold then. */
   async #natureInSeason(season) {
     const kinds = Object.keys(WILD_FOODS).filter((kind) => WILD_FOODS[kind].gatheredIn.includes(season));
@@ -175,8 +169,6 @@ export class FeedHouses {
       .filter((piece) => piece.kinds.length > 0);
   }
 }
-
-const hasWaterInReach = (house, waters) => waters.some((piece) => isWithinRange(house, piece, DRINKING.range));
 
 /** What is left of a house's stocks once it has opened these baskets. */
 const stocksAfter = ({ stocks }, need, opened) =>

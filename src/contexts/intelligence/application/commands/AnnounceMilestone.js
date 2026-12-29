@@ -25,7 +25,7 @@ export class AnnounceMilestone {
       return null;
     }
     const draft = milestoneDraft(milestoneId, params);
-    // A dépêche that comes back: the first one opens the modal, the next ones are quiet (a toast, then the archives), so the player is not interrupted again and again.
+    // A dépêche that comes back: the first one opens the modal, the next ones are quiet (a circle, then the archives), so the player is not interrupted again and again.
     const quiet = draft.quietAfterFirst === true
       && await this.repository.hasAnyWithIdPrefix(`milestone:${milestoneId}:${this.requireActiveHamletId()}:`);
     const item = createNewsItem({

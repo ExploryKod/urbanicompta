@@ -79,8 +79,8 @@ export function payslipLegs({ creditAccount, gross, contribution, tax }) {
   ];
 }
 
-/** The pays of a household: a wage, the city's stipend, the unemployment benefit. Each is a payslip: its payer withholds the contribution and the tax. */
-export const PAYSLIP_TYPES = new Set(['household_wage', 'public_wage', 'household_benefit', 'household_sickness_benefit']);
+/** The pays of a household: a wage, the city's stipend, the unemployment benefit, the gathering it pays. Each is a payslip: its payer withholds the contribution and the tax. */
+export const PAYSLIP_TYPES = new Set(['household_wage', 'public_wage', 'household_benefit', 'household_gathering_aid', 'household_sickness_benefit']);
 
 /**
  * @param {{ type: string, legs?: Array<{ account: string, debit: number, credit: number }> }} entry

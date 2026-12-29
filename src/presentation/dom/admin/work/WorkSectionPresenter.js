@@ -18,7 +18,7 @@ const SHARED_TAB_LABEL = 'Commun';
 const SITES_TAB_LABEL = 'Chantiers';
 const SITES_HINT = 'Chaque jour, la priorité 1 reçoit ses bâtisseurs d’abord ; dans une même priorité, le plus ancien passe avant.';
 
-const WORKPLACE_HINT = 'Un bâtiment dont vous fermez des postes produit moins, mais libère des bras pour les autres. Cueillir et bâtir en amateur sont des activités libres, sans salaire, et ceux qui les font restent sans emploi.';
+const WORKPLACE_HINT = 'Un bâtiment dont vous fermez des postes produit moins, mais libère des bras pour les autres. Bâtir en amateur est libre et sans salaire ; cueillir aussi, sauf si la ville partage son trésor.';
 const FOUNDERS_HINT = 'La priorité 1 est servie d’abord, et les postes d’une même priorité se partagent les fondateurs.';
 
 /**
@@ -50,9 +50,10 @@ export class WorkSectionPresenter {
   #drag;
 
   /**
-   * @param {{ employment: object, construction: object, housing: object, supply: object, currentTurn: () => number, refreshStatus: () => Promise<void> }} deps `refreshStatus` redraws the status bar and the map's icons
+   * @param {{ accounting: object, employment: object, construction: object, housing: object, supply: object, currentTurn: () => number, refreshStatus: () => Promise<void> }} deps `refreshStatus` redraws the status bar and the map's icons
    */
-  constructor({ employment, construction, housing, supply, currentTurn, refreshStatus }) {
+  constructor({ accounting, employment, construction, housing, supply, currentTurn, refreshStatus }) {
+    this.accounting = accounting;
     this.housing = housing;
     this.supply = supply;
     this.currentTurn = currentTurn;
@@ -83,8 +84,9 @@ export class WorkSectionPresenter {
 
   /** Reads the board and draws it. Nothing is drawn under a pressed pointer: the change it ends on, or the next day, loads again. */
   async load() {
-    const [board, summary, hamlets, sites, states] = await Promise.all([
+    const [board, summary, hamlets, sites, states, { gatheringAid }] = await Promise.all([
       this.employment.getStaffingBoard(), this.employment.getCityEmploymentSummary(), listHamlets(), this.construction.listOpenSites(), this.#foundersStates(),
+      this.accounting.getSalarySettings(),
     ]);
     if (this.#drag.held()) return;
     const hamlet = hamlets.find(({ id }) => id === requireActiveHamletId());
@@ -95,7 +97,9 @@ export class WorkSectionPresenter {
     required('work-unemployed').textContent = `${summary.unemployed} (${summary.unemploymentPercentage} %)`;
 
     const withStates = (tab) => (tab.founders ? { ...tab, blocks: tab.blocks.map((block) => (block.workers > 0 && states[block.type] ? { ...block, state: states[block.type] } : block)) } : tab);
-    this.#board = { ...board, tabs: [...board.tabs.map(withStates), sitesTab(sites)] };
+    // What the city pays those who gather, when it shares its treasure.
+    const withPay = (tab) => ({ ...tab, blocks: tab.blocks.map((block) => (block.activity === 'forage' ? { ...block, pay: gatheringAid } : block)) });
+    this.#board = { ...board, tabs: [...board.tabs.map(withStates).map(withPay), sitesTab(sites)] };
     const { tabs } = this.#board;
     if (!tabs.some((tab) => tab.id === this.#tabId)) this.#tabId = (tabs.find((tab) => tab.blocks.length > 0) ?? tabs[0]).id;
     this.#render();

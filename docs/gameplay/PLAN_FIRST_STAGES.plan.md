@@ -55,8 +55,11 @@ Le délai de l'emploi doit s'allonger : un foyer sans emploi est presque toujour
 
 - **[décidé]** Pas d'allocation sans cotisations, et pas de cotisations sans percepteur **ni salaire**. Aujourd'hui seul le percepteur est exigé.
 - **[décidé]** Une allocation retient les gens. **[proposé]** Le compteur « aucun emploi » avance d'autant moins vite que le taux est haut (à 60 %, 40 % de la vitesse), et l'allocation compte comme un revenu.
+- **[décidé le 2026-12-29]** La ville peut payer la cueillette avec le trésor, sans cotisations : une aide à part, pas une allocation. Voir « Partager le trésor » dans FIRST_STAGES.md.
 
 ## 5. L'eau
+
+*Remplacé le 2026-12-29 : l'eau brute vient toute seule et ne manque qu'en cas de sécheresse, la soif pèse moins que la faim. Voir « L'eau » dans FIRST_STAGES.md.*
 
 - **[décidé]** Stade 1 : on puise l'eau brute (étendues d'eau, fruits), sans salaire. Stade 2 : la citerne tenue par un savant donne une eau filtrée.
 - **[proposé]** Celui qui cueille rapporte l'eau dans le même voyage : une corvée à part prendrait des bras qui manquent déjà (4 cueilleurs pour 6). Il faut donc au moins un habitant libre dans le foyer, ou la citerne.

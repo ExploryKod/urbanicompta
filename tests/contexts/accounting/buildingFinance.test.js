@@ -212,6 +212,7 @@ describe('household budget — a house buys with its savings, last month\'s sala
     expect(last).toEqual({
       wagesReceived: 60,
       publicWageReceived: 100,
+      gatheringReceived: 0,
       mortgagePaid: 0,
       benefitReceived: 70,
       participationReceived: 0,

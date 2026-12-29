@@ -87,6 +87,7 @@ impl MonthSettings {
             employer_rate: number(salary, "employerContributionRate")?,
             employee_rate: number(salary, "employeeContributionRate")?,
             stipend: number(salary, "administratorStipend")?,
+            gathering_aid: number(salary, "gatheringAid")?,
             paid_founders: recorded["paidFounders"].as_i64().ok_or("the month's settings do not say how many founders the hamlet pays")?,
             social_security_covers: recorded["sicknessCover"].as_str().ok_or("the month's settings give no sickness cover")? == "secu",
             insurance_mandatory: flag(recorded, "insuranceMandatory")?,

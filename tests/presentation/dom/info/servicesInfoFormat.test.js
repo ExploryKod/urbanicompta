@@ -60,38 +60,34 @@ describe('servicesInfoFormat — informative chips (items)', () => {
 // the informative chip above, for every building type). The real count of a need (the water drunk, the energy used) lives
 // on the Ressources tab (see houseInfoFormat.test.js); here it is a plain ✓/✗.
 describe('servicesInfoFormat — evolution requirements', () => {
-  const WATER_MET = { lastWaterConsumption: { month: 4, totalUnfed: 0 } };
-
-  test('a tier-1 house (pop 1) shows population, food, water, a dispensary and a primary school; food and water met, road excluded', () => {
+  test('a tier-1 house (pop 1) shows population, food, a dispensary and a primary school; food met, road excluded', () => {
     const model = formatServicesModel(
-      houseVm({ buildingPop: 1, lastConsumption: { month: 4, totalUnfed: 0 }, outcomes: WATER_MET, periodKey: 4 }),
+      houseVm({ buildingPop: 1, lastConsumption: { month: 4, totalUnfed: 0 }, periodKey: 4 }),
     );
 
-    expect(model.evolutionRequirements.map((r) => r.label)).toEqual(['Population', 'Nourriture', 'Eau', 'Soins médicaux', 'École primaire']);
-    expect(model.evolutionRequirements.find((r) => r.label === 'Eau')).toEqual({
-      emoji: '💧', label: 'Eau', value: '✓', status: 'ok', ariaLabel: 'Eau à portée',
-    });
+    expect(model.evolutionRequirements.map((r) => r.label)).toEqual(['Population', 'Nourriture', 'Soins médicaux', 'École primaire']);
     expect(model.evolutionRequirements.find((r) => r.label === 'Nourriture')).toMatchObject({ status: 'ok', value: '✓' });
   });
 
-  test('water unmet (nothing delivered) reads "inexistant", not a number', () => {
-    const model = formatServicesModel(houseVm({ buildingPop: 1, periodKey: 4 }));
+  test('energy unmet (nothing delivered) reads "inexistant", not a number', () => {
+    const model = formatServicesModel(houseVm({ houseLevel: 2, buildingPop: 1, periodKey: 4 }));
 
-    expect(model.evolutionRequirements.find((r) => r.label === 'Eau')).toEqual({
-      emoji: '💧', label: 'Eau', value: 'inexistant', status: 'off', ariaLabel: 'Eau non servi : inexistant',
+    expect(model.evolutionRequirements.find((r) => r.label === 'Énergie')).toEqual({
+      emoji: '⚡', label: 'Énergie', value: 'inexistant', status: 'off', ariaLabel: 'Énergie non servi : inexistant',
     });
   });
 
   test('a cut-off house reads "insolvable" instead of "inexistant" for the unmet service', () => {
     const model = formatServicesModel(
       houseVm({
+        houseLevel: 2,
         buildingPop: 1,
         periodKey: 4,
-        buildingRow: { serviceCutOff: { year: 0, monthIndex: 3, categories: ['water'] } },
+        buildingRow: { serviceCutOff: { year: 0, monthIndex: 3, categories: ['energy'] } },
       }),
     );
 
-    expect(model.evolutionRequirements.find((r) => r.label === 'Eau')).toMatchObject({ value: 'insolvable', status: 'off' });
+    expect(model.evolutionRequirements.find((r) => r.label === 'Énergie')).toMatchObject({ value: 'insolvable', status: 'off' });
   });
 
   test('population below the next tier\'s minimum reads unmet', () => {
@@ -108,14 +104,14 @@ describe('servicesInfoFormat — evolution requirements', () => {
         houseLevel: 2,
         buildingPop: 4,
         lastConsumption: { month: 4, totalUnfed: 0 },
-        outcomes: { ...WATER_MET, lastEnergyConsumption: { month: 4, totalUnfed: 0 } },
+        outcomes: { lastEnergyConsumption: { month: 4, totalUnfed: 0 } },
         activityAccess: true,
         periodKey: 4,
       }),
     );
 
     expect(model.evolutionRequirements.map((r) => r.label)).toEqual([
-      'Population', 'Nourriture', 'Eau', 'Soins médicaux', 'École primaire', 'Biens', 'Lutte contre le feu', 'Entrepôt (activité)', 'Énergie',
+      'Population', 'Nourriture', 'Soins médicaux', 'École primaire', 'Biens', 'Lutte contre le feu', 'Entrepôt (activité)', 'Énergie',
     ]);
     expect(model.evolutionRequirements.find((r) => r.label === 'Énergie')).toMatchObject({ status: 'ok', value: '✓' });
     expect(model.evolutionRequirements.find((r) => r.label === 'Entrepôt (activité)')).toEqual({

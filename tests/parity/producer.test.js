@@ -37,6 +37,8 @@ const BUSINESS = (type) => houseEnterprises(type).enterprises.find((enterprise) 
 (file ? describe : describe.skip)('the month of the producers', () => {
   test('writes what drawn months settle', async () => {
     const draw = seeded(23);
+    // Apart, so that the rest of the drawn town does not depend on who gathers.
+    const gathering = seeded(5);
     const cents = (most) => draw.below(most * 100) / 100;
     const lines = [];
     const keys = new Set();
@@ -91,7 +93,9 @@ const BUSINESS = (type) => houseEnterprises(type).enterprises.find((enterprise) 
       const households = town.filter((row) => resolveBuildingKind(row.type) === BUILDING_KIND_HOUSE && !gone.has(row.id)).map((row) => {
         const mayor = row.type === 'House-Mayor';
         const pop = mayor ? draw.below(4) : draw.below(17);
-        return { id: row.id, pop, invalid: !mayor && pop > 0 && draw.below(5) === 0 ? 1 + draw.below(Math.min(2, pop)) : 0, salaried: mayor ? pop : 0 };
+        return {
+          id: row.id, pop, invalid: !mayor && pop > 0 && draw.below(5) === 0 ? 1 + draw.below(Math.min(2, pop)) : 0, salaried: mayor ? pop : 0, gatherers: mayor ? 0 : gathering.below(pop + 1),
+        };
       });
       const sourceHouses = town.filter((row) => resolveBuildingKind(row.type) === BUILDING_KIND_HOUSE && row.type !== 'House-Mayor');
       const buildings = standing.map((row) => {
@@ -146,7 +150,7 @@ const BUSINESS = (type) => houseEnterprises(type).enterprises.find((enterprise) 
       const houseSubsidyRate = draw.below(10) / 10;
       const publicPay = {
         benefitBase: 1 + cents(20), unemploymentBenefitRate: draw.below(8) / 10, employerContributionRate: draw.below(40) / 100, employeeContributionRate: draw.below(25) / 100,
-        administratorStipend: cents(40), sicknessCover: draw.below(2) === 0 ? 'secu' : 'none', insuranceMandatory: draw.below(3) === 0,
+        administratorStipend: cents(40), gatheringAid: gathering.below(3) === 0 ? 1 + gathering.below(12) : 0, sicknessCover: draw.below(2) === 0 ? 'secu' : 'none', insuranceMandatory: draw.below(3) === 0,
       };
       const wages = new Map();
       for (const row of town) {
@@ -233,7 +237,8 @@ const BUSINESS = (type) => houseEnterprises(type).enterprises.find((enterprise) 
     for (const type of [
       'producer_wage', 'household_wage', 'producer_purchase', 'service_purchase', 'vat', 'unemployment_benefit', 'sickness_benefit', 'salary', 'social_contribution', 'payroll_tax',
       'od_payable_wage', 'wage_debt_paid', 'od_payable_contribution', 'od_payable_premises_rent', 'premises_rent_debt_paid', 'corporate_tax', 'enterprise_participation',
-      'household_dividend', 'income_tax', 'payroll_tax_refund', 'insurance_benefit', 'info_goods_spoiled', 'od_state_arrears_unemployment_benefit', 'maintenance',
+      'household_dividend', 'income_tax', 'payroll_tax_refund', 'insurance_benefit', 'info_goods_spoiled', 'od_state_arrears_unemployment_benefit', 'maintenance', 'upkeep_revenue',
+      'gathering_aid', 'household_gathering_aid', 'od_state_arrears_gathering_aid',
     ]) {
       expect([type, reached.has(type)]).toEqual([type, true]);
     }

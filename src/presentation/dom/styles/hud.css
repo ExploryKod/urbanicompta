@@ -51,11 +51,11 @@
 }
 
 /* -------------------------------------------------------------------------
-   Reminder bar: short messages one after the other, under the HUD (HudTicker.js)
+   Status strip above the bottom buttons: the tutorial's objective and the circles of alert (AlertCircles.js, alert-circles.css)
    ------------------------------------------------------------------------- */
 
 /*
- * The two status pills (the tutorial's objective and the reminders ticker) share one strip above the bottom buttons: side by side in landscape,
+ * The tutorial's objective and the circles of alert share one strip above the bottom buttons: side by side in landscape,
  * stacked in portrait. The strip clears the construction row (wide screens) or the bottom band (phone and tablet, where the open group sits in the band).
  * It lets clicks through to the map.
  */
@@ -94,53 +94,6 @@
     flex-direction: column;
     gap: 6px;
   }
-}
-
-/* Side by side the ticker takes what the objective leaves; stacked each is as wide as its text, up to the strip */
-.hud-pills > .hud-ticker {
-  flex: 0 1 auto;
-  min-width: 0;
-}
-
-@media screen and (orientation: landscape) {
-  .hud-pills > .hud-ticker {
-    flex: 1 1 0;
-    max-width: 720px;
-  }
-}
-
-.hud-ticker {
-  align-self: center;
-  width: min(720px, 100%);
-  box-sizing: border-box;
-  padding: 4px 14px;
-  border: 1px solid rgba(0, 0, 0, 0.18);
-  border-radius: 999px;
-  background: rgba(255, 248, 225, 0.94);
-  color: #3e2f10;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.4;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
-}
-
-.hud-ticker[hidden] {
-  display: none;
-}
-
-/* Slides as wide as their text, with a dot between them, scrolling by (the width is set by Splide's autoWidth). */
-.hud-ticker__message {
-  display: flex;
-  align-items: center;
-  width: auto;
-  padding-right: 2.5rem;
-  white-space: nowrap;
-}
-
-.hud-ticker__message::after {
-  content: "•";
-  margin-left: 2.5rem;
-  opacity: 0.5;
 }
 
 /* -------------------------------------------------------------------------

@@ -133,6 +133,13 @@ pub fn draw_climate_year(catalog: &PriceCatalog, previous: &str, random: &mut Ra
     Ok(ClimateYear { phase: phase.to_owned(), harvest_factor: thousandth(center + swing) })
 }
 
+/// Whether there is raw water to drink: always, but in the seasons the ponds of the year are dry (`hasRawWater`).
+pub fn has_raw_water(catalog: &PriceCatalog, phase: &str, season: &str) -> Result<bool, PriceError> {
+    let dry = &catalog.figure("climate", "CLIMATE_PHASES")?[phase]["pondsDryIn"];
+    let dry = dry.as_array().ok_or_else(|| error(format!("the climate does not say when the ponds of a \"{phase}\" year are dry")))?;
+    Ok(!dry.iter().any(|one| one == season))
+}
+
 /// The factor on a crop's yield in a year: the year's swing, as much as the crop feels it.
 pub fn crop_harvest_factor(catalog: &PriceCatalog, category: &str, year_factor: f64) -> Result<f64, PriceError> {
     let goods = catalog.figure("resourceCategories", "RESOURCE_CATEGORY_PRESENTATION")?;

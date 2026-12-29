@@ -13,7 +13,7 @@ import { openPayslips, PAPER_LABELS } from './payslipView.js';
 const STATUS_LABELS = Object.freeze({ unemployed: 'Chômeur', administrator: 'Fondateur', wealthy: 'Vit de sa fortune' });
 
 /** What the money a citizen received this month is called, by his status (accounting wording, hand-written on purpose). It is the net of his payslip. */
-const PAY_LABELS = Object.freeze({ worker: 'Salaire net reçu', unemployed: 'Allocation chômage nette reçue', administrator: 'Traitement net reçu', wealthy: 'Salaire net reçu' });
+const PAY_LABELS = Object.freeze({ worker: 'Salaire net reçu', unemployed: 'Versé par la ville, net', administrator: 'Traitement net reçu', wealthy: 'Salaire net reçu' });
 
 /** The label of the way back from a sheet to the cards. */
 const BACK_LABEL = 'Retour aux habitants';

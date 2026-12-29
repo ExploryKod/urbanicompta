@@ -26,9 +26,9 @@ describe('a market and a granary are built one without the other, and the player
     expect(chainGapsOf(typesInCity(city, { without: 'm1' }))).toMatchObject([{ type: GRANARY, gap: 'no-outlet' }]);
   });
 
-  test('the bar of reminders says it while it lasts', () => {
+  test('the reminders say it while it lasts', () => {
     const facts = { openingOver: true, ownerHousePlaced: true, otherHousesPlaced: false, rentDebtors: 0, chainGaps: chainGapsOf([MARKET]) };
-    expect(remindersFor(facts, { euro: String })).toEqual(['« Marché » achète aux champs mais n’a pas de « Grenier » : pas de réserve entre deux récoltes.']);
+    expect(remindersFor(facts, { euro: String }).map(({ text }) => text)).toEqual(['« Marché » achète aux champs mais n’a pas de « Grenier » : pas de réserve entre deux récoltes.']);
     expect(remindersFor({ ...facts, chainGaps: [] }, { euro: String })).toEqual([]);
   });
 });

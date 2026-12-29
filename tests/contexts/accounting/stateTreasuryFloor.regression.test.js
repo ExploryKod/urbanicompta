@@ -88,8 +88,8 @@ describe('the month\'s settlement when the Treasury is short', () => {
       sumBankInterestByBuilding: async () => [],
       sumOtherExpensesByBuilding: async () => [],
       // 3 unemployed: a benefit of 3 × 100 × 0.7 = 210.
-      listHouses: async () => [{ id: 'house', pop: 3, salaried: 0, invalid: 0 }],
-      getPublicPay: async () => ({ benefitBase: 100, unemploymentBenefitRate: 0.7, employerContributionRate: 0, employeeContributionRate: 0, administratorStipend: 0 }),
+      listHouses: async () => [{ id: 'house', pop: 3, salaried: 0, gatherers: 0, invalid: 0 }],
+      getPublicPay: async () => ({ benefitBase: 100, unemploymentBenefitRate: 0.7, employerContributionRate: 0, employeeContributionRate: 0, administratorStipend: 0, gatheringAid: 0 }),
       getWageRateOf: async () => () => 100,
       getSalaryTax: async () => ({ threshold1: 0, rate1: 0, threshold2: 0, rate2: 0 }),
       getCorporateTaxRate: async () => 0.25,

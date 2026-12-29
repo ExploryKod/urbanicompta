@@ -1,6 +1,6 @@
 /**
  * Behavior tests — Housing: HouseLevelPolicy's evolution-requirement helpers — back the house info panel's Services tab
- * "Besoins pour l'évolution" section: EVERY requirement the tier ladder declares (population, food, water, a named
+ * "Besoins pour l'évolution" section: EVERY requirement the tier ladder declares (population, food, a named
  * service's coverage, goods, energy, a warehouse within reach), each a plain met/unmet fact, except `roadAccess`
  * (Route already has its own, building-type-agnostic chip — see servicesInfoFormat.js).
  */
@@ -10,15 +10,12 @@ import {
   describeRelevantServiceCoverage,
 } from '../../../src/contexts/housing/domain/policies/HouseLevelPolicy.js';
 
-const WATER = { kind: 'serviceDemandMet', category: 'water', outcomeField: 'lastWaterConsumption' };
-
 describe('HouseLevelPolicy — relevantServiceCoverageRequirements', () => {
-  test('a tier-1 house shows what unlocks tier 2: population, food, water, a dispensary and a primary school, road excluded', () => {
+  test('a tier-1 house shows what unlocks tier 2: population, food, a dispensary and a primary school, road excluded', () => {
     const requirements = relevantServiceCoverageRequirements({ level: 1, residentialGroup: 'artisans' });
     expect(requirements).toEqual([
       { kind: 'population', min: 1 },
       { kind: 'demandMet' },
-      WATER,
       { kind: 'serviceCoverage', category: 'doctor', coveragePeriods: 2 },
       { kind: 'serviceCoverage', category: 'primarySchool', coveragePeriods: 2 },
     ]);
@@ -27,14 +24,14 @@ describe('HouseLevelPolicy — relevantServiceCoverageRequirements', () => {
   test('a tier-2 house shows what unlocks tier 3: goods, fire, a warehouse and energy join the earlier needs', () => {
     const requirements = relevantServiceCoverageRequirements({ level: 2, residentialGroup: 'artisans' });
     expect(requirements.map((r) => r.category ?? r.kind)).toEqual([
-      'population', 'demandMet', 'water', 'doctor', 'primarySchool', 'goodsVariety', 'fire', 'activityAccess', 'energy',
+      'population', 'demandMet', 'doctor', 'primarySchool', 'goodsVariety', 'fire', 'activityAccess', 'energy',
     ]);
   });
 
   test('a maxed-out house (tier 6) shows its own final tier\'s full requirement list, road excluded', () => {
     const requirements = relevantServiceCoverageRequirements({ level: 6, residentialGroup: 'artisans' });
     expect(requirements.some((r) => r.kind === 'roadAccess')).toBe(false);
-    expect(requirements.map((r) => r.category).filter(Boolean)).toEqual(expect.arrayContaining(['water', 'doctor', 'primarySchool', 'fire', 'energy', 'hospital', 'police', 'pub', 'school', 'theatre', 'cinema', 'library']));
+    expect(requirements.map((r) => r.category).filter(Boolean)).toEqual(expect.arrayContaining(['doctor', 'primarySchool', 'fire', 'energy', 'hospital', 'police', 'pub', 'school', 'theatre', 'cinema', 'library']));
   });
 
   test('no residential group has no requirements to show', () => {
@@ -43,40 +40,40 @@ describe('HouseLevelPolicy — relevantServiceCoverageRequirements', () => {
 });
 
 describe('HouseLevelPolicy — describeRelevantServiceCoverage', () => {
-  // Water is an ordinary quantity-consumed need: read off its own record (ConsumeResource's outcome), no coverage-window
+  // Energy is an ordinary quantity-consumed need: read off its own record (ConsumeResource's outcome), no coverage-window
   // slack, met only for the CURRENT period and only once fully served (`totalUnfed: 0`).
-  test('marks population and water met when both hold THIS period', () => {
+  test('marks population and energy met when both hold THIS period', () => {
     const described = describeRelevantServiceCoverage({
-      level: 1,
+      level: 2,
       residentialGroup: 'merchants',
-      pop: 1,
-      outcomes: { lastWaterConsumption: { month: 4, totalUnfed: 0 } },
+      pop: 4,
+      outcomes: { lastEnergyConsumption: { month: 4, totalUnfed: 0 } },
       periodKey: 4,
     });
     expect(described.find((r) => r.kind === 'population')).toMatchObject({ met: true });
-    expect(described.find((r) => r.category === 'water')).toMatchObject({ current: 1, target: 1, met: true });
+    expect(described.find((r) => r.category === 'energy')).toMatchObject({ current: 1, target: 1, met: true });
   });
 
-  test('water reads as not met once the record is stale (a different period)', () => {
+  test('energy reads as not met once the record is stale (a different period)', () => {
     const described = describeRelevantServiceCoverage({
-      level: 1,
+      level: 2,
       residentialGroup: 'merchants',
-      pop: 1,
-      outcomes: { lastWaterConsumption: { month: 3, totalUnfed: 0 } },
+      pop: 4,
+      outcomes: { lastEnergyConsumption: { month: 3, totalUnfed: 0 } },
       periodKey: 4,
     });
-    expect(described.find((r) => r.category === 'water').met).toBe(false);
+    expect(described.find((r) => r.category === 'energy').met).toBe(false);
   });
 
-  test('water reads as not met when the tank ran short this period (totalUnfed > 0)', () => {
+  test('energy reads as not met when the plant ran short this period (totalUnfed > 0)', () => {
     const described = describeRelevantServiceCoverage({
-      level: 1,
+      level: 2,
       residentialGroup: 'merchants',
-      pop: 1,
-      outcomes: { lastWaterConsumption: { month: 4, totalUnfed: 1 } },
+      pop: 4,
+      outcomes: { lastEnergyConsumption: { month: 4, totalUnfed: 1 } },
       periodKey: 4,
     });
-    expect(described.find((r) => r.category === 'water').met).toBe(false);
+    expect(described.find((r) => r.category === 'energy').met).toBe(false);
   });
 
   test('food (demandMet) reads met once fully served this period, next to an unmet dispensary', () => {
@@ -85,7 +82,6 @@ describe('HouseLevelPolicy — describeRelevantServiceCoverage', () => {
       residentialGroup: 'scholars',
       pop: 4,
       lastConsumption: { month: 9, totalUnfed: 0 },
-      outcomes: { lastWaterConsumption: { month: 9, totalUnfed: 0 } },
       periodKey: 9,
     });
     expect(described.find((r) => r.kind === 'demandMet')).toMatchObject({ met: true, current: 1, target: 1 });

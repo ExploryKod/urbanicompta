@@ -12,7 +12,7 @@
 import { getFoundingCamp } from '../../../../shared/gameplay/foundingCamp.js';
 import { reserveStory } from '../../../../shared/gameplay/reserveStory.js';
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
-import { FIREWOOD_MAKER, FIRST_CHAIN, TIMBER_CHAIN } from '../../../../shared/construction-catalog/ConstructionSiteCatalog.js';
+import { FIREWOOD_MAKER, FIRST_CHAIN, FIRST_TANK, TIMBER_CHAIN } from '../../../../shared/construction-catalog/ConstructionSiteCatalog.js';
 import { SKILL_CATALOG } from '../../../../shared/population/skillCatalog.js';
 import { lowestHouseTierForWorkers } from '../../../../shared/population/workforceQueries.js';
 import { FORAGING_MIN_WORK_PERCENT, HUNGER_STAGES, HUNGER_WINDOW_DAYS, STARVATION_DAYS } from '../../../../shared/population/MealCatalog.js';
@@ -217,16 +217,52 @@ const MILESTONE_DRAFTS = {
         `## 1. Partager le travail\nTous cherchent à manger. Mettez-en **un ou deux** à bâtir : trop peu de cueilleurs, et la faim arrête tout.\n- ${forager.emoji} **${forager.plural}**\n- ${builder.emoji} **${builder.plural}**\n> work : Décider qui fait quoi`,
         '## 2. Bâtir juste le nécessaire\nD’abord un **lieu de travail**, puis la **maison** de ceux qui y travailleront. Un bâtiment de trop vide le trésor.',
         '## 3. Garder vos habitants\nLa fiche d’une maison dit ce qu’elle attend :\n- 👁️ **Résumé** : ce qui va, ce qui manque\n- 👥 **Habitants** : ce qui les ferait partir\n- 🌱 **Évolution** : ce qui la fait grandir',
-        '## Votre premier but\nUne **ville stable** : la faim n’empêche personne de travailler, et personne ne veut partir.',
+        '## Votre premier but\nUne **ville stable** : une récolte rentrée, de quoi manger jusqu’à la suivante, et personne qui parte.',
       ],
       teaser: 'Vous avez fait votre choix…',
     });
   },
-  // The first goal is reached (isStableCity, cityStages.js): the next one is the Treasury.
-  'stable-city': ({ marketType }) => told('guidance', {
+  // The first settlers without a wage begin to complain: gathering may stay free, or be paid by the Treasury (GatheringAidCatalog.js). The sums are already written in euros.
+  'share-treasure': ({ gatherers, aidLabel, costLabel, treasuryLabel, tents, homesLabel, months }) => told('guidance', {
+    title: 'Partager le trésor ?',
+    body: [
+      'Ces habitants cueillent **gratuitement**. Ils ne vendent rien, donc ne gagnent rien. Contribuer ne leur suffit pas : sans **motivation**, ils partiront.',
+      '## Si la ville paie la cueillette\n- 🏠 Elle compte comme un **emploi** et un **revenu** : ils restent\n- 🛒 Ils ont de quoi acheter au **marché**\n- 🍽️ La **faim**, elle, fait toujours partir',
+      `## Le revers : un seul coffre pour tout\n- 🪙 À **${aidLabel}** par mois chacun, vos **${gatherers}** cueilleurs coûtent **${costLabel}** par mois. Cet argent **ne revient pas**\n${[
+        ...(tents > 0 ? [`- 🏠 De **vraies maisons** à la place de vos **${tents}** tente${tents > 1 ? 's' : ''} : environ **${homesLabel}**, à apporter à la **SCI** ou à prêter aux habitants`] : []),
+        '- 🏭 Chaque nouvelle **entreprise** y prend son capital de départ, et les **aides** aux loyers et à l’entretien en sortent chaque mois',
+      ].join('\n')}`,
+      months === null
+        ? `Le trésor (**${treasuryLabel}**) ne paie déjà pas toutes ces maisons : chaque euro partagé les **retarde**.`
+        : `Le trésor contient **${treasuryLabel}** : ${tents > 0 ? 'une fois ces maisons payées, ' : ''}de quoi payer la cueillette **${months} mois au mieux**. Avec les autres dépenses, ce sera **bien moins**.`,
+      `## Le vrai risque : l’argent rentre tard\nPour vivre avec peu d’aides, la ville a besoin du **commerce**, et il est long à bâtir :\n- 🛒 **${TRADE_OPENING.homes.count} foyers** de « ${houseNameOfGroup(TRADE_OPENING.homes.group)} »\n- 🏬 « **${getBuildingDefinition(TRADE_OPENING.building).displayName}** »\n- 📦 De quoi **échanger** avec vos voisins\n\nLe trésor doit **tenir jusque-là**. Partagez pour garder vos habitants, pas pour remplacer de vrais emplois.`,
+      '> services : Partager le trésor, ou garder la cueillette libre\n> housing : Préparer les vraies maisons',
+    ],
+    teaser: 'On parle du coffre autour du feu…',
+  }),
+  // The first chain has its hands, but the city does not live on it yet (stabilityOf, cityStages.js): what is still missing, and the hands that must go on gathering meanwhile.
+  'chain-works': ({ chain, quietMonths, harvested, saleMonth, foodDays, neededDays, calm }) => {
+    const month = MONTHS[saleMonth].toLowerCase();
+    const missing = [
+      ...(harvested ? [] : [`- 🌾 Rentrer une **première récolte** : elle se vendra en **${month}**`]),
+      ...(foodDays >= neededDays ? [] : [`- 🧺 De quoi manger jusqu’en **${month}** : **${foodDays} jour${foodDays > 1 ? 's' : ''}** d’avance, il en faut **${neededDays}**`]),
+      ...(calm ? [] : [`- 🧳 **${quietMonths} mois** sans faim ni départ`]),
+    ];
+    return told('guidance', {
+      title: 'La chaîne tourne, mais la ville reste fragile',
+      body: [
+        `Vos champs, « ${getBuildingDefinition(chain.granary).displayName} » et « ${getBuildingDefinition(chain.market).displayName} » ont leurs travailleurs. Mais un champ ne récolte qu’**une fois par an**.`,
+        `## Ce qui manque pour être stable\n${missing.join('\n')}`,
+        '## D’ici là, gardez des cueilleurs\nL’embauche passe **avant** la cueillette : chaque poste ouvert peut vider les tables. Limitez les postes tant que la réserve n’est pas là.\n> work : Garder des bras pour cueillir\n> services : Payer la cueillette pour retenir les habitants',
+      ],
+      teaser: 'Les greniers sonnent encore creux…',
+    });
+  },
+  // The first goal is reached (stabilityOf, cityStages.js): the next one is the Treasury.
+  'stable-city': ({ quietMonths }) => told('guidance', {
     title: 'Votre ville est stable',
     body: [
-      `Plusieurs foyers **travaillent**, « ${getBuildingDefinition(marketType).displayName} » les **nourrit**, et personne ne veut partir. Bravo !`,
+      `Une récolte est rentrée, vous avez **de quoi manger jusqu’à la suivante**, et personne n’est parti depuis **${quietMonths} mois**. Bravo !`,
       '## Prochain but : gagner de l’argent\nLe trésor n’est pas éternel. La ville doit finir par **gagner plus qu’elle ne dépense**.\n> finances : Ce qui entre, ce qui sort',
       `## Gagner plus\nVos voisins commercent avec vous dès que vous avez **${TRADE_OPENING.homes.count} foyers** de « ${houseNameOfGroup(TRADE_OPENING.homes.group)} », « **${getBuildingDefinition(TRADE_OPENING.building).displayName}** » et de quoi échanger.\n> commerce : Voir ce qui manque, ville par ville\n> taxes : Lever l’impôt, peu à peu`,
       '## Dépenser moins\n> services : Baisser les aides aux habitants\n> cityBuildings : Baisser les aides aux entreprises',
@@ -694,7 +730,7 @@ const MILESTONE_DRAFTS = {
     const words = {
       plentiful: { title: 'Une année généreuse s’annonce', body: 'Le ciel est clément : les champs promettent plus que de coutume. Les greniers se rempliront, mais une récolte trop abondante fait baisser les prix.' },
       poor: { title: 'Une mauvaise année s’annonce', body: 'Le temps est mauvais : les champs donneront moins que de coutume. Les grains seront plus rares et plus chers.' },
-      disastrous: { title: 'Une année désastreuse s’annonce', body: 'Hiver rigoureux, pluies noyées : les récoltes seront très en deçà de ce que la ville mange. Prévoyez des greniers, et attendez-vous à la cherté du grain.' },
+      disastrous: { title: 'Une année désastreuse s’annonce', body: 'Hiver rigoureux, puis un **été sans pluie** : les récoltes seront très en deçà de ce que la ville mange. Prévoyez des greniers, et attendez-vous à la cherté du grain.\n\n💧 Cet été, **les mares seront à sec**. Seules les maisons servies par « **${getBuildingDefinition(FIRST_TANK).displayName}** » auront à boire.' },
     }[phase];
     if (!words) throw new Error(`[news] "${phase}" is not a phase of the climate that is announced`);
     const share = Math.round(harvestFactor * 100);

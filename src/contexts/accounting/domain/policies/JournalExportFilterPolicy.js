@@ -6,6 +6,7 @@ export function isJournalIncomeType(entry) {
     entry.type === 'vat' ||
     entry.type === 'producer_revenue' ||
     entry.type === 'works_revenue' ||
+    entry.type === 'upkeep_revenue' ||
     entry.type === 'corporate_tax_revenue' ||
     entry.type === 'corporate_tax_debt_received' ||
     entry.type === 'contribution_debt_received' ||

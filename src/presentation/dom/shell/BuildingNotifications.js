@@ -27,7 +27,6 @@ import {
   unresolvedTerm,
 } from './CatalogVocabulary.js';
 import { confirmModal } from './ConfirmModal.js';
-import { EXPLORER_WORDS } from '../../../shared/population/ImmigrationCatalog.js';
 import { getFoundingCamp } from '../../../shared/gameplay/foundingCamp.js';
 import { chainGapAdvice, chainGapText } from '../../../shared/gameplay/reminderCatalog.js';
 import { chainGapsOf, typesInCity } from '../../../shared/building-catalog/chainGapQueries.js';
@@ -205,7 +204,7 @@ export function showPlacementNeedsNotification(buildingType) {
 
 /**
  * Said when the player picks a building whose other end is missing from the city (a market without a granary, a granary without a market): it can be placed
- * all the same. Once it stands, the bar of reminders goes on saying it while it lasts (reminderCatalog.js).
+ * all the same. Once it stands, a circle goes on saying it while it lasts (reminderCatalog.js).
  * @param {string} buildingType
  * @param {{ tiles: object[][] }} city
  */
@@ -385,23 +384,18 @@ export function buildPopulationDepartureMessage({ count, reason, unmet = [] }) {
 }
 
 /** @param {{ count: number }} arrival */
-export function showPopulationArrivalNotification({ count }) {
-  showInfoToast(`${count} habitant${count > 1 ? 's s’installent' : ' s’installe'} en ville`, { timeout: 4000 });
+export function populationArrivalText({ count }) {
+  return `${count} habitant${count > 1 ? 's s’installent' : ' s’installe'} en ville`;
 }
 
 /** An explorer has convinced a group: the house they chose says when they come. @param {{ count: number, houseType: string, cityId: string }} booking */
-export function showPlaceBookedNotification({ count, houseType, cityId }) {
+export function placeBookedText({ count, houseType, cityId }) {
   const { emoji, words } = originOf({ by: 'explorer', cityId });
-  showInfoToast(`${emoji} ${count} habitants, ${words}, réservent une maison « ${buildingName(houseType)} »`, { timeout: 5000 });
+  return `${emoji} ${count} habitants, ${words}, réservent une maison « ${buildingName(houseType)} »`;
 }
 
 /** The bag of an explorer is full: he waits for the player's order. @param {{ count: number }} ready how many of them */
-export function showExplorerReadyNotification({ count }) {
+export function explorerReadyText({ count }) {
   const where = buildingName(getFoundingCamp().buildingType);
-  showInfoToast(`${EXPLORER_WORDS.emoji} ${count > 1 ? `${count} explorateurs sont prêts à partir` : 'Un explorateur est prêt à partir'} : décidez-en dans « ${where} »`, { timeout: 6000 });
-}
-
-/** @param {{ count: number, reason?: string, unmet?:Array<{ kind: string, category?: string }> }} departure */
-export function showPopulationDepartureNotification(departure) {
-  showWarningToast(buildPopulationDepartureMessage(departure), { timeout: 6000 });
+  return `${count > 1 ? `${count} explorateurs sont prêts à partir` : 'Un explorateur est prêt à partir'} : décidez-en dans « ${where} »`;
 }

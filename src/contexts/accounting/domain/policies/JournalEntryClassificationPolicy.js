@@ -33,6 +33,7 @@ export function isJournalEntryIncomeForMonthlySummary(entry, allEntries, getTime
     entry.type === 'vat' ||
     entry.type === 'producer_revenue' ||
     entry.type === 'works_revenue' ||
+    entry.type === 'upkeep_revenue' ||
     entry.type === 'corporate_tax_revenue' ||
     entry.type === 'corporate_tax_debt_received' ||
     entry.type === 'contribution_debt_received' ||
@@ -85,6 +86,7 @@ export function isJournalEntryIncomeForMonthlySummary(entry, allEntries, getTime
     entry.type === 'maintenance' ||
     entry.type === 'salary' ||
     entry.type === 'unemployment_benefit' ||
+    entry.type === 'gathering_aid' ||
     entry.type === 'sickness_benefit' ||
     entry.type === 'insurance_benefit' ||
     entry.type === 'exceptional_expenses' ||

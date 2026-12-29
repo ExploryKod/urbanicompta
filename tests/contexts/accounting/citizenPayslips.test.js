@@ -12,7 +12,7 @@ const BUILDINGS = [
   { id: 'bank-1', type: 'Bank', workerSources: { [HOUSE]: 3 }, absentSources: { [HOUSE]: 1 }, sickAbsentSources: { [HOUSE]: 1 } },
   { id: HOUSE, type: 'House-Blue', workerSources: {}, absentSources: {} },
 ];
-const HOUSEHOLDS = [{ id: HOUSE, pop: 6, salaried: 0, invalid: 1 }];
+const HOUSEHOLDS = [{ id: HOUSE, pop: 6, salaried: 0, gatherers: 1, invalid: 1 }];
 
 function townWith(journal) {
   return {
@@ -34,7 +34,7 @@ function townWith(journal) {
     sumBankInterestByBuilding: async () => [{ buildingId: 'bank-1', amountHT: 1000 }],
     sumOtherExpensesByBuilding: async () => [],
     listHouses: async () => HOUSEHOLDS,
-    getPublicPay: async () => ({ benefitBase: 97.31, unemploymentBenefitRate: 0.7, employerContributionRate: 0.25, employeeContributionRate: 0.1, administratorStipend: 0, sicknessCover: 'secu' }),
+    getPublicPay: async () => ({ benefitBase: 97.31, unemploymentBenefitRate: 0.7, employerContributionRate: 0.25, employeeContributionRate: 0.1, administratorStipend: 0, gatheringAid: 6, sicknessCover: 'secu' }),
     getWageRateOf: async () => () => 133.37,
     getSalaryTax: async () => ({ threshold1: 100, rate1: 0.1, threshold2: 300, rate2: 0.3 }),
     getCorporateTaxRate: async () => 0,
@@ -68,10 +68,11 @@ describe('the payslips of a citizen', () => {
     expect(estimates.map(({ estimated }) => estimated)).toEqual(Array(6).fill(true));
     expect(paid.map(({ estimated }) => estimated)).toEqual(Array(6).fill(false));
     expect(paid.map(({ view }) => view)).toEqual(estimates.map(({ view }) => view));
-    // Two at work, one off sick (named by the bank, paid by the city), one invalid and two without a job.
+    // Two at work, one off sick (named by the bank, paid by the city), one invalid, and two without a job: one gathers for the city's pay and draws no benefit, the other draws it.
     expect(paid.map(({ view }) => [view.jobs.length, view.publicPays.map(({ type }) => type).join()])).toEqual([
-      [1, ''], [1, ''], [1, 'household_sickness_benefit'], [0, 'household_sickness_benefit'], [0, 'household_benefit'], [0, 'household_benefit'],
+      [1, ''], [1, ''], [1, 'household_sickness_benefit'], [0, 'household_sickness_benefit'], [0, 'household_gathering_aid'], [0, 'household_benefit'],
     ]);
+    expect(journal.find(({ type }) => type === 'gathering_aid')).toMatchObject({ amount: 6, accountBuildingId: null });
     // Nothing is lost between the citizens and their household's account.
     const received = journal.filter(({ payslip }) => payslip).flatMap(({ legs }) => legs).filter(({ account }) => account === '512').reduce((sum, { debit }) => sum + debit, 0);
     expect(paid.reduce((sum, { view }) => sum + view.net, 0)).toBe(received);

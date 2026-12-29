@@ -47,9 +47,3 @@
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
-
-/* A toast that opens something: it looks pressable and is a comfortable target on a phone. */
-.toast.toast-openable {
-  cursor: pointer;
-  min-height: 40px;
-}

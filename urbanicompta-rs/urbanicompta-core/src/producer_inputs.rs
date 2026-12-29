@@ -32,6 +32,8 @@ pub struct Settings {
     /// What a founder in a public office is paid a month, and how many there are.
     pub stipend: f64,
     pub paid_founders: i64,
+    /// What each of those who gather is paid a month; 0: gathering is free.
+    pub gathering_aid: f64,
     pub social_security_covers: bool,
     pub insurance_mandatory: bool,
     /// The player's bands, levied only while someone holds their collection.
@@ -221,7 +223,14 @@ pub fn pay_inputs(catalog: &PriceCatalog, rows: &[Value], world: &World, setting
             let pop = count(building.inhabitants, "inhabitants", id)?;
             let seeking = count(seeking_work(category, building), "residents who look for a job", id)?;
             let invalid = if seeking > 0 { count(building.invalid_count, "invalid residents", id)? } else { 0 };
-            households.push(Household { id: id.to_owned(), pop: seeking, invalid, salaried: if category["seeksWork"] == false && pop > 0 { count(settings.paid_founders, "founders in office", id)? } else { 0 } });
+            let foraging = building.free_time.as_ref().and_then(|doing| doing.get("forage")).copied().unwrap_or(0);
+            households.push(Household {
+                id: id.to_owned(),
+                pop: seeking,
+                invalid,
+                salaried: if category["seeksWork"] == false && pop > 0 { count(settings.paid_founders, "founders in office", id)? } else { 0 },
+                gatherers: if seeking > 0 { count(foraging, "residents who gather", id)? } else { 0 },
+            });
         }
         let skill = definition["employment"]["requiredSkill"].as_str();
         let sells = catalog
@@ -328,6 +337,7 @@ pub fn pay_inputs(catalog: &PriceCatalog, rows: &[Value], world: &World, setting
         employer_rate: settings.employer_rate * percent / 100.0,
         employee_rate: settings.employee_rate * percent / 100.0,
         stipend: settings.stipend,
+        gathering_aid: settings.gathering_aid,
         social_security_covers: pays && settings.social_security_covers,
         insurance_mandatory: settings.insurance_mandatory,
     };

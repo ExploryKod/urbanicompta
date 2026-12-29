@@ -11,9 +11,10 @@ use crate::journal::{Body, Journal, Line, LoanTerms, Payslip};
 use crate::mortgages::fund_left;
 
 /// Types with at most one line per hamlet and civil month, when the writer names no key.
-const MONTHLY: [&str; 8] = [
+const MONTHLY: [&str; 9] = [
     "salary",
     "unemployment_benefit",
+    "gathering_aid",
     "sickness_benefit",
     "household_sickness_benefit",
     "insurance_benefit",

@@ -150,7 +150,7 @@ const RATIO_ROWS = (() => {
 /** @type {ReadonlyArray<StatementRow>} */
 /** A household's disposable income: what it earned less the levies it owes (taxes and social contributions). */
 const incomeOf = (f) =>
-  f.wagesReceived + f.publicWageReceived + f.benefitReceived + f.participationReceived + f.dividendReceived + f.incomeTaxRefunded + f.explorationReceived;
+  f.wagesReceived + f.publicWageReceived + f.benefitReceived + f.gatheringReceived + f.participationReceived + f.dividendReceived + f.incomeTaxRefunded + f.explorationReceived;
 const disposableIncomeOf = (f) => incomeOf(f)
   - (f.incomeTax + f.housingTax + f.employeeContributionPaid);
 
@@ -179,6 +179,7 @@ const personalRowsOf = (enterprises) => {
   { label: 'Salaires perçus', kind: 'line', flow: 'income', amount: (f) => f.wagesReceived },
   { label: 'Salaire de fonctionnaire perçu', kind: 'line', flow: 'income', amount: (f) => f.publicWageReceived },
   { label: 'Allocation chômage perçue', kind: 'line', flow: 'income', amount: (f) => f.benefitReceived },
+  { label: 'Cueillette payée par la ville', kind: 'line', flow: 'income', optional: true, amount: (f) => f.gatheringReceived },
   ...(participation ? [{ label: participation, kind: 'line', flow: 'income', amount: (f) => f.participationReceived }] : []),
   { label: dividend, kind: 'line', flow: 'income', amount: (f) => f.dividendReceived },
   // An advance of income tax that went beyond the tax of the year, given back at its close.

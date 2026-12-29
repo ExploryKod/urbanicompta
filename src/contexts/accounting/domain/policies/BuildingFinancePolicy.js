@@ -246,7 +246,7 @@ export function ratiosOf(statement, { unitsSold }) {
  * @param {{ year: number, month?: number, accountKind?: string | null, salesNature?: 'merchandise' | 'production' | 'services' | null, unitsSold?: number | null }} period a month (1 to 12) of a year, or the whole year when month is not given;
  *   accountKind picks a house's account; `salesNature` is required for every account but a house's personal one; `unitsSold` the units the building
  *   sold that month (null when not read: the cost of a unit then shows nothing)
- * @returns {{ statement: ReturnType<typeof incomeStatementOf> | null, wagesReceived: number, publicWageReceived: number, benefitReceived: number, servicesPaid: number, goodsBought: number, incomeTax: number, housingTax: number, householdResult: number }}
+ * @returns {{ statement: ReturnType<typeof incomeStatementOf> | null, wagesReceived: number, publicWageReceived: number, benefitReceived: number, gatheringReceived: number, servicesPaid: number, goodsBought: number, incomeTax: number, housingTax: number, householdResult: number }}
  */
 export function buildingFinanceFigures(entries, buildingId, { year, month = null, accountKind = null, salesNature, unitsSold = null }) {
   if (!buildingId) throw new Error('[finance] a building account needs its building');
@@ -291,6 +291,7 @@ export function buildingFinanceFigures(entries, buildingId, { year, month = null
     },
     wagesReceived: fromCentimes(of('household_wage')),
     publicWageReceived: fromCentimes(of('public_wage')),
+    gatheringReceived: fromCentimes(of('household_gathering_aid')),
     benefitReceived: fromCentimes(of('household_benefit') + of('household_sickness_benefit') + of('household_insurance_benefit')),
     participationReceived: fromCentimes(of('household_participation')),
     dividendReceived: fromCentimes(of('household_dividend') + (accountKind === 'particulier' ? of('private_dividend_received') : 0)),
@@ -372,7 +373,7 @@ export function householdBudgetOf(entries, houseId, { year, month, balance }) {
  * @param {Array<object>} entries the journal lines
  * @param {string} houseId
  * @param {{ settled: { year: number, month: number }, bought: { year: number, month: number } }} months
- * @returns {{ wagesReceived: number, publicWageReceived: number, benefitReceived: number, servicesPaid: number, incomeTax: number, housingTax: number, goodsBought: number, householdResult: number }}
+ * @returns {{ wagesReceived: number, publicWageReceived: number, benefitReceived: number, gatheringReceived: number, servicesPaid: number, incomeTax: number, housingTax: number, goodsBought: number, householdResult: number }}
  */
 export function householdLastMonthOf(entries, houseId, { settled, bought }) {
   const settledFigures = buildingFinanceFigures(entries, houseId, { ...settled, accountKind: 'particulier' });
@@ -381,6 +382,7 @@ export function householdLastMonthOf(entries, houseId, { settled, bought }) {
     wagesReceived: settledFigures.wagesReceived,
     publicWageReceived: settledFigures.publicWageReceived,
     benefitReceived: settledFigures.benefitReceived,
+    gatheringReceived: settledFigures.gatheringReceived,
     participationReceived: settledFigures.participationReceived,
     dividendReceived: settledFigures.dividendReceived,
     incomeTaxRefunded: settledFigures.incomeTaxRefunded,
@@ -399,6 +401,7 @@ export function householdLastMonthOf(entries, houseId, { settled, bought }) {
       toCentimes(settledFigures.wagesReceived)
         + toCentimes(settledFigures.publicWageReceived)
         + toCentimes(settledFigures.benefitReceived)
+        + toCentimes(settledFigures.gatheringReceived)
         + toCentimes(settledFigures.participationReceived)
         + toCentimes(settledFigures.dividendReceived)
         + toCentimes(settledFigures.incomeTaxRefunded)

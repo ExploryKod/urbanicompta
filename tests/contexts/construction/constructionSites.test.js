@@ -3,6 +3,7 @@ import { RecordSiteCosts } from '../../../src/contexts/accounting/application/se
 import { CancelConstructionSite } from '../../../src/contexts/construction/application/services/CancelConstructionSite.js';
 import { WorkConstructionSites } from '../../../src/contexts/construction/application/services/WorkConstructionSites.js';
 import { depotPlansOf } from '../../../src/contexts/employment/domain/policies/DepotStaffingPolicy.js';
+import { YARD_UPKEEP } from '../../../src/shared/construction-catalog/ConstructionSiteCatalog.js';
 import { billedOf, needsOfSite, pointsDone } from '../../../src/contexts/construction/domain/policies/SiteWorkPolicy.js';
 
 const site = (id, fields) => ({
@@ -75,7 +76,7 @@ describe('the construction sites', () => {
   });
 
   test('a company opens builders\' posts only for the open sites and with an organiser at work, and keeps them until the month is paid', () => {
-    const plan = (depot, sites, monthOpens) => depotPlansOf({ depots: [{ id: 'yard', type: 'BuildersYard', crewFloor: {}, crews: [], ...depot }], sites, isHeld: () => false, monthOpens }).get('yard');
+    const plan = (depot, sites, monthOpens, upkeep = 0) => depotPlansOf({ depots: [{ id: 'yard', type: 'BuildersYard', crewFloor: {}, crews: [], ...depot }], sites, upkeep, isHeld: () => false, monthOpens }).get('yard');
     const open = [{ skills: ['construction-simple'], maxBuilders: 4 }];
     const builders = ({ posts }) => posts.filter((post) => post.role === 'builder').reduce((sum, { need }) => sum + need, 0);
     const organised = [{ role: 'organiser', skill: 'construction-simple', posts: 2, sources: { house: 1 }, absent: {}, weakened: 0 }];
@@ -86,6 +87,8 @@ describe('the construction sites', () => {
     expect(builders(plan(kept, [], false))).toBe(4);
     const paid = plan(kept, [], true);
     expect(builders(plan({ crews: organised, crewFloor: paid.crewFloor }, [], false))).toBe(0);
+    // The upkeep of the city opens posts too, less the one who keeps the yard.
+    expect(builders(plan({ crews: organised }, [], false, 3 * YARD_UPKEEP.eurosPerWorker))).toBe(2);
   });
 
   test('a site delivered or given up leaves nothing in the works in progress', async () => {

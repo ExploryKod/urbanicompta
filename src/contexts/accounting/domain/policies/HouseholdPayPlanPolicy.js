@@ -2,6 +2,7 @@ import { roundToCentime as centimes } from '../../../../shared/money/roundToCent
 import { sumScaledEuros } from '../../../../shared/money/fixedPoint.js';
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
 import { INVALIDITY_PENSION_RATE, SICKNESS_INDEMNITY_RATE, SICKNESS_WAITING_SHARE, assertSicknessCover } from '../../../../shared/accounting-catalog/SicknessCoverCatalog.js';
+import { paidGatherersOf } from '../../../../shared/accounting-catalog/GatheringAidCatalog.js';
 import { householdPublicPayOf } from './HouseholdPublicPayPolicy.js';
 import { isLucrativeBuilding, wagePerWorkerOf, wageSplitLines } from './ProducerChargePolicy.js';
 import { allowancePayees, equalPayees, wagePayees } from './PayslipPolicy.js';
@@ -12,7 +13,7 @@ import { allowancePayees, equalPayees, wagePayees } from './PayslipPolicy.js';
  *
  * @typedef {object} NamedPeople who the counts of the rows are
  * @property {Map<string, Array<{ skill: string, byHouse: Record<string, string[]> }>>} staff the people of each workplace by crew and by house, those off sick last (one crew, but in a construction company)
- * @property {Map<string, { unemployed: string[], invalid: string[], founders: string[] }>} residents those of each house the city pays
+ * @property {Map<string, { unemployed: string[], invalid: string[], founders: string[] }>} residents those of each house the city pays; `unemployed`: the fit first, since they are the ones who gather
  */
 
 const toCentimes = (euros) => Math.round(euros * 100);
@@ -49,22 +50,35 @@ function paidCrewsOf({ type, workerSources, absentSources, crews }, wageRateOf) 
 
 /**
  * What the city pays the households in the month, by house and in euros.
- * @param {{ buildings: ReadonlyArray<object>, households: ReadonlyArray<{ id: string, pop: number, invalid: number, salaried: number }>, publicPay: object, wageRateOf: (skill: string, level: number) => number }} month
- *   `buildings` from `buildingsAtWork`
+ * @param {{ buildings: ReadonlyArray<object>, households: ReadonlyArray<{ id: string, pop: number, invalid: number, salaried: number, gatherers: number }>, publicPay: object, wageRateOf: (skill: string, level: number) => number }} month
+ *   `buildings` from `buildingsAtWork`; `gatherers`: the residents who gather of their free time
  */
 export function planPublicPays({ buildings, households, publicPay, wageRateOf }) {
   // A sick worker still has his job: he is not unemployed, so the unemployment counts the assigned workers, not the ones at work.
   const workersIn = (houseId) => buildings.reduce((sum, building) => sum + (building.assignedSources[houseId] ?? 0), 0);
   const benefitByHouse = new Map();
   const unemployedCountByHouse = new Map();
+  // Those the city pays to gather (GatheringAidCatalog.js), and what their house receives for it: they draw no benefit besides.
+  const gatherersByHouse = new Map();
+  const gatheringByHouse = new Map();
   for (const household of households) {
+    if (!Number.isInteger(household.gatherers) || household.gatherers < 0) {
+      throw new Error(`[producer] house ${household.id} does not say how many of its residents gather (${household.gatherers}): the month cannot be settled`);
+    }
     if (!Number.isInteger(household.invalid) || household.invalid < 0 || household.invalid > household.pop) {
       throw new Error(`[producer] house ${household.id} has no valid count of invalid residents (${household.invalid}): the month cannot be settled`);
     }
+    // The invalid are no job seekers: they draw a pension (below), not the unemployment benefit.
+    const seeking = household.pop - household.invalid;
+    const workers = workersIn(household.id);
+    const gatherers = paidGatherersOf({ gatherers: household.gatherers, unemployed: Math.max(0, seeking - workers), aid: publicPay.gatheringAid });
+    if (gatherers > 0) {
+      gatherersByHouse.set(household.id, gatherers);
+      gatheringByHouse.set(household.id, centimes(gatherers * publicPay.gatheringAid));
+    }
     const pay = householdPublicPayOf({
-      // The invalid are no job seekers: they draw a pension (below), not the unemployment benefit.
-      pop: household.pop - household.invalid,
-      workers: workersIn(household.id),
+      pop: seeking,
+      workers: workers + gatherers,
       benefitBase: publicPay.benefitBase,
       unemploymentBenefitRate: publicPay.unemploymentBenefitRate,
     });
@@ -111,7 +125,7 @@ export function planPublicPays({ buildings, households, publicPay, wageRateOf })
       if (allowance > 0) sicknessByHouse.set(houseId, allowance);
     }
   }
-  return { benefitByHouse, unemployedCountByHouse, stipendByHouse, sicknessByHouse, missedByHouse };
+  return { benefitByHouse, unemployedCountByHouse, gatheringByHouse, gatherersByHouse, stipendByHouse, sicknessByHouse, missedByHouse };
 }
 
 /**
@@ -119,14 +133,14 @@ export function planPublicPays({ buildings, households, publicPay, wageRateOf })
  * @param {{ buildings: ReadonlyArray<{ id: string }>, crewsOf: (buildingId: string) => ReadonlyArray<object>, publicPays: ReturnType<typeof planPublicPays> }} month `crewsOf`: the payroll of a building (`payrollCrewsOf`)
  * @returns {Array<import('./WithholdingPolicy.js').PaySlot>}
  */
-export function paySlotsOf({ buildings, crewsOf, publicPays: { benefitByHouse, sicknessByHouse, stipendByHouse } }) {
+export function paySlotsOf({ buildings, crewsOf, publicPays: { benefitByHouse, gatheringByHouse, sicknessByHouse, stipendByHouse } }) {
   const slots = [];
   for (const building of buildings) {
     for (const line of wageSplitLines({ workplaceId: building.id, crews: crewsOf(building.id) })) {
       if (line.kind === 'household_wage') slots.push({ key: `wage|${building.id}|${line.holder}`, houseId: line.holder, kind: 'wage', gross: toCentimes(line.amount) });
     }
   }
-  for (const [word, byHouse] of [['benefit', benefitByHouse], ['sickness', sicknessByHouse], ['stipend', stipendByHouse]]) {
+  for (const [word, byHouse] of [['benefit', benefitByHouse], ['gathering', gatheringByHouse], ['sickness', sicknessByHouse], ['stipend', stipendByHouse]]) {
     for (const [houseId, amount] of byHouse) slots.push({ key: `${word}|${houseId}`, houseId, kind: 'public', gross: toCentimes(amount) });
   }
   return slots;
@@ -134,10 +148,10 @@ export function paySlotsOf({ buildings, crewsOf, publicPays: { benefitByHouse, s
 
 /**
  * Who each pay of the month is for.
- * @param {{ buildings: ReadonlyArray<object>, publicPay: { benefitBase: number }, wageRateOf: Function, people: NamedPeople }} month
- * @returns {{ ofWage: (building: object, houseId: string) => import('./PayslipPolicy.js').Payee[], ofPublic: (word: 'benefit' | 'sickness' | 'stipend', houseId: string) => import('./PayslipPolicy.js').Payee[] }}
+ * @param {{ buildings: ReadonlyArray<object>, publicPay: { benefitBase: number }, wageRateOf: Function, people: NamedPeople, gatherersByHouse: Map<string, number> }} month
+ * @returns {{ ofWage: (building: object, houseId: string) => import('./PayslipPolicy.js').Payee[], ofPublic: (word: 'benefit' | 'gathering' | 'sickness' | 'stipend', houseId: string) => import('./PayslipPolicy.js').Payee[] }}
  */
-export function payeesOfMonth({ buildings, publicPay, wageRateOf, people }) {
+export function payeesOfMonth({ buildings, publicPay, wageRateOf, people, gatherersByHouse }) {
   const ofWage = (building, houseId) =>
     wagePayees({ workplaceId: building.id, houseId, crews: paidCrewsOf(building, wageRateOf), staff: people.staff.get(building.id) });
   const sickOf = (houseId) => buildings
@@ -147,7 +161,10 @@ export function payeesOfMonth({ buildings, publicPay, wageRateOf, people }) {
     const residents = people.residents.get(houseId);
     if (!residents) throw new Error(`[payslip] the city pays the house ${houseId} and nobody there is named`);
     if (word === 'sickness') return allowancePayees({ sick: sickOf(houseId), invalid: residents.invalid, benefitBase: toCentimes(publicPay.benefitBase) });
-    return equalPayees(word === 'benefit' ? residents.unemployed : residents.founders);
+    if (word === 'stipend') return equalPayees(residents.founders);
+    // Those who gather for pay come first among those without a job; the others draw the benefit.
+    const gatherers = gatherersByHouse.get(houseId) ?? 0;
+    return equalPayees(word === 'gathering' ? residents.unemployed.slice(0, gatherers) : residents.unemployed.slice(gatherers));
   };
   return { ofWage, ofPublic };
 }

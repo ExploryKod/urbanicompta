@@ -1,5 +1,7 @@
 import { describe, test, expect } from '@jest/globals';
-import { cropHarvestFactor, drawClimateYear, isClimateCrop } from '../../../src/shared/climate/ClimatePolicy.js';
+import { cropHarvestFactor, drawClimateYear, hasRawWater, isClimateCrop } from '../../../src/shared/climate/ClimatePolicy.js';
+import { CLIMATE_PHASES } from '../../../src/shared/climate/ClimateCatalog.js';
+import { SEASON_IDS } from '../../../src/shared/time/TimeCalendar.js';
 import { coverOf, scarcityFactorOf } from '../../../src/contexts/supply/domain/policies/ScarcityPolicy.js';
 import { YearClimate } from '../../../src/contexts/supply/application/services/YearClimate.js';
 
@@ -12,6 +14,11 @@ describe('the climate of the years', () => {
     expect(cropHarvestFactor({ category: 'wheat', yearFactor: 0.6 })).toBeCloseTo(0.6);
     expect(cropHarvestFactor({ category: 'cabbage', yearFactor: 0.6 })).toBeCloseTo(0.8);
     expect(isClimateCrop('furniture')).toBe(false);
+  });
+
+  test('raw water only lacks in the summer of a disastrous year', () => {
+    const dry = Object.keys(CLIMATE_PHASES).flatMap((phase) => SEASON_IDS.filter((season) => !hasRawWater({ phase, season })).map((season) => [phase, season]));
+    expect(dry).toEqual([['disastrous', 'summer']]);
   });
 
   test('a year is drawn once and kept, the years in order', async () => {

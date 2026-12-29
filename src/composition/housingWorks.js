@@ -1,4 +1,5 @@
 import { isSiteFinished, billedOf, subsidyOf } from '../contexts/construction/domain/policies/SiteWorkPolicy.js';
+import { houseFoundingCapitalOf } from '../contexts/accounting/domain/policies/FoundingCapitalPolicy.js';
 import { isTent } from '../shared/building-identity/houseLevel.js';
 import { residentsCountOf } from '../shared/population/residentsCount.js';
 
@@ -71,6 +72,29 @@ export function createHousingWorks({ orderHouseWorks, findBuilding, accounting }
       const company = owner && { missing: Math.max(0, quote.own + (await orderHouseWorks.stillToPay(owner)) - (await housing().cashOf(owner))) };
       const offer = works ? null : await housing().loanOffer({ houseId, principal: quote.own, inhabitants: residentsCountOf(house) });
       return { house, tent, works, owner: null, loan, quote, company, offer };
+    },
+
+    /**
+     * What the Treasury would still have to find for a real house in the place of each of these tents, in centimes, whether it goes through the property company or a loan: the price of each less the
+     * ground, which is paid back to the city, the city's share of the works, and the starting capital of the business the house opens. What the property company already has is taken off. Those
+     * already ordered are left out.
+     * @param {ReadonlyArray<{ instanceId: string, type: string }>} tents
+     * @returns {Promise<{ count: number, cost: number }>}
+     */
+    async costOfHomes(tents) {
+      const [{ constructionSubsidyPercent: subsidyPercent }, owner] = [await housing().getSettings(), await housing().companyAccount()];
+      let [count, asked, others] = [0, 0, 0];
+      for (const { instanceId: houseId, type } of tents) {
+        if (await orderHouseWorks.worksOf(houseId)) continue;
+        const { own, land, subsidy } = await orderHouseWorks.quote({ houseId, subsidyPercent });
+        count += 1;
+        asked += own;
+        others += subsidy - land + Math.round(houseFoundingCapitalOf(type) * 100);
+      }
+      if (count === 0) return { count, cost: 0 };
+      // Below nothing for a company that is overdrawn: the city's capital fills that first, as `missing` says (describe).
+      const held = owner ? (await housing().cashOf(owner)) - (await orderHouseWorks.stillToPay(owner)) : 0;
+      return { count, cost: Math.max(0, Math.max(0, asked - held) + others) };
     },
 
     /** The property company has a real house built. @param {{ houseId: string, turn: number }} params @returns {Promise<{ ordered: boolean, missing?: number }>} `missing`: what it lacks, in centimes */

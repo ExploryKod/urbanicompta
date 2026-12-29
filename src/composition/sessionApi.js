@@ -90,6 +90,7 @@ export function createAccountingSessionApi(accounting, cityAssets = null) {
     getSpendableFunds: () => accounting.getSpendableFunds(),
     getFinancialHealth: () => accounting.getFinancialHealth(),
     getBudgetPulse: () => accounting.getBudgetPulse(),
+    getExternalBalance: (options) => accounting.getExternalBalance(options),
     getHamletEconomy: () => accounting.getHamletEconomy(),
     getActiveLoans: () => accounting.getActiveLoans(),
     getGeneralLedger: (filters) => accounting.getGeneralLedger(filters),

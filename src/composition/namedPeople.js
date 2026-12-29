@@ -27,8 +27,10 @@ export function namedPeopleOf(rows, citizensByHouse) {
   const residents = new Map(houses.map((house) => {
     const citizens = citizensByHouse.get(house.id) ?? [];
     if (!houseSeeksWork(house.type)) return [house.id, { unemployed: [], invalid: [], founders: citizens.map(({ id }) => id) }];
-    const invalid = new Set(citizens.filter((citizen) => citizenStatusOf(citizen, house.type) === 'invalid').map(({ id }) => id));
-    return [house.id, { unemployed: citizens.filter(({ id, workplaceId }) => workplaceId === null && !invalid.has(id)).map(({ id }) => id), invalid: [...invalid], founders: [] }];
+    const idsOf = (status) => citizens.filter((citizen) => citizenStatusOf(citizen, house.type) === status);
+    // The fit first: they are the ones who gather, whether or not the city pays them for it.
+    const unemployed = [...idsOf('fit'), ...idsOf('sick')].filter(({ workplaceId }) => workplaceId === null).map(({ id }) => id);
+    return [house.id, { unemployed, invalid: idsOf('invalid').map(({ id }) => id), founders: [] }];
   }));
   return { staff: staffNamesOf(workplaces, hired), residents };
 }

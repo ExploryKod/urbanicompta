@@ -8,11 +8,11 @@
 /**
  * The income tax (IR) is progressive, fixed at three bands: exempt below `salaryTaxThreshold1`, `salaryTaxRate1` on the
  * part between the two thresholds, `salaryTaxRate2` on the part above `salaryTaxThreshold2` (see withholdIncomeTax).
- * @type {Readonly<{ housingTaxRate: number, minimumWage: number, minimumWageBasketRatio: number, salaryTaxThreshold1: number, salaryTaxRate1: number, salaryTaxThreshold2: number, salaryTaxRate2: number, unemploymentBenefitRate: number, employerContributionRate: number, employeeContributionRate: number, rentCapRate: number, administratorStipend: number, corporateTaxRate: number, houseMaintenanceSubsidyRate: number, housingAidRate: number }>}
+ * @type {Readonly<{ housingTaxRate: number, minimumWage: number, minimumWageBasketRatio: number, salaryTaxThreshold1: number, salaryTaxRate1: number, salaryTaxThreshold2: number, salaryTaxRate2: number, unemploymentBenefitRate: number, gatheringAid: number, employerContributionRate: number, employeeContributionRate: number, rentCapRate: number, administratorStipend: number, corporateTaxRate: number, houseMaintenanceSubsidyRate: number, housingAidRate: number }>}
  */
 export const DEFAULT_HAMLET_FISCAL_RATES = Object.freeze({
-  // The share of a house's rental value (rentalValue.js) its residents pay the city a year.
-  housingTaxRate: 0.25,
+  // The share of a house's rental value (rentalValue.js) its residents pay the city a year: as much as a year's rent (`rentYield`), a little under two months of what a household earns.
+  housingTaxRate: 0.08,
   // The economy's own scale: a citizen's needs cost about 5.8 a month, a first wage is 8 (see LabourMarketCatalog.js). The brackets are per
   // household (foyer): a household with three workers earns about 24.
   minimumWage: 6,
@@ -23,6 +23,8 @@ export const DEFAULT_HAMLET_FISCAL_RATES = Object.freeze({
   salaryTaxThreshold2: 30,
   salaryTaxRate2: 0.2,
   unemploymentBenefitRate: 0.7,
+  // What the Treasury pays a month to each citizen who gathers of his free time (GatheringAidCatalog.js). Nothing at first: gathering is free, and sharing the treasure is the player's choice.
+  gatheringAid: 0,
   // The social contributions, a share of the gross wage: the employer's (a charge of the company, 645) and the employee's (withheld from the
   // wage). Both go to the city's social security, which pays the unemployment benefit.
   employerContributionRate: 0.25,
@@ -98,6 +100,7 @@ export const HAMLET_FISCAL_RATE_BOUNDS = Object.freeze({
   salaryTaxThreshold2: Object.freeze({ min: 0, max: 1000, integer: true }),
   salaryTaxRate2: Object.freeze({ min: 0, max: 1, integer: false }),
   unemploymentBenefitRate: Object.freeze({ min: 0, max: 1, integer: false }),
+  gatheringAid: Object.freeze({ min: 0, max: 20, integer: true }),
   employerContributionRate: Object.freeze({ min: 0, max: 0.6, integer: false }),
   employeeContributionRate: Object.freeze({ min: 0, max: 0.4, integer: false }),
   rentCapRate: Object.freeze({ min: 0, max: 0.2, integer: false }),
@@ -169,6 +172,7 @@ export function fiscalSliderBounds() {
     salaryTaxThreshold2: HAMLET_FISCAL_RATE_BOUNDS.salaryTaxThreshold2,
     salaryTaxPercent2: inPercent(HAMLET_FISCAL_RATE_BOUNDS.salaryTaxRate2),
     unemploymentBenefitPercent: inPercent(HAMLET_FISCAL_RATE_BOUNDS.unemploymentBenefitRate),
+    gatheringAid: HAMLET_FISCAL_RATE_BOUNDS.gatheringAid,
     employerContributionPercent: inPercent(HAMLET_FISCAL_RATE_BOUNDS.employerContributionRate),
     employeeContributionPercent: inPercent(HAMLET_FISCAL_RATE_BOUNDS.employeeContributionRate),
     rentCapPercent: inPercent(HAMLET_FISCAL_RATE_BOUNDS.rentCapRate),

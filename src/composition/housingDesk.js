@@ -54,6 +54,9 @@ export function createHousingDesk({ accounting, housing, housingWorks, listRows,
   }
 
   return {
+    /** How many tents wait for a real house, and what they would all cost the Treasury. @returns {Promise<{ count: number, cost: number }>} */
+    describeHomesToBuild: async () => housingWorks.costOfHomes((await dwellings()).filter(isTent)),
+
     /** All the property company's screen shows. */
     async describeCompany() {
       const [rows, account, settings, fund, loans] = [await dwellings(), await books().companyAccount(), await books().getSettings(), await books().fund(), await books().openLoans()];

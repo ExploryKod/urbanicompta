@@ -34,6 +34,7 @@ Une **vraie maison** prend la place d'une tente : c'est un chantier de professio
 
 - **2 organisateurs fixes** (`workerNeed`). Sans un organisateur au travail, le dépôt n'embauche pas et aucun de ses chantiers n'avance.
 - **Les bâtisseurs suivent les chantiers ouverts** : autant de postes que les chantiers ont de places, partagés à parts égales entre les dépôts, avec `maxBuildersPerSkill` par métier et par dépôt.
+- **L'entretien de la ville ouvre aussi des postes** : un ouvrier pour chaque tranche de `YARD_UPKEEP.eurosPerWorker` € d'entretien par mois (15), l'organisateur au travail comptant pour un. Même plafond par dépôt.
 - **Un poste ouvert dure jusqu'à la paie** (`crewFloor`) : sans cela, un bâtisseur qui a travaillé 20 jours et dont le chantier finit le 21 ne serait jamais payé, car la paie lit les postes du premier jour du mois.
 - Les métiers sont comptés à part (`employees.crews`), parce qu'ils n'ont pas le même salaire. Les autres champs de l'emploi restent des totaux.
 - Seuls les artisans sont embauchés. Le chômage des autres catégories aura ses propres remèdes.
@@ -69,6 +70,9 @@ fiche d'un dépôt et par celle d'un chantier.
 - **La ville** : factures, matériaux achetés pour les fondateurs et matériaux pris dans la nature (à `SITE_GOOD_VALUES`, production immobilisée, 722) vont en immobilisations en cours (231). À la livraison, tout
   passe au compte du bâtiment (`od_site_delivered`), et l'amortissement ne commence qu'alors ; à l'annulation, c'est une perte (675).
 - **L'entreprise** : ventes en « Travaux » (704, `works_revenue`), achats de matériaux, salaires par métier, cotisations, entretien, impôt. Capital de fondation, crédit, dettes et faillite comme toute entreprise.
+- **L'entretien des bâtiments** : ce que leurs propriétaires et la ville ont payé dans le mois revient aux dépôts (`upkeep_revenue`, 704), chacun jusqu'à 15 € par ouvrier payé, en une ligne par dépôt et par mois. Pourquoi : payé
+  à personne, il faisait sortir de l'argent de la ville chaque mois. Ce que les dépôts n'ont pas les bras de faire est confié à des artisans de l'extérieur, et cet argent-là quitte la ville. Le dépôt est payé en fin de règlement :
+  l'argent sert aux salaires du mois suivant.
 
 ## Où c'est
 
@@ -79,6 +83,6 @@ fiche d'un dépôt et par celle d'un chantier.
 
 - Les routes de pierre et de macadam se posent encore d'un coup, sans entreprise.
 - Les travaux sont facturés sans TVA.
-- Un seul client : la ville. Les autres entreprises ne commandent pas de travaux.
+- Un seul client pour les chantiers : la ville. Les autres entreprises ne commandent pas de travaux, elles ne paient que leur entretien.
 - En multijoueur, les autres voient le bâtiment quand il est livré, pas le chantier.
 - Les chiffres sont des premières valeurs, pas encore réglées en jouant.

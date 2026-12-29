@@ -214,6 +214,8 @@ pub struct Pace {
     pub patience: i64,
     /// The rate of the unemployment benefit in force, in percent.
     pub benefit_percent: i64,
+    /// The city pays those who gather (`GatheringAidCatalog.js`): it counts as a job for their house.
+    pub gathering_paid: bool,
 }
 
 /// The percent of a day a day of distress counts for: the more distresses at once, the more; the benefits spare some of it.
@@ -263,7 +265,8 @@ pub fn run_daily_departures(
             continue;
         }
         let works = citizens.get(&id).is_some_and(|residents| residents.iter().any(|citizen| citizen.workplace_id.is_some()));
-        let jobless = seeking_work(category, house) > 0 && house.expedition.is_none() && !works;
+        let gathers = pace.gathering_paid && house.free_time.as_ref().and_then(|doing| doing.get("forage")).is_some_and(|&hands| hands > 0);
+        let jobless = seeking_work(category, house) > 0 && house.expedition.is_none() && !gathers && !works;
         house.jobless_since = jobless.then(|| house.jobless_since.unwrap_or(turn));
         let lived = house.inhabitants > 0;
         let no_income = if house.expedition.is_some() {

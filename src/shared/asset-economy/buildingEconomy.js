@@ -50,6 +50,8 @@ const MERCHANT_ACTIVITY_GOODS = [
   'dealWheatExport', 'dealCarrotExport', 'dealPumpkin',
   // What the cooperative makes of the harvest and of the water, sold abroad.
   'dealBread', 'dealCabbageSoup',
+  // What the workshops make, sold abroad: apart from the import deals of the same goods (dealPot, dealAmphora).
+  'dealPotExport', 'dealAmphoraExport', 'dealOil', 'dealFurniture',
 ];
 /**
  * Goods bought from trade cities (see TradeCatalog `offers`): they arrive by import, never from a producer here, so
@@ -301,6 +303,10 @@ const MERCHANT_ACTIVITY_ROLES = [
   dealRecipe('wheat', 'dealWheatExport'),
   dealRecipe('carrot', 'dealCarrotExport'),
   dealRecipe('pumpkin', 'dealPumpkin'),
+  dealRecipe('pot', 'dealPotExport'),
+  dealRecipe('amphora', 'dealAmphoraExport'),
+  dealRecipe('oil', 'dealOil'),
+  dealRecipe('furniture', 'dealFurniture'),
 ];
 
 /*

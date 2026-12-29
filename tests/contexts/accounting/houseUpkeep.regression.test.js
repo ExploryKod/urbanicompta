@@ -6,6 +6,7 @@ import { moneyDirectionOf } from '../../../src/contexts/accounting/domain/polici
 import { companyYearReaderOf } from '../../helpers/companyYearReader.js';
 import { householdYearReaderOf } from '../../helpers/householdYearReader.js';
 import { booked } from '../../helpers/booked.js';
+import { YARD_UPKEEP } from '../../../src/shared/construction-catalog/ConstructionSiteCatalog.js';
 
 // The upkeep of a house is its owner's charge, as in real life: the property company of the mayor's house books it (its own house's included),
 // the hamlet pays it the subsidy the player sets, and the tenants pay only their rent.
@@ -30,8 +31,8 @@ function settle({ buildings, subsidyRate }) {
     sumHouseSales: async () => [],
     sumBankInterestByBuilding: async () => [],
     sumOtherExpensesByBuilding: async () => [],
-    listHouses: async () => buildings.filter((building) => building.type.startsWith('House')).map((building) => ({ id: building.id, pop: 0, salaried: 0, invalid: 0 })),
-    getPublicPay: async () => ({ benefitBase: 0, unemploymentBenefitRate: 0, employerContributionRate: 0, employeeContributionRate: 0, administratorStipend: 0 }),
+    listHouses: async () => buildings.filter((building) => building.type.startsWith('House')).map((building) => ({ id: building.id, pop: 0, salaried: 0, gatherers: 0, invalid: 0 })),
+    getPublicPay: async () => ({ benefitBase: 0, unemploymentBenefitRate: 0, employerContributionRate: 0, employeeContributionRate: 0, administratorStipend: 0, gatheringAid: 0 }),
     getWageRateOf: async () => () => 8,
     getSalaryTax: async () => ({ threshold1: 0, rate1: 0, threshold2: 0, rate2: 0 }),
     getCorporateTaxRate: async () => 0.25,
@@ -77,6 +78,18 @@ describe('the upkeep of the houses is their owner\'s charge', () => {
     const line = journal.find((entry) => entry.type === 'subsidy_housing');
     expect(line).toMatchObject({ amount: 6, accountBuildingId: null });
     expect(line.description).toContain('sans propriétaire');
+  });
+
+  test('the upkeep paid goes to the construction company, as much as its workers can do; the rest leaves the city', async () => {
+    const yard = { id: 'yard', type: 'BuildersYard', crews: [{ skill: YARD_UPKEEP.skill, sources: { artisans: 1 } }] };
+    const paidTo = async (houses) => {
+      const journal = await settle({ buildings: [...houses, yard], subsidyRate: 0.5 });
+      const upkeep = journal.filter((line) => line.type === 'maintenance' || (line.type === 'subsidy_housing' && !line.transactionId)).reduce((sum, line) => sum + line.amount, 0);
+      return { upkeep, yard: journal.filter((line) => line.type === 'upkeep_revenue').map((line) => [line.accountBuildingId, line.amount]) };
+    };
+    // Two buildings at 6 €: one worker does it all.
+    expect(await paidTo([{ id: 'artisans', type: 'House-Red' }])).toEqual({ upkeep: 12, yard: [['yard', 12]] });
+    expect(await paidTo([...buildings, { id: 'other', type: 'House-Red' }])).toEqual({ upkeep: 24, yard: [['yard', YARD_UPKEEP.eurosPerWorker]] });
   });
 
   test('the subsidy received is money in for its owner, and the line moves the owner\'s cash', () => {

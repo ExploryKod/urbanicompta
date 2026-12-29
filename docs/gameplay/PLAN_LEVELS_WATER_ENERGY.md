@@ -8,7 +8,7 @@ are granted when the house is at it, one level ahead of the buildings they staff
 
 | House at level | Needs met to evolve | Skills granted at this level (to staff the buildings of the next list) |
 |---|---|---|
-| **1** (cabane, free start) | food (a market reaches it) · **water** (a tank distributes it) · dispensary coverage | artisans: farmer · merchants: food sale, food storage · savants: water, medicine (the dispensary) |
+| **1** (cabane, free start) | food (a market reaches it) · dispensary coverage (water is no longer asked since 2026-12-29, see FIRST_STAGES.md) | artisans: farmer · merchants: food sale, food storage · savants: water, medicine (the dispensary) |
 | **2** | one type of consumption good · **fire** coverage (the fire station) · access to a warehouse (their activity draws on it) · **energy** (a plant distributes it) | artisans: three industry chains (raw material + finished product) and **energy** · merchants: handling (warehouses, the trade warehouse) and finance · savants: **fire** |
 | **3** | two types of good · hospital coverage · **police** coverage · café-restaurant coverage | artisans: the other industry chains · merchants: hospitality (café-restaurant) · savants: hospital, **police** |
 | **4, 5, 6** | what the old ladder kept for later (public bath, school, library, theatre, cinema, more goods), to be redesigned | the skills those buildings need |

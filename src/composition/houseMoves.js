@@ -17,13 +17,20 @@ import { getOrCreateAccountingContext } from './createAccountingContext.js';
 import { getOrCreateEmploymentContext } from './createEmploymentContext.js';
 import { getOrCreateHousingContext } from './createHousingContext.js';
 import { getOrCreateIntelligenceContext } from './createIntelligenceContext.js';
+import { getOrCreateSupplyContext } from './createSupplyContext.js';
 import { getOrCreateTradeContext } from './createTradeContext.js';
 
-/** What the goals of the city are read from, once a month. @param {number} year */
-async function monthFigures(year) {
+/** What the goals of the city are read from, once a month. @param {{ year: number, monthIndex: number }} date */
+async function monthFigures({ year, monthIndex }) {
   const accounting = getOrCreateAccountingContext();
-  const [treasury, solvency, { unemploymentPercentage }] = await Promise.all([accounting.getCityAidBoard(), accounting.getBankSolvency(), getOrCreateEmploymentContext().getCityEmploymentSummary()]);
-  return { key: year, treasury, unemployment: unemploymentPercentage, bankType: solvency === null ? null : solvency.bankType };
+  const [treasury, solvency, { unemploymentPercentage }, { food }] = await Promise.all([
+    accounting.getCityAidBoard(), accounting.getBankSolvency(), getOrCreateEmploymentContext().getCityEmploymentSummary(), getOrCreateSupplyContext().describeCityNeeds(),
+  ]);
+  const { categories, people, inHouses, inMarkets, inHubs, gathered } = food;
+  return {
+    key: year, treasury, unemployment: unemploymentPercentage, bankType: solvency === null ? null : solvency.bankType,
+    monthIndex, daysPerMonth: TimeManager.DAYS_PER_MONTH, food: { categories, people, gathered, held: inHouses + inMarkets + inHubs },
+  };
 }
 
 /** @param {number} time the day that has just been played, its month settled */
@@ -44,18 +51,23 @@ export async function followHouseMoves(time) {
       return { houseId: id, turn: time, year, monthIndex, dayInMonth, way, count, causes };
     })));
 
-  const arrived = houses.filter(({ movedIn }) => movedIn?.turn === time).reduce((sum, { movedIn }) => sum + movedIn.count, 0);
-  if (arrived > 0) publish({ type: 'housing.populationArrived', count: arrived });
-  for (const { type, booking } of houses) {
-    if (booking?.by === 'explorer' && booking.since === time) publish({ type: 'housing.placeBooked', count: booking.count, houseType: type, cityId: booking.cityId });
+  // Each says which houses it concerns, so that the player can go there.
+  const places = (concerned) => concerned.map(({ id, type }) => ({ instanceId: id, type }));
+  const joined = houses.filter(({ movedIn }) => movedIn?.turn === time);
+  if (joined.length > 0) publish({ type: 'housing.populationArrived', count: joined.reduce((sum, { movedIn }) => sum + movedIn.count, 0), buildings: places(joined) });
+  for (const house of houses) {
+    const { type, booking } = house;
+    if (booking?.by === 'explorer' && booking.since === time) publish({ type: 'housing.placeBooked', count: booking.count, houseType: type, cityId: booking.cityId, buildings: places([house]) });
   }
 
-  const ready = houses.filter((house) => bagOf(house).readyOn === time).length;
-  if (ready > 0) publish({ type: 'housing.explorerReady', count: ready });
+  const ready = houses.filter((house) => bagOf(house).readyOn === time);
+  if (ready.length > 0) publish({ type: 'housing.explorerReady', count: ready.length, buildings: places(ready) });
 
   for (const [causeId, cause] of departureCauses()) {
-    const count = houses.filter(({ movedOut }) => movedOut?.turn === time && movedOut.cause === causeId).reduce((sum, { movedOut }) => sum + movedOut.count, 0);
-    if (count > 0) publish({ type: 'housing.populationDeparted', count, reason: cause.reason });
+    const deserted = houses.filter(({ movedOut }) => movedOut?.turn === time && movedOut.cause === causeId);
+    if (deserted.length > 0) {
+      publish({ type: 'housing.populationDeparted', count: deserted.reduce((sum, { movedOut }) => sum + movedOut.count, 0), reason: cause.reason, buildings: places(deserted) });
+    }
 
     const warned = houses.map(({ departures }) => departures?.[causeId]).filter((crisis) => crisis?.left === 0);
     // An illness alone makes nobody leave: the dépêche of an outbreak tells it.
@@ -73,7 +85,11 @@ export async function followHouseMoves(time) {
   const rows = await construction.listAllBuildingRows();
   const opening = await getOrCreateTradeContext().describeOpenings(time);
   const tradeOpening = opening && { ...opening, staffed: rows.some(({ type, employees }) => type === TRADE_OPENING.building && employees.worker > 0) };
-  await guideFirstStages({ houses, rows, time, tutorial: isTutorialMode(), taxesCollected, tradeOpening, month: dayInMonth === 1 ? await monthFigures(year) : null, announce });
+  const [{ gatheringAid: aid }, { funds: treasury }] = await Promise.all([getOrCreateAccountingContext().getSalarySettings(), getOrCreateAccountingContext().getSpendableFunds()]);
+  const homes = await construction.housingDesk.describeHomesToBuild();
+  await guideFirstStages({
+    houses, rows, time, tutorial: isTutorialMode(), taxesCollected, tradeOpening, gathering: { aid, treasury, homes: { count: homes.count, cost: homes.cost / 100 } }, month: dayInMonth === 1 ? await monthFigures({ year, monthIndex }) : null, announce,
+  });
 
   const settlers = houses.filter(({ type }) => !houseIsOutsideHealth(type));
   const nobodyKnows = settlers.length > 0 && settlers.every(({ pop, booking }) => pop === 0 && !booking) && houses.every((house) => travellerOf(house) === null);

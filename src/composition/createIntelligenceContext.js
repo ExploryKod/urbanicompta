@@ -9,6 +9,9 @@ import { DeleteNewsItem } from '../contexts/intelligence/application/commands/De
 import { HideNewsItem } from '../contexts/intelligence/application/commands/HideNewsItem.js';
 import { ListIncomingNews } from '../contexts/intelligence/application/queries/ListIncomingNews.js';
 import { ListArchivedNews } from '../contexts/intelligence/application/queries/ListArchivedNews.js';
+import { DexieCityEventRepository } from '../contexts/intelligence/infrastructure/dexie/DexieCityEventRepository.js';
+import { cityEventOf } from '../contexts/intelligence/domain/catalogs/CityEventCatalog.js';
+import { TimeManager } from '../shared/time/TimeManager.js';
 import { getOrCreateHousingContext } from './createHousingContext.js';
 import { getOrCreateEmploymentContext } from './createEmploymentContext.js';
 import { getOrCreateAccountingContext } from './createAccountingContext.js';
@@ -84,6 +87,7 @@ export function createIntelligenceContext({
   const hideNewsItemCmd = new HideNewsItem(repository);
   const listIncomingNewsQuery = new ListIncomingNews(repository);
   const listArchivedNewsQuery = new ListArchivedNews(repository);
+  const cityEvents = new DexieCityEventRepository();
 
   return {
     newsItemRepository: repository,
@@ -193,6 +197,21 @@ export function createIntelligenceContext({
 
     async listArchivedNews() {
       return listArchivedNewsQuery.execute();
+    },
+
+    /**
+     * Keeps for the Archives something that happened in the city and that a circle tells.
+     * @param {{ kind: string, text: string, buildings: ReadonlyArray<{ instanceId: string, type: string }>, turn: number }} event
+     */
+    async recordCityEvent({ kind, text, buildings, turn }) {
+      cityEventOf(kind);
+      const { year, monthIndex, dayInMonth } = TimeManager.getTimeInfo(turn);
+      await cityEvents.append({ kind, text, buildings, turn, year, monthIndex, dayInMonth });
+    },
+
+    /** What happened in the hamlet, the latest first. */
+    async listCityEvents() {
+      return cityEvents.list();
     },
   };
 }

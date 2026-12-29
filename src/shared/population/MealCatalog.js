@@ -39,27 +39,23 @@ export const HUNGER_STAGES = Object.freeze([
   Object.freeze({ id: 'famine', fromMissed: 10, workPercent: 0, unfed: true, emoji: '⚫', label: 'Famine' }),
 ]);
 
-/** What days without enough to drink leave of someone's work, in percent: the last stage reached is in force. */
+/** What days without enough to drink leave of someone's work, in percent: the last stage reached is in force. Lighter than the hunger: it is only met in a drought. */
 export const THIRST_STAGES = Object.freeze([
   Object.freeze({ id: 'quenched', fromDays: 0, workPercent: 100 }),
-  Object.freeze({ id: 'thirsty', fromDays: 3, workPercent: 50 }),
-  Object.freeze({ id: 'parched', fromDays: 15, workPercent: 25 }),
+  Object.freeze({ id: 'thirsty', fromDays: 5, workPercent: 90 }),
+  Object.freeze({ id: 'parched', fromDays: 15, workPercent: 70 }),
 ]);
 
 /** A founder left this many days without a meal (`DAYS_A_MEAL_ERASES`) dies, in a game that can be lost: the others lose faith, and the game is over. */
 export const STARVATION_DAYS = 30;
 
 /**
- * What people drink. The water a tank filters and hands out is enough for the whole house. Without it, those who gather bring raw water back on the same trip, each for `peoplePerForager`
- * people, from the water in reach (`range`, in tiles, Manhattan): it can make them ill (OutbreakCatalog.js). For the rest they live on the juice of what they eat. Days without enough to
- * drink weigh on the work (THIRST_STAGES), and never kill.
+ * What people drink: the water a tank filters, enough for the whole house; without it, raw water, which every house has by itself (no hand to spare, no distance) and which can make it ill
+ * (OutbreakCatalog.js). Raw water only lacks when the ponds are dry (`pondsDryIn`, ClimateCatalog.js): what is left then is the tank, which draws from the ground, and the juice of the food.
+ * Days without enough to drink weigh on the work (THIRST_STAGES), and never kill.
+ *
+ * What a meal of a food gives to drink, in percent of a day's need: what the catalogs of the goods and of the wild foods say (`juicePercent`), for those that give any.
  */
-export const DRINKING = Object.freeze({ peoplePerForager: 6, range: 22 });
-
-/** The type of a piece of raw water on the map. */
-export const RAW_WATER_TYPE = 'Water-Piece';
-
-/** What a meal of a food gives to drink, in percent of a day's need: what the catalogs of the goods and of the wild foods say (`juicePercent`), for those that give any. */
 export const JUICE_PERCENT = Object.freeze(Object.fromEntries(
   Object.entries({ ...RESOURCE_CATEGORY_PRESENTATION, ...WILD_FOODS }).filter(([, { juicePercent }]) => juicePercent > 0).map(([kind, { juicePercent }]) => [kind, juicePercent])
 ));

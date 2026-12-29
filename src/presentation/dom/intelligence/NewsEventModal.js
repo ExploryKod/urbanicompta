@@ -15,7 +15,6 @@ import { newsGroupBadge } from '../shell/newsGroupBadge.js';
 import { syncOpenScreens } from '../shell/openScreens.js';
 import { renderRichText } from '../shell/richText.js';
 import { raw } from '../shell/safeHtml.js';
-import { showOpenableToast } from '../shell/ToastNotifier.js';
 import { openAdministratorSection } from '../admin/AdministratorPanel.js';
 import { formatEuro } from '../../../contexts/accounting/presentation/formatMoney.js';
 import { buildingIconHtml, buildingName } from '../shell/CatalogVocabulary.js';
@@ -363,12 +362,8 @@ export function initNewsEventModal(deps) {
   }
 
   function formatTurnLabel(turn) {
-    try {
-      const info = TimeManager.getTimeInfo(turn);
-      return `${info.month} — an ${info.year + 1}`;
-    } catch {
-      return `Tour ${turn}`;
-    }
+    const info = TimeManager.getTimeInfo(turn);
+    return `${info.month} — an ${info.year + 1}`;
   }
 
   function closeModal() {
@@ -669,15 +664,25 @@ export function initNewsEventModal(deps) {
       if (waits || !isNewsGroupSilenced(newsGroupOf(item.categoryId).id)) incoming.push(item);
       else await deps.intelligence.archiveNewsItem({ newsItemId: item.id, turn: deps.getGameTime?.() ?? item.turn });
     }
-    // A quiet dépêche never opens the modal by itself: it goes to the archives, and a toast says its title and opens it when the player wants it.
+    // A quiet dépêche never opens the modal by itself: it goes to the archives, and a circle opens it when the player wants it (AlertCircles.js).
     const nowQuiet = deps.getGameTime?.() ?? 0;
     for (const item of incoming.filter((entry) => entry.quiet)) {
       await deps.intelligence.archiveNewsItem({ newsItemId: item.id, turn: nowQuiet });
-      void showOpenableToast(`${item.title} — toucher pour lire`, () => {
-        if (newsModalOpen) return;
-        queue = [item];
-        void showQueue();
-      }, { timeout: 8000 });
+      const group = newsGroupOf(item.categoryId);
+      getAppService('alertCircles').addEvent({
+        id: `news-${group.id}`,
+        title: group.label,
+        icon: group.icon,
+        tone: group.id === 'alert' ? 'warning' : 'info',
+        line: {
+          text: item.title,
+          open: () => {
+            if (newsModalOpen) return;
+            queue = [item];
+            void showQueue();
+          },
+        },
+      });
     }
     queue = incoming.filter((entry) => !entry.quiet);
     // A blocking dépêche is done once its button has nothing left to offer (the building stands): it is archived without being shown. While it is not,

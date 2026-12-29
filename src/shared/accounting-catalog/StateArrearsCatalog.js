@@ -16,6 +16,8 @@ export const STATE_ARREARS_KINDS = Object.freeze({
   salary: Object.freeze({ rank: 1, expenseAccount: '6411', creditorKind: 'public_wage', creditorAccount: 'particulier', label: 'Traitements' }),
   unemployment_benefit: Object.freeze({ rank: 1, expenseAccount: '4378', creditorKind: 'household_benefit', creditorAccount: 'particulier', label: 'Allocations chômage' }),
   sickness_benefit: Object.freeze({ rank: 1, expenseAccount: '431', creditorKind: 'household_sickness_benefit', creditorAccount: 'particulier', label: 'Indemnités maladie et invalidité' }),
+  // What the city shares of its treasure with those who gather (GatheringAidCatalog.js).
+  gathering_aid: Object.freeze({ rank: 1, expenseAccount: '65741', creditorKind: 'household_gathering_aid', creditorAccount: 'particulier', label: 'Cueillette payée' }),
   // The city's share of the rents, owed to the property company (SettleHouseRents.js).
   housing_aid: Object.freeze({ rank: 2, expenseAccount: '65741', creditorKind: 'housing_aid_received', creditorAccount: 'entreprise:sci', label: 'Aide au logement' }),
   service_subsidy: Object.freeze({ rank: 2, expenseAccount: '65738', creditorKind: 'service_subsidy_received', creditorAccount: null, label: 'Aides aux services publics' }),

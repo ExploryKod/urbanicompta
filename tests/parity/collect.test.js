@@ -30,7 +30,7 @@ function seeded(seed) {
 
 (file ? describe : describe.skip)('what the hubs collect', () => {
   test('writes what drawn collections do', async () => {
-    const below = seeded(11);
+    const below = seeded(12);
     const rows = new Map();
     // Building ids have the game's shape (UUID), or the collection passes them over.
     const place = (type, rest) => {

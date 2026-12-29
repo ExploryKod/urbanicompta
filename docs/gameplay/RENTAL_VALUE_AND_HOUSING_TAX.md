@@ -35,14 +35,15 @@ Décidé et construit le 2026-12-25. Ce document explique la règle et ses raiso
 ## La taxe d'habitation
 
 - Elle remplace l'« impôt citoyen » (25 € par habitant), qui n'existe pas dans la réalité.
-- Chaque **novembre**, les habitants d'une maison paient `valeur locative × taux` (arrondi à l'euro). Le taux est réglé par le joueur (`housingTaxRate`, 25 % par défaut ; facile 40 %, difficile
-  15 %, extrême 5 %).
+- Chaque **novembre**, les habitants d'une maison paient `valeur locative × taux` (arrondi à l'euro). Le taux est réglé par le joueur (`housingTaxRate`, 8 % par défaut ; facile 10 %, difficile
+  5 %, extrême 2 %).
 - **Exonérées** : les maisons de niveau 1, qui vivent de leur terre, et les maisons vides (c'est l'occupant qui doit la taxe).
 - Le nombre d'habitants ne compte pas : une maison à moitié pleine paie autant qu'une pleine.
 - Elle est assise sur la **valeur locative et non sur le loyer payé** : c'est la règle réelle, et plafonner les loyers ne prive pas la ville de recettes.
 - Elle n'est levée que si un fondateur est percepteur, et la faim des fondateurs en réduit le taux levé (`PLAN_CONSTRUCTION_SITES.md`).
-- Recette : au taux par défaut, 25 € par place, contre 25 € par habitant avant. Une maison de niveau 2 paie 300 € par an : autant qu'avant quand elle est pleine, le double quand elle est à moitié
-  pleine. Dans la ville de départ (66 habitants, 6 maisons taxées), cela fait 1 688 € contre 1 650 €.
+- Recette : au taux par défaut, une maison de niveau 2 paie **96 € par an**, autant qu'un an de loyer.
+- Pourquoi si peu (2026-12-29) : le taux était de 25 % (40 % en facile). Mesuré sur la ville de départ, une maison devait 480 €, près des trois quarts de ce que son foyer gagne en un an : la taxe ne tenait que
+  par l'épargne, une seule fois. Au nouveau taux, elle prend environ deux mois de revenus. L'État y perd une grosse recette : au joueur de baisser ses aides ou de remonter le taux (`PLAN_CITY_ECONOMY.plan.md`).
 
 Dans le journal : `housing_tax` pour la ville (M57, 73111 « Impôts directs locaux ») et `housing_tax_paid` pour chaque maison (447). Code : `HousingTaxPolicy.js`, `CollectHousingTax.js`,
 `housing_tax.rs`. Compétence qui la perçoit : `perception_th`.

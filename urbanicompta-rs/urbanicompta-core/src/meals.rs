@@ -27,9 +27,7 @@ pub(crate) struct HungerFigures<'a> {
     window_days: i64,
     hunger_stages: &'a [Value],
     thirst_stages: &'a [Value],
-    /// How many people a forager brings raw water for, from how far, and what the foods give to drink.
-    people_per_forager: i64,
-    water_range: i64,
+    /// What the foods give to drink.
     juice: &'a Value,
 }
 
@@ -39,8 +37,6 @@ impl<'a> HungerFigures<'a> {
             catalog.figure("meals", name)?.as_i64().ok_or_else(|| PriceError::new(format!("meals.{name} is no whole number")))
         };
         let stages = |name: &str| catalog.figure("meals", name)?.as_array().ok_or_else(|| PriceError::new(format!("meals.{name} is no list")));
-        let water = catalog.figure("meals", "DRINKING")?;
-        let drinking = |name: &str| water[name].as_i64().ok_or_else(|| PriceError::new(format!("meals.DRINKING.{name} is no whole number")));
         Ok(Self {
             portions_per_meal: whole("PORTIONS_PER_MEAL")?,
             forager_daily: whole("FORAGER_DAILY_PORTIONS")?,
@@ -53,8 +49,6 @@ impl<'a> HungerFigures<'a> {
             window_days: whole("HUNGER_WINDOW_DAYS")?,
             hunger_stages: stages("HUNGER_STAGES")?,
             thirst_stages: stages("THIRST_STAGES")?,
-            people_per_forager: drinking("peoplePerForager")?,
-            water_range: drinking("range")?,
             juice: catalog.figure("meals", "JUICE_PERCENT")?,
         })
     }
@@ -85,7 +79,7 @@ impl<'a> HungerFigures<'a> {
     fn drink(&self, day: &Meals, eaten: &Portions, thirst: i64) -> (Drank, i64) {
         let need = day.people.len() as i64 * 100;
         let clean = if day.clean_water { need } else { 0 };
-        let raw = if day.raw_water_in_reach { (need - clean).min(day.foragers * self.people_per_forager * 100) } else { 0 };
+        let raw = if day.raw_water { need - clean } else { 0 };
         let juicy: i64 = eaten.iter().map(|(kind, portions)| portions * self.juice[kind].as_i64().unwrap_or(0)).sum();
         let juice = (need - clean - raw).min(juicy / self.portions_per_meal);
         let drunk = clean + raw + juice;
@@ -147,9 +141,9 @@ struct Meals<'a> {
     meals_per_basket: i64,
     turn: i64,
     can_die: bool,
-    /// Whether the water of a tank reached the house for all its people, and whether there is raw water to fetch around it.
+    /// Whether the water of a tank reached the house for all its people, and whether there is raw water to drink.
     clean_water: bool,
-    raw_water_in_reach: bool,
+    raw_water: bool,
     /// In their house's order.
     people: &'a [String],
 }
@@ -370,6 +364,8 @@ pub struct MealsDay<'a> {
     pub days_per_month: i64,
     /// Whether hunger kills the founders; the others leave before.
     pub can_die: bool,
+    /// Whether there is raw water to drink (`has_raw_water`).
+    pub raw_water: bool,
 }
 
 /// The people of a house who gather: the founders at that post, the citizens who do it of their free time.
@@ -409,9 +405,6 @@ pub fn feed_houses(catalog: &PriceCatalog, world: &mut World, citizens: &Citizen
         }
     }
 
-    let raw_water = catalog.figure("meals", "RAW_WATER_TYPE")?.as_str().ok_or_else(|| PriceError::new("the raw water of the map has no type".to_owned()))?;
-    let waters: Vec<Building> = world.buildings.values().filter(|building| building.kind == raw_water).cloned().collect();
-
     for house_id in world.buildings.keys().cloned().collect::<Vec<_>>() {
         let house = &world.buildings[&house_id];
         let Some(need) = entries(catalog, &house.kind, "consumer")?.into_iter().find(|need| need["mealByMeal"] == true) else { continue };
@@ -448,7 +441,7 @@ pub fn feed_houses(catalog: &PriceCatalog, world: &mut World, citizens: &Citizen
             turn: day.turn,
             can_die: founders && day.can_die,
             clean_water: house.outcomes.get(WATER_OUTCOME).is_some_and(|water| water.month == day.month_number && water.total_unfed == 0),
-            raw_water_in_reach: foragers > 0 && waters.iter().any(|piece| distance(house, piece) <= figures.water_range),
+            raw_water: day.raw_water,
             people: &people,
         };
         let (table, mut gathered, opened) = meal_day(&figures, house.meal_table.as_ref(), &meals)?;
@@ -524,14 +517,12 @@ mod tests {
             window_days: 10,
             hunger_stages: hunger_stages.as_array().expect("stages"),
             thirst_stages: thirst_stages.as_array().expect("stages"),
-            people_per_forager: 6,
-            water_range: 22,
             juice: &juice,
         };
         let people = ["a", "b", "c"].map(str::to_owned);
         let keeps = BTreeMap::from([("fish".to_owned(), 2), ("game".to_owned(), 4), ("berries".to_owned(), 2)]);
         let day = |foragers, wild: &'static [Baskets<'static>], market: &'static [Baskets<'static>]| Meals {
-            wild, market, keeps: &keeps, foragers, provisions: 0, meals_per_basket: 5, turn: 40, can_die: true, clean_water: false, raw_water_in_reach: true, people: &people,
+            wild, market, keeps: &keeps, foragers, provisions: 0, meals_per_basket: 5, turn: 40, can_die: true, clean_water: false, raw_water: true, people: &people,
         };
         // Whoever went without for some days missed the meals of the last ones.
         let table = |hunger: [i64; 3]| MealTable {
@@ -564,14 +555,14 @@ mod tests {
         assert_eq!(packing(&table([5, 0, 0])).1, [62, 0, 1]);
 
         let thirsty = MealTable { thirst: 4, ..table([0, 0, 0]) };
-        let drinks = |foragers, clean_water, raw_water_in_reach, held: &MealTable| {
-            let (after, ..) = played(Some(held), &Meals { clean_water, raw_water_in_reach, ..day(foragers, &[], &[]) });
+        let drinks = |clean_water, raw_water, held: &MealTable| {
+            let (after, ..) = played(Some(held), &Meals { clean_water, raw_water, ..day(0, &[], &[]) });
             ((after.drank.clean, after.drank.raw, after.drank.juice), after.thirst)
         };
-        assert_eq!(drinks(0, true, false, &thirsty), ((300, 0, 0), 1));
-        assert_eq!(drinks(1, false, true, &thirsty), ((0, 300, 0), 1));
-        assert_eq!(drinks(2, false, false, &thirsty), ((0, 0, 0), 5));
+        assert_eq!(drinks(true, false, &thirsty), ((300, 0, 0), 1));
+        assert_eq!(drinks(false, true, &thirsty), ((0, 300, 0), 1));
+        assert_eq!(drinks(false, false, &thirsty), ((0, 0, 0), 5));
         let berries = MealTable { fresh: Fresh::from([("berries".to_owned(), vec![300])]), ..thirsty.clone() };
-        assert_eq!(drinks(0, false, false, &berries), ((0, 0, 150), 4));
+        assert_eq!(drinks(false, false, &berries), ((0, 0, 150), 4));
     }
 }

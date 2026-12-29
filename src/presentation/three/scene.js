@@ -1582,6 +1582,7 @@ export function createScene(_gameStore, assetManager, deps) {
                 const collapseSprite = mesh.getObjectByName('collapse-risk');
                 mesh.userData.collapseRisk = wornBuildingIds.has(instanceId);
                 if (mesh.userData.collapseRisk) {
+                    mesh.userData.statusAlerts = ['collapse-risk'];
                     for (const name of ['no-road', 'no-work', 'no-resource', 'unpaid-debts', 'founders-hungry', 'empty-house', 'mourning']) assetManager.removeStatusSprite(mesh, name);
                     // The road icon is gone from the mesh: it is judged again once the building is out of danger.
                     syncRoadAccess.forget(instanceId);
@@ -1679,6 +1680,15 @@ export function createScene(_gameStore, assetManager, deps) {
                     assetManager.removeStatusSprite(mesh, 'no-resource');
                 }
 
+                // What is wrong with the building, whether or not the map shows its alerts. Given whole: the circles of alert may read it at any time (listBuildingAlerts).
+                const roadless = isWorkplace && mesh.userData.hasRoadAccess === false;
+                mesh.userData.statusAlerts = [
+                    ...(mesh.userData.liquidationInMonths !== null ? ['unpaid-debts'] : []),
+                    ...(roadless ? ['no-road'] : []),
+                    ...(hasNoResource ? ['no-resource'] : []),
+                    ...(isWorkplace && !roadless && understaffed.has(instanceId) ? ['no-work'] : []),
+                ];
+
                 if (!isWorkplace) continue;
 
                 // No road → the no-road icon is the only status: no-work only makes sense once
@@ -1708,6 +1718,34 @@ export function createScene(_gameStore, assetManager, deps) {
                 }
             }
         }
+    }
+
+    /** The mesh of every building that stands, once each (a building covers several tiles). @returns {Map<string, { mesh: object, x: number, y: number }>} by instance id */
+    function standingBuildings() {
+        const standing = new Map();
+        buildings.forEach((column, x) => column?.forEach((mesh, y) => {
+            const { instanceId, catalogId } = mesh?.userData ?? {};
+            if (instanceId && catalogId && !standing.has(instanceId)) standing.set(instanceId, { mesh, x, y });
+        }));
+        return standing;
+    }
+
+    /**
+     * What is wrong with the buildings, as the last refresh of their icons found it: the same facts as the icons of the map, whatever the map's filters show.
+     * @returns {Array<{ name: string, instanceId: string, type: string, liquidationInMonths: number | null }>} `name`: the icon's
+     */
+    function listBuildingAlerts() {
+        return [...standingBuildings()].flatMap(([instanceId, { mesh }]) => {
+            const { catalogId, statusAlerts = [], activityAlerts = [], liquidationInMonths = null } = mesh.userData;
+            return [...statusAlerts, ...activityAlerts].map((name) => ({ name, instanceId, type: catalogId, liquidationInMonths }));
+        });
+    }
+
+    /** Brings a building to the middle of the screen. @param {string} instanceId */
+    function lookAtBuilding(instanceId) {
+        const found = standingBuildings().get(instanceId);
+        if (!found) throw new Error(`[scene] the building ${instanceId} is not on the map: the camera cannot go there`);
+        camera.lookAtTile(found.x, found.y);
     }
 
     // Note: setUpLights() moved to LightingManager
@@ -3095,6 +3133,10 @@ function onTouchEnd(event) {
         get camera() { return camera; },
         suppressInput,
         refreshEmploymentPresentation,
+        listBuildingAlerts,
+        lookAtBuilding,
+        /** Whether a building is on the map. @param {string} instanceId */
+        hasBuilding: (instanceId) => standingBuildings().has(instanceId),
         /** Semi-transparent placement preview (MacadamRoad trial). */
         placementGhost,
         reachOverlay,

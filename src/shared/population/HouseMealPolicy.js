@@ -1,5 +1,5 @@
 import {
-  DAYS_A_DRINK_ERASES, DAYS_A_MEAL_ERASES, DRINKING, FORAGER_DAILY_PORTIONS, FORAGING_DAYS_AHEAD, FORAGING_MIN_WORK_PERCENT, HUNGER_STAGES, HUNGER_WINDOW_DAYS, JUICE_PERCENT, PORTIONS_PER_MEAL,
+  DAYS_A_DRINK_ERASES, DAYS_A_MEAL_ERASES, FORAGER_DAILY_PORTIONS, FORAGING_DAYS_AHEAD, FORAGING_MIN_WORK_PERCENT, HUNGER_STAGES, HUNGER_WINDOW_DAYS, JUICE_PERCENT, PORTIONS_PER_MEAL,
   STARVATION_DAYS, THIRST_STAGES,
 } from './MealCatalog.js';
 import { WILD_FOODS } from '../resource-catalog/WildFoodCatalog.js';
@@ -158,14 +158,14 @@ export function strengthOf(table, id) {
 export const handsLost = ({ lost, day }) => Math.floor(((day + 1) * lost) / 100) - Math.floor((day * lost) / 100);
 
 /**
- * What a house drinks in a day: the tank's water, else the raw water its foragers bring back, and what the juice of its food makes up for.
- * @param {{ people: number, foragers: number, eaten: Portions, thirst: number, cleanWater: boolean, rawWaterInReach: boolean }} day `thirst`: the days without enough to drink before it
+ * What a house drinks in a day: the tank's water, else raw water, and what the juice of its food makes up for when the ponds are dry.
+ * @param {{ people: number, eaten: Portions, thirst: number, cleanWater: boolean, rawWater: boolean }} day `thirst`: the days without enough to drink before it
  * @returns {{ drank: { clean: number, raw: number, juice: number }, thirst: number }}
  */
-function drinkOfDay({ people, foragers, eaten, thirst, cleanWater, rawWaterInReach }) {
+function drinkOfDay({ people, eaten, thirst, cleanWater, rawWater }) {
   const need = people * 100;
   const clean = cleanWater ? need : 0;
-  const raw = rawWaterInReach ? Math.min(need - clean, foragers * DRINKING.peoplePerForager * 100) : 0;
+  const raw = rawWater ? need - clean : 0;
   const juicy = Object.entries(eaten).reduce((sum, [kind, portions]) => sum + portions * (JUICE_PERCENT[kind] ?? 0), 0);
   const juice = Math.min(need - clean - raw, Math.floor(juicy / PORTIONS_PER_MEAL));
   const drunk = clean + raw + juice;
@@ -193,12 +193,12 @@ export function longestHunger(table) {
  * @param {number} day.mealsPerBasket a basket feeds one person for a month: the days of a month
  * @param {number} day.turn
  * @param {boolean} day.cleanWater whether the water of a tank reached the house for all its people
- * @param {boolean} day.rawWaterInReach whether there is water to fetch around it
+ * @param {boolean} day.rawWater whether there is raw water to drink (hasRawWater, ClimatePolicy.js)
  * @param {boolean} day.canDie whether hunger kills them: the founders, in a game that can be lost (the others leave before)
  * @returns {{ table: MealTable, gathered: number, opened: Record<string, number> }} the baskets taken from nature, and those taken from the market's, by good
  */
-export function mealDay({ table, people, foragers, provisions, wild, market, mealsPerBasket, turn, canDie, cleanWater, rawWaterInReach }) {
-  if (typeof cleanWater !== 'boolean' || typeof rawWaterInReach !== 'boolean') throw new Error('[meals] the day does not say what water the house can drink (cleanWater, rawWaterInReach)');
+export function mealDay({ table, people, foragers, provisions, wild, market, mealsPerBasket, turn, canDie, cleanWater, rawWater }) {
+  if (typeof cleanWater !== 'boolean' || typeof rawWater !== 'boolean') throw new Error('[meals] the day does not say what water the house can drink (cleanWater, rawWater)');
   if (!Number.isInteger(provisions)) throw new Error(`[meals] what is gathered for an explorer is a count of portions, got ${provisions}`);
   const before = table ?? FIRST_DAY;
   const basket = mealsPerBasket * PORTIONS_PER_MEAL;
@@ -256,7 +256,7 @@ export function mealDay({ table, people, foragers, provisions, wild, market, mea
       lastEaten: Object.fromEntries(Object.entries(lastEaten).sort(byName)),
       missed: Object.fromEntries(people.map((id, index) => [id, missed[index]])),
       hunger: Object.fromEntries(people.map((id, index) => [id, next[index]])),
-      ...drinkOfDay({ people: people.length, foragers, eaten, thirst: before.thirst, cleanWater, rawWaterInReach }),
+      ...drinkOfDay({ people: people.length, eaten, thirst: before.thirst, cleanWater, rawWater }),
     },
     gathered,
     opened,

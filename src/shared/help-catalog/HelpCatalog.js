@@ -3,7 +3,7 @@ import { RESERVE_SAFE_DAYS } from '../population/CityNeedCatalog.js';
 import { EXPEDITION_MAX_GROUPS, PRESTIGE_LEVELS, WEALTHY_HOME_LEVEL } from '../population/ImmigrationCatalog.js';
 import { DEPARTURE_CAUSES, DISTRESS_SPEEDS } from '../population/DepartureCauseCatalog.js';
 import {
-  CITY_MEAL_WORDS, DAYS_A_MEAL_ERASES, DRINK_WORDS, DRINKING, FORAGER_DAILY_PORTIONS, FORAGING_DAYS_AHEAD, FORAGING_MIN_WORK_PERCENT, HUNGER_STAGES, HUNGER_WINDOW_DAYS, PORTIONS_PER_MEAL, STARVATION_DAYS,
+  CITY_MEAL_WORDS, DAYS_A_MEAL_ERASES, DRINK_WORDS, FORAGER_DAILY_PORTIONS, FORAGING_DAYS_AHEAD, FORAGING_MIN_WORK_PERCENT, HUNGER_STAGES, HUNGER_WINDOW_DAYS, PORTIONS_PER_MEAL, STARVATION_DAYS,
 } from '../population/MealCatalog.js';
 import { outbreakOf, RAW_WATER_OUTBREAK } from '../population/OutbreakCatalog.js';
 import { RESOURCE_CATEGORY_PRESENTATION } from '../resource-catalog/ResourceCategoryCatalog.js';
@@ -378,6 +378,17 @@ export const HELP = Object.freeze({
   },
   // The commentary under the trade balance (EconomyPanel.js, tradeBalanceCommentary.js): the state, what weighs, what it brings in the game, what can be done.
   // Each entry is one paragraph of it; the builder picks the entries the state calls for. `period` is a word ("ce mois", "cette année").
+  'city.outside': {
+    about: 'ce qui entre et sort de la ville',
+    title: 'Ce qui entre et sort de la ville',
+    message: 'L’argent de **toute la ville** : l’État, les habitants et les entreprises.\n\nUn salaire, un impôt ou une aide **passe d’une caisse à l’autre** : la ville n’y gagne ni n’y perd rien. Seul compte ici ce qui vient de l’extérieur ou y part.',
+    items: [
+      { label: 'Solde négatif', text: 'La ville **s’appauvrit**, même si le Trésor se remplit : les impôts prennent alors l’épargne des habitants.' },
+      { label: 'Solde positif', text: 'La ville **s’enrichit** : c’est le moment de baisser les aides.' },
+      { label: 'Vendre plus', text: 'Les biens des ateliers et des mines partent à l’étranger par les négociants.' },
+      { label: 'Perdre moins', text: 'Un dépôt de chantier bien pourvu entretient la ville avec ses propres ouvriers, et cet argent devient des salaires.' },
+    ],
+  },
   'trade.balance': {
     about: 'la balance commerciale',
     title: 'La balance commerciale',
@@ -589,7 +600,7 @@ export const HELP = Object.freeze({
       { label: `${CITY_MEAL_WORDS.wild.emoji} Cueillette et chasse`, text: '{gathered} repas par jour' },
       { label: '🧺 Pourquoi la réserve fond vite', text: `La nourriture sauvage se garde **${wildKeeps[0]} à ${wildKeeps[1]} jours**, et une maison n’en ramasse jamais plus de **${FORAGING_DAYS_AHEAD} jours** d’avance. Il faut donc assez de chasseurs-cueilleurs **chaque jour** : chacun rapporte au mieux **${(FORAGER_DAILY_PORTIONS / PORTIONS_PER_MEAL).toLocaleString('fr-FR')} repas**.` },
       { label: '🍂 Selon la saison', text: wildFoodsBySeason },
-      { label: `${DRINK_WORDS.raw.emoji} Et l’eau ?`, text: `Sans citerne, ceux qui cueillent rapportent aussi l’eau des mares, chacun pour **${DRINKING.peoplePerForager} habitants**. Les fruits et les légumes en donnent un peu. Cette eau n’est pas filtrée : elle peut rendre malade (${illness.icon} ${illness.label.toLowerCase()}, **${illness.days} jours** au lit). Sans assez à boire, on travaille moins bien, puis on part.` },
+      { label: `${DRINK_WORDS.raw.emoji} Et l’eau ?`, text: `Sans citerne, tout le monde boit l’eau des mares. Elle ne manque pas et n’empêche aucune maison de grandir, mais elle n’est pas filtrée : elle peut rendre malade (${illness.icon} ${illness.label.toLowerCase()}, **${illness.days} jours** au lit). Seul l’**été d’une année désastreuse** met les mares à sec : sans citerne, on travaille alors moins bien, puis on part.` },
       { label: '🌾 Récoltes pas encore vendues', text: '{atProducers} repas, **non comptés** : personne ne peut les manger tant qu’ils restent chez le producteur.' },
       { label: '📅 Et sur l’année ?', text: 'Ce que la ville **produit** face à ce qu’elle **mange** :\n\n> supplyBalance' },
     ],

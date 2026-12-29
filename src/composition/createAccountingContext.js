@@ -16,6 +16,7 @@ import { InitializeTreasury } from '../contexts/accounting/application/commands/
 import { ForceReinitializeTreasury } from '../contexts/accounting/application/commands/treasury/ForceReinitializeTreasury.js';
 import { GetCityLedgerYearComparison } from '../contexts/accounting/application/queries/city-ledger/GetCityLedgerYearComparison.js';
 import { GetBudgetPulse } from '../contexts/accounting/application/queries/treasury/GetBudgetPulse.js';
+import { GetExternalBalance } from '../contexts/accounting/application/queries/treasury/GetExternalBalance.js';
 import { GetCityStatements } from '../contexts/accounting/application/queries/city-ledger/GetCityStatements.js';
 import { GetGeneralLedger } from '../contexts/accounting/application/queries/journal/GetGeneralLedger.js';
 import { GetTradeBalance } from '../contexts/accounting/application/queries/journal/GetTradeBalance.js';
@@ -144,7 +145,7 @@ import { aidEntriesOf, companyAidOf, costOfShares, sharesHeldIn } from '../conte
 import { depositBalancesAt } from '../contexts/accounting/domain/policies/DepositBalancePolicy.js';
 import { stateBalanceSheetOf } from '../contexts/accounting/domain/policies/StateBalanceSheetPolicy.js';
 import { stateArrearsOf } from '../contexts/accounting/domain/policies/StateArrearsPolicy.js';
-import { cityAidBoardOf } from '../contexts/accounting/domain/policies/CityAidBoardPolicy.js';
+import { cityAidBoardOf, monthsLeftSharing } from '../contexts/accounting/domain/policies/CityAidBoardPolicy.js';
 import { cityDealingsOf, dealingLabelOf, firstYearKept } from '../contexts/accounting/domain/policies/CityBuildingDealingsPolicy.js';
 import { SettleOperatingAid } from '../contexts/accounting/application/services/SettleOperatingAid.js';
 import { COVERAGE_MONTHS, OPERATING_AID_BOUNDS } from '../contexts/accounting/domain/catalogs/CompanyAidCatalog.js';
@@ -367,6 +368,7 @@ export function createAccountingContext(deps = {}) {
     gameTimePort
   );
   const getBudgetPulseQuery = new GetBudgetPulse(journalRepository, getTreasurySnapshotQuery, gameTimePort, getDaysPerMonth);
+  const getExternalBalanceQuery = new GetExternalBalance(journalRepository, gameTimePort);
   const getCityStatementsQuery = new GetCityStatements(journalRepository, getTreasurySnapshotQuery, gameTimePort);
   const getTradeBalanceQuery = new GetTradeBalance(journalRepository, gameTimePort, () => requireActiveHamletId());
   const getGeneralLedgerQuery = new GetGeneralLedger(
@@ -553,7 +555,8 @@ export function createAccountingContext(deps = {}) {
           const seeking = residentsSeekingWork(row);
           // `salaried`: the residents the city pays a stipend (the founders in a public office).
           // `invalid`: those of them who are invalid (judged monthly, `invalidCount`): they hold no post and draw a pension, not the unemployment benefit.
-          return { id: row.id, pop: seeking, salaried: houseSeeksWork(row.type) ? 0 : paid, invalid: seeking > 0 ? (row.invalidCount ?? 0) : 0 };
+          // `gatherers`: those who gather of their free time, whom the city may pay for it (GatheringAidCatalog.js); nobody before the first distribution of the workers.
+          return { id: row.id, pop: seeking, gatherers: seeking > 0 ? (row.freeTime?.forage ?? 0) : 0, salaried: houseSeeksWork(row.type) ? 0 : paid, invalid: seeking > 0 ? (row.invalidCount ?? 0) : 0 };
         });
     },
     getPublicPay: async () => {
@@ -562,6 +565,7 @@ export function createAccountingContext(deps = {}) {
         benefitBase: await benefitBaseOfHamlet(settings),
         ...(await socialRatesInForce()),
         administratorStipend: settings.administratorStipend,
+        gatheringAid: settings.gatheringAid,
         insuranceMandatory: await hamletFiscalRates.getInsuranceMandatory(),
       };
     },
@@ -640,7 +644,7 @@ export function createAccountingContext(deps = {}) {
       const figures = buildingFinanceFigures(await journalRepository.getJournalEntries(), houseId, { year, accountKind: 'particulier', salesNature: null });
       return {
         incomeYearToDate:
-          figures.wagesReceived + figures.publicWageReceived + figures.benefitReceived + figures.participationReceived + figures.dividendReceived - figures.employeeContributionPaid,
+          figures.wagesReceived + figures.publicWageReceived + figures.benefitReceived + figures.gatheringReceived + figures.participationReceived + figures.dividendReceived - figures.employeeContributionPaid,
         // What it paid, less what the city already gave back (an earlier regularisation of the same year).
         taxWithheldYearToDate: roundToCentime(figures.incomeTax - figures.incomeTaxRefunded),
       };
@@ -1341,9 +1345,15 @@ export function createAccountingContext(deps = {}) {
       return getFinancialHealthQuery.execute();
     },
 
-    /** The budget at a glance, over the last twelve months: see GetBudgetPulse. */
+    /** The budget at a glance, over the last twelve months: see GetBudgetPulse. `outside`: what came into the whole city and left it over the same months. */
     async getBudgetPulse() {
-      return { ...(await getBudgetPulseQuery.execute()), blocked: await mortgageFundLeft(requireActiveHamletId()) };
+      const pulse = await getBudgetPulseQuery.execute();
+      return { ...pulse, blocked: await mortgageFundLeft(requireActiveHamletId()), outside: await getExternalBalanceQuery.ofLastMonths({ months: pulse.months }) };
+    },
+
+    /** What came into the active hamlet and left it in a year, month by month (ExternalBalancePolicy.js), in centimes. @param {{ year: number }} params */
+    getExternalBalance({ year }) {
+      return getExternalBalanceQuery.ofYear({ hamletId: requireActiveHamletId(), year });
     },
 
     /** @param {number|null} [startingFunds] */
@@ -1773,6 +1783,19 @@ export function createAccountingContext(deps = {}) {
       const days = getDaysPerMonth();
       if (turn < days) return null;
       return cityAidBoardOf({ entries: await journalRepository.getJournalEntries(), turn, days, treasury: (await stateCashOf(requireActiveHamletId())) / 100 });
+    },
+
+    /**
+     * Sharing the treasure (GatheringAidCatalog.js): what each of those who gather is paid a month, how many they are, what the Treasury holds, and how many months it would last at another amount,
+     * at the pace of the last month (null: it does not go down), once \`kept\` is put aside for something else.
+     * @returns {Promise<{ aid: number, gatherers: number, treasury: number, monthsLeftAt: (aid: number, kept: number) => number | null }>} euros
+     */
+    async getGatheringAid() {
+      const { gatheringAid: aid } = await hamletFiscalRates.getSalarySettings();
+      const gatherers = (await dexieDb.houses.toArray()).filter(isActiveHamletRow).reduce((sum, { freeTime }) => sum + (freeTime?.forage ?? 0), 0);
+      const treasury = (await stateCashOf(requireActiveHamletId())) / 100;
+      const board = await accountingApi.getCityAidBoard();
+      return { aid, gatherers, treasury, monthsLeftAt: (euros, kept) => monthsLeftSharing({ board, treasury: treasury - kept, monthly: euros * gatherers }) };
     },
 
     /**
@@ -2379,7 +2402,7 @@ export function createAccountingContext(deps = {}) {
           id: house.id,
           type: house.type,
           savings: await getTreasurySnapshotQuery.cashOf({ accountBuildingId: house.id, accountKind: 'particulier' }),
-          income: perMonth(figures.wagesReceived + figures.publicWageReceived + figures.benefitReceived + figures.participationReceived + figures.dividendReceived + figures.incomeTaxRefunded),
+          income: perMonth(figures.wagesReceived + figures.publicWageReceived + figures.benefitReceived + figures.gatheringReceived + figures.participationReceived + figures.dividendReceived + figures.incomeTaxRefunded),
           mandatory: perMonth(figures.incomeTax + figures.employeeContributionPaid + figures.housingTax + figures.servicesPaid + figures.rentPaid),
           goodsBought: perMonth(figures.goodsBought),
         });

@@ -73,10 +73,10 @@ part égale des places (`stockRoomOf`, `resourceRoleQueries.js` ; côté serveur
 
 ## Les causes de départ s'ajoutent (`DepartureCauseCatalog.js`, `DeparturePacePolicy.js`)
 
-- Chaque cause a sa durée quand elle est seule : aucun emploi 30 jours, aucun revenu au foyer 30 jours, aucun repas 10 jours, aucune eau 10 jours.
+- Chaque cause a sa durée quand elle est seule : aucun emploi 30 jours, aucun revenu au foyer 30 jours, aucun repas 10 jours, aucune eau 20 jours.
 - Quand il y en a plusieurs, **tous les comptes vont plus vite** : × 1,5 à deux, × 2 à trois, × 2,5 à quatre. Les durées seules ont été allongées pour que ce cumul garde un sens.
 - **Des malades** dans la maison comptent comme une cause de plus, mais ne font partir personne à eux seuls.
-- **Aucun revenu** se compte par foyer, pas par personne : un salaire, une allocation, une pension ou la paie d'un explorateur suffit (`HouseholdIncomeCatalog.js`). Un mois de grâce le précède, celui d'une paie.
+- **Aucun revenu** se compte par foyer, pas par personne : un salaire, une allocation, une pension, une cueillette payée ou la paie d'un explorateur suffit (`HouseholdIncomeCatalog.js`). Un mois de grâce le précède, celui d'une paie.
 - La **difficulté** règle la patience : × 1,5 en Facile, × 1 en Moyen, × 0,75 en Difficile, × 0,5 en Extrême.
 
 La fiche d'une maison, onglet Habitants, montre une barre par raison : ce qui est écoulé et ce qui reste avant le départ.
@@ -85,6 +85,24 @@ La fiche d'une maison, onglet Habitants, montre une barre par raison : ce qui es
 
 Pas d'allocation sans cotisations, et pas de cotisations sans **percepteur** ni **salarié** : l'une paie l'autre. Une allocation retient les gens (le compte « aucun emploi » avance d'autant moins vite que le taux est
 haut, sans jamais s'arrêter : `MAX_RELIEF_PERCENT`) et compte comme un revenu.
+
+## Partager le trésor : la cueillette libre ou payée (`GatheringAidCatalog.js`)
+
+Cueillir nourrit la maison mais ne rapporte rien : on n'y vend rien. Certains le font librement, d'autres ont besoin d'une motivation. Le joueur choisit donc, dès le début, dans l'écran Services : la cueillette reste **libre**
+(0 €, le réglage de départ) ou le **trésor** la paie, tant d'euros par mois à chaque habitant qui cueille (`gatheringAid`, dans les taux du hameau).
+
+- **Pourquoi** : un champ ne récolte qu'une fois par an, la patience se compte en jours. Avec des mois de cinq jours, en Moyen, le premier groupe partait au 23e jour, bien avant la première récolte.
+- **Ce que cela change** : la cueillette payée compte comme un emploi et comme un revenu pour toute la maison, donc ces deux causes de départ s'arrêtent. La faim, elle, fait toujours partir.
+- **Le revers** : le trésor fond et rien ne revient. L'écran Services dit ce que coûte le montant choisi et combien de mois le trésor tiendrait.
+- **Un seul coffre pour tout** : la cueillette seule semble bon marché, mais le même trésor paie les vraies maisons (le capital de la SCI, ou les prêts aux habitants) et le capital de départ de chaque entreprise. La dépêche
+  et l'écran Services comptent donc aussi ce que coûterait de remplacer toutes les tentes (`describeHomesToBuild`) : le prix moins le terrain, qui revient à la ville, moins ce que la SCI a déjà (ou plus son découvert,
+  que le capital comble d'abord), plus le capital de la coopérative de chaque maison.
+- **Le vrai risque est le temps** : les dépenses partent dès le premier mois, alors que l'argent du commerce, dont la ville a besoin pour vivre avec peu d'aides, est long à venir. Le trésor doit tenir jusque-là. La dépêche le dit,
+  et donne son nombre de mois comme un maximum.
+- **Qui est payé** : les habitants sans emploi qui cueillent pendant leur temps libre, les valides d'abord. Pas les fondateurs, ni ceux qui bâtissent en amateur. Qui est payé pour cueillir ne touche pas d'allocation chômage ; les
+  autres sans-emploi de la maison gardent la leur.
+- **Trésor vide** : ce qui est dû est noté comme les autres paies de la ville (`StateArrearsCatalog.js`) et versé plus tard. En attendant, aucun argent n'entre : le compte « aucun revenu » avance.
+- **Dans les comptes** : une aide de la ville aux ménages (65741, comme l'aide au logement), avec sa propre ligne dans le livret, et non une allocation : elle ne demande ni percepteur ni cotisations.
 
 ## La faim, puis la famine (`HUNGER_STAGES`, `MealCatalog.js`)
 
@@ -117,10 +135,15 @@ Vérifié par calcul sur les deux cartes, sur deux ans, quel que soit le mois de
 ## L'eau (`MealCatalog.js`, `HouseMealPolicy.js`)
 
 1. **Eau filtrée** : celle de la citerne, pour toute la maison.
-2. **Eau brute** : ceux qui cueillent la rapportent dans le même voyage, chacun pour six personnes, si un point d'eau est à portée. Une corvée à part aurait pris des bras qui manquent déjà.
-3. **Jus** : ce que donnent les fruits et les légumes mangés (`juicePercent` dans les catalogues des biens).
+2. **Eau brute** : celle des mares, pour tout le monde. Personne n'a à aller la chercher et aucune distance ne compte.
+3. **Jus** : ce que donnent les fruits et les légumes mangés (`juicePercent` dans les catalogues des biens), quand les mares sont à sec.
 
-Manquer d'eau agit comme la faim, avec ses propres degrés (`THIRST_STAGES`) : on travaille moins, puis on part. La soif ne tue pas. Une **mare** a été posée sur les deux cartes, au milieu de l'île ; elle donne aussi du poisson.
+- **L'eau brute ne manque qu'en cas de sécheresse** : l'été d'une année désastreuse (`pondsDryIn` dans `ClimateCatalog.js`), annoncé en janvier par la dépêche de l'année. La citerne, qui puise dans le sol, coule encore.
+- **Elle rend malade, mais ne retient aucune maison** : aucun niveau ne demande l'eau d'une citerne. La citerne évite les maladies, améliore la santé et protège de la sécheresse.
+- **La soif pèse moins que la faim** (`THIRST_STAGES`) : 90 % de la forme après 5 jours, 70 % après 15, et un départ après 20 jours quand rien d'autre ne presse. Elle ne tue pas.
+- **Pourquoi** : avant, ceux qui cueillaient rapportaient l'eau. Une maison où tout le monde avait un emploi n'avait donc plus rien à boire, et la réussite faisait partir les habitants.
+
+Une **mare** a été posée sur les deux cartes, au milieu de l'île ; elle donne du poisson.
 
 ## Les maladies de l'eau (`OutbreakCatalog.js`, `RunOutbreaks.js`)
 
@@ -138,7 +161,9 @@ tombent malades mais n'en meurent pas. L'eau filtrée arrête tout.
 |---|---|---|
 | `starting-fortune` | Avant le premier jour : les premières actions, dans l'ordre | Travail |
 | `granary-needed` | Un champ et un marché qui emploie (hors tutoriel, qui a son étape `reserve`) : le mois où la récolte manquera, les deux prix, qui les champs servent d'abord | |
-| `stable-city` | Un champ, un grenier et un marché qui emploient, deux foyers salariés, personne au degré « Faim » ou pire (fondateurs compris), personne qui veut partir (`isStableCity`) | Finances, Commerce, Taxes, Services, Bâtiments et ville |
+| `share-treasure` | Des habitants cueillent sans être payés et un foyer sans salaire commence à se plaindre : ce que coûterait la cueillette payée, et combien de mois le trésor tiendrait | Services |
+| `chain-works` | Un champ, un grenier et un marché qui emploient, deux foyers salariés, mais la ville n'est pas encore stable : ce qui manque | Travail, Services |
+| `stable-city` | La même chaîne, **et** une récolte rentrée, de quoi manger jusqu'à la prochaine vente, personne au degré « Faim » ou pire (fondateurs compris), personne qui veut partir ni qui soit parti depuis trois mois (`stabilityOf`) | Finances, Commerce, Taxes, Services, Bâtiments et ville |
 | `first-trade` | Une première ville voisine se met à commercer (voir ci-dessous) ; la dépêche liste ce qui peut se vendre et s’acheter | Commerce, Douanes, Prix, Marché |
 | `trade-opens` | D’autres villes s’y mettent plus tard | Commerce |
 | `city-gains` | Ville stable, et un mois où elle a reçu plus qu'elle n'a dépensé | Économie, Salaires, Patrimoine |
@@ -146,12 +171,18 @@ tombent malades mais n'en meurent pas. L'eau filtrée arrête tout.
 | `treasury-melting` | Moins de 4 mois de trésor au rythme du dernier mois (une fois par an) | Finances, Services, Commerce |
 | `idle-hands` | 30 % de sans-emploi ou plus, une fois le marché bâti (une fois par an) | Services |
 
-  La petite faim (90 % de la forme) n'empêche pas la ville d'être stable : c'est un choix du joueur.
+  La petite faim (90 % de la forme) n'empêche pas la ville d'être stable : c'est un choix du joueur. La stabilité se juge le premier jour d'un mois. La réserve compte les maisons, les marchés et les greniers, et ne nourrit que
+  ceux que la cueillette ne nourrit pas. Avant, une chaîne qui avait ses bras suffisait : la ville était dite stable des mois avant sa première récolte, et la famine suivait, puisque l'embauche passe avant la cueillette.
 - **Les écrans s'ouvrent peu à peu** (`openScreens.js`) : au début, seuls Rapport, Travail et Archives sont là. Un écran s'ouvre le jour où une dépêche le nomme, par une ligne `> finances : Ce qui entre, ce qui sort`.
   Il n'y a donc pas de liste de stades à tenir à côté des textes. Rien n'est gardé en plus : ce qui est ouvert se lit dans les dépêches de la partie. Tout est ouvert dans la ville de départ, dans l'éditeur, et pour
   qui coupe l'accompagnement.
 - **Les groupes de dépêches** (`NewsCategoryCatalog.js`) : Accompagnement, Alertes, Vie de la ville, Villes voisines, chacun avec son icône dans le coin de la dépêche. Le joueur les coupe un par un (Paramètres,
   « Notifications en jeu », réglage de l'appareil). Une dépêche coupée est écrite quand même et va droit aux archives, sauf celle qui attend une réponse (un don). Le tutoriel ne se coupe pas.
+- **Les cercles d'alerte** (`AlertCircles.js`, règles dans `AlertBoard.js`) : ce que la ville a à dire sans interrompre. Un cercle par sorte, avec son nombre ; il bondit une seule fois, en arrivant ou quand son
+  nombre grandit. Un **problème** (sans route, sans travailleurs, stock plein, loyers dus…, `buildingProblems.js`, `reminderCatalog.js`) garde son anneau plein et reste jusqu'à ce qu'il soit résolu. Un **événement**
+  (`CityEventCatalog.js` : arrivées, départs, chantier fini, bâtiment perdu, faillite…) vide son anneau en une minute, sauf en pause, puis se retrouve dans les Archives, onglet Événements (table `cityEvents`). Une
+  dépêche qui revient chaque mois est un cercle elle aussi. Les événements ordinaires se coupent dans les Paramètres. Un toast ne répond plus qu'au geste du joueur ou à une erreur. La faim et le Trésor vide n'ont pas
+  de cercle : leurs dépêches les disent.
 - **Écran Approvisionnement, onglet Cycles** : une pastille par saison (ce qui a été chassé et cueilli, et pourquoi rien ne l'a été) et une par sorte de champ, grisée tant qu'il n'y en a pas, avec ses mois de pousse, de
   récolte et de vente.
 

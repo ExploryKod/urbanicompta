@@ -27,7 +27,7 @@ use crate::collect::Sellers;
 use crate::employment::{SkillMarket, StaffingRule, distribute_workers, staffing_plan};
 use crate::mortgages::{Books, house_price, household_money, mortgage_missed_months, mortgages_of, property_company, seller_of};
 use crate::people::{Citizens, house_ids};
-use crate::rules::{WageMove, crop_harvest_factor};
+use crate::rules::{WageMove, crop_harvest_factor, has_raw_water};
 use crate::harvest::Conditions;
 use crate::journal::Journal;
 use crate::ledger::{Chart, Date, Outcome, Request, cash_of, holder_of, record, state_cash};
@@ -336,9 +336,10 @@ impl Game {
         let failed = |error: PriceError| format!("turn {turn}: {error:?}");
         let month_number = date.month_number();
         // Every house gathers and eats its meal of the day.
-        let plans = choices.as_ref().map(|choices| (choices.founder_plan.as_slice(), choices.free_time.as_slice()));
-        let (founder_plan, free_time) = plans.ok_or_else(|| format!("turn {turn}: the hamlet's choices were not recorded: who gathers is not known"))?;
-        let meal = MealsDay { plan: founder_plan, season: &date.season, month_number, turn, days_per_month: self.days_per_month, can_die: month.lose_mode };
+        let plans = choices.as_ref().map(|choices| (choices.founder_plan.as_slice(), choices.free_time.as_slice(), choices.climate_phase()));
+        let (founder_plan, free_time, climate) = plans.ok_or_else(|| format!("turn {turn}: the hamlet's choices were not recorded: who gathers is not known"))?;
+        let raw_water = has_raw_water(&prices.catalog, climate, &date.season).map_err(failed)?;
+        let meal = MealsDay { plan: founder_plan, season: &date.season, month_number, turn, days_per_month: self.days_per_month, can_die: month.lose_mode, raw_water };
         feed_houses(&prices.catalog, &mut world, &citizens, &meal).map_err(failed)?;
         // Those the raw water makes ill keep to their bed, and one may die of it.
         let waterborne_deaths =
@@ -372,6 +373,7 @@ impl Game {
             days_per_month: self.days_per_month,
             patience: patience.as_i64().ok_or_else(|| format!("the difficulty \"{}\" does not say how patient people are", month.difficulty))?,
             benefit_percent: (benefits * 100.0).round() as i64,
+            gathering_paid: standing.settings.pay().gathering_aid > 0.0,
         };
         let leavers = run_daily_departures(&prices.catalog, &mut world, &mut citizens, turn, &pace, &mut arrive).map_err(failed)?;
         let lived_in = populations(&prices.catalog, &world).map_err(failed)?;

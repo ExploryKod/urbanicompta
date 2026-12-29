@@ -520,6 +520,14 @@ export function createCamera(gameWindow) {
             updateCameraPosition();
         },
         
+        /** Bring a tile to the middle of the screen, the zoom and the angle kept. @param {number} x @param {number} y the tile's (world X and Z) */
+        lookAtTile(x, y) {
+            cameraOrigin.x = x;
+            cameraOrigin.z = y;
+            clampOrigin();
+            updateCameraPosition();
+        },
+
         // Method to center camera on city (useful when city size changes)
         centerOnCity(citySize) {
             if (typeof citySize === 'number' && citySize > 0) {

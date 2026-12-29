@@ -17,7 +17,7 @@ export const EXPENSE_THEMES = Object.freeze([
   { label: 'Construction', lines: ['construction', 'constructionSubsidies', 'mortgages'] },
   { label: 'Entretien', lines: ['maintenance', 'repairs'] },
   { label: 'Services publics', lines: ['salary', 'serviceSubsidy', 'explorations'] },
-  { label: 'Aides aux habitants', lines: ['unemploymentBenefit', 'sicknessBenefit', 'housingSubsidy', 'housingAid', 'guarantees'] },
+  { label: 'Aides aux habitants', lines: ['unemploymentBenefit', 'gatheringAid', 'sicknessBenefit', 'housingSubsidy', 'housingAid', 'guarantees'] },
   { label: 'Aides aux entreprises', lines: ['companySubsidy', 'companyFunding'] },
   { label: 'Commerce extérieur', lines: ['imports', 'commercialRoutes', 'contributions', 'diplomaticGifts'] },
   { label: 'Intérêts', lines: ['loanInterest'] },

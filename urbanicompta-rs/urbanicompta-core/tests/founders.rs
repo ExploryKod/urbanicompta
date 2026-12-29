@@ -96,6 +96,7 @@ fn the_founders_live_the_same_days_as_in_js() {
                 turn: whole(&day["turn"]),
                 days_per_month: whole(&game["daysPerMonth"]),
                 can_die: game["canDie"] == true,
+                raw_water: day["rawWater"].as_bool().expect("whether there is raw water"),
             };
             feed_houses(&catalog, &mut world, &citizens, &fed).expect("a day");
 

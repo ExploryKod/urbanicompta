@@ -113,6 +113,7 @@ export function renderCityLedgerTable(comparison) {
       thisYear: 'unemploymentBenefitThisYear',
       lastYear: 'unemploymentBenefitLastYear',
     },
+    { key: 'gatheringAid', thisYear: 'gatheringAidThisYear', lastYear: 'gatheringAidLastYear' },
     { key: 'sicknessBenefit', thisYear: 'sicknessBenefitThisYear', lastYear: 'sicknessBenefitLastYear' },
     { key: 'serviceSubsidy', thisYear: 'serviceSubsidyThisYear', lastYear: 'serviceSubsidyLastYear' },
     { key: 'companySubsidy', thisYear: 'companySubsidyThisYear', lastYear: 'companySubsidyLastYear' },

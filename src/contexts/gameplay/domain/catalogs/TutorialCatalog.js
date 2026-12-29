@@ -325,14 +325,13 @@ export const TUTORIAL_DISPATCHES = Object.freeze([
     delay: 0,
     news: {
       title: 'Des maisons qui grandissent',
-      body: `L'eau coule enfin jusqu'à vos maisons « {building:House-Purple} » et « {building:House-Red} ». C'est un pas vers **l'évolution** : une maison `
-        + `dont les besoins sont comblés passe au niveau supérieur, abrite plus d'habitants et leur donne de **nouveaux savoirs**.\n\n`
+      body: `L'eau filtrée coule enfin jusqu'à vos maisons « {building:House-Purple} » et « {building:House-Red} » : celle des mares ne les rendra plus malades.\n\n`
+        + `Pensez maintenant à **l'évolution** : une maison dont les besoins sont comblés passe au niveau supérieur, abrite plus d'habitants et leur donne de **nouveaux savoirs**.\n\n`
         + `Vos habitants dorment encore sous la **tente**. Des professionnels doivent d'abord y bâtir une **vraie maison**, faite de **planches**, que la SCI des fondateurs ou un prêt de la ville peut payer.\n> administrator > housing\n\n`
         + `Une maison « {building:House-Purple} » passe ensuite du **niveau 1 au niveau 2** avec :\n`
         + `- 🛣️ une **route** ;\n`
         + `- 👤 au moins un **habitant** ;\n`
         + `- 🍽️ de la **nourriture** ;\n`
-        + `- 💧 de l'**eau** ;\n`
         + `- ⚕️ des **soins médicaux**.\n\n`
         + `Ces besoins se lisent dans l'onglet **« Services »** de sa fiche (clic droit sur la maison) :\n`
         + `- ✅ une **coche** : le besoin est comblé ;\n`
@@ -376,7 +375,7 @@ export const TUTORIAL_DISPATCHES = Object.freeze([
     // houses still lack to evolve — the medical care — and the building that gives it. It is staffed by scholars (the skill is theirs from their first level).
     // It unlocks the doctor, whose button the dépêche offers: nothing before it can place one.
     id: 'doctor-needed',
-    // The houses have water too (the tank, introduced by the step 'tank', serves the scholars' and the artisans' houses, as 'house-evolution' waits for), so
+    // The houses have filtered water too (the tank, introduced by the step 'tank', serves the scholars' and the artisans' houses, as 'house-evolution' waits for), so
     // that dépêche comes before this one.
     when: [
       { newsRead: 'trade-chain' },
@@ -391,7 +390,7 @@ export const TUTORIAL_DISPATCHES = Object.freeze([
       body: `Le marché nourrit vos habitants. Pour qu'une maison évolue, il lui manque encore les **soins médicaux** : bâtissez un « {building:Doctor} ».\n\n`
         + `Il embauche des habitants ayant la compétence {skillicon:medecine-proximite} « {skill:medecine-proximite} », que seuls les « {building:House-Purple} » ont : leur maison `
         + `est donc indispensable.\n\n`
-        + `**Quand la route, l'eau, la nourriture et les soins sont réunis, vos vraies maisons passent au niveau 2.** Une tente, elle, reste une tente. Suivez-le dans l'onglet **« Services »** de leur fiche.`,
+        + `**Quand la route, la nourriture et les soins sont réunis, vos vraies maisons passent au niveau 2.** Une tente, elle, reste une tente. Suivez-le dans l'onglet **« Services »** de leur fiche.`,
       teaser: 'Un messager réclame un médecin…',
       blocking: false,
       action: { kind: 'buildTool', toolId: 'Doctor' },

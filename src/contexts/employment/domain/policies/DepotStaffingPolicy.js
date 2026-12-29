@@ -1,9 +1,11 @@
 import { buildersTradesOf, crewFactsOf, hiredIn } from '../../../../shared/building-catalog/siteCrewQueries.js';
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
+import { YARD_UPKEEP } from '../../../../shared/construction-catalog/ConstructionSiteCatalog.js';
 import { compareIds } from '../../../../shared/ordering/compareIds.js';
 
 /**
- * The posts of the construction companies, day by day: the organisers' (one keeps the yard when there is no site), and the builders', as many as the open sites can take.
+ * The posts of the construction companies, day by day: the organisers' (one keeps the yard when there is no site), and the builders', as many as the open sites can take
+ * and as the upkeep of the city's buildings asks for (YARD_UPKEEP).
  *
  * - A company is at the highest level whose organisers can be found in the hamlet (the first one asks for nothing more than artisans).
  * - It hires builders only once an organiser is in post: the sites are shared equally between the companies that have one.
@@ -17,23 +19,28 @@ import { compareIds } from '../../../../shared/ordering/compareIds.js';
  * @param {ReadonlyArray<{ id: string, type: string, crews: ReadonlyArray<import('../../../../shared/building-catalog/siteCrewQueries.js').Crew>, crewFloor: Record<string, number> }>} hamlet.depots
  *   the companies a road reaches, with the crews and the floor their last day left
  * @param {ReadonlyArray<{ skills: ReadonlyArray<string>, maxBuilders: number }>} hamlet.sites the sites that are not finished
+ * @param {number} hamlet.upkeep what the buildings of the hamlet cost to keep up in a month, in euros
  * @param {(skill: string) => boolean} hamlet.isHeld whether some resident of the hamlet has a skill
  * @param {boolean} hamlet.monthOpens the day the month that ended is paid
  * @returns {Map<string, DepotPlan>}
  */
-export function depotPlansOf({ depots, sites, isHeld, monthOpens }) {
+export function depotPlansOf({ depots, sites, upkeep, isHeld, monthOpens }) {
+  if (!(upkeep >= 0)) throw new Error(`[staffing] the construction companies need what the upkeep of the city costs in a month, got ${upkeep}`);
   const sorted = [...depots].sort((a, b) => compareIds(a.id, b.id)).map((depot) => {
     const facts = crewFactsOf(depot.type);
     const level = facts.levels.findLast((candidate, index) => index === 0 || isHeld(candidate.organiserSkill));
     return { ...depot, facts, level, organised: depot.crews.some((crew) => crew.role === 'organiser' && hiredIn(crew) > 0) };
   });
   const buildersOf = (skill) => sorted.filter((depot) => depot.organised && depot.level.builderSkills.includes(skill));
-  /** @type {Record<string, number>} the builders the sites can take, by trade */
+  /** @type {Record<string, number>} the builders the sites and the upkeep ask for, by trade */
   const wanted = {};
   for (const { skills, maxBuilders } of sites) {
     const skill = skills.find((candidate) => buildersOf(candidate).length > 0);
     if (skill) wanted[skill] = (wanted[skill] ?? 0) + maxBuilders;
   }
+  // The one who keeps each yard does a part of the upkeep.
+  const repairers = Math.ceil(upkeep / YARD_UPKEEP.eurosPerWorker) - sorted.filter(({ organised }) => organised).length;
+  if (repairers > 0) wanted[YARD_UPKEEP.skill] = (wanted[YARD_UPKEEP.skill] ?? 0) + repairers;
 
   return new Map(sorted.map((depot) => {
     const posts = [{ role: 'organiser', skill: depot.level.organiserSkill, need: organisersOf(depot.type, sites.length) }];

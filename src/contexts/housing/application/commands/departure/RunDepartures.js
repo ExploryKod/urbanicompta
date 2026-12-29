@@ -1,3 +1,4 @@
+import { isPaidToGather } from '../../../../../shared/accounting-catalog/GatheringAidCatalog.js';
 import { departureCauses } from '../../../../../shared/population/DepartureCauseCatalog.js';
 import { HOUSE_GROUP } from '../../../../../shared/population/HouseMovesCatalog.js';
 import { daysBeforeLeaving, distressRate, strainAfter } from '../../../../../shared/population/DeparturePacePolicy.js';
@@ -42,22 +43,22 @@ export class RunDepartures {
 
   /**
    * The causes counted in days, read on how the day before ended:
-   * - `jobless`: nobody of the house has a paid job, nor is on an explorer's journey (`house.joblessSince`, the day it began);
+   * - `jobless`: nobody of the house has a paid job, nor gathers for the city's pay (GatheringAidCatalog.js), nor is on an explorer's journey (`house.joblessSince`, the day it began);
    * - `noIncome`: no money has come in for more than a month (`house.incomeOn`, the day it last did: executeMonth), whatever the reason: a wage that is not paid is none. A rich household lives on its fortune;
    * - `hungry`, `thirsty`: the longest without a meal, the days without a drink; `sick`: somebody is ill.
-   * @param {{ turn: number, daysPerMonth: number, patience: number, benefitPercent: number }} params `patience`: in percent (patienceOf); `benefitPercent`: the rate of the unemployment benefit
-   *   in force, which slows down those who are without a job
+   * @param {{ turn: number, daysPerMonth: number, patience: number, benefitPercent: number, gatheringAid: number }} params `patience`: in percent (patienceOf); `benefitPercent`: the rate of the unemployment benefit
+   *   in force, which slows down those who are without a job; `gatheringAid`: what the city pays those who gather, in euros a month
    * @returns {Promise<Departures>}
    */
-  async executeDay({ turn, daysPerMonth, patience, benefitPercent }) {
-    for (const [name, value] of Object.entries({ daysPerMonth, patience, benefitPercent })) if (!Number.isInteger(value)) throw new Error(`[departure] ${name} is a whole number, got ${value}`);
+  async executeDay({ turn, daysPerMonth, patience, benefitPercent, gatheringAid }) {
+    for (const [name, value] of Object.entries({ daysPerMonth, patience, benefitPercent, gatheringAid })) if (!Number.isInteger(value)) throw new Error(`[departure] ${name} is a whole number, got ${value}`);
     const residents = await this.citizensByHouse();
     const signals = { jobless: new Map(), noIncome: new Map(), hungry: new Map(), thirsty: new Map(), sick: new Map() };
     const joblessSince = new Map();
     const paidByCity = new Set();
     const houses = (await this.repository.findResidentialHouses()).filter((house) => !houseIsOutsideHealth(house.type));
     for (const house of houses) {
-      const jobless = residentsSeekingWork(house) > 0 && awayFrom(house) === 0 && !(residents.get(house.id) ?? []).some((citizen) => citizen.workplaceId !== null);
+      const jobless = residentsSeekingWork(house) > 0 && awayFrom(house) === 0 && !isPaidToGather(house, gatheringAid) && !(residents.get(house.id) ?? []).some((citizen) => citizen.workplaceId !== null);
       joblessSince.set(house.id, jobless ? house.joblessSince ?? turn : null);
       signals.jobless.set(house.id, jobless ? turn - joblessSince.get(house.id) : 0);
       const lived = house.pop > 0;

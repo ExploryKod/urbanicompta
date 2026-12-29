@@ -2,6 +2,7 @@ import { expect, test } from '@jest/globals';
 import db from '../../src/core/persistence/dexie/db.js';
 import { getOrCreateAccountingContext } from '../../src/composition/createAccountingContext.js';
 import { getOrCreateConstructionContext } from '../../src/composition/createConstructionContext.js';
+import { houseFoundingCapitalOf } from '../../src/contexts/accounting/domain/policies/FoundingCapitalPolicy.js';
 import { houseDeedModel } from '../../src/presentation/dom/housing/houseDeedModal.js';
 import { bindSessionRuntime } from '../../src/composition/sessionRuntime.js';
 import { startPrefabBench } from '../helpers/prefabBench.js';
@@ -22,6 +23,9 @@ test('the city gives the property company what a house costs, and keeps money as
     expect(before.tents).toHaveLength(1);
     const [tent] = before.tents;
     expect(tent).toMatchObject({ houseId: house.instanceId, price: 21800, building: false });
+    // What the Treasury still has to find: the price less what the company has and the ground (40 €), paid back to the city, and the capital of the business the house opens.
+    const cost = Math.max(0, 21800 - before.company.cash) - 4000 + Math.round(houseFoundingCapitalOf(house.type) * 100);
+    expect(await desk.describeHomesToBuild()).toEqual({ count: 1, cost: Math.max(0, cost) });
 
     // What is kept aside is not the city's to spend any more, and comes back when it is freed.
     const { funds } = await accounting.getSpendableFunds();
@@ -44,6 +48,7 @@ test('the city gives the property company what a house costs, and keeps money as
     expect(await desk.orderForCompany(house.instanceId)).toEqual({ ordered: true });
     const ordered = await desk.describeCompany();
     expect(ordered.tents[0].building).toBe(true);
+    expect(await desk.describeHomesToBuild()).toEqual({ count: 0, cost: 0 });
     expect(ordered.company.cash).toBe(after.company.cash - 4000);
   } finally {
     bench.stop();

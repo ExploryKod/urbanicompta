@@ -14,6 +14,7 @@ export {
 const MONTHLY_IDEMPOTENT_TYPES = new Set([
   'salary',
   'unemployment_benefit',
+  'gathering_aid',
   'sickness_benefit',
   'household_sickness_benefit',
   'insurance_benefit',

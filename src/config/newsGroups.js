@@ -4,6 +4,9 @@
  */
 const STORAGE_KEY = 'urbanicompta.silencedNews';
 
+/** The city's quiet events (CityEventCatalog.js), turned off with the same switch as a group of dépêches. */
+export const QUIET_EVENTS_ID = 'city-events';
+
 /** Told on `window` when a group is turned on or off. */
 export const NEWS_GROUPS_CHANGED_EVENT = 'urbanicompta:news-groups';
 

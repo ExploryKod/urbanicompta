@@ -175,7 +175,12 @@ fn the_town_does_what_the_js_does() {
         let mut draws: VecDeque<f64> = list(&step["draws"]).iter().map(exact).collect();
         let plague = run_outbreaks(&catalog, &mut world, &mut citizens, month_key, 5, true, &mut || draws.pop_front().expect("drawn too"));
         assert_eq!(plague, Ok(whole(&expected["plague"])), "{at}: the dead of the raw water");
-        let pace = Pace { days_per_month: 5, patience: whole(&step["pace"]["patience"]), benefit_percent: whole(&step["pace"]["benefitPercent"]) };
+        let pace = Pace {
+            days_per_month: 5,
+            patience: whole(&step["pace"]["patience"]),
+            benefit_percent: whole(&step["pace"]["benefitPercent"]),
+            gathering_paid: whole(&step["pace"]["gatheringAid"]) > 0,
+        };
         let impatient = run_daily_departures(&catalog, &mut world, &mut citizens, month_key, &pace, &mut arrive);
         assert_eq!(impatient, Ok(leavers_of(&expected["impatient"])), "{at}: those who lost patience");
         run(welcome_groups(&catalog, &mut world, &mut citizens, month_key, month_number, whole(&step["partners"]), None, &mut arrive).map(|_| ()));

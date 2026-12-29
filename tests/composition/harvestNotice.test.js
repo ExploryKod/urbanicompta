@@ -43,7 +43,7 @@ describe('the hands a coming harvest will miss', () => {
     const house = createEmploymentBuildingSnapshot({ id: 'h1', type: 'House-Red', pop: 5, roadCount: 1, level: 1 });
     // A repository that can only be read: a write would throw.
     const employment = createEmploymentContext({
-      employmentBuildingRepository: { listLaborSources: async () => [house], listWorkplaces: async () => [field] },
+      employmentBuildingRepository: { listLaborSources: async () => [house], listWorkplaces: async () => [field], listAllSnapshots: async () => [house, field] },
       staffingRepository: { choices: () => ({}) },
       citizenProvidesSkillAtLevel: () => true,
       citizens: { byHouse: async () => new Map(), statusOf: () => 'fit', assign: async () => { throw new Error('written'); } },

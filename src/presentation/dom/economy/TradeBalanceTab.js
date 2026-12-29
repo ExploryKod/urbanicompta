@@ -1,5 +1,6 @@
 import { drawOnceRead } from '../shell/panelState.js';
 import { html } from '../shell/safeHtml.js';
+import { bindStaticHelps } from '../shell/HelpButton.js';
 import { renderRichText } from '../shell/richText.js';
 import { goodLabel, unresolvedTerm } from '../shell/CatalogVocabulary.js';
 import { getWorldCityById } from '../../../composition/worldCityCatalog.js';
@@ -44,6 +45,41 @@ function balanceTableHtml(shown, caption) {
   });
 }
 
+/** The words of each group of ExternalBalancePolicy.js: what left the city, or came to it. */
+const OUTSIDE_ROWS = Object.freeze([
+  { group: 'exports', label: 'Ventes à l’étranger' },
+  { group: 'imports', label: 'Achats à l’étranger', hint: 'transport compris' },
+  { group: 'upkeep', label: 'Entretien fait par l’extérieur', hint: 'ce que les ouvriers de la ville n’ont pas pu faire' },
+  { group: 'construction', label: 'Construction faite par l’extérieur', hint: 'ce qui n’a été payé à personne de la ville, comme les routes' },
+  { group: 'people', label: 'Habitants', hint: 'l’argent apporté par ceux qui arrivent, moins celui de ceux qui partent' },
+  { group: 'interest', label: 'Intérêts des prêts étrangers' },
+  { group: 'others', label: 'Autres', hint: 'dons, missions, routes commerciales' },
+]);
+
+/**
+ * What came into the whole city and left it: the groups that moved money, then the balance. A closed year has no months any more: the year is shown, and it says so.
+ * @param {{ months: object[], total: object, monthsKnown: boolean }} year GetExternalBalance.ofYear, in centimes
+ * @param {{ year: number, monthIndex: number | 'all', caption: string }} period
+ */
+function outsideTableHtml({ months, total, monthsKnown }, period) {
+  const whole = period.monthIndex === 'all' || !monthsKnown;
+  const outside = whole ? total : months[period.monthIndex];
+  const caption = whole ? `${yearLabel(period.year)}, toute l’année` : period.caption;
+  const note = whole && period.monthIndex !== 'all' ? 'Le détail par mois n’est pas conservé pour une année clôturée.' : '';
+  const euros = (centimes) => signed(centimes / 100);
+  return tableHtml({
+    caption: `Ce qui entre et sort de la ville : ${caption}`,
+    help: { id: 'city.outside' },
+    heads: ['Poste', 'Montant'],
+    rows: [
+      ...OUTSIDE_ROWS.filter(({ group }) => outside.groups[group] !== 0).map(({ group, label, hint }) => ({ cells: [label, euros(outside.groups[group])], hint })),
+      { cells: ['Solde de la ville', euros(outside.net)], strong: true, tone: outside.net < 0 ? 'bad' : 'good', hint: 'État, habitants et entreprises ensemble' },
+      ...(outside.borrowed !== 0 ? [{ cells: ['Prêts de villes partenaires', euros(outside.borrowed)], muted: true, hint: 'à part : un prêt se rembourse, ce n’est pas un gain' }] : []),
+    ],
+    note,
+  });
+}
+
 /** @param {Array<{ balance: number, exports: number, imports: number }>} rows @param {(row: object) => string} nameOf */
 function weightRows(rows, nameOf) {
   return rows.slice(0, 6).map((row) => ({ cells: [nameOf(row), signed(row.balance)], hint: `ventes ${formatEuro(row.exports)} · achats ${formatEuro(row.imports)}` }));
@@ -52,7 +88,7 @@ function weightRows(rows, nameOf) {
 /**
  * Draws the tab in its container and keeps it alive: a change of year reads the balance of that year (kept by the query), a change of month redraws from what was read.
  * @param {HTMLElement} container
- * @param {{ accounting: { getTradeBalance: (options?: { year?: number | null }) => Promise<object> }, interest: number | null }} params `interest`: what the city paid abroad in interest
+ * @param {{ accounting: { getTradeBalance: (options?: { year?: number | null }) => Promise<object>, getExternalBalance: (options: { year: number }) => Promise<object> }, interest: number | null }} params `interest`: what the city paid abroad in interest
  *   over twelve months (the economy's), or null while it is not known
  * @returns {Promise<void>}
  */
@@ -63,6 +99,7 @@ export async function renderTradeBalanceTab(container, { accounting, interest })
 /** @param {HTMLElement} container @param {Parameters<typeof renderTradeBalanceTab>[1]} params */
 async function drawTradeBalance(container, { accounting, interest }) {
   let result = await accounting.getTradeBalance();
+  let outside = await accounting.getExternalBalance({ year: result.year });
   // `monthIndex`: the month shown, or 'all' for the whole year; the running month for the running year.
   let monthIndex = result.currentMonthIndex;
   let previousYear = null;
@@ -104,11 +141,14 @@ async function drawTradeBalance(container, { accounting, interest }) {
           </select>
         </label>
       </div>
+      ${outsideTableHtml(outside, { year: result.year, monthIndex, caption })}
       ${chartHtml()}
       <div class="eco-trade-commentary" id="economy-trade-commentary"></div>
       ${balanceTableHtml(shown, caption)}
       ${tableHtml({ caption: 'Par ville', heads: ['Ville', 'Solde'], rows: weightRows(shown.partners, (row) => cityName(row.cityId)), note: shown.partnersKnown ? '' : 'Le détail par ville n’est pas conservé pour une année clôturée.' })}
       ${tableHtml({ caption: 'Par bien', heads: ['Bien', 'Solde'], rows: weightRows(shown.goods, (row) => goodLabel(row.good)) })}`;
+
+    bindStaticHelps(container);
 
     // The commentary is set apart as text nodes (richText.js): the words are the catalog's, the figures are numbers and names.
     const entries = commentaryOf({ shown, year: result.total, previous, interest, words, goodName: goodLabel, cityName });
@@ -117,6 +157,7 @@ async function drawTradeBalance(container, { accounting, interest }) {
 
     container.querySelector('#economy-trade-year').addEventListener('change', async (event) => {
       result = await accounting.getTradeBalance({ year: Number(event.target.value) });
+      outside = await accounting.getExternalBalance({ year: result.year });
       previousYear = result.years.includes(result.year - 1) ? await accounting.getTradeBalance({ year: result.year - 1 }) : null;
       monthIndex = result.year === result.currentYear ? result.currentMonthIndex : 'all';
       draw();

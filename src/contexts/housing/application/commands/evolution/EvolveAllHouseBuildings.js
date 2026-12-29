@@ -3,8 +3,8 @@ import { tickPerfEnabled } from '../../../../../core/diagnostics/tickPerf.js';
 /**
  * Inhabitants who left because a house's standing changed (its population was brought back to
  * the cap of the lower level), and the requirements that no longer held.
- * @param {Array<{ previousPop?: number, targetPop?: number, unmetRequirements?: Array<{ kind: string, category?: string }> }>} changes
- * @returns {{ count: number, houses: number, unmet: Array<{ kind: string, category?: string }> } | null}
+ * @param {Array<{ houseId: string, targetType: string, previousPop?: number, targetPop?: number, unmetRequirements?: Array<{ kind: string, category?: string }> }>} changes
+ * @returns {{ count: number, houses: number, buildings: Array<{ instanceId: string, type: string }>, unmet: Array<{ kind: string, category?: string }> } | null}
  */
 function summarizeDeparture(changes) {
   const leaving = changes.filter((change) => (change.previousPop ?? 0) > (change.targetPop ?? 0));
@@ -19,6 +19,7 @@ function summarizeDeparture(changes) {
   return {
     count: leaving.reduce((sum, change) => sum + (change.previousPop - change.targetPop), 0),
     houses: leaving.length,
+    buildings: leaving.map(({ houseId, targetType }) => ({ instanceId: houseId, type: targetType })),
     unmet: [...unmet.values()],
   };
 }

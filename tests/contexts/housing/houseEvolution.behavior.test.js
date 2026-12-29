@@ -110,16 +110,21 @@ describe('Housing — house progression', () => {
     const resolve = (level, group, facts, extra = {}) =>
       resolveHouseLevel({ level, roadCount: 1, residentialGroup: group, periodKey: PERIOD, ...facts, ...extra });
 
-    test('level 1 -> 2 once road access, population, food, water and a dispensary all hold', () => {
+    test('level 1 -> 2 once road access, population, food and a dispensary all hold', () => {
       const result = resolve(1, 'artisans', meeting(2));
       expect(result.targetLevel).toBe(HOUSE_LEVEL_SPECIALIZED);
       expect(result.changed).toBe(true);
       expect(result.reason).toBe('level1_to_level2');
     });
 
-    test('level 1 does not advance to level 2 without water, even with everything else', () => {
+    test('no level waits for the water of a tank: raw water makes people ill, it does not hold a house back', () => {
+      const asked = Object.values(SOCIAL_CATEGORY).flatMap(({ tiers }) => Object.values(tiers)).flatMap(({ requirements }) => requirements.map(({ category }) => category));
+      expect(asked).not.toContain('water');
+    });
+
+    test('level 1 does not advance to level 2 without a dispensary, even with everything else', () => {
       const facts = meeting(2);
-      delete facts.outcomes.lastWaterConsumption;
+      delete facts.servedFlags.doctor;
       const result = resolve(1, 'artisans', facts);
       expect(result.targetLevel).toBe(HOUSE_LEVEL_AUTARKY);
       expect(result.changed).toBe(false);
@@ -164,9 +169,9 @@ describe('Housing — house progression', () => {
       expect(result.targetLevel).toBe(HOUSE_LEVEL_SPECIALIZED);
     });
 
-    test('level 2 regresses to level 1 when water is lost, even with road and population kept', () => {
+    test('level 2 regresses to level 1 when its dispensary is lost, even with road and population kept', () => {
       const facts = meeting(2);
-      delete facts.outcomes.lastWaterConsumption;
+      delete facts.servedFlags.doctor;
       const result = resolve(2, 'artisans', { ...facts, pop: 2 });
       expect(result.changed).toBe(true);
       expect(result.targetLevel).toBe(HOUSE_LEVEL_AUTARKY);
@@ -191,7 +196,7 @@ describe('Housing — house progression', () => {
       expect(result.changed).toBe(false);
     });
 
-    test('scholars stay at level 1 without water even with population and road access', () => {
+    test('scholars stay at level 1 without food nor care, even with population and road access', () => {
       const result = resolve(1, 'scholars', { pop: 3 });
       expect(result.changed).toBe(false);
       expect(result.targetLevel).toBe(HOUSE_LEVEL_AUTARKY);

@@ -32,6 +32,8 @@ import { DescribeActivitySupplyAccess } from '../../src/contexts/supply/applicat
 import { DexieCitizenRegistry } from '../../src/shared/citizens/DexieCitizenRegistry.js';
 import { buildingCatalog } from '../../src/shared/building-catalog/buildingCatalog.js';
 import { canonicalizeHouseRecord } from '../../src/shared/building-identity/index.js';
+import { levelOfRow } from '../../src/shared/building-identity/houseLevel.js';
+import { buildingMaintenanceCost } from '../../src/contexts/accounting/domain/policies/BuildingMaintenanceBreakdownPolicy.js';
 import { HEALTH_SICK_BELOW } from '../../src/shared/population/HealthFactorCatalog.js';
 import { MONTH_IDS } from '../../src/shared/time/TimeCalendar.js';
 import { houseInvalidityRule } from '../../src/shared/population/workforceQueries.js';
@@ -45,6 +47,8 @@ const file = process.env.TOWN_OUT;
 
 const MONTHS = 90;
 const SOUGHT_FROM = 60;
+/** The city pays those who gather at first, then stops: nobody is without a job for as long as it does. */
+const SHARED_UNTIL = 30;
 const REOPENED_FROM = 75;
 const OUTCOME_FIELDS = ['lastConsumption', 'lastWaterConsumption', 'lastEnergyConsumption', 'lastGoodsConsumption'];
 const SERVICES = ['doctor', 'hospital', 'primarySchool', 'fire', 'police', 'pub', 'library', 'theatre', 'cinema'];
@@ -326,7 +330,7 @@ async function drawnCities() {
           if (draw.chance(0.6)) patch.explorerBag = { ...bagOf(row), groups: 1 + draw.below(EXPEDITION_MAX_GROUPS), ordered: draw.chance(0.8) };
           const without = (Object.values(row.mealTable?.hunger ?? {})[0] ?? 0) + 1;
           const thirst = draw.chance(0.9) && deprived.get(row.instanceId) === 'thirst' ? (row.mealTable?.thirst ?? 0) + 1 : 0;
-          const drank = { clean: 0, raw: draw.chance(0.6) ? 600 : 0, juice: 0 };
+          const drank = { clean: 0, raw: draw.chance(0.9) ? 600 : 0, juice: 0 };
           patch.mealTable = { thirst, drank, fresh: {}, reserve: draw.chance(0.7) ? { wheat: 700 } : {}, onTheWay: {}, brought: {}, eaten: {}, lastEaten: {}, missed: { someone: 0, ...Object.fromEntries((residents[row.instanceId] ?? []).map(({ id }) => [id, hungerDraw.chance(0.6) ? 0 : 2 ** hungerDraw.below(11) - 1])) }, hunger: { someone: draw.chance(0.9) && deprived.get(row.instanceId) === 'hunger' ? without : 0 } };
           patch.servedFlags = Object.fromEntries(SERVICES.filter(served).map((service) => [service, Math.max(1, monthNumber - (draw.chance(0.8) ? 0 : draw.below(4)))]));
           for (const field of OUTCOME_FIELDS) {
@@ -358,7 +362,7 @@ async function drawnCities() {
       draws = [];
 
       const plague = await outbreaks.execute({ turn: month, daysPerMonth: 5, deathsEnabled: true });
-      const pace = { patience: Object.values(PATIENCE_BY_DIFFICULTY)[draw.below(4)], benefitPercent: draw.below(4) * 30 };
+      const pace = { patience: Object.values(PATIENCE_BY_DIFFICULTY)[draw.below(4)], benefitPercent: draw.below(4) * 30, gatheringAid: month < SHARED_UNTIL ? 6 : 0 };
       const impatient = await departures.executeDay({ turn: month, daysPerMonth: 5, ...pace });
       const partners = draw.below(30) + (sought ? 30 : 0);
       const { arrived } = await arrivalsOfDay.execute({ turn: month, partners, periodKey: monthNumber });
@@ -372,7 +376,9 @@ async function drawnCities() {
         skills: [['construction-amateur', 'construction-simple'], ['construction-simple'], ['btp']][draw.below(3)], maxBuilders: 1 + draw.below(9),
       }));
       const monthOpens = draw.chance(0.3);
-      const distributed = await workers.execute({ plan, freeTime, sites, monthIndex, monthOpens, turn: month });
+      // The core reads it from the city itself.
+      const upkeep = (await rows()).reduce((sum, row) => sum + buildingMaintenanceCost(row.type, levelOfRow(row)), 0);
+      const distributed = await workers.execute({ plan, freeTime, sites, upkeep, monthIndex, monthOpens, turn: month });
       // Some of them owe the city their house too: they lose it all at once.
       const mortgages = new Map([...signals].filter((_, at) => at % 5 === 0));
       const fortunes = Object.fromEntries(houseRows.map(({ id }) => [id, draw.chance(0.95) ? 50000 : 50]));
@@ -380,7 +386,7 @@ async function drawnCities() {
       const paid = new Set(houseRows.filter(({ id }) => draw.chance(care.get(id) < 0.5 ? 0.02 : 0.5)).map(({ id }) => id));
       const left = await departures.executeMonth({ monthKey: month, turn: month, paid, signals: { rentUnpaid: signals, mortgageUnpaid: mortgages, disappointed } });
       // Those who left leave their posts, as the game's month does (runGameTurnEconomy.js)
-      if (left.departed > 0) await workers.execute({ plan, freeTime, sites, monthIndex, monthOpens, turn: month });
+      if (left.departed > 0) await workers.execute({ plan, freeTime, sites, upkeep, monthIndex, monthOpens, turn: month });
 
       const after = (await rows()).map(harnessRow);
       const workersOf = (id) => after.reduce((sum, row) => sum + (row.workerSources?.[id] ?? 0), 0);

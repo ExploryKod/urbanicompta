@@ -1,5 +1,6 @@
 import { CLIMATE_DRAW_ORDER, CLIMATE_PHASES } from './ClimateCatalog.js';
 import { getClimateSensitivity, hasResourceCategoryPresentation } from '../resource-catalog/ResourceCategoryCatalog.js';
+import { SEASON_IDS } from '../time/TimeCalendar.js';
 
 /**
  * The climate of the year after one in `previousPhase`: its phase (drawn from the chances the previous phase gives) and the factor on the fields' yield (the phase's centre
@@ -42,4 +43,15 @@ export function cropHarvestFactor({ category, yearFactor }) {
 /** @param {string} category @returns {boolean} whether the climate decides this good's yield */
 export function isClimateCrop(category) {
   return hasResourceCategoryPresentation(category) && getClimateSensitivity(category) !== null;
+}
+
+/**
+ * Whether there is raw water to drink: always, but in the seasons the ponds of the year are dry.
+ * @param {{ phase: string, season: string }} params the year's phase, and a season id of the calendar
+ */
+export function hasRawWater({ phase, season }) {
+  const year = CLIMATE_PHASES[phase];
+  if (!year) throw new Error(`[climate] "${phase}" is not a phase of the climate (${Object.keys(CLIMATE_PHASES).join(', ')})`);
+  if (!SEASON_IDS.includes(season)) throw new Error(`[climate] "${season}" is not a season of the calendar`);
+  return !year.pondsDryIn.includes(season);
 }

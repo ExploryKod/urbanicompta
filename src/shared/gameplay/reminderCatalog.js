@@ -4,7 +4,7 @@ import { FOUNDER_POSTS, TAX_COLLECTOR_POST } from '../population/FounderPostCata
 import { OWNER_SKILL } from '../population/socialCategoryCatalog.js';
 
 /**
- * The short reminders the bar of the game shows while their cause lasts (see HudTicker.js): each rule reads the facts of the city
+ * The short reminders the game shows as circles while their cause lasts (see AlertCircles.js): each rule reads the facts of the city
  * (`ReminderFacts`, gathered by composition/reminderFacts.js) and says its words. A reminder shows while its `when` is true and goes by itself when
  * the player has settled the cause, so a new reminder is one more entry here. Names and skills come from the catalogs; the sentences are narrative.
  *
@@ -50,27 +50,38 @@ export function chainGapAdvice(gap) {
   return gap.gap === 'no-hub' ? `${here} achète aux champs ; pour une réserve entre deux récoltes, prévoyez aussi ${missing}.` : `Prévoyez aussi ${missing}, pour vendre ce que garde ${here}.`;
 }
 
-/** @type {ReadonlyArray<{ id: string, when: (facts: ReminderFacts) => boolean, text: (facts: ReminderFacts, words: ReminderWords) => string }>} */
+/**
+ * `title` and `icon`: the circle's; `text`: what its card says.
+ * @type {ReadonlyArray<{ id: string, title: string, icon: string, when: (facts: ReminderFacts) => boolean, text: (facts: ReminderFacts, words: ReminderWords) => string }>}
+ */
 export const REMINDERS = Object.freeze([
   {
     id: 'place-mayor-house',
+    title: 'Campement à placer',
+    icon: '/icons/map-pin-house.svg',
     // Only when the player has let the guidance go: the opening is over, the house is not placed, and it is not in hand to be placed.
     when: (facts) => facts.openingOver && !facts.ownerHousePlaced && !facts.placingOwnerHouse,
     text: () => `Placez le campement (${mayorHouse()}) : sans lui, aucune autre maison ne peut être construite.`,
   },
   {
     id: 'house-the-mayor',
+    title: 'Campement vide',
+    icon: '/icons/map-pin-house.svg',
     // Right after it is placed the house is empty, which is normal: it is a problem once other houses stand and it still has no residents.
     when: (facts) => facts.ownerHousePlaced && facts.otherHousesPlaced && !facts.ownerHouseHasResidents,
     text: () => `Le campement (${mayorHouse()}) attend ses habitants : sans ${getSkillDisplay(OWNER_SKILL).label.toLowerCase()} ni ${FOUNDER_POSTS[TAX_COLLECTOR_POST].label.toLowerCase()}, ni loyers ni impôts.`,
   },
   {
     id: 'chain-gap',
+    title: 'Chaîne incomplète',
+    icon: '/icons/package.svg',
     when: (facts) => facts.openingOver && facts.chainGaps.length > 0,
     text: (facts) => facts.chainGaps.map((gap) => chainGapText(gap)).join(' '),
   },
   {
     id: 'rent-debt',
+    title: 'Loyers impayés',
+    icon: '/icons/receipt-euro.svg',
     when: (facts) => facts.rentDebtors > 0,
     text: (facts, words) => `${facts.rentDebtors} ${facts.rentDebtors > 1 ? 'maisons doivent' : 'maison doit'} un loyer aux ${mayorHouse().toLowerCase()} (${words.euro(facts.rentDebtTotal)} en tout).`,
   },
@@ -79,8 +90,8 @@ export const REMINDERS = Object.freeze([
 /**
  * @param {ReminderFacts} facts
  * @param {ReminderWords} words
- * @returns {string[]} the reminders that hold now, in the catalog's order
+ * @returns {Array<{ id: string, title: string, icon: string, text: string }>} the reminders that hold now, in the catalog's order
  */
 export function remindersFor(facts, words) {
-  return REMINDERS.filter((reminder) => reminder.when(facts)).map((reminder) => reminder.text(facts, words));
+  return REMINDERS.filter((reminder) => reminder.when(facts)).map(({ id, title, icon, text }) => ({ id, title, icon, text: text(facts, words) }));
 }

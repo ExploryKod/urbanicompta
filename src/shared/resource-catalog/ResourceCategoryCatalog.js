@@ -87,6 +87,10 @@ export const RESOURCE_CATEGORY_PRESENTATION = Object.freeze({
   dealWheatExport: Object.freeze({ emoji: '🤝', label: 'Export blé', unit: unitOf('vente', 'ventes'), standsFor: 'wheat', colors: Object.freeze({ dark: '#F9A825', pale: '#FFF59D' }) }),
   dealCarrotExport: Object.freeze({ emoji: '🤝', label: 'Export carotte', unit: unitOf('vente', 'ventes'), standsFor: 'carrot', colors: Object.freeze({ dark: '#EF6C00', pale: '#FFCC80' }) }),
   dealPumpkin: Object.freeze({ emoji: '🤝', label: 'Export courge', unit: unitOf('vente', 'ventes'), standsFor: 'pumpkin', colors: Object.freeze({ dark: '#D84315', pale: '#FFAB91' }) }),
+  dealPotExport: Object.freeze({ emoji: '🤝', label: 'Export pot', unit: unitOf('vente', 'ventes'), standsFor: 'pot', colors: Object.freeze({ dark: '#BF5B3A', pale: '#E8B9A3' }) }),
+  dealAmphoraExport: Object.freeze({ emoji: '🤝', label: 'Export amphore', unit: unitOf('vente', 'ventes'), standsFor: 'amphora', colors: Object.freeze({ dark: '#C98A2B', pale: '#F0D9A8' }) }),
+  dealOil: Object.freeze({ emoji: '🤝', label: 'Export huile', unit: unitOf('vente', 'ventes'), standsFor: 'oil', colors: Object.freeze({ dark: '#B59B2E', pale: '#EBDDA0' }) }),
+  dealFurniture: Object.freeze({ emoji: '🤝', label: 'Export meuble', unit: unitOf('vente', 'ventes'), standsFor: 'furniture', colors: Object.freeze({ dark: '#6D4C41', pale: '#BCAAA4' }) }),
   // Deals waiting for an import: made by the merchants' business, turned into the real good when the city delivers.
   dealCoal:        Object.freeze({ kind: 'importDeal', importGood: 'coal', emoji: '🤝', label: 'Import charbon', unit: unitOf('accord', 'accords'), baseValue: 0, colors: Object.freeze({ dark: '#37474F', pale: '#B0BEC5' }) }),
   dealPetrol:      Object.freeze({ kind: 'importDeal', importGood: 'petrol', emoji: '🤝', label: 'Import pétrole', unit: unitOf('accord', 'accords'), baseValue: 0, colors: Object.freeze({ dark: '#4E342E', pale: '#BCAAA4' }) }),

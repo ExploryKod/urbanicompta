@@ -1,6 +1,7 @@
 import { freeActivityOf } from '../../../../shared/population/FreeActivityCatalog.js';
 import { FOUNDER_POSTS } from '../../../../shared/population/FounderPostCatalog.js';
 import { SITE_WAITS } from '../../../../shared/construction-catalog/ConstructionSiteCatalog.js';
+import { formatEuro } from '../../../../contexts/accounting/presentation/formatMoney.js';
 import { buildingIconHtml, buildingName } from '../../shell/CatalogVocabulary.js';
 import { html, raw } from '../../shell/safeHtml.js';
 
@@ -15,7 +16,8 @@ import { html, raw } from '../../shell/safeHtml.js';
  *
  * @typedef {'workplaces' | 'founders' | 'sites'} BoardKind
  * @typedef {{ type: string, priority: number, buildingType: string, percent: number, builders: number, waiting: string | null }} SiteBlock `type`: the id of the site
- * @typedef {{ type: string, priority: number, limit: number | null, buildings: number | null, workerNeed: number, open: number, workers: number, state?: string }} StaffingBlock `state`: how the work of a founders' post goes, when somebody holds it
+ * @typedef {{ type: string, priority: number, limit: number | null, buildings: number | null, workerNeed: number, open: number, workers: number, state?: string, pay?: number }} StaffingBlock `state`: how the work of a founders' post goes, when somebody holds it;
+ *   `pay`: what the city pays each of those who gather, in euros a month (0: nothing)
  */
 
 /** The tab of the construction sites: who builds them is shared out by their boxes, as the workers are by the workplaces'. */
@@ -66,7 +68,10 @@ function wordsOf(block, kind) {
     return { name: post.label, icon: html`${post.emoji}`, need: `${block.workerNeed} au plus`, detail: block.state ?? post.detail };
   }
   const activity = freeActivityOf(block.type);
-  if (activity) return { name: activity.label, icon: html`${activity.emoji}`, need: 'sans salaire', detail: activity.detail };
+  if (activity) {
+    const paid = block.pay > 0;
+    return { name: activity.label, icon: html`${activity.emoji}`, need: paid ? `${formatEuro(block.pay)}/mois` : 'sans salaire', detail: paid ? activity.paidDetail : activity.detail };
+  }
   return { name: buildingName(block.type), icon: html`${raw(buildingIconHtml(block.type))}`, need: `${block.workerNeed} requis`, detail: `${block.buildings} bâtiment${plural(block.buildings)}` };
 }
 

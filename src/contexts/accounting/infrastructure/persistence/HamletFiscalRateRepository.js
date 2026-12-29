@@ -93,7 +93,7 @@ export class HamletFiscalRateRepository {
   async getSalarySettings() {
     const [
       minimumWageMode, minimumWage, minimumWageBasketRatio, salaryTaxThreshold1, salaryTaxRate1, salaryTaxThreshold2, salaryTaxRate2, unemploymentBenefitRate,
-      employerContributionRate, employeeContributionRate, rentCapRate, administratorStipend,
+      employerContributionRate, employeeContributionRate, rentCapRate, administratorStipend, gatheringAid,
     ] = await Promise.all([
       this.#readMinimumWageMode(),
       this.#read('minimumWage'),
@@ -107,10 +107,11 @@ export class HamletFiscalRateRepository {
       this.#read('employeeContributionRate'),
       this.#read('rentCapRate'),
       this.#read('administratorStipend'),
+      this.#read('gatheringAid'),
     ]);
     return {
       minimumWageMode, minimumWage, minimumWageBasketRatio, salaryTaxThreshold1, salaryTaxRate1, salaryTaxThreshold2, salaryTaxRate2, unemploymentBenefitRate,
-      employerContributionRate, employeeContributionRate, rentCapRate, administratorStipend,
+      employerContributionRate, employeeContributionRate, rentCapRate, administratorStipend, gatheringAid,
     };
   }
 
