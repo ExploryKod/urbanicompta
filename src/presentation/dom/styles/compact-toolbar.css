@@ -644,8 +644,9 @@
   stroke: #fff;
 }
 
-/* The construction mode has its own color set (main.css, --build-mode-*), as a background only: the hammer at rest, the hammer while the mode runs, and the
-   tools it shows (house, road, eraser). The tool in hand keeps its own lit state. */
+/* The construction mode has its own color set (main.css, --build-mode-*): its switch at rest, its switch while the mode runs, and the tools it shows (house,
+   road, eraser). The switch is no tool: while the mode runs it is green among brown buttons and set a little apart from them; its shape never changes.
+   The tool in hand keeps its own lit state. */
 #toolbar-construction-mode-btn {
   background: var(--build-mode-rest);
   color: var(--build-mode-ink);
@@ -657,10 +658,16 @@
 
 #toolbar-construction-mode-btn.active {
   background: var(--build-mode-on);
+  border-color: var(--build-mode-on);
 }
 
 #toolbar-construction-mode-btn.active:hover {
   background: var(--build-mode-on-hover);
+  border-color: var(--build-mode-on-hover);
+}
+
+.legend-btns:has(> #toolbar-construction-mode-btn.active) {
+  margin-right: 8px;
 }
 
 #toolbar-construction-mode-btn svg {
