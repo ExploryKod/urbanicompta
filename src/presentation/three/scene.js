@@ -164,7 +164,11 @@ export function createScene(_gameStore, assetManager, deps) {
     // For what lies on the ground (the previews, the walkers): outside the city there is no relief, a tile drawn there lies flat
     const groundElevationAt = (x, y) => (currentCity?.tiles?.[x]?.[y] ? resolveGroundElevation(x, y, 1, 1) : 0);
     const groundPoseAt = (x, y) => ({ elevation: groundElevationAt(x, y), slope: resolveGroundSlope(x, y) });
-    const reachOverlay = createReachOverlay({ scene, getGroundPose: groundPoseAt });
+    const reachOverlay = createReachOverlay({
+        scene,
+        getGroundPose: groundPoseAt,
+        findBuildingMeshes: (reached) => meshesOfBuildings(reached),
+    });
     const roadPaintPreview = createRoadPaintPreview({ scene, getGroundPose: groundPoseAt });
     // The land of the plots a company has bought, in dark green: it stands out from the plots still for sale (the fences alone)
     const OWNED_PLOT_COLOR = 0x1b5e20;
@@ -1728,6 +1732,24 @@ export function createScene(_gameStore, assetManager, deps) {
             if (instanceId && catalogId && !standing.has(instanceId)) standing.set(instanceId, { mesh, x, y });
         }));
         return standing;
+    }
+
+    /**
+     * The models of some buildings of the grid. A tree, a rock or a bush has a record like a building, but its model is a piece of the map: it is found by its tile.
+     * @param {Array<{ instanceId: string, tiles: Array<{ x: number, y: number }> }>} wanted
+     * @returns {Map<string, THREE.Object3D>} by instance; one whose model is still loading is not in it
+     */
+    function meshesOfBuildings(wanted) {
+        const standing = standingBuildings();
+        const pieceAtTile = new Map(getEditorStackObjects()
+            .filter((piece) => propRecordSpec(piece.assetId) !== null && editorStackMeshes.has(piece.id))
+            .map((piece) => [`${piece.x},${piece.y}`, editorStackMeshes.get(piece.id)]));
+        const found = new Map();
+        for (const { instanceId, tiles } of wanted) {
+            const mesh = standing.get(instanceId)?.mesh ?? pieceAtTile.get(`${tiles[0].x},${tiles[0].y}`);
+            if (mesh) found.set(instanceId, mesh);
+        }
+        return found;
     }
 
     /**
