@@ -157,10 +157,6 @@ export function createAccountingSessionApi(accounting, cityAssets = null) {
     answerBenefactorGift: (params) => accounting.answerBenefactorGift(params),
     getSicknessCover: () => accounting.getSicknessCover(),
     setSicknessCover: (cover) => accounting.setSicknessCover(cover),
-    ensureHamletFiscalRates: (hamletId) => accounting.ensureHamletFiscalRates(hamletId),
-    ensureFederalMonetaryPolicy: () => accounting.ensureFederalMonetaryPolicy(),
-
-    ensureCustomsDuties: () => accounting.ensureCustomsDuties(),
     getServiceSubsidies: () => accounting.getServiceSubsidies(),
     setServiceSubsidy: (service, percent) => accounting.setServiceSubsidy(service, percent),
     getVatSettings: () => accounting.getVatSettings(),

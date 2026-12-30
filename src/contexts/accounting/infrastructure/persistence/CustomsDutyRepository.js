@@ -98,7 +98,7 @@ export class CustomsDutyRepository {
 
   async #read() {
     const row = await this.db.gameSettings.get(SETTING_NAME);
-    if (!row) throw new Error('[fiscal] the customs duties are not set: ensureCustomsDuties() must run at boot');
+    if (!row) throw new Error('[fiscal] the customs duties are not set: writeGameSettings() must run at boot');
     return row;
   }
 }

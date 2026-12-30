@@ -2,7 +2,7 @@ import { RandomEventsSimulationService } from '../../src/contexts/gameplay/appli
 import db from '../../src/core/persistence/dexie/db.js';
 import { loadPrefab } from '../../src/shared/prefabs/prefabCatalog.js';
 import { importPrefab } from '../../src/core/persistence/prefab/importPrefab.js';
-import { ensureHamletCatalog, listHamlets } from '../../src/core/persistence/hamlet/hamletSession.js';
+import { ensureHamletCatalog } from '../../src/core/persistence/hamlet/hamletSession.js';
 import { writeGameClock } from '../../src/core/persistence/game-clock/gameClock.js';
 import { writeGameDifficulty } from '../../src/core/persistence/game-city/gameDifficulty.js';
 import { GUIDED_DIFFICULTY } from '../../src/shared/gameplay/difficulty.js';
@@ -10,6 +10,7 @@ import { initGameCalendar } from '../../src/config/events.js';
 import { useLoseModeForTests } from '../../src/config/loseMode.js';
 import { getSharedEventBus } from '../../src/composition/sharedEventBus.js';
 import { bootGameContexts } from '../../src/composition/bootGameContexts.js';
+import { writeGameSettings } from '../../src/composition/createAccountingContext.js';
 import { processGameTurnBudget } from '../../src/composition/runGameTurnEconomy.js';
 import { bindSessionRuntime, useGameTurnForTests } from '../../src/composition/sessionRuntime.js';
 
@@ -51,13 +52,11 @@ export async function startPrefabBench(prefabId, { replay = null, disasters = fa
   await initGameCalendar();
   useLoseModeForTests(true);
   await ensureHamletCatalog({ requestedId: prefab.hamletId });
-  const { runtime, accounting, employment, housing } = bootGameContexts();
-  await employment.loadStaffingPlan(prefab.hamletId);
-  // The starter city is a guided game, as at boot.
+  // The starter city is a guided game, and its settings are written before the game is created, as at boot.
   await writeGameDifficulty(GUIDED_DIFFICULTY);
-  await accounting.ensureCustomsDuties();
-  await accounting.ensureFederalMonetaryPolicy();
-  for (const hamlet of await listHamlets()) await accounting.ensureHamletFiscalRates(hamlet.id);
+  await writeGameSettings();
+  const { runtime, employment, housing } = bootGameContexts();
+  await employment.loadStaffingPlan(prefab.hamletId);
   // The city grid the game keeps in memory: what stands on each tile (its type, its instance). A demolition (a collapse, a disaster) finds the building by it. It is rebuilt from the
   // rows each day, since a house changes type as it evolves.
   const city = { size: prefab.citySize, tiles: [], update() {} };

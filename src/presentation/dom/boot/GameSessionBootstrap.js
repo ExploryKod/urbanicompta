@@ -13,6 +13,7 @@ import {
   invokeStartTutorial,
 } from '../../../composition/sessionShell.js';
 import { getOrCreateGameSessionContext } from '../../../composition/createGameSessionContext.js';
+import { writeGameSettings } from '../../../composition/createAccountingContext.js';
 import {
   bindSessionRuntime,
   getSessionApi,
@@ -23,7 +24,7 @@ import {
 } from '../../../composition/sessionRuntime.js';
 import { createEmptyGameDatabase, deleteGameDatabase, waitForDatabaseReady } from '../../../core/persistence/dexie/db.js';
 import { importPrefab } from '../../../core/persistence/prefab/importPrefab.js';
-import { ensureHamletCatalog, listHamlets, parseGameHamletPath } from '../../../core/persistence/hamlet/hamletSession.js';
+import { ensureHamletCatalog, parseGameHamletPath } from '../../../core/persistence/hamlet/hamletSession.js';
 import { initGameCalendar } from '../../../config/events.js';
 import { initGameLoseMode } from '../../../config/loseMode.js';
 import { createGame } from '../../three/game.js';
@@ -259,6 +260,8 @@ export async function bootstrapGameSession(assetManager) {
     selectedCitySize = await readGameCitySize();
   }
   persistCitySize(selectedCitySize);
+  // Before the game is created: its clock and its screen read these at once. A hamlet unlocked later already has its rates.
+  await writeGameSettings();
   const multiplayerEnabled = selectionResult.multiplayer || false;
   const playerPseudo = selectionResult.pseudo || null;
 
@@ -308,13 +311,6 @@ export async function bootstrapGameSession(assetManager) {
   const sessionApi = getSessionApi();
   if (!sessionApi) {
     throw new Error('sessionApi is not bound after createGame');
-  }
-  await sessionApi.accounting.ensureCustomsDuties();
-  // The federation's monetary policy (one policy rate and one reserve ratio for every State), held once for the game.
-  await sessionApi.accounting.ensureFederalMonetaryPolicy();
-  // Every hamlet carries its fiscal rates (written once, at creation): a hamlet unlocked later already has them.
-  for (const hamlet of await listHamlets()) {
-    await sessionApi.accounting.ensureHamletFiscalRates(hamlet.id);
   }
 
   const popupManager = getSessionPopupManager();

@@ -105,7 +105,7 @@ import { getResourceBaseValue, getServiceCategories } from '../shared/resource-c
 import {
   canAffordFromBudget,
 } from '../contexts/accounting/application/queries/treasury/GameTreasuryProjections.js';
-import { isActiveHamletRow, requireActiveHamletId } from '../core/persistence/hamlet/hamletSession.js';
+import { isActiveHamletRow, listHamlets, requireActiveHamletId } from '../core/persistence/hamlet/hamletSession.js';
 import { buildingMaintenanceCost, maintenanceCategoryOf } from '../contexts/accounting/domain/policies/BuildingMaintenanceBreakdownPolicy.js';
 import { CloseMonthAccounts } from '../contexts/accounting/application/services/CloseMonthAccounts.js';
 import { FundNewCompanies } from '../contexts/accounting/application/services/FundNewCompanies.js';
@@ -2259,11 +2259,6 @@ export function createAccountingContext(deps = {}) {
       return federalMonetaryPolicy.set('reserveRatio', ratio);
     },
 
-    /** Boot: the game holds the federation's monetary policy from the catalog's defaults (a lever already set is kept). */
-    ensureFederalMonetaryPolicy() {
-      return federalMonetaryPolicy.ensure();
-    },
-
     /**
      * The terms the bank offers the city for a loan today: its yearly rate (the policy rate in force, the bank's spread, the city's credit rating) and the whole interest
      * for its duration. What the loans panel shows is what the contract writes.
@@ -2301,11 +2296,6 @@ export function createAccountingContext(deps = {}) {
     /** @param {string} cover one of SICKNESS_COVERS @returns {Promise<string>} */
     setSicknessCover(cover) {
       return hamletFiscalRates.setSicknessCover(cover);
-    },
-
-    /** Writes the default rates on a hamlet that has none yet (its creation). @param {string} hamletId */
-    ensureHamletFiscalRates(hamletId) {
-      return hamletFiscalRates.ensureRates(hamletId);
     },
 
     /**
@@ -3034,11 +3024,6 @@ export function createAccountingContext(deps = {}) {
       return hamletFiscalRates.setVatCategoryRate(category, percent);
     },
 
-    /** Boot: gives every traded good its customs duty for each flow it takes, unless one is stored (from the catalog). */
-    ensureCustomsDuties() {
-      return fiscalSettingsRepository.ensure(listTradedGoods());
-    },
-
     /** @returns {Promise<number>} the duty a customs authority charges on one good, for one flow, at a turn, in [0, 1] */
     getCustomsDuty(authority, flow, good, turn) {
       return fiscalSettingsRepository.get(authority, flow, good, turn);
@@ -3161,6 +3146,20 @@ export function createAccountingContext(deps = {}) {
     },
   };
   return accountingApi;
+}
+
+/**
+ * Boot: writes what the player can set and the game does not hold yet, from the presets of its difficulty (what is already set is kept): the customs duties, the
+ * federation's monetary policy, the rates of every hamlet. It runs once the hamlets exist and BEFORE the game is created: as soon as it is, the clock and the screen
+ * read them (the funds the city can spend are counted less its fund for the loans), and a rate that is not there throws. So it builds no accounting context, which
+ * the game wires itself.
+ * @returns {Promise<void>}
+ */
+export async function writeGameSettings() {
+  await new CustomsDutyRepository().ensure(listTradedGoods());
+  await new FederalMonetaryPolicyRepository().ensure();
+  const rates = new HamletFiscalRateRepository();
+  for (const hamlet of await listHamlets()) await rates.ensureRates(hamlet.id);
 }
 
 /** @type {ReturnType<typeof createAccountingContext> | null} */
