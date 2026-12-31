@@ -65,4 +65,4 @@ export const OPERATING_AID_BOUNDS = Object.freeze({
 export const COVERAGE_MONTHS = 2;
 
 /** What bringing the goods in and out costs, their loss included: taken off the sales, it leaves the margin. */
-export const COVERAGE_GOODS_ACCOUNTS = Object.freeze(['607', '6037', '608', '6241', '6353']);
+export const COVERAGE_GOODS_ACCOUNTS = Object.freeze(['601', '6031', '607', '6037', '608', '6241', '6353']);

@@ -19,7 +19,7 @@ const GROUPS = Object.freeze([
     id: 'construction',
     types: [
       'construction', 'construction_refund', 'construction_subsidy', 'house_works', 'works_revenue',
-      'producer_purchase', 'consumer_purchase', 'producer_revenue', 'service_purchase', 'service_sales', 'vat',
+      'producer_purchase', 'material_purchase', 'consumer_purchase', 'producer_revenue', 'service_purchase', 'service_sales', 'vat',
     ],
   },
   { id: 'people', types: ['immigration_fortune', 'emigration_transfer'] },

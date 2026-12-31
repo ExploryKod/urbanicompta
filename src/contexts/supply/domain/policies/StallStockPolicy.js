@@ -11,15 +11,15 @@
  * @param {number} params.lifeLeftTurns the turns the producer's oldest units have left on the stall (`Infinity`: they never go bad)
  * @param {number} params.daysPerMonth
  * @param {number} params.heldByStalls what every working market already holds for these houses, all goods of the need together
- * @param {number} params.held what this market holds, all goods of the need together
+ * @param {number} params.room the units it may still take straight from the producers, all goods of the need together
  * @param {number} params.heldOfGood what this market holds of this good
  * @param {number} params.maxStock
  * @param {number} params.maxShare the share of `maxStock` one good may fill
  * @returns {number}
  */
-export function directPurchaseCap({ deficit, monthlyNeeds, lifeLeftTurns, daysPerMonth, heldByStalls, held, heldOfGood, maxStock, maxShare }) {
+export function directPurchaseCap({ deficit, monthlyNeeds, lifeLeftTurns, daysPerMonth, heldByStalls, room, heldOfGood, maxStock, maxShare }) {
   const usedInTime = lifeLeftTurns === Infinity ? Infinity : deficit + Math.floor(usedUpWithin(monthlyNeeds, Math.max(0, lifeLeftTurns), daysPerMonth));
-  return Math.max(0, Math.min(usedInTime - heldByStalls, maxStock - held, Math.floor(maxStock * maxShare) - heldOfGood));
+  return Math.max(0, Math.min(usedInTime - heldByStalls, room, Math.floor(maxStock * maxShare) - heldOfGood));
 }
 
 const PRECISION = 1e6;

@@ -398,7 +398,7 @@ export async function bootstrapGameSession(assetManager) {
         await tutorial.waitForClose();
       }
       if (announcesGift) {
-        await sessionApi.intelligence.announceMilestone({ milestoneId: 'starting-fortune', turn: getGameTime(), params: { amountLabel: formatEuro(funds) } });
+        await sessionApi.intelligence.announceMilestone({ milestoneId: 'starting-fortune', turn: getGameTime(), params: { amountLabel: formatEuro(funds), foragerPortions: await sessionApi.supply.getForagerPortions() } });
         await presentIncomingNewsEvents();
         await waitForNewsModalClosed();
       }

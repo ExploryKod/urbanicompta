@@ -5,7 +5,7 @@ mod common;
 
 use std::collections::BTreeMap;
 
-use urbanicompta_core::harvest::{Conditions, Purchase, produce};
+use urbanicompta_core::harvest::{Conditions, Purchase, Suppliers, produce};
 use urbanicompta_core::price::{PriceCatalog, PriceError};
 use urbanicompta_core::serving::Market;
 use urbanicompta_core::world::{Building, Calendar, World};
@@ -21,6 +21,15 @@ impl Market for KeyLengthPrices {
     }
     fn external_clients(&self, _: &str) -> Vec<String> {
         Vec::new()
+    }
+}
+
+impl Suppliers for KeyLengthPrices {
+    fn price_of(&self, _: &World, _: &str, _: &str) -> Result<i64, PriceError> {
+        Ok(300)
+    }
+    fn purse_of(&self, buyer_id: &str) -> Result<i64, PriceError> {
+        Ok(if buyer_id.starts_with("full-") { 2000 } else { 0 })
     }
 }
 

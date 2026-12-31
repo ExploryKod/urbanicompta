@@ -10,6 +10,7 @@ use crate::depots::DepotStaff;
 use crate::price::PriceError;
 use crate::rates::MONTHS_PER_YEAR;
 use crate::serving::{Circuits, ClientSetting, Demand, Lots};
+use crate::stock_places::StockPlaces;
 
 /// Whole units by category and by aggregate.
 pub type Stock = BTreeMap<String, i64>;
@@ -72,6 +73,8 @@ pub struct Building {
     pub storage_orders: BTreeMap<String, StorageOrder>,
     /// The lines the player ranked, the first first: each has its place kept.
     pub storage_priority: Vec<String>,
+    /// The squares of its stocks the player reserved for a source or closed (`stock_places.rs`); the others are open.
+    pub stock_places: StockPlaces,
     /// What the player sends to other hubs, a little each day.
     pub hub_transfers: Vec<HubTransfer>,
     /// The age of each perishable good's stock.
@@ -95,7 +98,7 @@ pub struct Building {
     pub planted: bool,
     /// A house's tier; 0 for a building that is no house.
     pub level: i64,
-    /// Where a workplace's workers come from, by house; those of them who are sick; those named to an appointed post.
+    /// Where a workplace's workers come from, by house; those of them who are sick; those named to a post (the central bank's, or a founder at a workplace, unpaid).
     pub worker_sources: BTreeMap<String, i64>,
     pub absent_sources: BTreeMap<String, i64>,
     /// Of its other workers, how many are missing today, too weak from hunger or thirst: they keep their wage.
@@ -134,6 +137,8 @@ pub struct Building {
     pub free_time: Option<BTreeMap<String, i64>>,
     /// What a house keeps to eat; none before its first day, nor in another building.
     pub meal_table: Option<MealTable>,
+    /// The common reserve of wild food (`wild_reserve.rs`), on the granary that holds it; none until some is brought.
+    pub wild_reserve: Option<Fresh>,
     /// A construction company's staff, crew by crew; none in another building.
     pub depot: Option<DepotStaff>,
 }
@@ -148,11 +153,14 @@ pub struct Awaiting {
 /// Food in portions, by its kind.
 pub type Portions = BTreeMap<String, i64>;
 
+/// Wild food in portions, by its kind and by the age of what is left of it: today's first, a batch for each day it keeps.
+pub type Fresh = BTreeMap<String, Vec<i64>>;
+
 /// The food of a house and the hunger of its people (`HouseMealPolicy.js`).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct MealTable {
-    /// The wild food brought back, by the age of what is left of it: today's first.
-    pub fresh: BTreeMap<String, Vec<i64>>,
+    /// The wild food brought back.
+    pub fresh: Fresh,
     /// What is left of the market baskets that were opened.
     pub reserve: Portions,
     /// What is left of the baskets taken from nature and not brought back yet.

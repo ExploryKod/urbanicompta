@@ -1,6 +1,9 @@
 /** What the founders' hunger brings about in the game, whoever computed the day: the dépêches that warn the player, and the end of the game when one of them dies. */
 import { STARVATION_ALERT_DAYS_LEFT, STARVATION_DAYS } from '../shared/population/MealCatalog.js';
-import { hungerStagesOf, longestHunger, workPercentOf, worstStage } from '../shared/population/HouseMealPolicy.js';
+import { eatsAndDrinksEnough, hungerStagesOf, longestHunger, workPercentOf, worstStage } from '../shared/population/HouseMealPolicy.js';
+import { residentsCountOf } from '../shared/population/residentsCount.js';
+import { getOrCreateEmploymentContext } from './createEmploymentContext.js';
+import { getOrCreateSupplyContext } from './createSupplyContext.js';
 import { isLoseMode } from '../config/loseMode.js';
 import { recordDeaths } from './gameplayMortalityState.js';
 import { getOrCreateCitizenRegistry } from './citizenRegistry.js';
@@ -15,8 +18,13 @@ import { TimeManager } from '../shared/time/TimeManager.js';
  * @returns {Promise<{ title: string, paragraphs: string[] } | null>} how the game ends, when a founder has starved to death; null while they all live
  */
 export async function followFoundersHunger(time) {
-  const table = foundersHouseOf(await getOrCreateConstructionContext().listAllBuildingRows())?.mealTable;
+  const rows = await getOrCreateConstructionContext().listAllBuildingRows();
+  const camp = foundersHouseOf(rows);
+  const table = camp?.mealTable;
   if (!table) return null;
+  const { year } = TimeManager.getTimeInfo(time);
+  const announce = (announcement) => getOrCreateIntelligenceContext().announceMilestone({ turn: time, ...announcement });
+  if (!eatsAndDrinksEnough(table)) await tellPostsLeft({ rows, table, announce, year, founders: residentsCountOf(camp) });
   const longest = longestHunger(table);
   const canDie = isLoseMode();
   if (canDie && longest >= STARVATION_DAYS) return foundersEnd(table);
@@ -24,9 +32,7 @@ export async function followFoundersHunger(time) {
   const worst = worstStage(hungerStagesOf(table));
   if (!worst.unfed) return null;
 
-  const announce = (announcement) => getOrCreateIntelligenceContext().announceMilestone({ turn: time, ...announcement });
   const params = { workPercent: workPercentOf(table), daysLeft: STARVATION_DAYS - longest, canDie };
-  const { year } = TimeManager.getTimeInfo(time);
   // The hunger is told once in the game, the famine once a year; a founder about to die, each time it comes closer, once a year for each.
   await announce({ milestoneId: 'founders-hungry', params });
   if (worst.workPercent === 0) await announce({ milestoneId: 'founders-famine', occurrence: String(year), params });
@@ -34,6 +40,14 @@ export async function followFoundersHunger(time) {
     await announce({ milestoneId: 'founders-starving', occurrence: `${year}-${params.daysLeft}`, params });
   }
   return null;
+}
+
+/** The posts they held for nothing in the workplaces (FounderPostPolicy.js), told once a year when they leave them. */
+async function tellPostsLeft({ rows, table, announce, year, founders }) {
+  const workplaces = getOrCreateEmploymentContext().listFounderWorkplaces().filter((type) => rows.some((row) => row.type === type));
+  if (workplaces.length === 0) return;
+  const thirsty = !hungerStagesOf(table).some(({ unfed }) => unfed);
+  await announce({ milestoneId: 'founders-left-posts', occurrence: String(year), params: { workplaces, founders, thirsty, foragerPortions: await getOrCreateSupplyContext().getForagerPortions() } });
 }
 
 async function foundersEnd(table) {

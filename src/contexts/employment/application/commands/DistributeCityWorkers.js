@@ -15,10 +15,13 @@ import {
   getRequiredSkillLevelForBuilding,
   isAppointedWorkplace,
 } from '../../domain/policies/WorkplaceSkillRequirementPolicy.js';
+import { FOUNDERS_GROUP, foundersAway, foundersCanWork, foundersToShare, shareFounders } from '../../domain/policies/FounderPostPolicy.js';
 import { NO_FREE_TIME } from '../../domain/policies/FreeTimePolicy.js';
 import { residentialGroupForType } from '../../domain/catalogs/HouseGroupSectorEligibilityPolicy.js';
 import { postsNowOf } from '../../../../shared/building-catalog/openPosts.js';
-import { handsLost, strengthOf } from '../../../../shared/population/HouseMealPolicy.js';
+import { FOUNDER_WORKPLACES } from '../../../../shared/population/founderWorkplaces.js';
+import { founderWorkPost } from '../../../../shared/population/FounderPostCatalog.js';
+import { handsLost, strengthOf, workPercentOf } from '../../../../shared/population/HouseMealPolicy.js';
 import { awayFrom } from '../../../../shared/population/ExpeditionPolicy.js';
 import { wouldWorkAs } from '../../../../shared/population/workforceQueries.js';
 import { compareIds } from '../../../../shared/ordering/compareIds.js';
@@ -38,6 +41,8 @@ const headcount = (sources) => Object.values(sources).reduce((sum, count) => sum
  * A workplace hires the citizens whose house provides the skill it asks (injected Housing port), under the player's staffing plan: the priority boxes, and how
  * many posts of each type are open (StaffingPlanPolicy.js, WorkerAllocationPolicy.js). A citizen holds one job at most: every hire drains the same count of
  * the house's workers, whatever the skill.
+ *
+ * Then the founders the player put at a workplace's post take what is left there (FounderPostPolicy.js): named, never hired, so they are paid nothing and the post stays a vacancy of the labour market.
  */
 export class DistributeCityWorkers {
   /**
@@ -60,6 +65,7 @@ export class DistributeCityWorkers {
   /**
    * @param {object} params
    * @param {ReadonlyArray<import('../../domain/policies/StaffingPlanPolicy.js').StaffingRule>} params.plan the hamlet's staffing plan
+   * @param {ReadonlyArray<import('../../domain/policies/StaffingPlanPolicy.js').StaffingRule>} params.founderPlan what the founders do
    * @param {ReadonlyArray<import('../../domain/policies/FreeTimePolicy.js').FreeTimeRule>} params.freeTime what those who find no job do, by social category
    * @param {ReadonlyArray<{ skills: ReadonlyArray<string>, maxBuilders: number }>} params.sites what the construction sites that are not finished ask for
    * @param {number} params.upkeep what the buildings of the hamlet cost to keep up in a month, in euros: the construction companies hire for it
@@ -73,8 +79,9 @@ export class DistributeCityWorkers {
    *   timings: object,
    * }>}
    */
-  async execute({ plan, freeTime, sites, upkeep, monthIndex, monthOpens, turn } = {}) {
+  async execute({ plan, founderPlan, freeTime, sites, upkeep, monthIndex, monthOpens, turn } = {}) {
     if (!Array.isArray(freeTime)) throw new Error('[employment] the worker distribution needs the free activities of the hamlet');
+    if (!Array.isArray(founderPlan)) throw new Error('[employment] the worker distribution needs the plan of the founders of the hamlet');
     if (!Array.isArray(plan)) throw new Error('[employment] the worker distribution needs the staffing plan of the hamlet');
     if (!Array.isArray(sites) || typeof monthOpens !== 'boolean') throw new Error('[employment] the worker distribution needs the open construction sites and whether a month opens');
     if (!Number.isInteger(monthIndex)) throw new Error('[employment] the worker distribution needs the month of the day: the fields open their seasonal posts by it');
@@ -144,10 +151,10 @@ export class DistributeCityWorkers {
 
     const openPosts = openPostsOf(marketWorkplaces, plan);
     // The posts of one trade in one workplace; a construction company has several, filled in its order (the organisers first).
-    const crews = [...marketWorkplaces].sort((a, b) => (a.id < b.id ? -1 : 1)).flatMap(({ id, type }) => {
+    const crews = [...marketWorkplaces].sort((a, b) => (a.id < b.id ? -1 : 1)).flatMap(({ id, type, workerNeed }) => {
       const level = getRequiredSkillLevelForBuilding(type);
       const depot = depotPlans.get(id);
-      if (!depot) return [{ id, workplaceId: id, type, skill: getRequiredSkillForBuilding(type), level, open: openPosts.get(id) }];
+      if (!depot) return [{ id, workplaceId: id, type, skill: getRequiredSkillForBuilding(type), level, need: workerNeed, open: openPosts.get(id) }];
       let left = openPosts.get(id);
       return depot.posts.map(({ role, skill, need }) => {
         const open = Math.min(need, left);
@@ -170,6 +177,23 @@ export class DistributeCityWorkers {
         ? !house.wealthy && residentialGroupForType(house.type) === crew.group
         : connected.has(house.id) && provides(house, crew.skill, 1)),
     });
+
+    // The founders take the posts nobody was hired for, those the player closed to the residents included: he opens theirs apart. Like everybody, they need a road.
+    const camp = laborSources.find((house) => residentialGroupForType(house.type) === FOUNDERS_GROUP) ?? null;
+    const founderCrews = camp ? crews.filter(({ type, skill }) => FOUNDER_WORKPLACES.includes(type) && skill === getRequiredSkillForBuilding(type)) : [];
+    const freePostsOf = (crew) => crew.need - headcount(sourcesByCrew.get(crew.id));
+    const seats = {};
+    for (const crew of founderCrews) seats[crew.type] = (seats[crew.type] ?? 0) + freePostsOf(crew);
+    const staffed = [...houses, ...appointedWorkplaces.map((workplace) => ({ ...workplace, appointedFrom: appointedFromById.get(workplace.id) }))];
+    const foundersAt = shareFounders({ founders: foundersToShare(staffed), plan: founderPlan, away: foundersAway(staffed), canWork: foundersCanWork(staffed), seats });
+    /** @type {Map<string, number>} the founders of each crew */
+    const foundersByCrew = new Map(crews.map(({ id }) => [id, 0]));
+    for (const crew of founderCrews) {
+      const post = founderWorkPost(crew.type);
+      const taken = Math.min(foundersAt[post], freePostsOf(crew));
+      foundersAt[post] -= taken;
+      foundersByCrew.set(crew.id, taken);
+    }
 
     // The persons: how many of each house work at each workplace is known; who they are is told here, fit first (WorkforceAssignmentPolicy.js). Only the citizens whose
     // workplace changed are written.
@@ -202,6 +226,7 @@ export class DistributeCityWorkers {
         }
       }
     }
+    for (const [crewId, founders] of foundersByCrew) if (founders > 0) lostByCrew.set(crewId, (lostByCrew.get(crewId) ?? 0) + founders * (100 - workPercentOf(camp.mealTable)));
     await this.citizens.assign(workplaceChanges);
     // The hungry keep their post and their wage, but some days they are not there: each crew at its own pace, so that the whole city does not stop on the same day.
     const weakenedByCrew = new Map(crews.map(({ id }, rank) => [id, handsLost({ lost: lostByCrew.get(id) ?? 0, day: turn + rank })]));
@@ -227,17 +252,19 @@ export class DistributeCityWorkers {
       const depot = depotPlans.get(buildingId);
       if (depot) {
         await this.employmentBuildingRepository.saveCrews(buildingId, {
-          crews: own.map(({ id, role, skill, need }) => ({ role, skill, posts: need, sources: byHouse(sourcesByCrew.get(id)), absent: byHouse(absentByCrew.get(id) ?? {}), weakened: weakenedByCrew.get(id) })),
+          crews: own.map(({ id, role, skill, need }) => ({ role, skill, posts: need, sources: byHouse(sourcesByCrew.get(id)), absent: byHouse(absentByCrew.get(id) ?? {}), weakened: weakenedByCrew.get(id), founders: foundersByCrew.get(id) })),
           crewFloor: depot.crewFloor,
           crewLevel: depot.level,
           workerNeed: depot.posts.reduce((sum, { need }) => sum + need, 0),
         });
       }
       const sources = totalByHouse(own.map(({ id }) => sourcesByCrew.get(id)));
-      const workers = headcount(sources);
+      const founders = own.reduce((sum, { id }) => sum + foundersByCrew.get(id), 0);
+      const workers = headcount(sources) + founders;
       if (workers === 0) continue;
       await this.employmentBuildingRepository.saveWorkers(buildingId, workers);
       await this.employmentBuildingRepository.saveWorkerSources(buildingId, byHouse(sources), byHouse(totalByHouse(own.map(({ id }) => absentByCrew.get(id) ?? {}))), own.reduce((sum, { id }) => sum + weakenedByCrew.get(id), 0));
+      if (founders > 0) await this.employmentBuildingRepository.saveAppointed(buildingId, { [camp.id]: founders });
       assignments.push({ buildingId, workers });
       savedWorkplaces += 1;
     }

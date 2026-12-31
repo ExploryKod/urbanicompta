@@ -28,6 +28,7 @@ function seeded(seed) {
     const below = seeded(11);
     // Apart, so that the hunger of the crews changes nothing of the rest of the draw.
     const hungry = seeded(29);
+    const helping = seeded(43);
     const games = [];
     for (let game = 0; game < 80; game += 1) {
       const at = () => ({ x: below(20), y: below(20) });
@@ -39,7 +40,9 @@ function seeded(seed) {
       const crew = (role, skill, count) => {
         const absent = below(4) === 0 ? 1 : 0;
         const sick = absent > 0 && count > 0 ? 1 : 0;
-        return { role, skill, posts: count, sources: { 'house-0': count }, absent: sick ? { 'house-0': 1 } : {}, weakened: hungry(3) === 0 ? hungry(count - sick + 1) : 0 };
+        // The founders hold the posts of the simple trade only.
+        const founders = skill === 'construction-simple' && helping(3) === 0 ? 1 + helping(3) : 0;
+        return { role, skill, founders, posts: count + founders, sources: { 'house-0': count }, absent: sick ? { 'house-0': 1 } : {}, weakened: hungry(3) === 0 ? hungry(count - sick + 1) : 0 };
       };
       const depots = Array.from({ length: below(3) }, (_, one) => ({
         instanceId: `yard-${one}`, type: 'BuildersYard', kind: 'building', roads: 1, stocks: { wood: below(8), rock: below(8) }, ...at(),

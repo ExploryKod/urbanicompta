@@ -22,6 +22,7 @@ import {
   stockShapeFor,
 } from '../../../domain/policies/ResourceRolePolicy.js';
 import { directPurchaseCap } from '../../../domain/policies/StallStockPolicy.js';
+import { stallRoomFor } from '../../../domain/policies/StockRoomPolicy.js';
 import { movedAgeBooks, reconcileAges } from '../../../domain/policies/StockAgingPolicy.js';
 import { addCategoryAmount, takeCategoryAmount } from '../../../domain/value-objects/ResourceStock.js';
 
@@ -112,7 +113,7 @@ export class BuyFromProducers {
   async #stalls(monthIndex) {
     const stalls = [];
     const distributors = (await this.supplyBuildingRepository.findByResourceRole('distributor')).filter(works).sort((a, b) => compareIds(a.id, b.id));
-    for (const { id, type, x, y, stocks, stockAges, lots } of distributors) {
+    for (const { id, type, x, y, stocks, stockAges, lots, stockPlaces } of distributors) {
       const place = { id, stocks, stockAges, lots, budget: null, transfers: [] };
       for (const entry of listRoleEntries(type, 'distributor').filter(({ buysFromProducers }) => buysFromProducers)) {
         const category = entry.categories[0];
@@ -120,7 +121,7 @@ export class BuyFromProducers {
           .filter((house) => isRoadNeedMet(house.type, house.roadCount) && isWithinRange({ x, y }, house, getRangeForRole(type, 'distributor', category)));
         const total = (figureOf, month) => houses.reduce((sum, house) => sum + figureOf(house, category, month), 0);
         stalls.push({
-          id, type, x, y, place, entry,
+          id, type, x, y, place, entry, stockPlaces,
           totalKey: getTotalKeyForRole(type, 'distributor', category),
           deficit: total(computeConsumerDeficit, monthIndex),
           monthlyNeeds: Array.from({ length: MONTHS_PER_YEAR }, (_, ahead) => total(computeConsumerDemand, (monthIndex + ahead) % MONTHS_PER_YEAR)),
@@ -140,7 +141,7 @@ export class BuyFromProducers {
       lifeLeftTurns: life - (turn - oldest[0]),
       daysPerMonth,
       heldByStalls: stalls.filter(({ totalKey }) => totalKey === stall.totalKey).reduce((sum, { place, totalKey }) => sum + (place.stocks[totalKey] ?? 0), 0),
-      held: stall.place.stocks[stall.totalKey] ?? 0,
+      room: stallRoomFor({ type: stall.type, stockPlaces: stall.stockPlaces, stocks: stall.place.stocks, lots: stall.place.lots }, stall.totalKey, 'direct'),
       heldOfGood: stall.place.stocks[category] ?? 0,
       maxStock: stall.entry.maxStock,
       maxShare: directPurchaseOf(stall.type, category).maxShare,
@@ -193,4 +194,4 @@ const takesNow = (hub, producer, category) =>
   works(hub)
   && isWithinRange(hub, producer, getRangeForRole(hub.type, 'collector') ?? Infinity)
   && producer.unpaidByHub !== true
-  && hubRoomFor(hub, category, hub.stocks) > 0;
+  && hubRoomFor(hub, category, hub.stocks, 'direct') > 0;

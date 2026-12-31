@@ -10,7 +10,7 @@ import {
   instanceIdFromHouseRow,
 } from '../../../../shared/building-identity/index.js';
 import { depositKindsOf } from '../../../../shared/building-catalog/depositQueries.js';
-import { staffFigureOf } from '../../../../shared/building-catalog/staffingFigures.js';
+import { absentWorkersOf, presentWorkersOf, staffFigureOf, weakenedWorkersOf } from '../../../../shared/building-catalog/staffingFigures.js';
 import { levelOfRow } from '../../../../shared/building-identity/houseLevel.js';
 import {
   hasResourceRole,
@@ -106,24 +106,11 @@ export class DexieSupplyBuildingRepository {
     return found;
   }
 
-  /**
-   * The workers of a workplace that do not work: the sick among those assigned, counted exactly by the worker distribution (`employees.absentSources`, by source house).
-   * @param {object} workplace the workplace's row
-   */
-  #absentOf(workplace) {
-    const employees = workplace.employees || {};
-    const absent = Object.values(employees.absentSources ?? {}).reduce((sum, count) => sum + count, 0);
-    return Math.min(staffFigureOf(workplace, 'worker'), absent);
-  }
-
-  /** The workers missing today from hunger or thirst (`employees.weakened`, HouseMealPolicy.js `handsLost`); none before the first distribution, as for the sick. @param {object} workplace */
-  #weakenedOf = (workplace) => workplace.employees?.weakened ?? 0;
-
   /** The staff that actually works: the workers assigned, less those who are sick (passed as `absent`) and those too weak to come. */
   #toSnapshot(house, absent) {
     if (!Number.isInteger(absent)) throw new Error(`[absenteeism] the snapshot of ${instanceIdFromHouseRow(house)} needs its absent workers`);
     const employees = house.employees || {};
-    const weakened = this.#weakenedOf(house);
+    const weakened = weakenedWorkersOf(house);
     const type = house.type || '';
     return createSupplyBuildingSnapshot({
       // Passed first so any catalog-declared field (e.g. a periodLock's
@@ -162,7 +149,7 @@ export class DexieSupplyBuildingRepository {
       roadCount: house.roads ?? 0,
       stocks: house.stocks || {},
       // As in the snapshot above.
-      maxStock: stockRoomOf(type, staffFigureOf(house, 'worker') - this.#absentOf(house) - this.#weakenedOf(house)),
+      maxStock: stockRoomOf(type, presentWorkersOf(house)),
       pop: residentsCountOf(house),
       isBuying: house.isBuying === true,
       noSourcesNearby: house.noSourcesNearby === true,
@@ -221,7 +208,7 @@ export class DexieSupplyBuildingRepository {
     if (!buildingId) return null;
     const row = await this.#getRow(buildingId);
     if (!row) return null;
-    return this.#toSnapshot(row, this.#absentOf(row));
+    return this.#toSnapshot(row, absentWorkersOf(row));
   }
 
   async findSupplyView(buildingId) {
@@ -354,7 +341,7 @@ export class DexieSupplyBuildingRepository {
 
   async findByResourceRole(role, categories) {
     const rows = await this.#activeRows((row) => hasResourceRole(row.type, role, categories));
-    return rows.map((row) => this.#toSnapshot(row, this.#absentOf(row)));
+    return rows.map((row) => this.#toSnapshot(row, absentWorkersOf(row)));
   }
 
   async listNatureItems() {

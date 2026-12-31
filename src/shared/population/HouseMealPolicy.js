@@ -1,5 +1,5 @@
 import {
-  DAYS_A_DRINK_ERASES, DAYS_A_MEAL_ERASES, FORAGER_DAILY_PORTIONS, FORAGING_DAYS_AHEAD, FORAGING_MIN_WORK_PERCENT, HUNGER_STAGES, HUNGER_WINDOW_DAYS, JUICE_PERCENT, PORTIONS_PER_MEAL,
+  DAYS_A_DRINK_ERASES, DAYS_A_MEAL_ERASES, FORAGING_DAYS_AHEAD, FORAGING_MIN_WORK_PERCENT, HUNGER_STAGES, HUNGER_WINDOW_DAYS, JUICE_PERCENT, PORTIONS_PER_MEAL,
   STARVATION_DAYS, THIRST_STAGES,
 } from './MealCatalog.js';
 import { WILD_FOODS } from '../resource-catalog/WildFoodCatalog.js';
@@ -29,6 +29,8 @@ export const portionsIn = (food) => Object.values(food).reduce((sum, portions) =
 /** @param {Record<string, number[]>} fresh @returns {Portions} the wild food kept, whatever its age */
 export const freshPortions = (fresh) => Object.fromEntries(Object.entries(fresh).map(([kind, batches]) => [kind, batches.reduce((sum, portions) => sum + portions, 0)]));
 
+const copyOf = (fresh) => Object.fromEntries(Object.entries(fresh).map(([kind, batches]) => [kind, [...batches]]));
+
 const add = (food, kind, portions) => { food[kind] = (food[kind] ?? 0) + portions; };
 
 const byName = ([a], [b]) => (a < b ? -1 : 1);
@@ -36,17 +38,20 @@ const byName = ([a], [b]) => (a < b ? -1 : 1);
 /** The foods there are some of, in the order of their names. */
 const kept = (food) => Object.fromEntries(Object.entries(food).filter(([, portions]) => portions > 0).sort(byName));
 
-const keptFresh = (fresh) => Object.fromEntries(Object.entries(fresh).filter(([, batches]) => batches.some((portions) => portions > 0)).sort(byName));
+export const keptFresh = (fresh) => Object.fromEntries(Object.entries(fresh).filter(([, batches]) => batches.some((portions) => portions > 0)).sort(byName));
 
-/** A night has passed: what was brought is a day older, and what no longer keeps is thrown away. */
-const aged = (fresh) => Object.fromEntries(Object.entries(fresh).map(([kind, batches]) => [kind, [0, ...batches].slice(0, WILD_FOODS[kind].keepsDays)]));
+/** How many times longer than in a house a food keeps there: once. */
+const AT_HOME = 1;
+
+/** A night has passed: what was brought is a day older, and what no longer keeps is thrown away. `shelfFactor`: how many times longer than in a house it keeps there. */
+export const aged = (fresh, shelfFactor) => Object.fromEntries(Object.entries(fresh).map(([kind, batches]) => [kind, [0, ...batches].slice(0, WILD_FOODS[kind].keepsDays * shelfFactor)]));
 
 /** What goes bad first, then what the house holds the most of: the wild food before the market's. */
-function nextFood(fresh, reserve) {
+function nextFood(fresh, reserve, shelfFactor) {
   let best = null;
   for (const [kind, batches] of Object.entries(fresh).sort(byName)) {
     batches.forEach((portions, age) => {
-      const daysLeft = WILD_FOODS[kind].keepsDays - age;
+      const daysLeft = WILD_FOODS[kind].keepsDays * shelfFactor - age;
       if (portions > 0 && (best === null || daysLeft < best.daysLeft)) best = { kind, daysLeft, age };
     });
   }
@@ -66,10 +71,11 @@ function openBasket({ market, opened, reserve, lastEaten, basket, turn }) {
   return true;
 }
 
-function eatMeal(fresh, reserve, eaten) {
+/** Takes a meal from food that holds one at least, and adds it to `eaten`. */
+export function eatMeal(fresh, reserve, eaten, shelfFactor) {
   let left = PORTIONS_PER_MEAL;
   while (left > 0) {
-    const { kind, from, at } = nextFood(fresh, reserve);
+    const { kind, from, at } = nextFood(fresh, reserve, shelfFactor);
     const portions = Math.min(left, from[at]);
     from[at] -= portions;
     add(eaten, kind, portions);
@@ -174,6 +180,9 @@ function drinkOfDay({ people, eaten, thirst, cleanWater, rawWater }) {
   return { drank: { clean, raw, juice }, thirst: after };
 }
 
+/** Whether everybody in a house eats and drinks enough: nobody `unfed`, and no thirst that weighs on the work. A slight hunger is no reason. @param {MealTable | null | undefined} table none before their first day */
+export const eatsAndDrinksEnough = (table) => !hungerStagesOf(table).some(({ unfed }) => unfed) && workWhenThirsty(table?.thirst ?? 0) === 100;
+
 /** @param {MealTable | null | undefined} table @returns {number} the days without a meal of the hungriest of the house */
 export function longestHunger(table) {
   return Math.max(0, ...Object.values(table?.hunger ?? {}));
@@ -183,11 +192,18 @@ export function longestHunger(table) {
  * A day of a house: its foragers bring food back, then each of its people eats a meal, the hungriest first: from the wild food, then from the market baskets it opens, the food
  * it has not eaten for the longest first. While an explorer's bag is being filled, a meal a day is left on the table for it (packProvisions), even if somebody goes without: the house goes a
  * little hungry for it, and stops as soon as one of its people does not eat enough (`unfed`).
+ *
+ * While the city's granary takes wild food in (WildReservePolicy.js), the house keeps the meals of the day only and carries the rest there, up to the room there is; and whoever finds nothing at home,
+ * not even a market basket, eats a meal of that common reserve, but for what is `promised` to the bags of the explorers.
  * @param {object} day
  * @param {MealTable | null} day.table none on their first day
  * @param {ReadonlyArray<string>} day.people their citizen ids, in their house's order (who eats first among equals)
  * @param {number} day.foragers how many of them gather
+ * @param {number} day.foragerPortions what a well-fed one brings back in a day (`foragerPortionsOf`, GatheringPolicy.js)
+ * @param {{ fresh: Record<string, number[]>, room: number, promised: number, shelfFactor: number } | null} day.granary the common reserve as this house finds it, the portions it still takes in and
+ *   those nobody may eat; null in a city without a granary
  * @param {number} day.provisions the portions an explorer's bag still waits for: gathered on top of their own meals, and set aside from them
+ * @param {number | null} day.pantry the most wild food it may keep ahead, in portions (what is eaten the same day takes no place); null when none may come home
  * @param {ReadonlyArray<{ kind: string, held: number }>} day.wild the baskets of wild food in reach, in season, in the order they are gathered
  * @param {ReadonlyArray<{ kind: string, held: number }>} day.market the baskets of food the market delivered to the house, in the catalog's order
  * @param {number} day.mealsPerBasket a basket feeds one person for a month: the days of a month
@@ -195,38 +211,53 @@ export function longestHunger(table) {
  * @param {boolean} day.cleanWater whether the water of a tank reached the house for all its people
  * @param {boolean} day.rawWater whether there is raw water to drink (hasRawWater, ClimatePolicy.js)
  * @param {boolean} day.canDie whether hunger kills them: the founders, in a game that can be lost (the others leave before)
- * @returns {{ table: MealTable, gathered: number, opened: Record<string, number> }} the baskets taken from nature, and those taken from the market's, by good
+ * @returns {{ table: MealTable, gathered: number, opened: Record<string, number>, reserve: Record<string, number[]> | null }} the baskets taken from nature, those taken from the market's, by good, and what the
+ *   house leaves of the common reserve
  */
-export function mealDay({ table, people, foragers, provisions, wild, market, mealsPerBasket, turn, canDie, cleanWater, rawWater }) {
+export function mealDay({ table, people, foragers, foragerPortions, granary, provisions, pantry, wild, market, mealsPerBasket, turn, canDie, cleanWater, rawWater }) {
   if (typeof cleanWater !== 'boolean' || typeof rawWater !== 'boolean') throw new Error('[meals] the day does not say what water the house can drink (cleanWater, rawWater)');
   if (!Number.isInteger(provisions)) throw new Error(`[meals] what is gathered for an explorer is a count of portions, got ${provisions}`);
+  if (!Number.isInteger(foragerPortions)) throw new Error(`[meals] what a gatherer brings back in a day is not told, got ${foragerPortions}`);
+  if (granary === undefined) throw new Error('[meals] the day does not say what the common reserve of the granary is (granary), nor that there is none (null)');
+  if (pantry !== null && !(pantry >= 0)) throw new Error(`[meals] the day does not say how much wild food the house may keep (pantry), got ${pantry}`);
   const before = table ?? FIRST_DAY;
   const basket = mealsPerBasket * PORTIONS_PER_MEAL;
-  const fresh = aged(before.fresh);
+  const fresh = aged(before.fresh, AT_HOME);
+  const common = granary && copyOf(granary.fresh);
   const reserve = { ...before.reserve };
   const onTheWay = { ...before.onTheWay };
   const [brought, eaten] = [{}, {}];
   const freshHeld = () => portionsIn(freshPortions(fresh));
 
-  const able = Math.floor((FORAGER_DAILY_PORTIONS * foragers * Math.max(FORAGING_MIN_WORK_PERCENT, workPercentOf(table))) / 100);
-  let wanted = Math.min(able, Math.max(0, FORAGING_DAYS_AHEAD * PORTIONS_PER_MEAL * people.length + provisions - freshHeld()));
-  const bring = (kind) => {
-    const portions = Math.min(wanted, onTheWay[kind]);
-    onTheWay[kind] -= portions;
-    add(brought, kind, portions);
-    fresh[kind] ??= Array(WILD_FOODS[kind].keepsDays).fill(0);
-    fresh[kind][0] += portions;
-    wanted -= portions;
-  };
-  Object.keys(onTheWay).sort().forEach(bring);
+  // What the gatherers can still carry today, and how many of the baskets around they have taken.
+  let able = Math.floor((foragerPortions * foragers * Math.max(FORAGING_MIN_WORK_PERCENT, workPercentOf(table))) / 100);
   let gathered = 0;
-  for (const { kind, held } of wild) {
-    for (let taken = 0; taken < held && wanted > 0; taken += 1) {
-      gathered += 1;
-      add(onTheWay, kind, basket);
-      bring(kind);
-    }
-  }
+  const left = wild.map(({ held }) => held);
+  /** Brings so many portions back, as far as they can, into `store`: what was left on the way first. */
+  const gather = (portionsWanted, store, shelfFactor) => {
+    let wanted = Math.min(able, Math.max(0, portionsWanted));
+    const bring = (kind) => {
+      const portions = Math.min(wanted, onTheWay[kind]);
+      onTheWay[kind] -= portions;
+      add(brought, kind, portions);
+      store[kind] ??= Array(WILD_FOODS[kind].keepsDays * shelfFactor).fill(0);
+      store[kind][0] += portions;
+      wanted -= portions;
+      able -= portions;
+    };
+    Object.keys(onTheWay).sort().forEach(bring);
+    wild.forEach(({ kind }, at) => {
+      for (; left[at] > 0 && wanted > 0; left[at] -= 1) {
+        gathered += 1;
+        add(onTheWay, kind, basket);
+        bring(kind);
+      }
+    });
+  };
+  const mealsAhead = (days) => days * PORTIONS_PER_MEAL * people.length + provisions - freshHeld();
+  if (pantry !== null) gather(mealsAhead(1), fresh, AT_HOME);
+  if (common) gather(granary.room, common, granary.shelfFactor);
+  if (pantry !== null) gather(Math.min(mealsAhead(FORAGING_DAYS_AHEAD), pantry - freshHeld()), fresh, AT_HOME);
 
   const lastEaten = { ...before.lastEaten };
   const opened = {};
@@ -240,11 +271,12 @@ export function mealDay({ table, people, foragers, provisions, wild, market, mea
   for (const at of people.map((_, index) => index).sort((a, b) => missedBefore[b] - missedBefore[a] || days[b] - days[a] || a - b)) {
     if (canDie && days[at] >= STARVATION_DAYS) continue;
     while (!isMeal() && openBasket({ market, opened, reserve, lastEaten, basket, turn }));
-    if (!isMeal()) {
+    if (isMeal()) eatMeal(fresh, reserve, eaten, AT_HOME);
+    else if (common && portionsIn(freshPortions(common)) - granary.promised >= PORTIONS_PER_MEAL) eatMeal(common, {}, eaten, granary.shelfFactor);
+    else {
       next[at] = Math.min(STARVATION_DAYS, days[at] + 1);
       continue;
     }
-    eatMeal(fresh, reserve, eaten);
     next[at] = Math.max(0, days[at] - DAYS_A_MEAL_ERASES);
     missed[at] -= 1;
   }
@@ -260,29 +292,35 @@ export function mealDay({ table, people, foragers, provisions, wild, market, mea
     },
     gathered,
     opened,
+    reserve: common && keptFresh(common),
   };
 }
 
 /**
- * The meals an explorer's bag takes from his house's table once it has eaten, as many as there are up to `meals`: what goes bad first, then the market baskets it opens.
- * @param {{ table: MealTable | null, meals: number, market: ReadonlyArray<{ kind: string, held: number }>, mealsPerBasket: number, turn: number }} params `market`, `mealsPerBasket`, `turn`: as a day's
- * @returns {{ meals: number, table: MealTable, opened: Record<string, number> } | null} null when the house has no meal left
+ * The meals an explorer's bag takes, as many as there are up to `meals`: from the common reserve of the granary first, then from his house's table once it has eaten: what goes bad first, then the
+ * market baskets it opens.
+ * @param {{ table: MealTable | null, granary: { fresh: Record<string, number[]>, shelfFactor: number } | null, meals: number, market: ReadonlyArray<{ kind: string, held: number }>, mealsPerBasket: number, turn: number }} params
+ *   `market`, `mealsPerBasket`, `turn`: as a day's
+ * @returns {{ meals: number, table: MealTable, opened: Record<string, number>, reserve: Record<string, number[]> | null } | null} `reserve`: what is left of the common one; null when there is no meal anywhere
  */
-export function packProvisions({ table, meals, market, mealsPerBasket, turn }) {
+export function packProvisions({ table, granary, meals, market, mealsPerBasket, turn }) {
+  if (granary === undefined) throw new Error('[meals] the provisions do not say what the common reserve of the granary is (granary), nor that there is none (null)');
+  const common = granary && copyOf(granary.fresh);
   const before = table ?? FIRST_DAY;
-  const fresh = Object.fromEntries(Object.entries(before.fresh).map(([kind, batches]) => [kind, [...batches]]));
+  const fresh = copyOf(before.fresh);
   const [reserve, lastEaten] = [{ ...before.reserve }, { ...before.lastEaten }];
   const [opened, packed] = [{}, {}];
   const isMeal = () => portionsIn(freshPortions(fresh)) + portionsIn(reserve) >= PORTIONS_PER_MEAL;
   let count = 0;
+  for (; common && count < meals && portionsIn(freshPortions(common)) >= PORTIONS_PER_MEAL; count += 1) eatMeal(common, {}, packed, granary.shelfFactor);
   while (count < meals) {
     if (!isMeal()) openBasket({ market, opened, reserve, lastEaten, basket: mealsPerBasket * PORTIONS_PER_MEAL, turn });
     if (!isMeal()) break;
-    eatMeal(fresh, reserve, packed);
+    eatMeal(fresh, reserve, packed, AT_HOME);
     count += 1;
   }
   if (count === 0) return null;
-  return { meals: count, table: { ...before, fresh: keptFresh(fresh), reserve: kept(reserve), lastEaten: Object.fromEntries(Object.entries(lastEaten).sort(byName)) }, opened };
+  return { meals: count, table: { ...before, fresh: keptFresh(fresh), reserve: kept(reserve), lastEaten: Object.fromEntries(Object.entries(lastEaten).sort(byName)) }, opened, reserve: common && keptFresh(common) };
 }
 
 /**

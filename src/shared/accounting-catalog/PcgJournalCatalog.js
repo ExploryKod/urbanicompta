@@ -257,6 +257,7 @@ const BY_TYPE = Object.freeze({
   deposit_guarantee_received: entry(inflow('275'), 'Dépôts et cautionnements versés', 'treasury', true, 'Épargne rendue par la garantie de la ville'),
   // Classe 6 — charges
   producer_purchase: entry(outflow('607'), 'Achats de marchandises', 'purchase', false, 'Biens achetés à un fournisseur'),
+  material_purchase: entry(outflow('601'), 'Achats de matières premières', 'purchase', false, 'Matières achetées pour en faire un autre bien'),
   consumer_purchase: entry(outflow('607'), 'Achats de marchandises', 'purchase', true),
   service_purchase: entry(outflow('604'), 'Achats d’études et prestations de services', 'purchase', false, 'Services payés (eau, énergie, soins…)'),
   maintenance: entry(outflow('6156'), 'Maintenance', 'external', false, 'Entretien mensuel du bâtiment', publicVariant(outflow('6156'), 'Maintenance', 'Entretien mensuel du bâtiment')),
@@ -341,6 +342,8 @@ export const OPERATIONS_DIVERSES = Object.freeze({
   od_loan_interest_due: Object.freeze({ debit: '66111', credit: '1688', label: 'Intérêts réglés à l’échéance', tone: 'financial', detail: 'Intérêts de prêt échus, pas encore payés' }),
   od_stock_up_merchandise: Object.freeze({ debit: '37', credit: '6037', label: 'Variation des stocks de marchandises', tone: 'purchase', detail: 'Le stock a grandi : une partie des achats n’est pas encore consommée' }),
   od_stock_down_merchandise: Object.freeze({ debit: '6037', credit: '37', label: 'Variation des stocks de marchandises', tone: 'purchase', detail: 'Le stock a baissé : des achats d’avant sont consommés' }),
+  od_stock_up_material: Object.freeze({ debit: '31', credit: '6031', label: 'Variation des stocks de matières premières', tone: 'purchase', detail: 'Le stock de matières a grandi : une partie des achats n’est pas encore utilisée' }),
+  od_stock_down_material: Object.freeze({ debit: '6031', credit: '31', label: 'Variation des stocks de matières premières', tone: 'purchase', detail: 'Le stock de matières a baissé : des achats d’avant sont utilisés' }),
   od_stock_up_production: Object.freeze({ debit: '35', credit: '713', label: 'Production stockée', tone: 'sales', detail: 'Le stock de ce qui est fabriqué a grandi' }),
   od_stock_down_production: Object.freeze({ debit: '713', credit: '35', label: 'Production stockée', tone: 'sales', detail: 'Le stock de ce qui est fabriqué a baissé' }),
   od_depreciation: Object.freeze({ debit: '6811', credit: '281', label: 'Dotations aux amortissements des immobilisations', tone: 'external', detail: 'Les constructions perdent de leur valeur avec le temps' }),
@@ -588,9 +591,11 @@ const EXTRA_ACCOUNT_LABELS = Object.freeze({
   '768': 'Autres produits financiers',
   '231': 'Immobilisations corporelles en cours',
   '722': 'Production immobilisée',
+  '31': 'Matières premières',
   '35': 'Stocks de produits',
   '37': 'Stocks de marchandises',
   '281': 'Amortissements des immobilisations corporelles',
+  '6031': 'Variation des stocks de matières premières',
   '6037': 'Variation des stocks de marchandises',
   '713': 'Variation des stocks de produits',
   '6811': 'Dotations aux amortissements des immobilisations',
@@ -666,7 +671,8 @@ const RAW_INCOME_STATEMENT = Object.freeze([
     lines: Object.freeze([
       Object.freeze({ id: 'merchandisePurchases', label: 'Achats de marchandises', accounts: Object.freeze(['607', '608']) }),
       Object.freeze({ id: 'materialPurchases', label: 'Achats de matières premières et autres approvisionnements', accounts: Object.freeze(['601', '602']) }),
-      Object.freeze({ id: 'stockVariation', label: 'Variation de stock de marchandises', accounts: Object.freeze(['603']) }),
+      Object.freeze({ id: 'stockVariation', label: 'Variation de stock de marchandises', accounts: Object.freeze(['6037']) }),
+      Object.freeze({ id: 'materialVariation', label: 'Variation de stock de matières premières', accounts: Object.freeze(['6031']) }),
       Object.freeze({ id: 'externalCharges', label: 'Autres achats et charges externes', accounts: Object.freeze(['604', '605', '606', '61', '62']) }),
       Object.freeze({ id: 'taxes', label: 'Impôts, taxes et versements assimilés', accounts: Object.freeze(['63']) }),
       Object.freeze({ id: 'wages', label: 'Salaires', accounts: Object.freeze(['641']) }),
@@ -705,7 +711,7 @@ const RAW_INCOME_STATEMENT = Object.freeze([
 /** The colour family of each line of the statement, the same families as the journal's lines (a tax is blue, a wage orange, a sale green…). */
 const LINE_TONES = Object.freeze({
   goodsSold: 'sales', productionSold: 'sales', storedProduction: 'sales', subsidies: 'subsidy-received', otherIncome: 'sales',
-  merchandisePurchases: 'purchase', materialPurchases: 'purchase', stockVariation: 'purchase', depreciation: 'external', externalCharges: 'external', taxes: 'tax-paid',
+  merchandisePurchases: 'purchase', materialPurchases: 'purchase', stockVariation: 'purchase', materialVariation: 'purchase', depreciation: 'external', externalCharges: 'external', taxes: 'tax-paid',
   wages: 'personnel', socialCharges: 'personnel', otherCharges: 'subsidy-given',
   financialIncomeLine: 'sales', financialChargesLine: 'financial', exceptionalIncomeLine: 'sales', exceptionalChargesLine: 'external',
   workersParticipationLine: 'personnel', profitTaxLine: 'tax-paid',

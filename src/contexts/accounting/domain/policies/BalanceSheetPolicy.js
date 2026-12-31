@@ -26,6 +26,7 @@
 import { accountKeyOf } from './AccountKeyPolicy.js';
 import { postingsOf } from './AccountLedgerPolicy.js';
 import { isCashAccount, isEcriture } from './EntryLegsPolicy.js';
+import { isStockAccount } from './MonthClosingPolicy.js';
 
 
 /** The account that carries the result of the years closed (see YearClosingPolicy). */
@@ -117,7 +118,7 @@ export function balanceSheetOf(entries, buildingId, { accountKind = null, cash, 
       else if (account === '274') loansLent += net;
       else if (account === '457') distributions -= net;
       else if (account === '281') accumulatedDepreciation -= net;
-      else if (account === '37' || account === '35') postedStock += net;
+      else if (isStockAccount(account)) postedStock += net;
       else if (PAYABLE_ACCOUNTS.has(account)) addPayable(account, -net);
       else if (account === '411') receivables += net;
       else throw new Error(`[balance-sheet] the écriture "${entry.type}" (account ${account}) of ${buildingId} has no place in the balance sheet`);

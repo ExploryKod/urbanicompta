@@ -67,38 +67,59 @@ export function postedAssetsOf(entries, buildingId, accountKind) {
   return new Map([...posted].filter(([, centimes]) => centimes !== 0));
 }
 
+/** The stock accounts: what is bought and sold again or made (37 and 35, one or the other for an account), and the raw materials (31), followed apart. */
+const GOODS_STOCK_ACCOUNTS = Object.freeze(['37', '35']);
+const MATERIAL_STOCK_ACCOUNTS = Object.freeze(['31']);
+const stockAccountsOf = (nature) => (nature === 'material' ? MATERIAL_STOCK_ACCOUNTS : GOODS_STOCK_ACCOUNTS);
+/** @param {string} account @returns {boolean} */
+export const isStockAccount = (account) => GOODS_STOCK_ACCOUNTS.includes(account) || MATERIAL_STOCK_ACCOUNTS.includes(account);
+
 /**
- * What the closings already posted of an account's stock: the sum of its variations (the stock accounts, 37 and 35, debit minus credit).
+ * A building's stock as its closing books it: the goods it sells, of the nature given, and the raw materials it keeps for its recipes.
+ * @param {ReadonlyArray<{ value: number, material: boolean }>} items the stock at cost, in euros
+ * @param {'merchandise' | 'production'} nature
+ * @returns {Array<{ nature: 'merchandise' | 'production' | 'material', live: number }>} in centimes
+ */
+export function stockLinesOf(items, nature) {
+  for (const item of items) if (typeof item.material !== 'boolean') throw new Error('[closing] a line of stock does not say whether it is a raw material');
+  const worth = (material) => items.filter((item) => item.material === material).reduce((sum, item) => sum + toCentimes(item.value), 0);
+  return [{ nature, live: worth(false) }, { nature: 'material', live: worth(true) }];
+}
+
+/**
+ * What the closings already posted of an account's stock: the sum of its variations (the stock accounts of its nature, debit minus credit).
  * @param {Array<{ type: string, amount: number, accountBuildingId: string | null, accountKind?: string | null }>} entries the journal lines
  * @param {string} buildingId
  * @param {string | null} accountKind
+ * @param {'merchandise' | 'production' | 'material'} nature
  * @returns {number} in centimes
  */
-export function postedStockOf(entries, buildingId, accountKind) {
+export function postedStockOf(entries, buildingId, accountKind, nature) {
+  const accounts = stockAccountsOf(nature);
   const accountKey = accountKeyOf({ accountBuildingId: buildingId, accountKind });
   let posted = 0;
   for (const entry of entries) {
     if (accountKeyOf(entry) !== accountKey) continue;
     // The variations of the years a purge closed are carried by their à-nouveaux.
     if (entry.type === 'year_closing') {
-      for (const leg of entry.legs) if (leg.account === '37' || leg.account === '35') posted += leg.debit - leg.credit;
+      for (const leg of entry.legs) if (accounts.includes(leg.account)) posted += leg.debit - leg.credit;
       continue;
     }
     if (!isOperationDiverse(entry.type)) continue;
     const { debit, credit } = odLegsOf(entry.type);
-    if (debit === '37' || debit === '35') posted += toCentimes(entry.amount);
-    else if (credit === '37' || credit === '35') posted -= toCentimes(entry.amount);
+    if (accounts.includes(debit)) posted += toCentimes(entry.amount);
+    else if (accounts.includes(credit)) posted -= toCentimes(entry.amount);
   }
   return posted;
 }
 
 /**
  * The variation of stock to post: what the stock is worth now less what the closings posted so far. Nothing when it did not move.
- * @param {{ live: number, posted: number, nature: 'merchandise' | 'production' }} stock `live` and `posted` in centimes; `nature`: goods bought and resold, or goods made
+ * @param {{ live: number, posted: number, nature: 'merchandise' | 'production' | 'material' }} stock `live` and `posted` in centimes; `nature`: goods bought and resold, goods made, or raw materials
  * @returns {{ type: string, amount: number } | null} `amount` in euros
  */
 export function stockVariationOf({ live, posted, nature }) {
-  if (nature !== 'merchandise' && nature !== 'production') throw new Error(`[closing] the stock of an account is of goods bought and resold or of goods made, got "${nature}"`);
+  if (!['merchandise', 'production', 'material'].includes(nature)) throw new Error(`[closing] the stock of an account is of goods bought and resold, of goods made or of raw materials, got "${nature}"`);
   const delta = live - posted;
   if (delta === 0) return null;
   return { type: `od_stock_${delta > 0 ? 'up' : 'down'}_${nature}`, amount: Math.abs(delta) / 100 };

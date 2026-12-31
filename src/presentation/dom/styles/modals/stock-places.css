@@ -1,0 +1,165 @@
+/* The squares of a stock the player keeps for a source or closes (stockPlacesView.js). Narrow first: a square is wide enough for a finger. */
+
+.stock-squares {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.stock-squares__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 6px;
+  user-select: none;
+}
+
+/* What it may be filled from is its border, the same on its four sides; what it holds rises from its floor. */
+.stock-square {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  appearance: none;
+  background: #f1f4f5;
+  cursor: pointer;
+}
+
+.stock-square:focus-visible,
+.stock-squares__step:focus-visible,
+.stock-squares__spread:focus-visible {
+  outline: 2px solid var(--cta);
+  outline-offset: 2px;
+}
+
+.stock-square--direct,
+.stock-square--gathering {
+  border-color: #2e7d32;
+}
+
+.stock-square--hub,
+.stock-square--market {
+  border-color: #1565c0;
+}
+
+.stock-square--import {
+  border-color: #8e24aa;
+}
+
+.stock-square--closed {
+  background: repeating-linear-gradient(45deg, #cfd8dc 0 5px, #eceff1 5px 10px);
+}
+
+.stock-square__level {
+  position: absolute;
+  inset: auto 0 0;
+}
+
+.stock-square--closed .stock-square__level {
+  opacity: 0.55;
+}
+
+.stock-square__icon {
+  position: relative;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.stock-squares__states {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stock-squares__state {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 14px;
+}
+
+.stock-squares__sample {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  cursor: default;
+}
+
+.stock-squares__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.stock-squares__stepper {
+  display: flex;
+  align-items: center;
+}
+
+.stock-squares__count {
+  min-width: 32px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.stock-squares__state > .stock-squares__count {
+  margin-right: 40px;
+}
+
+.stock-squares__step {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  appearance: none;
+  background: #eceff1;
+  color: #1d2228;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.stock-squares__notes {
+  color: #455a64;
+  font-size: 13px;
+}
+
+.stock-squares__notes p {
+  margin: 0 0 4px;
+}
+
+.stock-squares__spread {
+  align-self: flex-start;
+  min-height: 40px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 8px;
+  appearance: none;
+  background: #eceff1;
+  color: #1d2228;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.house-squares {
+  margin-top: 24px;
+}
+
+@media (min-width: 720px) {
+  .stock-squares__states {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    column-gap: 32px;
+  }
+}

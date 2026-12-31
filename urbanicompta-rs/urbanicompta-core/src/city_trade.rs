@@ -924,7 +924,7 @@ impl<M: Market + Sellers> Trading<'_, M> {
             to_come += number(&entry["amount"], "yield")? * staffed;
         }
         let reserve = if to_come == 0.0 { 0 } else { (to_come / self.hubs_holding(world, good)?.len().max(1) as f64).ceil() as i64 };
-        Ok((max - held - reserve).min(room_for(self.catalog, hub, good, &hub.stocks)?).max(0))
+        Ok((max - held - reserve).min(room_for(self.catalog, hub, good, &hub.stocks, "import")?).max(0))
     }
 
     /// Takes the deals, books the delivery on the importers' accounts and files the goods in the hubs with room.

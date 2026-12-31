@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use crate::money::{scale, to_centimes};
-use crate::price::{PriceCatalog, PriceError, Stage};
+use crate::price::{Material, PriceCatalog, PriceError, Stage};
 
 /// Months averaged to cost a stock, and months kept in the book.
 const MONTHS_KEPT: usize = 4;
@@ -148,16 +148,25 @@ impl PriceBook {
         let labour = workforce.workers * wage * (1.0 + month.costing.employer_contribution_rate);
         let mut inputs = 0.0;
         for input in output.inputs {
-            // Where the producer buys it: what the warehouses paid plus their margin; before any delivery, who makes it when the recipe buys there, or the reference chain.
-            let price = match month.hub_cost_by_good.get(input.good) {
-                Some(paid) => catalog.price_from_cost(Stage::Hub, *paid)?,
-                None if input.from_maker => Self::maker_price(catalog, month, input.good)?,
-                None => catalog.unit_price_at_stage(Stage::Hub, input.good)?,
-            };
+            let price = Self::input_price(catalog, month, input.good, input.from_maker)?;
             inputs += input.units * (price as f64 / 100.0);
         }
         let share = catalog.cost_share(building_type, category)?;
         Ok(Some(to_centimes(((labour + maintenance) * share + inputs) / output.units)))
+    }
+
+    /// What a producer pays for an input: what the warehouses paid plus their margin; before any delivery, who makes it when the recipe buys there, or the reference chain.
+    fn input_price(catalog: &PriceCatalog, month: &Month, good: &str, from_maker: bool) -> Result<i64, PriceError> {
+        match month.hub_cost_by_good.get(good) {
+            Some(paid) => catalog.price_from_cost(Stage::Hub, *paid),
+            None if from_maker => Self::maker_price(catalog, month, good),
+            None => catalog.unit_price_at_stage(Stage::Hub, good),
+        }
+    }
+
+    /// What a unit of a raw material a workplace keeps cost it: what it buys it at now.
+    pub fn material_unit_cost(&self, catalog: &PriceCatalog, material: &Material, period: Period) -> Result<i64, PriceError> {
+        Self::input_price(catalog, self.month(period)?, material.category, material.from_maker())
     }
 
     /// The price who makes a good asks for it, the dearest type's when several make it: the buyer's own price covers it whoever sold.

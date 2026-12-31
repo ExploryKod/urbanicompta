@@ -11,6 +11,7 @@ import { houseEnterpriseOf, houseEnterprises } from '../../src/shared/population
 import { legalFormOf } from '../../src/shared/accounting-catalog/LegalFormCatalog.js';
 import { getBuildingDefinition } from '../../src/shared/building-catalog/buildingCatalog.js';
 import { buildingNameOf, companiesOf } from '../../src/shared/building-catalog/buildingCompanies.js';
+import { goodsBoughtToBeMade } from '../../src/shared/building-catalog/materialStock.js';
 import { isRoadType } from '../../src/shared/building-catalog/roadQueries.js';
 import { resolveBuildingKind, BUILDING_KIND_HOUSE } from '../../src/shared/building-identity/index.js';
 import { getGoodCategories, getResourceCategoryPresentation, getServiceCategories } from '../../src/shared/resource-catalog/ResourceCategoryCatalog.js';
@@ -39,6 +40,7 @@ const BUSINESS = (type) => houseEnterprises(type).enterprises.find((enterprise) 
     const draw = seeded(23);
     // Apart, so that the rest of the drawn town does not depend on who gathers.
     const gathering = seeded(5);
+    const helping = seeded(31);
     const cents = (most) => draw.below(most * 100) / 100;
     const lines = [];
     const keys = new Set();
@@ -116,7 +118,7 @@ const BUSINESS = (type) => houseEnterprises(type).enterprises.find((enterprise) 
         }
         if (row.type !== 'BuildersYard') return { id: row.id, type: row.type, companyId: row.companyId, workerSources, absentSources, sickAbsentSources };
         // The construction company's workers are told trade by trade: some drawn above are of the one, the others of the other.
-        const crews = ['construction-simple', 'btp'].map((skill) => ({ role: 'builder', skill, posts: 9, sources: {}, absent: {}, weakened: 0 }));
+        const crews = ['construction-simple', 'btp'].map((skill) => ({ role: 'builder', skill, posts: 9, sources: {}, absent: {}, weakened: 0, founders: 0 }));
         for (const [house, workers] of Object.entries(workerSources)) {
           const first = draw.below(workers + 1);
           const away = Math.min(first, absentSources[house] ?? 0);
@@ -125,7 +127,7 @@ const BUSINESS = (type) => houseEnterprises(type).enterprises.find((enterprise) 
             if (absent > 0) crew.absent[house] = absent;
           }
         }
-        return { id: row.id, type: row.type, companyId: row.companyId, workerSources, absentSources, sickAbsentSources: absentSources, crews };
+        return { id: row.id, type: row.type, companyId: row.companyId, workerSources, absentSources, sickAbsentSources: absentSources, crews, volunteers: helping.below(4) };
       });
       const ids = buildings.map((building) => building.id);
       const homes = households.map((household) => household.id);
@@ -211,8 +213,9 @@ const BUSINESS = (type) => houseEnterprises(type).enterprises.find((enterprise) 
           const skill = definition.employment?.requiredSkill;
           return {
             id: building.id, name: nameOf(building), nature: natureOf(building.type), maintenance: maintenance.get(building.type),
-            wage: natureOf(building.type) === 'company' ? wageBySkill.get(skill) : null, skill: skill ?? null,
+            wage: natureOf(building.type) === 'company' ? wageBySkill.get(skill) : null, skill: skill ?? null, boughtToBeMade: goodsBoughtToBeMade(building.type),
             assigned: Object.entries(building.workerSources), absent: Object.entries(building.absentSources), sickAbsent: Object.entries(building.sickAbsentSources),
+            volunteers: building.volunteers ?? 0,
             crews: (building.crews ?? []).map((crew) => ({ skill: crew.skill, wage: wageBySkill.get(crew.skill), assigned: Object.entries(crew.sources), absent: Object.entries(crew.absent) })),
             premiumRate: companiesOf(building.type)?.find((company) => company.id === building.companyId)?.premiumRate ?? null,
             enterprises: natureOf(building.type) !== 'house' ? [] : houseEnterprises(building.type).enterprises.map((enterprise) => {
@@ -235,7 +238,7 @@ const BUSINESS = (type) => houseEnterprises(type).enterprises.find((enterprise) 
     // The drawn months must reach every branch they are meant to compare.
     const reached = new Set(lines.map((line) => line.type));
     for (const type of [
-      'producer_wage', 'household_wage', 'producer_purchase', 'service_purchase', 'vat', 'unemployment_benefit', 'sickness_benefit', 'salary', 'social_contribution', 'payroll_tax',
+      'producer_wage', 'household_wage', 'producer_purchase', 'material_purchase', 'service_purchase', 'vat', 'unemployment_benefit', 'sickness_benefit', 'salary', 'social_contribution', 'payroll_tax',
       'od_payable_wage', 'wage_debt_paid', 'od_payable_contribution', 'od_payable_premises_rent', 'premises_rent_debt_paid', 'corporate_tax', 'enterprise_participation',
       'household_dividend', 'income_tax', 'payroll_tax_refund', 'insurance_benefit', 'info_goods_spoiled', 'od_state_arrears_unemployment_benefit', 'maintenance', 'upkeep_revenue',
       'gathering_aid', 'household_gathering_aid', 'od_state_arrears_gathering_aid',

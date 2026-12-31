@@ -1,9 +1,14 @@
 import { setBuildingInfoTitle } from '../../layout/buildingInfoLayout.js';
 import { html } from '../../../shell/safeHtml.js';
+import { goodIcon, goodLabel } from '../../../shell/CatalogVocabulary.js';
+import { CITY_MEAL_WORDS, PORTIONS_PER_MEAL } from '../../../../../shared/population/MealCatalog.js';
 import { formatHubStockSummary } from '../../presenters/formats/hubStorageInfoFormat.js';
 import { formatHubOrders } from '../../presenters/formats/hubOrdersFormat.js';
-import { cellSizeOf, HUB_MAX_CELLS, hubStockPlan } from '../../presenters/formats/stockGridFormat.js';
+import { HUB_MAX_SQUARES, squareSizeOf } from '../../../../../shared/stock-squares/StockSquarePolicy.js';
+import { HUB_ZONE } from '../../../../../shared/stock-squares/StockPlacesPolicy.js';
+import { hubStockPlan } from '../../presenters/formats/stockGridFormat.js';
 import { hubStockPlanElement } from '../stockGridView.js';
+import { stockPlacesElement } from '../stockPlacesView.js';
 import { showWarningToast } from '../../../shell/ToastNotifier.js';
 import { makeHubOrdersDraggable, renderHubOrdersBoard } from './hubOrdersBoardView.js';
 import { askWhereSurplusGoes } from './surplusModal.js';
@@ -33,6 +38,19 @@ function renderFlowTabs(view, flowId) {
       (flow) =>
         html`<button type="button" role="tab" class="hub-flow-tab hub-flow-tab--${flow.id ?? 'all'}${flow.id === flowId ? ' is-active' : ''}" data-flow="${flow.id ?? ''}" aria-selected="${flow.id === flowId}">${flow.label}</button>`
     )}</div>`;
+}
+
+/**
+ * The common reserve of wild food, in meals: apart from the goods, since nobody buys nor sells it.
+ * @param {Record<string, number> | undefined} portions by food; undefined for a hub that keeps none
+ */
+function wildReserveText(portions) {
+  if (portions === undefined) return '';
+  const meals = (count) => (count / PORTIONS_PER_MEAL).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+  const { emoji, label } = CITY_MEAL_WORDS.stored;
+  const kinds = Object.entries(portions).filter(([, count]) => count > 0);
+  const detail = kinds.map(([kind, count]) => `${goodIcon(kind)} ${goodLabel(kind)} ${meals(count)}`).join(' · ');
+  return `${emoji} ${label} : ${meals(kinds.reduce((sum, [, count]) => sum + count, 0))}${detail && ` (${detail})`}`;
 }
 
 /** Marks the flow pill that is picked, and unmarks the others. */
@@ -65,45 +83,59 @@ async function readFreshHubView(ctx) {
 let refreshStorageGrid = null;
 
 /**
- * The Stockage tab: how full the hub is (a grid of cells), what it holds, and when it collects.
+ * The Stockage tab: how full the hub is (a grid of cells), what it holds, when it collects, and the squares the player keeps for a source.
  *
  * @param {object} params
  */
 export async function renderHubStorageInfoPanel({
   container,
   view,
+  buildingId,
+  supply,
+  supplyView,
 }) {
   if (!container || !view) return;
 
   setBuildingInfoTitle(view.title);
 
   // The flow that stands out, for a hub that holds several (null: all of it).
-  const ctx = { view, flowId: null, planned: false };
+  const ctx = { view, flowId: null, shown: 'now' };
+  const zone = supplyView?.stockZones?.find(({ id }) => id === HUB_ZONE);
 
   container.innerHTML = html`
     <div class="hub-info-panel">
       <div class="hub-when" role="group" aria-label="Le stock">
-        <button type="button" class="hub-when__choice" data-planned="no">Maintenant</button>
-        <button type="button" class="hub-when__choice" data-planned="yes">Prévu</button>
+        <button type="button" class="hub-when__choice" data-shown="now">Maintenant</button>
+        <button type="button" class="hub-when__choice" data-shown="planned">Prévu</button>
+        <button type="button" class="hub-when__choice" data-shown="sources">Sources</button>
       </div>
       ${renderFlowTabs(view, ctx.flowId)}
       <div class="hub-stock"></div>
+      <p class="hub-wild-reserve"></p>
     </div>
   `;
 
   const stock = container.querySelector('.hub-stock');
   const when = container.querySelector('.hub-when');
+  const wild = container.querySelector('.hub-wild-reserve');
   const drawStock = () => {
     // Without an order of the player that changes something, what is planned is what is there.
-    when.hidden = !ctx.view.plan.lines.some((line) => line.rank !== null || line.surplus > 0);
-    if (when.hidden) ctx.planned = false;
-    when.querySelectorAll('button').forEach((choice) => choice.setAttribute('aria-pressed', String((choice.dataset.planned === 'yes') === ctx.planned)));
-    stock.replaceChildren(stockElementOf(ctx.view, ctx.flowId, ctx.planned));
+    const hasPlan = ctx.view.plan.lines.some((line) => line.rank !== null || line.surplus > 0);
+    when.querySelector('[data-shown="planned"]').hidden = !hasPlan;
+    when.querySelector('[data-shown="sources"]').hidden = !zone;
+    when.hidden = !hasPlan && !zone;
+    if (!hasPlan && ctx.shown === 'planned') ctx.shown = 'now';
+    when.querySelectorAll('button').forEach((choice) => choice.setAttribute('aria-pressed', String(choice.dataset.shown === ctx.shown)));
+    stock.replaceChildren(ctx.shown === 'sources'
+      ? stockPlacesElement({ zone, save: (places) => supply.setStockPlaces(buildingId, HUB_ZONE, places) })
+      : stockElementOf(ctx.view, ctx.flowId, ctx.shown === 'planned'));
+    wild.textContent = wildReserveText(ctx.view.wildReserve);
+    wild.hidden = wild.textContent === '';
   };
   when.addEventListener('click', (event) => {
-    const choice = event.target.closest('[data-planned]');
+    const choice = event.target.closest('[data-shown]');
     if (!choice) return;
-    ctx.planned = choice.dataset.planned === 'yes';
+    ctx.shown = choice.dataset.shown;
     drawStock();
   });
   drawStock();
@@ -178,7 +210,7 @@ export async function renderHubStorageOrdersPanel({ container, view, buildingId,
     onSurplus: async (id) => {
       const { move } = ctx.view.plan.lines.find((line) => line.id === id);
       const quote = await supply.quoteHubTransfer(buildingId, move);
-      const choices = await askWhereSurplusGoes({ move, cellSize: cellSizeOf(ctx.view.totalCapacity, HUB_MAX_CELLS), quote });
+      const choices = await askWhereSurplusGoes({ move, cellSize: squareSizeOf(ctx.view.totalCapacity, HUB_MAX_SQUARES), quote });
       if (!choices) return;
       await change(async () => {
         const { sent } = await supply.sendHubSurplus(buildingId, id, choices);

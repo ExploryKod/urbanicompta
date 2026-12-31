@@ -13,6 +13,8 @@ import { harvestEntryOf } from '../shared/building-catalog/openPosts.js';
 import { DEPARTURE_CAUSES, drivesPeopleAway } from '../shared/population/DepartureCauseCatalog.js';
 import { hungerStagesOf, longestHunger } from '../shared/population/HouseMealPolicy.js';
 import { groupGrantsSkill, houseIsOutsideHealth } from '../shared/population/workforceQueries.js';
+import { EXPEDITION_MAX_GROUPS, EXPEDITION_MEALS_PER_GROUP } from '../shared/population/ImmigrationCatalog.js';
+import { mealsInReserve } from '../shared/population/WildReservePolicy.js';
 
 const worksFor = (houseType) => (type) => skillsAskedBy(type).some((skill) => groupGrantsSkill(houseType, skill));
 
@@ -110,6 +112,29 @@ function readGoals({ houses, rows, time, tradeOpening, month }) {
 }
 
 /**
+ * What the founders do in the workplaces before the residents (FounderPostPolicy.js): the granary and the tank nobody can hold yet but them, a reserve that can feed an explorer, and the first residents
+ * who take a post from them.
+ */
+function readFoundersWork({ houses, rows, founders, foragerPortions, founderWorkplaces }) {
+  const told = [];
+  const settlers = houses.filter(({ type }) => !houseIsOutsideHealth(type));
+  const inhabited = settlers.filter(({ pop }) => pop > 0);
+  const waits = (type) => {
+    const standing = rows.filter((row) => row.type === type);
+    return standing.length > 0 && standing.every(({ employees }) => employees.worker === 0) && !inhabited.some((home) => worksFor(home.type)(type));
+  };
+  if (waits(FIRST_CHAIN.granary)) told.push({ milestoneId: 'granary-stands', params: { granaryType: FIRST_CHAIN.granary, founders, foragerPortions } });
+  if (waits(FIRST_TANK)) told.push({ milestoneId: 'tank-stands', params: { tankType: FIRST_TANK } });
+  const meals = Math.floor(mealsInReserve(rows));
+  if (meals >= EXPEDITION_MAX_GROUPS * EXPEDITION_MEALS_PER_GROUP && inhabited.length === 0) {
+    told.push({ milestoneId: 'reserve-for-explorer', params: { meals, tankType: FIRST_TANK, tankStands: rows.some(({ type }) => type === FIRST_TANK), freeHomes: settlers.length > 0 } });
+  }
+  const taken = founderWorkplaces.filter((type) => rows.some((row) => row.type === type) && inhabited.some((home) => worksFor(home.type)(type)));
+  if (taken.length > 0) told.push({ milestoneId: 'residents-take-over', params: { workplaces: taken } });
+  return told;
+}
+
+/**
  * What the city has to be told today.
  * @param {object} city
  * @param {ReadonlyArray<object>} city.houses the dwellings of the hamlet, the founders' included, after the moves of the day
@@ -121,10 +146,13 @@ function readGoals({ houses, rows, time, tradeOpening, month }) {
  * @param {object | null} city.month the figures of the month just closed (readGoals), null on the other days
  * @param {{ aid: number, treasury: number, homes: { count: number, cost: number } }} city.gathering what the city pays those who gather, in euros a month for each, what its Treasury holds, and what the real
  *   houses in the place of its tents would take out of it
+ * @param {number} city.founders how many founders live there
+ * @param {number} city.foragerPortions what a gatherer brings back in a day at this difficulty (`foragerPortionsOf`)
+ * @param {ReadonlyArray<string>} city.founderWorkplaces the types of workplace the player opened to the founders
  * @returns {Array<{ milestoneId: string, occurrence?: string | number, params?: object }>}
  */
-export function readCityStages({ houses, rows, time, tutorial, taxesCollected, tradeOpening, month, gathering }) {
-  const told = readGoals({ houses, rows, time, tradeOpening, month });
+export function readCityStages({ houses, rows, time, tutorial, taxesCollected, tradeOpening, month, gathering, founders, foragerPortions, founderWorkplaces }) {
+  const told = [...readGoals({ houses, rows, time, tradeOpening, month }), ...readFoundersWork({ houses, rows, founders, foragerPortions, founderWorkplaces })];
   const stands = (type) => rows.some((row) => row.type === type);
   const ill = houses.filter(({ outbreak }) => outbreak?.since === time);
   if (ill.length > 0) {

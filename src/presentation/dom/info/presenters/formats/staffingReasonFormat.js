@@ -4,7 +4,7 @@
  */
 
 import { getBuildingDefinition } from '../../../../../shared/building-catalog/buildingCatalog.js';
-import { crewFactsOf, crewsOfRow, hiredIn } from '../../../../../shared/building-catalog/siteCrewQueries.js';
+import { crewFactsOf, crewsOfRow, heldIn } from '../../../../../shared/building-catalog/siteCrewQueries.js';
 import { isRoadNeedMet } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
 import { SOCIAL_CATEGORY } from '../../../../../shared/population/socialCategoryCatalog.js';
 import { getSkillDisplay } from '../../../../../shared/population/skillCatalog.js';
@@ -39,7 +39,7 @@ export function shortageCause(vm) {
   const employment = getBuildingDefinition(vm.buildingType)?.employment;
   if (!summary || !employment?.requiredSkill) return null;
   // A construction company lacks the trades of the crews that are not full.
-  const vacant = crewFactsOf(vm.buildingType) ? crewsOfRow(vm.buildingRow).filter((crew) => hiredIn(crew) < crew.posts).map((crew) => crew.skill) : [];
+  const vacant = crewFactsOf(vm.buildingType) ? crewsOfRow(vm.buildingRow).filter((crew) => heldIn(crew) < crew.posts).map((crew) => crew.skill) : [];
   const skills = vacant.length > 0 ? [...new Set(vacant)] : [employment.requiredSkill];
   return skills.map((skill) => shortageOfSkill(skill, employment.requiredSkillLevel ?? 1, summary)).join(' ; ');
 }

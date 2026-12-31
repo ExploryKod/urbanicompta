@@ -5,7 +5,7 @@ const warehouse = (id, x, y, over = {}) => ({
   id, type: 'Warehouse', x, y, roadCount: 1, worker: 1, workerNeed: 1, maxStock: 500, stocks: { plate: 0, goods: 0 }, ...over,
 });
 const ranked = (hubs, extra = {}) =>
-  rankHubDestinations({ hubs, category: 'plate', from: { x: 0, y: 0 }, ...extra }).map(({ hub }) => hub.id);
+  rankHubDestinations({ hubs, category: 'plate', source: 'direct', from: { x: 0, y: 0 }, ...extra }).map(({ hub }) => hub.id);
 
 describe('hub destinations — one ranking for whoever has goods to place', () => {
   test('the nearest first, by Manhattan distance', () => {

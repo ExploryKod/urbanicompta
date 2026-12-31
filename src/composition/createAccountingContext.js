@@ -88,7 +88,7 @@ import { rentalValueOf } from '../shared/population/rentalValue.js';
 import { OWNER_SKILL, TAX_COLLECTION_SKILLS } from '../shared/population/socialCategoryCatalog.js';
 import { TAX_COLLECTOR_POST } from '../shared/population/FounderPostCatalog.js';
 import { workPercentOf } from '../shared/population/HouseMealPolicy.js';
-import { founderPlanOf, foundersByPost, foundersAway, foundersInOffice, foundersToShare } from '../contexts/employment/domain/policies/FounderPostPolicy.js';
+import { founderPlanOf, foundersByPost, foundersInOffice } from '../contexts/employment/domain/policies/FounderPostPolicy.js';
 import { premisesRentOf, rentArrearsMonthsByHouse, rentDebtsOf, rentQuoteOf } from '../contexts/accounting/domain/policies/RentPolicy.js';
 import { legalFormOf } from '../shared/accounting-catalog/LegalFormCatalog.js';
 import { SettleHouseRents } from '../contexts/accounting/application/services/SettleHouseRents.js';
@@ -173,7 +173,7 @@ import { COST_OF_LIVING_BASKET } from '../contexts/accounting/domain/catalogs/La
 import { costOfLivingOf } from '../contexts/accounting/domain/policies/CostOfLivingPolicy.js';
 import { serviceSubsidyShare } from '../contexts/accounting/domain/policies/ServiceSubsidyPolicy.js';
 import { addVatTo } from '../contexts/accounting/domain/policies/VatIncludedPolicy.js';
-import { crewFactsOf, crewsOfRow, skillsAskedBy } from '../shared/building-catalog/siteCrewQueries.js';
+import { crewFactsOf, crewsOfRow, foundersIn, skillsAskedBy } from '../shared/building-catalog/siteCrewQueries.js';
 import { stockValueAtCapacity } from '../shared/resource-catalog/ValueChainCatalog.js';
 import { getOrCreateCitizenRegistry } from './citizenRegistry.js';
 import { houseLevelOf, isTent, levelOfRow } from '../shared/building-identity/houseLevel.js';
@@ -409,7 +409,7 @@ export function createAccountingContext(deps = {}) {
     // Nothing on the row: the player has changed nothing in the plan.
     return founderPlanOf(hamlet.employmentStaffing ?? {});
   };
-  const staffOf = (rows) => rows.map((row) => ({ type: row.type, pop: row.pop ?? 0, appointedFrom: row.employees?.appointedFrom ?? {}, expedition: row.expedition ?? null, outbreak: row.outbreak ?? null }));
+  const staffOf = (rows) => rows.map((row) => ({ type: row.type, pop: row.pop ?? 0, appointedFrom: row.employees?.appointedFrom ?? {}, expedition: row.expedition ?? null, outbreak: row.outbreak ?? null, mealTable: row.mealTable ?? null }));
   /** Whether anybody has a paid job in the hamlet: the contributions on the wages are what pays the benefits. */
   const somebodyEarnsAWage = async () => (await dexieDb.houses.toArray()).some((row) => isActiveHamletRow(row) && Object.values(row.employees?.workerSources ?? {}).some((count) => count > 0));
   // How many founders the hamlet pays: those who hold a public office.
@@ -417,7 +417,7 @@ export function createAccountingContext(deps = {}) {
   const taxPercentCollected = async (taxSkill) => {
     const rows = (await dexieDb.houses.toArray()).filter(isActiveHamletRow);
     if (!rows.some((row) => resolveBuildingKind(row.type) === BUILDING_KIND_HOUSE && row.pop >= 1 && houseHoldsSkill(row.type, houseLevelOf(row), taxSkill))) return 0;
-    if (foundersByPost(foundersToShare(staffOf(rows)), await founderPlan(), foundersAway(staffOf(rows)))[TAX_COLLECTOR_POST] < 1) return 0;
+    if (foundersByPost(staffOf(rows), await founderPlan())[TAX_COLLECTOR_POST] < 1) return 0;
     return workPercentOf(foundersHouseOf(rows)?.mealTable);
   };
 
@@ -550,7 +550,7 @@ export function createAccountingContext(deps = {}) {
         // The workers who do not work, house by house: the sick among those assigned, counted exactly by the worker distribution. The invalid hold no post (they are not
         // hired), so they are no absent worker: their pension is the house's (see `invalidCount` of the households).
         const absentSources = row.employees?.absentSources ?? {};
-        return { id: row.id, type: row.type, level: levelOfRow(row), companyId: row.companyId ?? null, workerSources: row.employees?.workerSources ?? {}, absentSources, sickAbsentSources: absentSources, ...(crewFactsOf(row.type) ? { crews: crewsOfRow(row) } : {}) };
+        return { id: row.id, type: row.type, level: levelOfRow(row), companyId: row.companyId ?? null, workerSources: row.employees?.workerSources ?? {}, absentSources, sickAbsentSources: absentSources, ...(crewFactsOf(row.type) ? { crews: crewsOfRow(row), volunteers: crewsOfRow(row).reduce((sum, crew) => sum + foundersIn(crew), 0) } : {}) };
       });
     },
     listHouses: async () => {

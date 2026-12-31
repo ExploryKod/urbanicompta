@@ -10,6 +10,8 @@ use crate::money::{round_half_up, round_quotient};
 use crate::posts::harvest_entry;
 use crate::price::{PriceCatalog, PriceError};
 use crate::serving::{self, Market};
+use crate::stock_places::{Held, material_room_for};
+use crate::turn::Economy;
 use crate::world::{Building, Calendar, CycleState, HarvestWork, InputsTaken, World, add, amount_of, distance, matches, take};
 
 /// What moves a yield or gates an entry, given by the rest of the game.
@@ -28,6 +30,21 @@ pub struct Purchase {
     pub hub_id: String,
     pub category: String,
     pub quantity: i64,
+}
+
+/// What a workplace that buys its materials ahead is told: what a unit costs at its seller, and what it may still spend, in centimes.
+pub trait Suppliers: Market {
+    fn price_of(&self, world: &World, seller_id: &str, category: &str) -> Result<i64, PriceError>;
+    fn purse_of(&self, buyer_id: &str) -> Result<i64, PriceError>;
+}
+
+impl<E: Economy> Suppliers for E {
+    fn price_of(&self, world: &World, seller_id: &str, category: &str) -> Result<i64, PriceError> {
+        self.selling_price(world, seller_id, category)
+    }
+    fn purse_of(&self, buyer_id: &str) -> Result<i64, PriceError> {
+        self.purchasing_power(buyer_id)
+    }
 }
 
 fn error(message: String) -> PriceError {
@@ -75,7 +92,7 @@ struct Plan<'e> {
     draws: Vec<(String, &'e str, i64)>,
 }
 
-struct Harvest<'a, M: Market> {
+struct Harvest<'a, M: Suppliers> {
     catalog: &'a PriceCatalog,
     world: &'a mut World,
     market: &'a M,
@@ -84,7 +101,18 @@ struct Harvest<'a, M: Market> {
     purchases: Vec<Purchase>,
 }
 
-impl<M: Market> Harvest<'_, M> {
+/// An input taken from the building's own stock: what it was delivered, or a raw material it bought ahead.
+fn is_own(input: &Value) -> bool {
+    input["from"].is_null() || input["from"]["reserveMonths"].as_i64().is_some_and(|months| months > 0)
+}
+
+/// What a whole chain of steps makes.
+fn cycle_output(steps: &[Value]) -> f64 {
+    let factors: f64 = steps.iter().skip(1).map(|step| step["factor"].as_f64().unwrap_or(1.0)).product();
+    steps[0]["amount"].as_f64().unwrap_or(0.0) * factors
+}
+
+impl<M: Suppliers> Harvest<'_, M> {
     fn building(&self) -> &Building {
         &self.world.buildings[self.id]
     }
@@ -93,8 +121,9 @@ impl<M: Market> Harvest<'_, M> {
         self.world.buildings.get_mut(self.id).expect("the producer stays in the world")
     }
 
-    /// Where an input declared with `from` would be drawn from: the nearest sellers at work in range (the hubs, and who makes it when the recipe buys there), or `None` when they cannot cover it.
-    fn plan_draw<'e>(&mut self, input: &'e Value, need: i64) -> Result<Option<Vec<(String, &'e str, i64)>>, PriceError> {
+    /// Where an input declared with `from` would be drawn from (`planDraws.js`): the nearest sellers at work in range (the hubs, and who makes it when the recipe buys there), and what they cannot cover.
+    /// `stocked`: they go into its own stock, where the player may have kept squares for a source.
+    fn plan_draws<'e>(&mut self, input: &'e Value, need: i64, stocked: bool) -> Result<(Vec<(String, &'e str, i64)>, i64), PriceError> {
         let makers = input["from"]["buysFromProducers"] == true;
         let category = good(&input["category"])?;
         let reach = if input["from"]["range"].is_null() { i64::MAX } else { range(&input["from"]["range"])? };
@@ -117,19 +146,26 @@ impl<M: Market> Harvest<'_, M> {
             serving::record_demand(self.world, nearest, category, self.id, turn, need, 0)?;
         }
         let mut draws = Vec::new();
+        let mut planned = Held::new();
         let mut left = need;
         for holder in holders {
-            let amount = serving::available_to(self.catalog, self.world, self.market, &holder, category, self.id, turn)?.min(left);
+            let source = if self.catalog.has_role(&self.world.buildings[&holder].kind, "hub", category)? { "hub" } else { "direct" };
+            let room = if stocked { material_room_for(self.catalog, self.building(), category, source, &planned)? } else { i64::MAX };
+            if room <= 0 {
+                continue;
+            }
+            let amount = serving::available_to(self.catalog, self.world, self.market, &holder, category, self.id, turn)?.min(left).min(room);
             if amount <= 0 {
                 continue;
             }
+            *planned.entry(source.to_owned()).or_default() += amount;
             draws.push((holder, category, amount));
             left -= amount;
             if left <= 0 {
                 break;
             }
         }
-        Ok((left <= 0).then_some(draws))
+        Ok((draws, left))
     }
 
     /// All or nothing: the plan of the inputs, `None` when one is missing.
@@ -140,40 +176,101 @@ impl<M: Market> Harvest<'_, M> {
     ) -> Result<Option<Plan<'e>>, PriceError> {
         let mut plan = Plan { own: Vec::new(), draws: Vec::new() };
         let mut missing = false;
-        for input in inputs.iter().filter(|input| input["from"].is_null()) {
+        for input in inputs.iter().filter(|input| is_own(input)) {
             let category = good(&input["category"])?;
             let needed = need(input)?;
             missing |= amount_of(&self.building().stocks, category) < needed;
             plan.own.push((category, needed));
         }
-        for input in inputs.iter().filter(|input| !input["from"].is_null()) {
+        for input in inputs.iter().filter(|input| !is_own(input)) {
             if missing {
                 break;
             }
-            match self.plan_draw(input, need(input)?)? {
-                Some(draws) => plan.draws.extend(draws),
-                None => missing = true,
+            let (draws, left) = self.plan_draws(input, need(input)?, false)?;
+            if left <= 0 {
+                plan.draws.extend(draws);
+            } else {
+                missing = true;
             }
         }
         Ok((!missing).then_some(plan))
     }
 
-    fn take_inputs(&mut self, plan: Plan<'_>) -> Result<(), PriceError> {
+    /// One draw from a seller: out of its stock and lots, noted as a sale. Returns the lots taken.
+    fn buy(&mut self, seller_id: &str, category: &str, amount: i64) -> Result<Vec<(String, i64)>, PriceError> {
         let turn = self.calendar.turn;
-        for (hub_id, category, amount) in plan.draws {
-            serving::take(self.catalog, self.world, self.market, &hub_id, category, self.id, amount, turn)?;
-            serving::record_demand(self.world, &hub_id, category, self.id, turn, 0, amount)?;
-            self.purchases.push(Purchase {
-                buyer_id: self.id.to_owned(),
-                hub_id: hub_id.clone(),
-                category: category.to_owned(),
-                quantity: amount,
-            });
-            let holder = self.world.buildings.get_mut(&hub_id).expect("a holder planned from the world");
-            let (categories, total_key) = self.catalog.seller_shape(&holder.kind, category)?;
-            take(&mut holder.stocks, category, amount, &categories, total_key);
+        let takes = serving::take(self.catalog, self.world, self.market, seller_id, category, self.id, amount, turn)?;
+        serving::record_demand(self.world, seller_id, category, self.id, turn, 0, amount)?;
+        self.purchases.push(Purchase {
+            buyer_id: self.id.to_owned(),
+            hub_id: seller_id.to_owned(),
+            category: category.to_owned(),
+            quantity: amount,
+        });
+        let holder = self.world.buildings.get_mut(seller_id).expect("a holder planned from the world");
+        let (categories, total_key) = self.catalog.seller_shape(&holder.kind, category)?;
+        take(&mut holder.stocks, category, amount, &categories, total_key);
+        Ok(takes)
+    }
+
+    /// Refills the raw materials a workplace keeps, before it works: what its recipe takes at once whatever its money, the months ahead only with what it can spend.
+    fn restock(&mut self) -> Result<(), PriceError> {
+        let catalog = self.catalog;
+        let kind = self.building().kind.clone();
+        let materials = catalog.materials(&kind)?;
+        if materials.is_empty() || !is_operational(catalog, self.building())? {
+            return Ok(());
         }
+        let mut purse = None;
+        for material in materials {
+            let category = material.category;
+            let held = amount_of(&self.building().stocks, category);
+            let lacking = catalog.material_target(&material, self.calendar.month_index)? - held;
+            if lacking <= 0 {
+                continue;
+            }
+            let mut budget = match purse {
+                Some(left) => left,
+                None => self.market.purse_of(self.id)?,
+            };
+            let mut at_once = lacking.min((material.amount - held).max(0));
+            let (draws, _) = self.plan_draws(material.input, lacking, true)?;
+            for (seller_id, _, offered) in draws {
+                let price = self.market.price_of(self.world, &seller_id, category)?;
+                let affordable = if price == 0 { offered } else { offered.min(budget.max(0).div_euclid(price)) };
+                let amount = at_once.min(offered).max(affordable);
+                if amount <= 0 {
+                    break;
+                }
+                let takes = self.buy(&seller_id, category, amount)?;
+                at_once -= at_once.min(amount);
+                budget -= amount * price;
+                let (categories, total_key) = catalog.stock_shape(category, None)?;
+                add(&mut self.building_mut().stocks, category, amount, &categories, total_key);
+                let seller_kind = self.world.buildings[&seller_id].kind.clone();
+                if catalog.has_role(&seller_kind, "hub", category)? {
+                    serving::deposit_from_hub(self.world, self.id, category, &takes, &seller_kind)?;
+                } else {
+                    let after = amount_of(&self.building().stocks, category);
+                    serving::deposit(self.world, self.id, category, &seller_id, amount, after)?;
+                }
+            }
+            purse = Some(budget);
+        }
+        Ok(())
+    }
+
+    fn take_inputs(&mut self, plan: Plan<'_>) -> Result<(), PriceError> {
+        for (seller_id, category, amount) in plan.draws {
+            self.buy(&seller_id, category, amount)?;
+        }
+        // A material keeps the trace of where it came from: what is used leaves its lots.
+        let keeps = !self.catalog.materials(&self.building().kind)?.is_empty();
         for (category, amount) in plan.own {
+            if keeps {
+                let (lots, _) = serving::use_up(self.catalog, self.building(), category, amount)?;
+                self.building_mut().lots.insert(category.to_owned(), lots);
+            }
             let (categories, total_key) = self.catalog.stock_shape(category, None)?;
             take(&mut self.building_mut().stocks, category, amount, &categories, total_key);
         }
@@ -199,6 +296,13 @@ impl<M: Market> Harvest<'_, M> {
         // A step done can open the next one in the same turn, never more than one lap.
         for _ in 0..=steps.len() {
             let step = steps.get(state.index).ok_or_else(|| error(format!("the cycle of {category} has no step {}", state.index)))?;
+            // No room for what the whole chain makes: it does not begin another.
+            if state.index == 0
+                && let Some(room) = entry["outputRoom"].as_i64()
+                && amount_of(&self.building().stocks, category) as f64 + cycle_output(steps) > room as f64
+            {
+                break;
+            }
             let open = step["when"].is_null() || matches(&step["when"], self.calendar)?;
             state.opened |= open;
             let waits = step["wait"] == true;
@@ -395,9 +499,13 @@ impl<M: Market> Harvest<'_, M> {
             amount = amount.min(available);
         }
 
-        // A reservoir cannot overflow: it makes only what fits, and burns only that share of its inputs.
+        // A reservoir, or the room a workplace has for what it makes, cannot overflow: it makes only what fits, and burns only that share of its inputs.
         let mut share = staffed;
-        if let Some(ceiling) = self.catalog.max_stock(&self.building().kind)?
+        let ceiling = match self.catalog.output_room(&self.building().kind, category)? {
+            Some(room) => Some(room as f64),
+            None => self.catalog.max_stock(&self.building().kind)?,
+        };
+        if let Some(ceiling) = ceiling
             && amount > 0
         {
             let room = (ceiling - amount_of(&self.building().stocks, category) as f64).floor().max(0.0) as i64;
@@ -463,7 +571,7 @@ impl<M: Market> Harvest<'_, M> {
 pub fn produce(
     catalog: &PriceCatalog,
     world: &mut World,
-    market: &impl Market,
+    market: &impl Suppliers,
     calendar: &Calendar,
     conditions: &Conditions,
     building_id: &str,
@@ -475,6 +583,7 @@ pub fn produce(
         return Ok(Vec::new());
     }
     let mut harvest = Harvest { catalog, world, market, calendar, id: building_id, purchases: Vec::new() };
+    harvest.restock()?;
     for entry in catalog.roles(&kind)?.iter().filter(|role| role["role"] == "producer") {
         let category = good(&entry["categories"][0])?;
         if entry["requiresOpenDeal"] == true {

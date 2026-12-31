@@ -12,6 +12,7 @@ import { TRADE_CATALOG } from '../../src/shared/trade-catalog/TradeCatalog.js';
 import { MONTH_IDS } from '../../src/shared/time/TimeCalendar.js';
 import { BUILDING_KIND_HOUSE, resolveBuildingKind } from '../../src/shared/building-identity/BuildingKind.js';
 import { useDaysPerMonthForTests } from '../../src/config/events.js';
+import { CLOSED, stockZonesOf } from '../../src/shared/stock-squares/StockPlacesPolicy.js';
 
 /**
  * Whole supply turns of a drawn city played by the JS, with buildings demolished and placed between them, for the Rust core to play again
@@ -43,6 +44,8 @@ const hash = (text) => [...text].reduce((value, char) => (value * 31 + char.char
     const warned = jest.spyOn(console, 'warn').mockImplementation(() => {});
     const failed = jest.spyOn(console, 'error');
     const below = seeded(19);
+    // Drawn apart, so that what the rest of the scenario meets does not depend on them.
+    const drawPlaces = seeded(7);
     const rows = new Map();
     const taken = new Set();
     let next = 0;
@@ -57,6 +60,11 @@ const hash = (text) => [...text].reduce((value, char) => (value * 31 + char.char
       } while (taken.has(`${x} ${y}`));
       taken.add(`${x} ${y}`);
       const row = { id, type, x, y, roadCount: below(12) === 0 ? 0 : 1, worker: below(12) === 0 ? 0 : 1 + below(2), workerNeed: 2, firstHarvestYear: null, harvestWork: null, stocks: {}, pop: below(9), ...(resolveBuildingKind(type) === BUILDING_KIND_HOUSE ? { level: x % 9 === 4 ? 0 : 1 } : {}), ...rest };
+      row.stockPlaces = Object.fromEntries(stockZonesOf(type).filter(() => drawPlaces(6) === 0).map((zone) => {
+        // Some squares kept for each source, some closed, the rest open.
+        let left = zone.squares;
+        return [zone.id, Object.fromEntries([...zone.sources, CLOSED].map((source) => { const kept = drawPlaces(3) === 0 ? drawPlaces(left + 1) : 0; left -= kept; return [source, kept]; }))];
+      }));
       const max = getMaxStockForBuilding(type);
       if (Number.isFinite(max) && max > 0) row.maxStock = max;
       const goods = getResourceRoles(type).filter((entry) => entry.role === 'hub').flatMap((entry) => entry.categories);

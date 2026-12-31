@@ -59,6 +59,7 @@ fn destinations(
     world: &World,
     hubs: &[String],
     category: &str,
+    source: &str,
     from: &Building,
     in_reach: impl Fn(&Building) -> Result<bool, PriceError>,
 ) -> Result<Vec<(String, i64)>, PriceError> {
@@ -72,7 +73,7 @@ fn destinations(
         if !stored.contains(&category) || !is_operational(catalog, hub)? {
             continue;
         }
-        let room = room_for(catalog, hub, category, &hub.stocks)?;
+        let room = room_for(catalog, hub, category, &hub.stocks, source)?;
         if room <= 0 {
             continue;
         }
@@ -121,7 +122,7 @@ fn empty_goods(
             let mut moved = 0;
             let mut unpaid = false;
             let others: Vec<String> = hubs.iter().filter(|other| *other != id).cloned().collect();
-            for (destination, room) in destinations(catalog, world, &others, good, hub, |_| Ok(true))? {
+            for (destination, room) in destinations(catalog, world, &others, good, "hub", hub, |_| Ok(true))? {
                 let amount = left.min(room);
                 if amount <= 0 {
                     continue;
@@ -175,7 +176,7 @@ fn run_transfers(
             continue;
         }
         let works = is_operational(catalog, destination)?;
-        let fits = if works { today.min(room_for(catalog, destination, &transfer.good, &destination.stocks)?) } else { 0 };
+        let fits = if works { today.min(room_for(catalog, destination, &transfer.good, &destination.stocks, "hub")?) } else { 0 };
         let amount = if fits > 0 { sell(catalog, world, economy, id, &transfer.to_id, &transfer.good, fits, turn, events)? } else { 0 };
         if amount > 0 {
             sent.insert(transfer.good.clone(), gone + amount);
@@ -332,7 +333,7 @@ fn cause(catalog: &PriceCatalog, world: &World, producer: &Building, category: &
     for hub in working {
         let (_, total_key) = collector_shape(catalog, &hub.kind)?;
         has_room |= hub.room().is_some_and(|max| amount_of(&hub.stocks, total_key) < max);
-        let (room, closed_room) = rooms_for(catalog, hub, category, &hub.stocks)?;
+        let (room, closed_room) = rooms_for(catalog, hub, category, &hub.stocks, "direct")?;
         good_has_room |= room > 0;
         lacks_hands |= closed_room > 0;
     }
@@ -496,7 +497,7 @@ fn best_hub(
     }
     let untried: Vec<String> = hubs.iter().filter(|hub| tried.is_none_or(|tried| !tried.contains(*hub)) && serving::sells_to(source, category, hub)).cloned().collect();
     let in_reach = |hub: &Building| Ok(distance(hub, source) <= collector_range(catalog, &hub.kind)?);
-    Ok(destinations(catalog, world, &untried, category, source, in_reach)?.into_iter().next().map(|(hub, _)| hub))
+    Ok(destinations(catalog, world, &untried, category, "direct", source, in_reach)?.into_iter().next().map(|(hub, _)| hub))
 }
 
 /// One turn of the hubs: failed sales, emptying, flags, and in a collection period each producer sells to the best hub, what it could not

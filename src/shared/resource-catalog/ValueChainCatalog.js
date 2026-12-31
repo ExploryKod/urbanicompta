@@ -1,5 +1,6 @@
 import { getResourceRoles, shelfLifeMonthsAt } from '../building-catalog/resourceRoleQueries.js';
 import { getResourceBaseValue, getServiceCategories, marketPriceOf, unsoldRiskDiscount } from './ResourceCategoryCatalog.js';
+import { materialsOf } from '../building-catalog/materialStock.js';
 import { roundToCentime } from '../money/roundToCentime.js';
 import { scaleEuros } from '../money/fixedPoint.js';
 
@@ -71,13 +72,13 @@ export const COST_WINDOW_MONTHS = 3;
 /**
  * The credit a company's suppliers give it, in months of its own sales, by the stage it buys at: it can hold up to the sales of this many past
  * months in purchases not yet paid, on top of the money it has. A market sells every day, so a month of its sales is its credit; a warehouse buys
- * a harvest once and sells it over the year, so its credit is a year of its sales. First values, to tune with a play-through.
+ * a harvest once and sells it over the year, so its credit is a year of its sales; a workplace keeps three months of its materials. First values, to tune with a play-through.
  */
-export const SUPPLIER_CREDIT_MONTHS_BY_STAGE = Object.freeze({ hub: 12, distributor: 1 });
+export const SUPPLIER_CREDIT_MONTHS_BY_STAGE = Object.freeze({ hub: 12, distributor: 1, producer: 3 });
 
 /**
  * What the stock a building holds is worth when it is full, at its opening cost: for each stock role (hub, distributor) with a ceiling, the
- * ceiling times the average opening cost of the goods it holds. It is what a company that carries a stock has to finance.
+ * ceiling times the average opening cost of the goods it holds, and the raw materials a workplace keeps at what a warehouse sells them. It is what a company that carries a stock has to finance.
  * @param {string} buildingType
  * @returns {number} in euros, 0 for a building that holds no stock bought from another stage
  */
@@ -92,6 +93,7 @@ export function stockValueAtCapacity(buildingType) {
     const average = goods.reduce((sum, category) => sum + openingUnitCost(entry.role, category), 0) / goods.length;
     value += entry.maxStock * average;
   }
+  for (const { category, room } of materialsOf(buildingType)) value += room * unitPriceAtStage('hub', category);
   return roundToCentime(value);
 }
 

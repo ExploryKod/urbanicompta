@@ -201,7 +201,7 @@ pub fn collect(
                 continue;
             }
             // Asked only when there is something to place: a hub is offered many goods a day, most of them at none.
-            let (room, closed_room) = if available > 0 { rooms_for(catalog, &hub, category, &running)? } else { (0, 0) };
+            let (room, closed_room) = if available > 0 { rooms_for(catalog, &hub, category, &running, "direct")? } else { (0, 0) };
             // The hub pays for what it takes: it takes only what its money and its suppliers' credit cover.
             let price = sellers.selling_price(world, source_id, category)?;
             if price < 0 {

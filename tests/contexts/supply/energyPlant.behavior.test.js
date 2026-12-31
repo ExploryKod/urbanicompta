@@ -37,11 +37,15 @@ class InMemoryRepository {
 const ids = (...names) => Object.fromEntries(names.map((name) => [name, createBuildingInstanceId()]));
 const month = (monthIndex) => ({ season: 'spring', month: 'january', monthIndex, year: 1, dayInMonth: 1, turn: monthIndex });
 
-function build(buildings) {
+// No money ahead: a workplace buys what its recipe takes at once, and no more.
+const BROKE = { priceBook: { ensure: async () => {}, sellingPrice: () => 1 }, purchasingPower: async () => 0 };
+
+function build(buildings, pricing = BROKE) {
   const repo = new InMemoryRepository(buildings);
   const purchases = [];
   const produce = new ProduceResource(repo, {
     hubServing: new HubServing(repo),
+    pricing,
     recordInputPurchase: async (purchase) => { purchases.push(purchase); },
   });
   return { repo, produce, purchases };
@@ -61,9 +65,10 @@ describe('Supply — livestock', () => {
     };
     expect(await at('july', 6)).toEqual([8, 6, false]);
     expect(await at('november', 10)).toEqual([16, 2, false]);
-    expect(await at('december', 11)).toEqual([16, 2, true]);
-    expect(purchases).toHaveLength(1);
-    expect(await at('april', 3)).toEqual([24, 2, false]);
+    // Two baskets are left: they are put aside, and are not enough.
+    expect(await at('december', 11)).toEqual([16, 0, true]);
+    expect(purchases.map(({ quantity }) => quantity)).toEqual([4, 2]);
+    expect(await at('april', 3)).toEqual([24, 0, false]);
   });
 });
 
@@ -96,6 +101,24 @@ describe('Supply — power plants', () => {
     expect(purchases).toHaveLength(0);
   });
 
+  test('with money, it buys three months of coal ahead, as far as its purse goes, and burns it while the warehouse is empty', async () => {
+    const id = ids('trade', 'plant');
+    const { repo, produce, purchases } = build([
+      { id: id.trade, type: 'TradeWarehouse', x: 40, y: 0, stocks: { coal: 30, goods: 30 } },
+      { id: id.plant, type: 'CoalPlant', x: 0, y: 0, stocks: {} },
+    ], { ...BROKE, purchasingPower: async () => 9 });
+    await produce.execute({ buildingId: id.plant, period: month(0) });
+    expect(repo.raw.get(id.plant).stocks.coal).toBe(5); // 9 bought, 4 burnt
+    await produce.execute({ buildingId: id.plant, period: month(0) });
+    expect(repo.raw.get(id.plant).stocks.coal).toBe(12);
+    expect(purchases.map(({ quantity }) => quantity)).toEqual([9, 7]);
+
+    repo.raw.get(id.trade).stocks = { coal: 0, goods: 0 };
+    repo.raw.get(id.plant).stocks = { ...repo.raw.get(id.plant).stocks, energy: 0 };
+    expect((await produce.execute({ buildingId: id.plant, period: month(1) })).produced).toBe(true);
+    expect(repo.raw.get(id.plant).stocks.coal).toBe(8);
+  });
+
   test('a petrol plant burns petrol, 2 a month for the same energy', async () => {
     const id = ids('trade', 'plant');
     const { repo, produce } = build([
@@ -121,21 +144,20 @@ describe('Supply — a reservoir cannot overflow', () => {
     await produce.execute({ buildingId: id.plant, period: month(0) });
 
     expect(repo.raw.get(id.plant).stocks.energy).toBe(120); // the 30 MWh that fit under the ceiling
-    expect(repo.raw.get(id.trade).stocks.coal).toBe(9); // 1 of the 4 coal (a quarter, rounded up)
+    expect(repo.raw.get(id.plant).stocks.coal).toBe(3); // 1 of the 4 coal bought (a quarter, rounded up)
   });
 
-  test('a full tank or plant makes nothing and takes nothing', async () => {
+  test('a full tank or plant makes nothing and burns nothing', async () => {
     const id = ids('trade', 'plant');
-    const { repo, produce, purchases } = build([
+    const { repo, produce } = build([
       { id: id.trade, type: 'TradeWarehouse', x: 40, y: 0, stocks: { coal: 10, goods: 10 } },
-      { id: id.plant, type: 'CoalPlant', x: 0, y: 0, stocks: { energy: 120 } },
+      { id: id.plant, type: 'CoalPlant', x: 0, y: 0, stocks: { energy: 120, coal: 4, goods: 4 } },
     ]);
 
     await produce.execute({ buildingId: id.plant, period: month(0) });
 
-    expect(repo.raw.get(id.plant).stocks.energy).toBe(120);
+    expect(repo.raw.get(id.plant).stocks).toMatchObject({ energy: 120, coal: 4 });
     expect(repo.raw.get(id.trade).stocks.coal).toBe(10);
-    expect(purchases).toHaveLength(0);
   });
 });
 
@@ -151,7 +173,7 @@ describe('Supply — a building makes what its staff makes', () => {
     await produce.execute({ buildingId: id.plant, period: month(0) });
 
     expect(repo.raw.get(id.plant).stocks.energy).toBe(40);
-    expect(repo.raw.get(id.trade).stocks.coal).toBe(8); // 2 burned, not 4
+    expect(repo.raw.get(id.plant).stocks.coal).toBe(2); // 2 burned of the 4 bought
   });
 
   test('with nobody present it still makes nothing', async () => {

@@ -64,6 +64,7 @@ fn building(value: &Value) -> Building {
         maintenance: centimes(&value["maintenance"]),
         wage: value["wage"].as_f64(),
         skill: optional_text(value, "skill").map(str::to_owned),
+        bought_to_be_made: list(&value["boughtToBeMade"]).iter().map(|good| good.as_str().expect("a good").to_owned()).collect(),
         assigned: sources(&value["assigned"]),
         absent: sources(&value["absent"]),
         sick_absent: sources(&value["sickAbsent"]),
@@ -71,6 +72,7 @@ fn building(value: &Value) -> Building {
             .iter()
             .map(|crew| PaidCrew { skill: owned(crew, "skill"), wage: number(&crew["wage"]), assigned: sources(&crew["assigned"]), absent: sources(&crew["absent"]) })
             .collect(),
+        volunteers: whole(&value["volunteers"]),
         premium_rate: value["premiumRate"].as_f64(),
         enterprises: list(&value["enterprises"]).iter().map(enterprise).collect(),
     }

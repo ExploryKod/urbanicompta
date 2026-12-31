@@ -24,6 +24,7 @@ pub(crate) fn label(kind: &str) -> &'static str {
     match kind {
         "producer_revenue" => "Ventes HT",
         "producer_purchase" => "Achats HT",
+        "material_purchase" => "Achats de matières HT",
         "producer_wage" => "Salaires des ouvriers",
         "household_wage" => "Salaire perçu",
         "employer_contribution" => "Cotisations patronales",
@@ -176,11 +177,15 @@ pub struct Building {
     pub wage: Option<f64>,
     /// The trade it asks: what the payslip of its workers names.
     pub skill: Option<String>,
+    /// The goods it buys to make others of them: raw materials (601), where the rest of its purchases is merchandise (607).
+    pub bought_to_be_made: Vec<String>,
     pub assigned: Vec<(String, u32)>,
     pub absent: Vec<(String, u32)>,
     pub sick_absent: Vec<(String, u32)>,
     /// A construction company's workers, crew by crew: its trades are not paid the same. Empty for any other building.
     pub crews: Vec<PaidCrew>,
+    /// The founders who work there for nothing: they do their part of the city's upkeep.
+    pub volunteers: i64,
     /// An insurance company's premium, a share of a household's net wages.
     pub premium_rate: Option<f64>,
     pub enterprises: Vec<Enterprise>,
@@ -1080,7 +1085,8 @@ pub fn settle_producer_charges(
         let flow = format!("trade:{}:{}:{}", pair.seller, buyer.unwrap_or("null"), pair.good);
         let mut sides = vec![("producer_revenue", pair.seller.as_str(), buyer, buyer.map(|_| flow.clone()))];
         if let Some(buyer) = buyer {
-            sides.push(("producer_purchase", buyer, Some(pair.seller.as_str()), Some(flow.clone())));
+            let to_be_made = types.get(buyer).is_some_and(|building| building.bought_to_be_made.contains(&pair.good));
+            sides.push((if to_be_made { "material_purchase" } else { "producer_purchase" }, buyer, Some(pair.seller.as_str()), Some(flow.clone())));
         }
         for (kind, holder, counterparty, flow) in sides {
             let line = Charge {
@@ -1220,7 +1226,7 @@ pub fn settle_producer_charges(
         .iter()
         .zip(&payrolls)
         .filter(|(building, _)| !building.crews.is_empty())
-        .map(|(building, payroll)| (building.id.as_str(), i64::from(payroll.workers)))
+        .map(|(building, payroll)| (building.id.as_str(), building.volunteers + i64::from(payroll.workers)))
         .collect();
     yards.sort_unstable();
     for (id, workers) in yards {

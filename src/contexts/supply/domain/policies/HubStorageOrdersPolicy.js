@@ -1,6 +1,7 @@
 import { RESOURCE_CATEGORY_PRESENTATION } from '../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
 import { getMaxStockForBuilding, isRoomByStaff } from '../../../../shared/building-catalog/resourceRoleQueries.js';
 import { getCategoriesForRole } from './ResourceRolePolicy.js';
+import { hubSourceRooms } from './StockRoomPolicy.js';
 
 /** @typedef {'accept'|'refuse'|'fetch'|'empty'} HubStorageMode */
 
@@ -210,16 +211,20 @@ export function planHubStorage(hub, stocks) {
 }
 
 /**
- * How many units of a good a hub can take in now (`room`), and how many more it would with all its workers (`closedRoom`).
+ * How many units of a good a hub can take in now (`room`) from a source, and how many more it would with all its workers (`closedRoom`): the storage orders and the squares the player
+ * reserved both hold.
  * @param {Parameters<typeof planHubStorage>[0]} hub
  * @param {string} good
  * @param {Record<string, number>} stocks
+ * @param {'direct' | 'hub' | 'import'} source who brings it: its producer, another hub, a partner city
  * @returns {{ room: number, closedRoom: number }}
  */
-export function hubRoomsFor(hub, good, stocks) {
+export function hubRoomsFor(hub, good, stocks, source) {
   const line = planHubStorage(hub, stocks).lines.find((candidate) => candidate.goods.includes(good));
   if (!line) throw new Error(`[hub storage] a ${hub.type} does not store "${good}"`);
-  return { room: line.room, closedRoom: line.closedRoom };
+  const reserved = hubSourceRooms(hub, good, stocks, source, Math.max(0, Math.floor(hub.maxStock)) + closedCapacityOf(hub));
+  const room = Math.min(line.room, reserved.room);
+  return { room, closedRoom: Math.max(0, Math.min(line.room + line.closedRoom, reserved.builtRoom) - room) };
 }
 
 /** @param {Parameters<typeof hubRoomsFor>} args @returns {number} how many units of a good a hub can take in now */

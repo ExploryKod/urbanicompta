@@ -97,6 +97,9 @@ const ids = (...names) => Object.fromEntries(names.map((name) => [name, createBu
 /** What each recipe drew from a hub and so bought (see ProduceResource's recordInputPurchase). */
 const purchases = [];
 
+// No money ahead: a workplace buys what its recipe takes at once, and no more.
+const BROKE = { priceBook: { ensure: async () => {}, sellingPrice: () => 1 }, purchasingPower: async () => 0 };
+
 describe('Supply — goods warehouse', () => {
   test('collects the goods of producers in range all year, while the windmill waits for the month of a crop', async () => {
     const id = ids('wh', 'near', 'far', 'mill', 'farm');
@@ -125,8 +128,8 @@ describe('Supply — goods warehouse', () => {
       { id: id.shop, type: 'Factory-Furniture', x: 3, y: 3, stocks: {} },
       { id: id.lonely, type: 'Factory-Furniture', x: 50, y: 50, stocks: {} },
     ]);
-    const produce = new ProduceResource(repo, { hubServing: new HubServing(repo), recordInputPurchase: async (purchase) => { purchases.push(purchase); } });
-    const day = (monthIndex) => ({ season: 'spring', month: 'january', monthIndex, year: 1, dayInMonth: 1 });
+    const produce = new ProduceResource(repo, { hubServing: new HubServing(repo), pricing: BROKE, recordInputPurchase: async (purchase) => { purchases.push(purchase); } });
+    const day = (monthIndex) => ({ season: 'spring', month: 'january', monthIndex, year: 1, dayInMonth: 1, turn: 30 * monthIndex });
 
     purchases.length = 0;
     await produce.execute({ buildingId: id.shop, period: day(0) });
@@ -136,13 +139,13 @@ describe('Supply — goods warehouse', () => {
 
     const made = await produce.execute({ buildingId: id.shop, period: day(1) });
     expect(made.produced).toBe(true);
-    expect(repo.raw.get(id.shop).stocks.furniture).toBe(10);
+    expect(repo.raw.get(id.shop).stocks).toMatchObject({ furniture: 10, plank: 10 }); // the planks of the next cycle wait in the workshop
 
     // Too far from any warehouse: nothing to cut, so nothing moves and nothing is taken.
     await produce.execute({ buildingId: id.lonely, period: day(0) });
     const out = await produce.execute({ buildingId: id.lonely, period: day(1) });
     expect(out.produced).toBe(false);
-    expect(repo.raw.get(id.wh).stocks.plank).toBe(15);
+    expect(repo.raw.get(id.wh).stocks.plank).toBe(5);
   });
 
   test('without any warehouse, a sawmill buys its trunks from the woodcutter in range, who knows he sold them', async () => {
@@ -152,7 +155,7 @@ describe('Supply — goods warehouse', () => {
       { id: id.far, type: 'Lumberjack-Industry', x: 60, y: 60, stocks: { wood: 50 } },
       { id: id.mill, type: 'Sawmill', x: 3, y: 3, stocks: {} },
     ]);
-    const produce = new ProduceResource(repo, { hubServing: new HubServing(repo), recordInputPurchase: async (purchase) => { purchases.push(purchase); } });
+    const produce = new ProduceResource(repo, { hubServing: new HubServing(repo), pricing: BROKE, recordInputPurchase: async (purchase) => { purchases.push(purchase); } });
     const month = (monthIndex) => ({ season: 'spring', month: 'january', monthIndex, year: 1, dayInMonth: 1, turn: 30 * monthIndex });
 
     purchases.length = 0;
@@ -162,9 +165,10 @@ describe('Supply — goods warehouse', () => {
     expect(repo.raw.get(id.cutter).lots).toBeUndefined();
     expect(purchases).toEqual([expect.objectContaining({ buyerId: id.mill, hubId: id.cutter, category: 'wood', quantity: 10 })]);
 
-    // Too few trunks left in range: nothing is taken nor sawn.
+    // Too few trunks left in range: they are put aside, and nothing is sawn.
     expect((await produce.execute({ buildingId: id.mill, period: month(1) })).produced).toBe(false);
-    expect(repo.raw.get(id.cutter).stocks.wood).toBe(4);
+    expect(repo.raw.get(id.cutter).stocks.wood).toBe(0);
+    expect(repo.raw.get(id.mill).stocks.wood).toBe(4);
   });
 
   test('a producer with a sale window is only collected inside it', async () => {
@@ -194,8 +198,8 @@ describe('Supply — goods warehouse', () => {
       { id: id.wh, type: 'Warehouse', x: 0, y: 0, stocks: { olive: 20, goods: 20 } },
       { id: id.press, type: 'Factory-Oil', x: 3, y: 3, stocks: {} },
     ]);
-    const produce = new ProduceResource(repo, { hubServing: new HubServing(repo), recordInputPurchase: async (purchase) => { purchases.push(purchase); } });
-    const month = (monthIndex) => ({ season: 'spring', month: 'january', monthIndex, year: 1, dayInMonth: 1 });
+    const produce = new ProduceResource(repo, { hubServing: new HubServing(repo), pricing: BROKE, recordInputPurchase: async (purchase) => { purchases.push(purchase); } });
+    const month = (monthIndex) => ({ season: 'spring', month: 'january', monthIndex, year: 1, dayInMonth: 1, turn: 30 * monthIndex });
     const run = async (from, to) => {
       for (let monthIndex = from; monthIndex <= to; monthIndex += 1) {
         await produce.execute({ buildingId: id.press, period: month(monthIndex) });

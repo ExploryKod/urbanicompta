@@ -12,6 +12,7 @@ use urbanicompta_core::city::{citizens_from_export, world_from_export};
 use urbanicompta_core::employment::{distribute_workers, free_time_plan, staffing_plan};
 use urbanicompta_core::journal::Journal;
 use urbanicompta_core::ledger::Date;
+use urbanicompta_core::month_closing::StockWorth;
 use urbanicompta_core::month_play::{Closing, MonthPrices, MonthSettings, play_month};
 use urbanicompta_core::price::PriceCatalog;
 use common::*;
@@ -29,8 +30,9 @@ impl MonthPrices for Recorded<'_> {
         self.0["spoilagePrices"][format!("{building}:{good}")].as_f64().ok_or_else(|| format!("no price of \"{good}\" at {building}"))
     }
 
-    fn stock_value(&self, building: &str) -> Result<i64, String> {
-        self.0["stockValues"][building].as_i64().ok_or_else(|| format!("no stock value for {building}"))
+    fn stock_value(&self, building: &str) -> Result<StockWorth, String> {
+        let given = |part: &str| self.0["stockValues"][building][part].as_i64().ok_or_else(|| format!("no stock value for {building}"));
+        Ok(StockWorth { goods: given("goods")?, materials: given("materials")? })
     }
 }
 
@@ -63,10 +65,11 @@ fn the_month_is_written_as_in_js() {
     let mut shared = world.clone();
     let mut citizens = citizens_from_export(&month).expect("the citizens");
     let plan = staffing_plan(&month["conditions"]["staffing"]).expect("a staffing plan");
+    let founder_plan = staffing_plan(&month["choices"]["founderPlan"]).expect("the founders' plan");
     let free = free_time_plan(&month["choices"]["freeTime"]).expect("the free activities");
     let ids = catalog.figure("derived", "monthIds").expect("the months").clone();
     let months = list(&ids);
-    let distribution = distribute_workers(&catalog, &mut shared, &mut citizens, &plan, &free, &[], months[month_index as usize].as_str().expect("a month"), true, 0).expect("the workers are shared out");
+    let distribution = distribute_workers(&catalog, &mut shared, &mut citizens, &plan, &founder_plan, &free, &[], months[month_index as usize].as_str().expect("a month"), true, 0).expect("the workers are shared out");
     for (id, building) in &world.buildings {
         let again = &shared.buildings[id];
         assert_eq!((&again.worker_sources, &again.absent_sources), (&building.worker_sources, &building.absent_sources), "the posts of {id}");

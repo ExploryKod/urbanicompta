@@ -3746,6 +3746,13 @@ button.building-info-metric-card[aria-pressed="true"] {
     gap: 12px;
 }
 
+.hub-wild-reserve {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
 .hub-info-summary {
     background: #f8f9fa;
     border: 1px solid #e9ecef;

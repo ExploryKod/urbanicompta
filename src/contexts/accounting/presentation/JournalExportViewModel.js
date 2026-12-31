@@ -34,6 +34,7 @@ export function journalEntryTypeLabel(entry) {
     vat: 'TVA ventes',
     producer_revenue: 'Ventes HT',
     producer_purchase: 'Achats HT',
+    material_purchase: 'Achats de matières HT',
     producer_wage: 'Salaires des ouvriers',
     household_wage: 'Salaire perçu',
     corporate_tax: 'Impôt sur les sociétés',

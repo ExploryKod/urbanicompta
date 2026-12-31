@@ -6,9 +6,10 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use serde_json::Value;
 
 use crate::depots::{Crew, CrewFacts, DepotStaff, SiteDemand, depot_plans, skills_asked_by};
+use crate::founders::{Sharing, founders_away, founders_can_work, is_camp, post_of, share_founders};
 use crate::housing::TENT_LEVEL;
 use crate::links::road_met;
-use crate::meals::{HungerFigures, hands_lost};
+use crate::meals::{HungerFigures, hands_lost, work_percent};
 use crate::payslips::{CrewNames, People, Residents};
 use crate::posts::posts_now;
 use crate::people::{Citizen, Citizens, hireable, is_invalid, skill_level, would_work_as};
@@ -175,12 +176,14 @@ pub fn named_people(catalog: &PriceCatalog, world: &World, citizens: &Citizens) 
     Ok(people)
 }
 
-/// Shares the workers out over the workplaces, under the player's staffing plan.
+/// Shares the workers out over the workplaces, under the player's staffing plan; the founders then take the posts nobody was hired for, where `founder_plan` puts them: named, never hired.
+#[allow(clippy::too_many_arguments)]
 pub fn distribute_workers(
     catalog: &PriceCatalog,
     world: &mut World,
     citizens: &mut Citizens,
     plan: &[StaffingRule],
+    founder_plan: &[StaffingRule],
     free: &[FreeRule],
     sites: &[SiteDemand],
     month: &str,
@@ -408,6 +411,55 @@ pub fn distribute_workers(
         }
     }
 
+    // The founders take the posts left, those the player closed to the residents included: he opens theirs apart. Like everybody, they need a road.
+    let mut founders_lost: Vec<(usize, i64)> = Vec::new();
+    let mut founders_in: Vec<i64> = vec![0; market.len()];
+    let mut camp = None;
+    let (mut founders, mut can_be_named) = (0, Vec::new());
+    for (index, (id, house)) in sources.iter().enumerate() {
+        if is_camp(catalog, house)? {
+            founders += house.inhabitants - house.bedridden().len() as i64;
+            if connected[index] && camp.is_none() {
+                camp = Some((id.clone(), 100 - work_percent(catalog, house.meal_table.as_ref())?));
+            }
+        }
+    }
+    founders -= named.values().flat_map(BTreeMap::values).sum::<i64>();
+    if let Some((camp, too_weak)) = &camp {
+        let work = post_of(catalog, "FOUNDER_WORK_PREFIX")?;
+        let mut seats: BTreeMap<String, i64> = BTreeMap::new();
+        for (crew, workplace) in market.iter().enumerate() {
+            let post = format!("{work}{}", workplace.kind);
+            let trade = &catalog.definition(&workplace.kind)?["employment"]["requiredSkill"];
+            if trade.as_str() == workplace.skill.as_deref() && founder_plan.iter().any(|rule| rule.kind == post) {
+                let free = workplace.need - drawn[crew].values().sum::<i64>();
+                *seats.entry(post.clone()).or_default() += free;
+                can_be_named.push((crew, post, free));
+            }
+        }
+        let mut at = share_founders(&Sharing {
+            founders: founders.max(0),
+            plan: founder_plan,
+            explorer: post_of(catalog, "EXPLORER_POST")?,
+            forager: post_of(catalog, "FORAGER_POST")?,
+            work,
+            away: founders_away(catalog, world)?,
+            can_work: founders_can_work(catalog, world)?,
+            seats: &seats,
+        });
+        for (crew, post, free) in can_be_named {
+            let waiting = at.get_mut(post.as_str()).expect("a post of the plan");
+            let taken = free.min(*waiting);
+            *waiting -= taken;
+            if taken > 0 {
+                founders_in[crew] = taken;
+                founders_lost.push((crew, taken * too_weak));
+                *workers.entry(market[crew].id.clone()).or_default() += taken;
+                *named.entry(market[crew].id.clone()).or_default().entry(camp.clone()).or_default() += taken;
+            }
+        }
+    }
+
     // Whoever gathers or builds of his free time is out of work all the same.
     for doing in &idling {
         for (index, (id, _)) in sources.iter().enumerate() {
@@ -454,6 +506,9 @@ pub fn distribute_workers(
     // Of those at work, what hunger and thirst take of their strength, in percents added up by crew.
     let hunger = HungerFigures::of(catalog)?;
     let mut lost: Vec<i64> = vec![0; market.len()];
+    for (crew, percents) in founders_lost {
+        lost[crew] += percents;
+    }
     // The free activities each house does, the sick at home.
     let mut doing: BTreeMap<String, BTreeMap<String, i64>> = sources
         .iter()
@@ -501,7 +556,7 @@ pub fn distribute_workers(
     let mut hired: BTreeMap<String, (Shares, Shares, i64)> = BTreeMap::new();
     // Each crew at its own pace, so that the whole city does not stop on the same day.
     let weakened = lost.iter().enumerate().map(|(rank, lost)| hands_lost(*lost, turn + rank as i64));
-    for (((workplace, from), away), weak) in market.iter().zip(drawn).zip(absent).zip(weakened) {
+    for ((((workplace, from), away), weak), founders) in market.iter().zip(drawn).zip(absent).zip(weakened).zip(founders_in) {
         let (all, sick, missing) = hired.entry(workplace.id.clone()).or_default();
         *missing += weak;
         for (total, part) in [(all, &from), (sick, &away)] {
@@ -514,7 +569,7 @@ pub fn distribute_workers(
                 .entry(workplace.id.clone())
                 .or_insert_with(|| DepotStaff { crews: Vec::new(), floor: depot.floor.clone(), level: depot.level });
             let skill = workplace.skill.clone().unwrap_or_default();
-            staff.crews.push(Crew { organiser: workplace.organiser, skill, posts: workplace.need, sources: from, absent: away, weakened: weak });
+            staff.crews.push(Crew { organiser: workplace.organiser, skill, posts: workplace.need, sources: from, absent: away, weakened: weak, founders });
         }
     }
     for (id, (staff, posts)) in deserted {

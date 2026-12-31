@@ -5,6 +5,8 @@ import { shelfLifeTurnsOf } from './StockAgingPolicy.js';
 import { matchesSchedule } from './ResourceSchedulePolicy.js';
 import { monthlyDemandOf } from '../../../../shared/population/MonthlyNeedPolicy.js';
 import { MONTH_IDS } from '../../../../shared/time/TimeCalendar.js';
+import { TimeManager } from '../../../../shared/time/TimeManager.js';
+import { marketRoomInHouse } from './StockRoomPolicy.js';
 import {
   getResourceRoles,
   getAllCategoriesForRole,
@@ -389,7 +391,8 @@ export function computeConsumerDemand(building, category, monthIndex) {
 /**
  * Units a consumer can still receive to reach the stock it wants to hold
  * (`stockTarget.periods` × its demand, minus what it already holds). Infinity when
- * its role declares no target — such a consumer takes whatever it is offered.
+ * its role declares no target — such a consumer takes whatever it is offered. A house shares its pantry between the baskets and what its people gathered, and takes nothing for the squares
+ * the player closed or keeps for the gathering (StockRoomPolicy.js).
  *
  * @param {{ type: string, pop?: number, stocks?: Record<string, number> }} building
  * @param {string | undefined} category
@@ -400,6 +403,7 @@ export function computeConsumerDeficit(building, category, monthIndex) {
   const target = getStockTargetForRole(building.type, 'consumer', category, 'quantity');
   if (!target) return Infinity;
   const totalKey = getTotalKeyForRole(building.type, 'consumer', category, 'quantity');
-  const held = Math.max(0, building.stocks?.[totalKey] ?? 0);
-  return Math.max(0, Math.ceil(computeConsumerDemand(building, category, monthIndex) * target.periods) - held);
+  const wanted = Math.ceil(computeConsumerDemand(building, category, monthIndex) * target.periods);
+  const room = marketRoomInHouse(building, { category: category ?? totalKey, wanted, daysPerMonth: TimeManager.DAYS_PER_MONTH });
+  return room ?? Math.max(0, wanted - Math.max(0, building.stocks?.[totalKey] ?? 0));
 }

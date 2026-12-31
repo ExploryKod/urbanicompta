@@ -44,7 +44,7 @@ describe('the closing of the month (opérations diverses)', () => {
   });
 
   test('the variation to post is what the stock is worth now less what was posted, once', () => {
-    expect(postedStockOf(entries, 'b1', null)).toBe(6000);
+    expect(postedStockOf(entries, 'b1', null, 'merchandise')).toBe(6000);
     expect(stockVariationOf({ live: 8000, posted: 6000, nature: 'merchandise' })).toEqual({ type: 'od_stock_up_merchandise', amount: 20 });
     expect(stockVariationOf({ live: 5000, posted: 6000, nature: 'production' })).toEqual({ type: 'od_stock_down_production', amount: 10 });
     expect(stockVariationOf({ live: 6000, posted: 6000, nature: 'merchandise' })).toBeNull();

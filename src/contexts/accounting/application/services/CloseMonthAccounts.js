@@ -1,7 +1,7 @@
 import { accountKeyOf } from '../../domain/policies/AccountKeyPolicy.js';
 import { unemploymentAllocationOf } from '../../domain/policies/SocialAllocationPolicy.js';
 import { UNEMPLOYMENT_CONTRIBUTION_SHARE } from '../../../../shared/accounting-catalog/SocialFundsCatalog.js';
-import { assetMovementsOf, monthlyDepreciationOf, postedAssetsOf, postedStockOf, stockVariationOf } from '../../domain/policies/MonthClosingPolicy.js';
+import { assetMovementsOf, monthlyDepreciationOf, postedAssetsOf, postedStockOf, stockLinesOf, stockVariationOf } from '../../domain/policies/MonthClosingPolicy.js';
 import { DEPRECIATION_YEARS } from '../../domain/catalogs/DepreciationCatalog.js';
 import { MONTHS_PER_YEAR } from '../../../../shared/time/TimeCalendar.js';
 
@@ -56,19 +56,21 @@ export class CloseMonthAccounts {
 
     for (const { buildingId, accountKind, nature } of await this.deps.listStockAccounts()) {
       const items = await this.deps.valueStock(buildingId, { year: timeInfo.year, monthIndex: timeInfo.monthIndex });
-      const live = items.reduce((sum, item) => sum + Math.round(item.value * 100), 0);
-      const variation = stockVariationOf({ live, posted: postedStockOf(entries, buildingId, accountKind), nature });
-      if (!variation) continue;
-      await this.#record({
-        turn: time,
-        type: variation.type,
-        amount: variation.amount,
-        description: `[OD] Variation de stock - ${monthLabel}`,
-        businessKey: `od_stock:${accountKeyOf({ accountBuildingId: buildingId, accountKind })}:${timeInfo.year}:${timeInfo.monthIndex}`,
-        buildingInstanceId: buildingId,
-        accountBuildingId: buildingId,
-        accountKind,
-      });
+      for (const stock of stockLinesOf(items, nature)) {
+        const variation = stockVariationOf({ live: stock.live, posted: postedStockOf(entries, buildingId, accountKind, stock.nature), nature: stock.nature });
+        if (!variation) continue;
+        const isMaterial = stock.nature === 'material';
+        await this.#record({
+          turn: time,
+          type: variation.type,
+          amount: variation.amount,
+          description: `[OD] Variation de stock${isMaterial ? ' de matières' : ''} - ${monthLabel}`,
+          businessKey: `od_stock${isMaterial ? '_material' : ''}:${accountKeyOf({ accountBuildingId: buildingId, accountKind })}:${timeInfo.year}:${timeInfo.monthIndex}`,
+          buildingInstanceId: buildingId,
+          accountBuildingId: buildingId,
+          accountKind,
+        });
+      }
     }
 
     const holdings = await this.deps.getOwnerHoldings();

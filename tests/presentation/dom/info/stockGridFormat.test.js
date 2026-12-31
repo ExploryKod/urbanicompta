@@ -1,5 +1,6 @@
 import { describe, test, expect } from '@jest/globals';
-import { buildStockSection, cellSizeOf, hubStockPlan, marketStockSections, MAX_CELLS } from '../../../../src/presentation/dom/info/presenters/formats/stockGridFormat.js';
+import { buildStockSection, hubStockPlan, marketStockSections } from '../../../../src/presentation/dom/info/presenters/formats/stockGridFormat.js';
+import { MAX_SQUARES, squareSizeOf } from '../../../../src/shared/stock-squares/StockSquarePolicy.js';
 import { createEmptyStocks, getResourceRoles } from '../../../../src/shared/building-catalog/resourceRoleQueries.js';
 import { GetHubStorageInfoView } from '../../../../src/contexts/supply/application/queries/GetHubStorageInfoView.js';
 import { buildingCatalog } from '../../../../src/shared/building-catalog/index.js';
@@ -18,9 +19,9 @@ describe('stock grid', () => {
     const ceilings = Object.keys(buildingCatalog).flatMap((type) => getResourceRoles(type)).map((entry) => entry.maxStock).filter((max) => max !== undefined);
     expect(ceilings.length).toBeGreaterThan(0);
     for (const ceiling of ceilings) {
-      const size = cellSizeOf(ceiling);
+      const size = squareSizeOf(ceiling);
       expect(ceiling % size).toBe(0);
-      expect(ceiling / size).toBeLessThanOrEqual(MAX_CELLS);
+      expect(ceiling / size).toBeLessThanOrEqual(MAX_SQUARES);
     }
   });
 

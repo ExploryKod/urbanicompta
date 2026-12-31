@@ -17,6 +17,7 @@ import { relevantServiceCoverageRequirements } from '../contexts/housing/domain/
 import { departureCauses, drivesPeopleAway } from '../shared/population/DepartureCauseCatalog.js';
 import { isServedNow } from '../shared/population/DevelopmentIndexPolicy.js';
 import { hungerByStage, mealsOfHouses } from '../shared/population/HouseMealPolicy.js';
+import { mealsInReserve } from '../shared/population/WildReservePolicy.js';
 import { ARRIVAL_MIN_ROOM } from '../shared/population/HouseMovesCatalog.js';
 import { mourningDaysLeft } from '../shared/population/MourningPolicy.js';
 import { SOCIAL_CATEGORY } from '../shared/population/socialCategoryCatalog.js';
@@ -188,6 +189,7 @@ function toEmploymentSnapshot(row) {
     workerNeed: staffFigureOf(row, 'worker_need'),
     sector: employees.sector ?? 0,
     workerSources: employees.workerSources ?? {},
+    appointedFrom: employees.appointedFrom ?? {},
     ...(crewFactsOf(row.type) ? { crews: crewsOfRow(row) } : {}),
   });
 }
@@ -202,7 +204,7 @@ function toEmploymentSnapshot(row) {
  *   penuriePopulation: number,
  *   hungerRisk: { disette: number, penurie: number },
  *   hungerStages: Record<string, number>,
- *   meals: import('../shared/population/HouseMealPolicy.js').MealCount,
+ *   meals: import('../shared/population/HouseMealPolicy.js').MealCount & { stored: number },
  *   employment: ReturnType<typeof computeCityEmploymentSummary>,
  * }>}
  */
@@ -232,7 +234,7 @@ export async function getHudPopulationSnapshot() {
     penuriePopulation,
     hungerRisk,
     hungerStages: hungerByStage(residential),
-    meals: mealsOfHouses(residential),
+    meals: { ...mealsOfHouses(residential), stored: mealsInReserve(rows) },
     employment,
     employmentCauses: employment.causes,
     employmentGroupCauses: groupCausesOf(employment),

@@ -9,7 +9,7 @@ use serde_json::Value;
 use crate::housing::TENT_LEVEL;
 use crate::journal::{Journal, newest_first};
 use crate::money::to_centimes;
-use crate::month_closing::{Building as Construction, Holdings, Nature as StockNature, StockAccount};
+use crate::month_closing::{Building as Construction, Holdings, Nature as StockNature, StockAccount, StockWorth};
 use crate::mortgages::not_the_companys;
 use crate::people::{rental_value, skill_level};
 use crate::price::PriceCatalog;
@@ -159,12 +159,12 @@ pub fn spoilage(
         .collect()
 }
 
-/// The accounts that carry a stock, each with what it is worth now at cost (`value_of`, centimes, by building).
+/// The accounts that carry a stock, each with what it is worth now at cost (`value_of`, by building).
 pub fn stock_accounts(
     catalog: &PriceCatalog,
     rows: &[Value],
     workplaces: &[Workplace],
-    mut value_of: impl FnMut(&str) -> Result<i64, String>,
+    mut value_of: impl FnMut(&str) -> Result<StockWorth, String>,
 ) -> Result<Vec<StockAccount>, String> {
     let natures = catalog.figure("derived", "salesNatureByType").map_err(|error| format!("{error:?}"))?;
     let mut accounts = Vec::new();

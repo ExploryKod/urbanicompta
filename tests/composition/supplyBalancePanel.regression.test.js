@@ -60,7 +60,7 @@ test('the supply panel is drawn on the starter city and on a founders\' camp fed
     const [food] = await supply.describeSupplyBalance();
     expect(food).toMatchObject({ totalKey: 'food', producers: 0, working: 0, capacity: 0, gathered: food.demand, buildingsMissing: 0, missingWithoutGathering: 1 });
 
-    initSupplyBalancePopup({ supply: { describeSupplyBalance: jest.fn().mockRejectedValue(new Error('panne')) }, housing: { getHunger: async () => ({}) } });
+    initSupplyBalancePopup({ supply: { describeSupplyBalance: jest.fn().mockRejectedValue(new Error('panne')), getForagerPortions: async () => 150 }, housing: { getHunger: async () => ({}) } });
     await expect(renderSupplyBalance()).rejects.toThrow('panne');
     expect(balance.textContent).toContain('Cause : panne');
   } finally {

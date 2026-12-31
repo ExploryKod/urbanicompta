@@ -128,7 +128,7 @@ export function createTradeContext({ supply, accounting }) {
     // (an import never keeps the harvest out).
     hubRoom: async (hub, good) => {
       const free = hub.maxStock - (hub.stocks[getTotalKeyForRole(hub.type, 'hub')] ?? 0) - (await harvestReserveOf(hub, good));
-      return Math.max(0, Math.min(free, hubRoomFor(hub, good, hub.stocks)));
+      return Math.max(0, Math.min(free, hubRoomFor(hub, good, hub.stocks, 'import')));
     },
     // Same shape as takeHubStock: the category and the hub's shared total move together (ResourceStock.js).
     addHubStock: (hub, category, amount) =>

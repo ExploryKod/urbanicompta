@@ -198,7 +198,7 @@ export function ratiosOf(statement, { unitsSold }) {
 
   const turnover = lineCentimes('goodsSold') + lineCentimes('productionSold');
   // What the stock changed enters the value added: purchases less the stock they leave on the shelf, and the goods made but not yet sold.
-  const purchasesAndExternal = lineCentimes('merchandisePurchases') + lineCentimes('materialPurchases') + lineCentimes('stockVariation') + lineCentimes('externalCharges');
+  const purchasesAndExternal = lineCentimes('merchandisePurchases') + lineCentimes('materialPurchases') + lineCentimes('stockVariation') + lineCentimes('materialVariation') + lineCentimes('externalCharges');
   const valueAdded = turnover + lineCentimes('storedProduction') - purchasesAndExternal;
   const labourCost = lineCentimes('wages') + lineCentimes('socialCharges');
   const ebe = valueAdded + lineCentimes('subsidies') - lineCentimes('taxes') - lineCentimes('wages') - lineCentimes('socialCharges');

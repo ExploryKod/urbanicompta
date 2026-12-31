@@ -11,7 +11,7 @@ use crate::debts::{Claim, Debt, Payables, plan_company_payments, pay_by_rank};
 use crate::journal::{Journal, Line, newest_first};
 use crate::ledger::{Chart, Date, LedgerError, Outcome, Request, cash_of, holder_of, record};
 use crate::money::rate_of;
-use crate::month_closing::{ClosingCatalog, Nature, posted_stock};
+use crate::month_closing::{ClosingCatalog, Nature, StockWorth, posted_stock};
 use crate::pay::{Bands, payslip_legs};
 use crate::payslips::{LateWage, late_wage, received_in_month};
 use crate::producer::label;
@@ -121,7 +121,7 @@ pub struct Account {
     /// `None` for a company's.
     pub kind: Option<String>,
     /// The nature of the stock it carries and what that stock is worth now at cost.
-    pub stock: Option<(Nature, i64)>,
+    pub stock: Option<(Nature, StockWorth)>,
 }
 
 pub struct Demolition<'a> {
@@ -332,10 +332,7 @@ impl Writer<'_> {
         // The stock leaves the books, and is sold at the liquidation rate.
         for (nature, posted) in &plan.stock_out {
             let way = if *posted < 0 { "up" } else { "down" };
-            let word = match nature {
-                Nature::Merchandise => "merchandise",
-                Nature::Production => "production",
-            };
+            let word = nature.word();
             let suffix = format!("{key}:stock:{word}");
             self.od(&format!("od_stock_{way}_{word}"), posted.abs(), Some(building), account_kind, None, &suffix, "Stock soldé à la liquidation")?;
         }
@@ -652,7 +649,9 @@ pub fn liquidate(
             debts.push((claim_id(debt), debt.clone()));
         }
         if let Some((nature, live)) = account.stock {
-            holding.stocks.push((nature, posted_stock(journal, catalog, Some(&key)), live));
+            for (nature, live) in [(nature, live.goods), (Nature::Material, live.materials)] {
+                holding.stocks.push((nature, posted_stock(journal, catalog, Some(&key), nature), live));
+            }
         }
         for line in journal.lines().iter().filter(|line| line.account_key() == Some(key.as_str())) {
             match line.kind.as_str() {

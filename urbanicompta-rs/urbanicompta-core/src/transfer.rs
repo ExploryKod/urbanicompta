@@ -13,6 +13,7 @@ use crate::links::{Requirement, goods, range_of, rank_hubs, with_role};
 use crate::price::{PriceCatalog, PriceError};
 use crate::serving::{self, Circuits};
 use crate::stall::{ask_of_hub, direct_purchase};
+use crate::stock_places::stall_room_for;
 use crate::turn::Economy;
 use crate::world::{Calendar, Stock, World, add, amount_of, matches, normalise, take};
 
@@ -168,8 +169,13 @@ impl Pull<'_> {
             return Ok(Draw::nothing("target_full"));
         }
 
+        let places = stall_room_for(catalog, &target, total_key, "hub")?;
+        if places <= 0 {
+            return Ok(Draw::nothing("target_reserved"));
+        }
+
         let turn = calendar.turn;
-        let asking = wanted.min(room);
+        let asking = wanted.min(room).min(places);
         let mut available = Vec::with_capacity(categories.len());
         for (category, asked) in categories.iter().zip(&asks) {
             available.push(if *asked { serving::available_to(catalog, world, economy, source_id, category, target_id, turn)? } else { 0 });
@@ -286,7 +292,7 @@ pub fn transfer(
                 Draw::nothing("no_source_link")
             } else {
                 // What ends the whole draw, whichever hub is next: the target's own state, or its demand met.
-                let settled = ["target_not_found", "not_transfer_period", "target_not_operational", "no_demand", "target_full"];
+                let settled = ["target_not_found", "not_transfer_period", "target_not_operational", "no_demand", "target_full", "target_reserved"];
                 let mut transfers = Vec::new();
                 let mut drawn = Stock::new();
                 let mut refusal = None;

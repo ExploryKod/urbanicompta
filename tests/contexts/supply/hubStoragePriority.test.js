@@ -17,8 +17,8 @@ describe('the priority of the goods of a hub', () => {
 
   test('a kept place is refused to the goods that are not ranked, even while it is empty', () => {
     const hub = hubOf('Warehouse', 'pot', 'plate');
-    expect(hubRoomFor(hub, 'wood', { wood: 90 })).toBe(10);
-    expect(hubRoomFor(hub, 'pot', { wood: 90 })).toBe(200);
+    expect(hubRoomFor(hub, 'wood', { wood: 90 }, 'direct')).toBe(10);
+    expect(hubRoomFor(hub, 'pot', { wood: 90 }, 'direct')).toBe(200);
   });
 
   test('ranking a good in a full hub throws nothing away: it waits, and the plan says who is in its place', () => {
@@ -57,7 +57,7 @@ describe('the priority of the goods of a hub', () => {
       const view = new GetHubStorageInfoView().execute({ hubKind: 'hub', buildingRow: { type, stocks }, maxStock });
       const { cells, cellSize, free, closed, missingHands, total } = hubStockPlan(view, null, []);
       expect(cells.length * cellSize).toBe(2880);
-      return { free, closed, missingHands, total, leaving: cells.some((cell) => cell.leaving), room: hubRoomFor({ type, maxStock }, 'carrot', stocks) };
+      return { free, closed, missingHands, total, leaving: cells.some((cell) => cell.leaving), room: hubRoomFor({ type, maxStock }, 'carrot', stocks, 'direct') };
     };
     expect(drawn(960, 240)).toEqual({ free: 720, closed: 1920, missingHands: 4, total: 240, leaving: false, room: 288 });
     expect(drawn(480, 600)).toEqual({ free: 0, closed: 2280, missingHands: 5, total: 600, leaving: false, room: 0 });

@@ -7,7 +7,7 @@ import { DistributeCityWorkers } from '../contexts/employment/application/comman
 import { GetCityEmploymentSummary } from '../contexts/employment/application/queries/GetCityEmploymentSummary.js';
 import { DexieHamletStaffingRepository } from '../contexts/employment/infrastructure/dexie/DexieHamletStaffingRepository.js';
 import { PRIORITY_BOXES, staffedTypes, staffingPlanOf, staffingRuleOf, withStaffingRule } from '../contexts/employment/domain/policies/StaffingPlanPolicy.js';
-import { FOUNDERS_GROUP, founderPlanOf, foundersAway, foundersByPost, foundersToShare } from '../contexts/employment/domain/policies/FounderPostPolicy.js';
+import { FOUNDERS_GROUP, founderPlanOf, foundersByPost, foundersCanWork, foundersToShare } from '../contexts/employment/domain/policies/FounderPostPolicy.js';
 import { amateurBuilders, freeTimePlanOf } from '../contexts/employment/domain/policies/FreeTimePolicy.js';
 import { foundersHouseOf } from '../shared/population/workforceQueries.js';
 import { depotsAtWork } from '../contexts/employment/domain/policies/SiteWorkforcePolicy.js';
@@ -19,7 +19,7 @@ import { companyMayWork, isSiteFinished, needsOfSite, tradesOnSite } from '../co
 import { getSessionGameTime } from './sessionRuntime.js';
 import { getDaysPerMonth } from '../config/events.js';
 import { awayFrom } from '../shared/population/ExpeditionPolicy.js';
-import { BUILDER_POST, EXPLORER_POST, FORAGER_POST, FOUNDER_POST_SEATS } from '../shared/population/FounderPostCatalog.js';
+import { BUILDER_POST, EXPLORER_POST, FORAGER_POST, FOUNDER_POST_SEATS, workplaceOfPost } from '../shared/population/FounderPostCatalog.js';
 import { getEmploymentSectorName } from '../contexts/employment/domain/catalogs/EmploymentSectorCatalog.js';
 import {
   allPriorityTabs,
@@ -53,26 +53,34 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
   const staffingPlan = () => staffingPlanOf(staffing.choices());
   const founderPlan = () => founderPlanOf(staffing.choices());
   const freeTimePlan = () => freeTimePlanOf(staffing.choices());
-  /** The founders the plan shares out, and how many are at each post. */
-  const foundersAtWork = (buildings) => {
-    const founders = foundersToShare(buildings);
-    return { founders, at: foundersByPost(founders, founderPlan(), foundersAway(buildings)) };
-  };
+  /** How many founders are at each post. */
+  const foundersAtWork = (buildings) => foundersByPost(buildings, founderPlan());
   /**
-   * The founders' tab of the board; none in a hamlet without their house. Their posts can hold more founders than there are: an empty one lacks nobody, so
-   * the tab has no vacancy, and the founders left without a post are its people out of work.
+   * The founders' tab of the board; none in a hamlet without their house. Their own posts can hold more founders than there are: an empty one lacks nobody, so
+   * the tab has no vacancy, and the founders left without a post are its people out of work. Then come the workplaces that stand and that they can hold (`workplace`), with all the posts these have.
    */
   const foundersTab = async () => {
     const buildings = await employmentBuildingRepositoryImpl.listAllSnapshots();
     if (!buildings.some(({ type }) => residentialGroupForType(type) === FOUNDERS_GROUP)) return null;
-    const plan = founderPlan();
-    const { founders, at } = foundersAtWork(buildings);
+    const at = foundersAtWork(buildings);
+    const [posts, held] = [{}, {}];
+    for (const { type, workerNeed, worker } of buildings) {
+      posts[type] = (posts[type] ?? 0) + workerNeed;
+      held[type] = (held[type] ?? 0) + worker;
+    }
+    const canWork = foundersCanWork(buildings);
+    const plan = founderPlan().filter(({ type }) => workplaceOfPost(type) === null || posts[workplaceOfPost(type)] > 0);
+    const founders = foundersToShare(buildings) + plan.reduce((sum, { type }) => sum + (workplaceOfPost(type) ? at[type] : 0), 0);
     const workers = Object.values(at).reduce((sum, count) => sum + count, 0);
     return {
       id: FOUNDERS_GROUP,
       shared: false,
       founders: true,
-      blocks: plan.map((rule) => ({ ...rule, buildings: null, workerNeed: FOUNDER_POST_SEATS, open: rule.limit ?? FOUNDER_POST_SEATS, workers: at[rule.type] })),
+      blocks: plan.map((rule) => {
+        const workplace = workplaceOfPost(rule.type);
+        const seats = workplace ? Math.min(posts[workplace], FOUNDER_POST_SEATS) : FOUNDER_POST_SEATS;
+        return { ...rule, workplace, ...(workplace ? { canWork, residents: held[workplace] - at[rule.type] } : {}), buildings: null, workerNeed: seats, open: Math.min(rule.limit ?? seats, seats), workers: at[rule.type] };
+      }),
       figures: { workers, vacancies: null, unemployed: { count: founders - workers, percentage: founders > 0 ? Math.round(((founders - workers) / founders) * 100) : 0 } },
     };
   };
@@ -92,7 +100,7 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
     const sites = (await sitesOfHamlet()).filter((site) => !isSiteFinished(site) && site.waiting !== SITE_WAITS.goods);
     if (sites.length === 0) return [];
     const buildings = await employmentBuildingRepositoryImpl.listAllSnapshots();
-    const freeBuilders = foundersAtWork(buildings).at[BUILDER_POST] + buildings.reduce((sum, { freeTime }) => sum + (freeTime?.build ?? 0), 0);
+    const freeBuilders = foundersAtWork(buildings)[BUILDER_POST] + buildings.reduce((sum, { freeTime }) => sum + (freeTime?.build ?? 0), 0);
     return sites
       .filter((site) => companyMayWork(site, freeBuilders))
       .map((site) => ({ skills: tradesOnSite(site, freeBuilders), maxBuilders: needsOfSite(site).maxBuilders }));
@@ -177,9 +185,12 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
     /** Whether a citizen can do a day's work: neither sick nor invalid. @param {object} citizen @param {string} houseType */
     isFit: (citizen, houseType) => citizens.statusOf(citizen, houseType) === 'fit',
 
+    /** The types of workplace whose free posts the player opened to the founders. @returns {string[]} */
+    listFounderWorkplaces: () => founderPlan().filter(({ type, limit }) => workplaceOfPost(type) !== null && limit !== 0).map(({ type }) => workplaceOfPost(type)),
+
     /** @returns {Promise<Record<string, number>>} how many founders of the active hamlet are at each of their posts */
     async getFoundersByPost() {
-      return foundersAtWork(await employmentBuildingRepositoryImpl.listAllSnapshots()).at;
+      return foundersAtWork(await employmentBuildingRepositoryImpl.listAllSnapshots());
     },
 
     /**
@@ -188,7 +199,7 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
      * @param {{ rows: ReadonlyArray<object> }} params the hamlet's buildings
      */
     async listSiteWorkforce({ rows }) {
-      const { at } = foundersAtWork(await employmentBuildingRepositoryImpl.listAllSnapshots());
+      const at = foundersAtWork(await employmentBuildingRepositoryImpl.listAllSnapshots());
       return { amateurs: amateurBuilders({ founders: at[BUILDER_POST], foundersTable: foundersHouseOf(rows)?.mealTable ?? null, rows }), depots: depotsAtWork(rows) };
     },
 
@@ -298,7 +309,7 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
         resetWorkplaceWorkers: nothing, saveOpenPosts: nothing, saveCrews: nothing, saveWorkers: nothing, saveAppointed: nothing, saveWorkerSources: nothing, saveFreeTime: nothing,
       };
       const forecast = new DistributeCityWorkers(readOnly, { citizenProvidesSkillAtLevel, citizens: { ...citizens, assign: nothing } });
-      const { assignments } = await forecast.execute({ plan: staffingPlan(), freeTime: freeTimePlan(), sites: await openSites(), upkeep: await upkeepOfCity(), monthIndex, monthOpens: false, turn: getSessionGameTime() });
+      const { assignments } = await forecast.execute({ plan: staffingPlan(), founderPlan: founderPlan(), freeTime: freeTimePlan(), sites: await openSites(), upkeep: await upkeepOfCity(), monthIndex, monthOpens: false, turn: getSessionGameTime() });
       return { assignments };
     },
 
@@ -306,6 +317,7 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
     async distributeCityWorkers() {
       const result = await distributeCityWorkersCommand.execute({
         plan: staffingPlan(),
+        founderPlan: founderPlan(),
         freeTime: freeTimePlan(),
         sites: await openSites(),
         upkeep: await upkeepOfCity(),

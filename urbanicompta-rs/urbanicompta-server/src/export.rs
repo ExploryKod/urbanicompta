@@ -204,13 +204,16 @@ fn fields(building: &Building, is_house: bool) -> Map<String, Value> {
             "drank": { "clean": table.drank.clean, "raw": table.drank.raw, "juice": table.drank.juice }, "thirst": table.thirst,
         }));
     }
+    if let Some(held) = &building.wild_reserve {
+        put("wildReserve", json!(held));
+    }
     if let Some(workers) = building.workers {
         let absent: i64 = building.absent_sources.values().sum();
         let mut employees = json!({
             "worker": workers + absent + building.weakened, "weakened": building.weakened, "workerSources": building.worker_sources, "absentSources": building.absent_sources, "appointedFrom": building.appointed_from, "worker_need": building.worker_need,
         });
         if let Some(staff) = &building.depot {
-            employees["crews"] = staff.crews.iter().map(|crew| json!({ "role": crew.role(), "skill": crew.skill, "posts": crew.posts, "sources": crew.sources, "absent": crew.absent, "weakened": crew.weakened })).collect();
+            employees["crews"] = staff.crews.iter().map(|crew| json!({ "role": crew.role(), "skill": crew.skill, "posts": crew.posts, "sources": crew.sources, "absent": crew.absent, "weakened": crew.weakened, "founders": crew.founders })).collect();
             employees["crewFloor"] = json!(staff.floor);
             employees["crewLevel"] = json!(staff.level);
         }

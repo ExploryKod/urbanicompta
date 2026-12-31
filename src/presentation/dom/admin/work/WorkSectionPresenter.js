@@ -19,7 +19,7 @@ const SITES_TAB_LABEL = 'Chantiers';
 const SITES_HINT = 'Chaque jour, la priorité 1 reçoit ses bâtisseurs d’abord ; dans une même priorité, le plus ancien passe avant.';
 
 const WORKPLACE_HINT = 'Un bâtiment dont vous fermez des postes produit moins, mais libère des bras pour les autres. Bâtir en amateur est libre et sans salaire ; cueillir aussi, sauf si la ville partage son trésor.';
-const FOUNDERS_HINT = 'La priorité 1 est servie d’abord, et les postes d’une même priorité se partagent les fondateurs.';
+const FOUNDERS_HINT = 'La priorité 1 est servie d’abord, et les postes d’une même priorité se partagent les fondateurs. Dans un bâtiment, ils prennent les postes libres sans salaire, tant qu’ils mangent et boivent assez.';
 
 /**
  * Quick changes (posts opened one by one) are applied once, this long after the last (milliseconds): the workers are shared out again each time, and a server

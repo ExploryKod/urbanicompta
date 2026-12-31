@@ -123,6 +123,15 @@ const cropRole = ({ good, harvest, sale, amount, clients }) => ({
 /** A field: one farmer all year, seasonal hands in the month of its harvest. */
 const FIELD_EMPLOYMENT = { sector: 1, workerNeed: 3, permanentPosts: 1, requiredSkill: 'fermier' };
 
+/**
+ * Months of its raw materials a workplace buys ahead and keeps (`from.reserveMonths`, read by materialStock.js): it goes on working while its supplier is short, with its money tied up meanwhile.
+ * And months of its own output it keeps before it stops making more (`outputRoom`): a workplace that is full does not sell enough. A field declares none, it always takes a whole harvest.
+ */
+const MATERIAL_RESERVE_MONTHS = 3;
+const OUTPUT_ROOM_MONTHS = 6;
+/** What two months of a `twoMonthCycle` make in the workshops, a month. */
+const WORKSHOP_MONTHLY_OUTPUT = 5;
+
 /** The months an animal has no grass to graze. */
 const MONTHS_WITHOUT_GRASS = ['november', 'december', 'january', 'february', 'march'];
 /**
@@ -140,7 +149,8 @@ const livestock = ({ displayName, price, good, amount, fodder, fodderMonths }) =
     categories: [good],
     schedule: { unit: 'always' },
     amount,
-    inputs: [{ category: 'wheat', amount: fodder, from: { role: 'hub', range: Infinity }, ...(fodderMonths ? { when: { unit: 'month', values: fodderMonths } } : {}) }],
+    outputRoom: amount * OUTPUT_ROOM_MONTHS,
+    inputs: [{ category: 'wheat', amount: fodder, from: { role: 'hub', range: Infinity, reserveMonths: MATERIAL_RESERVE_MONTHS }, ...(fodderMonths ? { when: { unit: 'month', values: fodderMonths } } : {}) }],
     periodLock: { field: 'lastProductionMonth', unit: 'month' },
     clients: ['Market-Stall-Red'],
   }],
@@ -207,6 +217,7 @@ const lumberjack = ({ displayName, good, clients, clientsOnly = false, requiredS
     categories: [good],
     schedule: { unit: 'always' },
     amount: 10,
+    outputRoom: 10 * OUTPUT_ROOM_MONTHS,
     source: { resource: 'wood', range: 6, consume: 1 },
     clients,
     ...(clientsOnly ? { clientsOnly: true } : {}),
@@ -419,7 +430,7 @@ const energyPlant = ({ displayName, fuel, fuelPerMonth, price, maintenance, mwhP
       schedule: { unit: 'always' },
       amount: mwhPerMonth,
       // Burning takes the fuel from a warehouse that holds it; with none there, the plant makes nothing this month.
-      inputs: [{ category: fuel, amount: fuelPerMonth, from: { role: 'hub', range: Infinity } }],
+      inputs: [{ category: fuel, amount: fuelPerMonth, from: { role: 'hub', range: Infinity, reserveMonths: MATERIAL_RESERVE_MONTHS } }],
       periodLock: { field: 'lastEnergyProductionMonth', unit: 'month' },
       // Never reaches a hub: its own 'distributor' role below hands it straight to the houses.
       deliversTo: 'house',
@@ -823,6 +834,7 @@ export const BUILDING_ECONOMY = {
       categories: ['plate'],
       // 2 in the first month, x5 in the second: 10 every two months, sold once complete.
       ...twoMonthCycle({ first: 'shaping', second: 'firing', base: 2, factor: 5 }),
+      outputRoom: WORKSHOP_MONTHLY_OUTPUT * OUTPUT_ROOM_MONTHS,
     }],
   },
   'Factory-Pot': {
@@ -834,6 +846,7 @@ export const BUILDING_ECONOMY = {
       categories: ['pot'],
       // 2 in the first month, x5 in the second: 10 every two months, sold once complete.
       ...twoMonthCycle({ first: 'shaping', second: 'firing', base: 2, factor: 5 }),
+      outputRoom: WORKSHOP_MONTHLY_OUTPUT * OUTPUT_ROOM_MONTHS,
       // Households' own goods first; the decorating business (House-Red) only gets what is left over.
       clients: ['Market-Stall-Red', 'House-Red'],
     }],
@@ -847,6 +860,7 @@ export const BUILDING_ECONOMY = {
       categories: ['amphora'],
       // 2 in the first month, x5 in the second: 10 every two months, sold once complete.
       ...twoMonthCycle({ first: 'shaping', second: 'firing', base: 2, factor: 5 }),
+      outputRoom: WORKSHOP_MONTHLY_OUTPUT * OUTPUT_ROOM_MONTHS,
     }],
   },
 
@@ -860,6 +874,7 @@ export const BUILDING_ECONOMY = {
     resourceRoles: [{
       role: 'producer',
       categories: ['oil'],
+      outputRoom: WORKSHOP_MONTHLY_OUTPUT * OUTPUT_ROOM_MONTHS,
       // A recipe: pressing takes 10 olives from a warehouse in range (and waits for them if they are late);
       // settling multiplies: 10 oil every two months, sold once complete.
       ...twoMonthCycle({
@@ -867,7 +882,7 @@ export const BUILDING_ECONOMY = {
         second: 'settling',
         base: 2,
         factor: 5,
-        inputs: [{ category: 'olive', amount: 10, from: { role: 'hub', range: WAREHOUSE_RANGE } }],
+        inputs: [{ category: 'olive', amount: 10, from: { role: 'hub', range: WAREHOUSE_RANGE, reserveMonths: MATERIAL_RESERVE_MONTHS } }],
       }),
       // Households' own lighting first; the cake business (House-Red) only gets what is left over.
       clients: ['Market-Stall-Red', 'House-Red'],
@@ -881,6 +896,7 @@ export const BUILDING_ECONOMY = {
       role: 'producer',
       categories: ['candle'],
       ...twoMonthCycle({ first: 'melting', second: 'moulding', base: 2, factor: 5 }),
+      outputRoom: WORKSHOP_MONTHLY_OUTPUT * OUTPUT_ROOM_MONTHS,
     }],
   },
 
@@ -922,7 +938,8 @@ export const BUILDING_ECONOMY = {
       categories: ['plank'],
       schedule: { unit: 'always' },
       amount: 20,
-      inputs: [{ category: 'wood', amount: 10, from: { role: 'hub', range: WAREHOUSE_RANGE, buysFromProducers: true } }],
+      outputRoom: 20 * OUTPUT_ROOM_MONTHS,
+      inputs: [{ category: 'wood', amount: 10, from: { role: 'hub', range: WAREHOUSE_RANGE, buysFromProducers: true, reserveMonths: MATERIAL_RESERVE_MONTHS } }],
       periodLock: { field: 'lastProductionMonth', unit: 'month' },
     }],
   },
@@ -944,6 +961,7 @@ export const BUILDING_ECONOMY = {
       categories: [resource],
       schedule: { unit: 'always' },
       amount,
+      outputRoom: amount * OUTPUT_ROOM_MONTHS,
       source: { resource, range: 6, draw: true },
       clients,
       // No `field`: the lock is kept per good (a dedicated field would hold only one of the three)
@@ -964,6 +982,7 @@ export const BUILDING_ECONOMY = {
       categories: ['bandwidth'],
       // Bandwidth is a stored good: the warehouse collects it automatically. No clients override needed.
       ...twoMonthCycle({ first: 'installing', second: 'broadcasting', base: 2, factor: 5 }),
+      outputRoom: WORKSHOP_MONTHLY_OUTPUT * OUTPUT_ROOM_MONTHS,
     }],
   },
 
@@ -1006,6 +1025,7 @@ export const BUILDING_ECONOMY = {
     resourceRoles: [{
       role: 'producer',
       categories: ['furniture'],
+      outputRoom: WORKSHOP_MONTHLY_OUTPUT * OUTPUT_ROOM_MONTHS,
       // Cutting takes the planks (from the sawmill or a warehouse in range) and waits for them if they are late; assembling
       // multiplies: 10 furniture every two months for 10 planks, sold once complete.
       ...twoMonthCycle({
@@ -1013,7 +1033,7 @@ export const BUILDING_ECONOMY = {
         second: 'assembling',
         base: 2,
         factor: 5,
-        inputs: [{ category: 'plank', amount: 10, from: { role: 'hub', range: WAREHOUSE_RANGE, buysFromProducers: true } }],
+        inputs: [{ category: 'plank', amount: 10, from: { role: 'hub', range: WAREHOUSE_RANGE, buysFromProducers: true, reserveMonths: MATERIAL_RESERVE_MONTHS } }],
       }),
     }],
   },
@@ -1114,6 +1134,7 @@ export const BUILDING_ECONOMY = {
         maxStock: HUB_MAX_STOCK,
         roomByStaff: true,
         shelfLifeFactor: GRANARY_SHELF_LIFE_FACTOR,
+        keepsWildFood: true,
         hubLink: { linksField: 'linkedDistributors', linkTargetIdField: 'distributorId', allocationField: 'allocatedStocks' },
       },
     ],

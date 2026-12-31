@@ -32,6 +32,7 @@ import { compareIds } from '../../../../shared/ordering/compareIds.js';
 import { MONTHS_PER_YEAR } from '../../../../shared/time/TimeCalendar.js';
 import { payslipLegs, planWithholding } from '../../domain/policies/WithholdingPolicy.js';
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
+import { isBoughtToBeMade } from '../../../../shared/building-catalog/materialStock.js';
 import { buildingNameOf, companiesOf } from '../../../../shared/building-catalog/buildingCompanies.js';
 import { INSURANCE_INDEMNITY_RATE, INSURANCE_SERVICE, INSURANCE_VOLUNTARY_BUFFER_MONTHS, INSURANCE_WAITING_MONTHS } from '../../../../shared/accounting-catalog/InsuranceCatalog.js';
 import { insuranceLawStatusOf, isStaffed } from '../../domain/policies/InsuranceLawPolicy.js';
@@ -306,7 +307,8 @@ export class SettleProducerCharges {
     }
 
     for (const pair of pairs) {
-      for (const line of tradeLines(pair)) {
+      const toBeMade = pair.buyerId ? isBoughtToBeMade(typeOfBuilding.get(pair.buyerId), pair.good) : false;
+      for (const line of tradeLines({ ...pair, toBeMade })) {
         const accountKind = houseIds.has(line.holder) ? businessAccountOf(houseEnterpriseOf(typeOfBuilding.get(line.holder), 'recipes').id) : null;
         await this.#record({ ...line, accountKind }, {
           time,
@@ -946,16 +948,17 @@ export class SettleProducerCharges {
   }
 
   /**
-   * The upkeep paid in the month, to those who did it: each construction company for as much as its workers can do (YARD_UPKEEP), one line for all the buildings. The rest went to craftsmen
+   * The upkeep paid in the month, to those who did it: each construction company for as much as its workers can do (YARD_UPKEEP), the founders who hold a post there for nothing included (`volunteers`), one line for all the buildings. The rest went to craftsmen
    * from outside: no account of the city receives it.
-   * @param {{ buildings: ReadonlyArray<{ id: string, type: string }>, wagesByBuilding: Map<string, { crews: ReadonlyArray<{ workers: number }> }>, time: number, timeInfo: object, hamletId: string,
+   * @param {{ buildings: ReadonlyArray<{ id: string, type: string, volunteers: number }>, wagesByBuilding: Map<string, { crews: ReadonlyArray<{ workers: number }> }>, time: number, timeInfo: object, hamletId: string,
    *   monthLabel: string, nameOf: (id: string) => string }} month
    */
   async #payUpkeepWorkers({ buildings, wagesByBuilding, time, timeInfo, hamletId, monthLabel, nameOf }) {
     let left = this.#upkeepPaid;
     const yards = buildings.filter(({ type }) => crewFactsOf(type)).sort((a, b) => compareIds(a.id, b.id));
-    for (const { id } of yards) {
-      const workers = wagesByBuilding.get(id).crews.reduce((sum, crew) => sum + crew.workers, 0);
+    for (const { id, volunteers } of yards) {
+      if (!Number.isInteger(volunteers)) throw new Error(`[upkeep] the construction company ${id} does not say how many founders work there for nothing (volunteers)`);
+      const workers = volunteers + wagesByBuilding.get(id).crews.reduce((sum, crew) => sum + crew.workers, 0);
       const done = Math.min(left, workers * YARD_UPKEEP.eurosPerWorker * 100);
       if (done <= 0) continue;
       left -= done;

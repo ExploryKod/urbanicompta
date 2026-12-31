@@ -10,6 +10,9 @@ import {
   appendMetricCardGroups,
   appendMetricCards,
 } from '../layout/buildingInfoLayout.js';
+import { stockPlacesElement } from './stockPlacesView.js';
+import '../../styles/modals/stock-grid.css';
+import { showSuccessToast } from '../../shell/ToastNotifier.js';
 import { renderClientPriorityTab } from './clientPriorityInfoView.js';
 
 /**
@@ -38,6 +41,27 @@ export function renderHouseSkillsView(container, model) {
   appendHouseholdEmployers(container, model.employers);
   appendHouseholdProblems(container, model.problems);
   appendLocationFootnote(container, model.anchorX, model.anchorY);
+}
+
+/** What the house keeps for a need, square by square, and the button that gives the same choice to the houses of its category. */
+function houseSquaresElement({ zone, save, spreadTo, houseName }) {
+  const section = document.createElement('section');
+  section.className = 'stock-section house-squares';
+  const title = document.createElement('h3');
+  title.className = 'stock-section__title';
+  title.textContent = 'Réserve de la maison';
+  section.append(title, stockPlacesElement({
+    zone,
+    save,
+    spread: {
+      label: `Appliquer à toutes les maisons « ${houseName} »`,
+      run: async (places) => {
+        const count = await spreadTo(places);
+        showSuccessToast(`Appliqué à ${count} maison${count > 1 ? 's' : ''}.`);
+      },
+    },
+  }));
+  return section;
 }
 
 /**
@@ -74,7 +98,9 @@ export function renderHouseResourcesView(container, model) {
       button.setAttribute('aria-pressed', String(model.needs[index].kind === kind));
     });
     detail.innerHTML = '';
-    appendMetricCards(detail, needByKind.get(kind).details);
+    const { details, squares } = needByKind.get(kind);
+    appendMetricCards(detail, details);
+    if (squares) detail.append(houseSquaresElement(squares));
   };
 
   grid = appendMetricCards(container, model.needs.map((need) => need.card), { onSelect: (card) => pick(card.kind) });

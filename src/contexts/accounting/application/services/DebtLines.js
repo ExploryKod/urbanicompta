@@ -14,6 +14,7 @@ import { hasCounterpart } from '../../../../shared/accounting-catalog/PcgJournal
 export const LINE_LABELS = Object.freeze({
   producer_revenue: 'Ventes HT',
   producer_purchase: 'Achats HT',
+  material_purchase: 'Achats de matières HT',
   producer_wage: 'Salaires des ouvriers',
   household_wage: 'Salaire perçu',
   employer_contribution: 'Cotisations patronales',

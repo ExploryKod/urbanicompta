@@ -30,6 +30,7 @@ export async function bootMapContexts({ hamletId }) {
   const supply = getOrCreateSupplyContext({
     consumerMoney: createConsumerMoneyPort(accounting),
     serviceQueue: createServiceQueuePort(getOrCreateCitizenRegistry()),
+    getDifficultyLevel: () => accounting.getDifficultyLevel(),
   });
   const trade = getOrCreateTradeContext({ supply, accounting });
 

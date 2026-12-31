@@ -51,10 +51,11 @@ const file = process.env.PREFAB_MONTH_OUT;
           if (row.transactionType === 'game_event' && row.event === 'goods_spoiled') await price(spoilagePrices, row.fromId, row.details.good);
         }
         const stockValues = {};
+        const worthOf = (items, material) => items.filter((item) => item.material === material).reduce((sum, item) => sum + Math.round(item.value * 100), 0);
         for (const building of buildings) {
           if (building.kind === 'nature' || salesNatureOf(building.type) === null) continue;
           const items = await supply.valueStockOf(building.id, period);
-          stockValues[building.id] = items.reduce((sum, item) => sum + Math.round(item.value * 100), 0);
+          stockValues[building.id] = { goods: worthOf(items, false), materials: worthOf(items, true) };
         }
         // What the month that opens is played under, and what the player has chosen.
         const conditions = await readConditions(params.time);

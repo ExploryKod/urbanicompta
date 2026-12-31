@@ -98,6 +98,7 @@
  *   holds, read apart in its info panel (one chart each — e.g. a trade warehouse's exports and imports). Omitted: one chart.
  * @property {boolean} [roomByStaff] On a 'hub': `maxStock` is its room with all its posts filled, and each worker at work opens an equal part of it
  *   (resourceRoleQueries.stockRoomOf). What it already holds stays when a worker leaves; nothing more comes in.
+ * @property {boolean} [keepsWildFood] On a 'hub': it also holds the common reserve of wild food of the houses that gather (WildReservePolicy.js), in the places the goods leave free
  * @property {number} [maxStock] Max total units this building type can hold
  *   (a silo's storage, a market stall's shelves). Declared on the role
  *   entry that holds the stock. Omitted means UNBOUNDED — there is no
@@ -107,6 +108,8 @@
  *   reaches in a period, per worker in post (so an unstaffed or understaffed service reaches fewer), and `serveFirst`, the rule that orders the
  *   houses when it cannot reach them all (a rule the supply's service queue knows, e.g. 'lowestHealth'). Omitted means it reaches every house
  *   of its range. Houses are served whole: one that does not fit what is left is passed over.
+ * @property {number} [outputRoom] On a 'producer': the most the building keeps of what it makes; full, it makes nothing more until it sells. Omitted for a field, which always
+ *   takes a whole harvest. An input (`inputs[].from`) may declare `reserveMonths`: the months of it bought ahead (materialStock.js).
  * @property {'building' | 'population'} [scale] Only for a 'producer'
  *   entry on a building that has inhabitants (household gathering): how
  *   `amount` is read. 'building' (default) = a fixed amount whatever the

@@ -26,8 +26,8 @@ function lineOf({ type, amount, turn, ...rest }) {
 /** Each step closes the month before its turn. `purge`: the years before the current one are closed first. */
 function steps() {
   const stock = (merchant, maker) => [
-    { buildingId: 'market', accountKind: null, nature: 'merchandise', live: merchant },
-    { buildingId: 'house', accountKind: 'entreprise:shop', nature: 'production', live: maker },
+    { buildingId: 'market', accountKind: null, nature: 'merchandise', live: merchant, material: 0 },
+    { buildingId: 'house', accountKind: 'entreprise:shop', nature: 'production', live: maker, material: Math.round(maker * 50) / 100 },
   ];
   const built = (buildingId, category, cost, turn, held = true) => ({ buildingId, category, cost, builtKey: timeOf(turn).year * 12 + timeOf(turn).monthIndex, held });
   const farm = built('farm', 'farms', 1000.01, 9);
@@ -67,7 +67,7 @@ function steps() {
       const service = new CloseMonthAccounts({
         getTimeInfo: timeOf,
         listStockAccounts: async () => step.stocks,
-        valueStock: async (buildingId) => step.stocks.filter((stock) => stock.buildingId === buildingId).map((stock) => ({ value: stock.live })),
+        valueStock: async (buildingId) => step.stocks.filter((stock) => stock.buildingId === buildingId).flatMap((stock) => [{ value: stock.live, material: false }, { value: stock.material, material: true }]),
         getOwnerHoldings: async () => ({ ownerId: 'sci', businessAccount: 'entreprise:rent', constructions: step.constructions }),
         getJournalEntries: async () => newestFirst(journal),
         recordLedgerEntry: async (line) => {

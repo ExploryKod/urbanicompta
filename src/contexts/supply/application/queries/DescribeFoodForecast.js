@@ -55,7 +55,7 @@ export class DescribeFoodForecast {
       total += granary.maxStock;
       for (const category of Object.keys(plantedByCategory)) {
         // An empty granary: what a good can still go in is the room its own ceiling gives it (nil when the granary refuses or empties it).
-        const room = hubRoomFor(granary, category, {});
+        const room = hubRoomFor(granary, category, {}, 'direct');
         // A good that goes bad before the next harvest feeds the citizens only for the part of the year it lasts.
         const lifeMonths = shelfLifeMonthsAt(granary.type, category);
         byCategory[category] = (byCategory[category] ?? 0) + Math.floor(room * Math.min(1, lifeMonths / MONTHS_PER_YEAR));

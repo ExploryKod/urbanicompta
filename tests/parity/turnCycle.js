@@ -124,6 +124,7 @@ export function createSupplyContext({ rows, money, priceBook, purchasingPower, s
   const produce = new ProduceResource(repository, {
     hubServing,
     dealGate: { isOpen: async (category) => hash(`d ${category} ${turn()}`) % 3 !== 0 },
+    pricing: { priceBook, purchasingPower },
     recordInputPurchase: async ({ buyerId, hubId, category, quantity }) => events().push({ type: 'input', buyer: buyerId, hub: hubId, category, quantity }),
     removeBuilding: async ({ instanceId }) => rows.delete(instanceId),
     yieldFactors: { climate: async ({ category, period }) => (50 + (hash(`y ${category} ${period.year}`) % 100)) / 100 },

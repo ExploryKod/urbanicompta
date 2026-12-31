@@ -63,17 +63,18 @@ export function wagePerWorkerOf({ type, wageRateOf }) {
  * A sale to the houses has no company buyer: its counterparty is null.
  * One pair, one good: a seller with several products (a mine) has a pair of lines per good, each naming the good it sells (`resource`), so the building's
  * sales read by product.
- * @param {{ sellerId: string, buyerId: string | null, good: string, amountHT: number }} pair
+ * What the buyer makes another good of is a raw material (601), what it sells again is merchandise (607): `toBeMade` says which.
+ * @param {{ sellerId: string, buyerId: string | null, good: string, amountHT: number, toBeMade?: boolean }} pair
  * @returns {ChargeLine[]}
  */
-export function tradeLines({ sellerId, buyerId, good, amountHT }) {
+export function tradeLines({ sellerId, buyerId, good, amountHT, toBeMade = false }) {
   if (!good) throw new Error(`[producer] the trade of ${sellerId} with ${buyerId} names no good: its lines cannot say what was sold`);
   const amount = centimes(amountHT);
   if (amount <= 0) return [];
   // A sale with no company buyer has no counterpart in this flow (`flow: null`): the houses' own side is booked with the sale itself (RecordConsumerPurchases).
   const flow = `trade:${sellerId}:${buyerId}:${good}`;
   const lines = [{ kind: 'producer_revenue', amount, holder: sellerId, counterparty: buyerId, resource: good, flow: buyerId ? flow : null }];
-  if (buyerId) lines.push({ kind: 'producer_purchase', amount, holder: buyerId, counterparty: sellerId, resource: good, flow });
+  if (buyerId) lines.push({ kind: toBeMade ? 'material_purchase' : 'producer_purchase', amount, holder: buyerId, counterparty: sellerId, resource: good, flow });
   return lines;
 }
 

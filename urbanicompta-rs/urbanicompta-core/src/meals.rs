@@ -5,18 +5,20 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
+use crate::distribute::demand_of;
 use crate::employment::StaffingRule;
 use crate::founders::{explorers_among_founders, foragers_among_founders};
 use crate::links::{entries, goods};
 use crate::people::Citizens;
 use crate::price::{PriceCatalog, PriceError};
 use crate::serving::{self, Circuits, Lots};
-use crate::world::{Building, Drank, MealTable, Outcome, Portions, Stock, World, amount_of, distance, take};
+use crate::stock_places::gathered_room_in_house;
+use crate::wild_reserve::{wild_reserve_capacity, wild_reserve_of};
+use crate::world::{Building, Drank, Fresh, MealTable, Outcome, Portions, Stock, World, amount_of, distance, take};
 
 /// The figures of `MealCatalog.js`.
 pub(crate) struct HungerFigures<'a> {
     portions_per_meal: i64,
-    forager_daily: i64,
     foraging_min_work: i64,
     range: i64,
     days_ahead: i64,
@@ -39,7 +41,6 @@ impl<'a> HungerFigures<'a> {
         let stages = |name: &str| catalog.figure("meals", name)?.as_array().ok_or_else(|| PriceError::new(format!("meals.{name} is no list")));
         Ok(Self {
             portions_per_meal: whole("PORTIONS_PER_MEAL")?,
-            forager_daily: whole("FORAGER_DAILY_PORTIONS")?,
             foraging_min_work: whole("FORAGING_MIN_WORK_PERCENT")?,
             range: whole("FORAGING_RANGE")?,
             days_ahead: whole("FORAGING_DAYS_AHEAD")?,
@@ -64,6 +65,17 @@ impl<'a> HungerFigures<'a> {
     pub(crate) fn strength(&self, table: Option<&MealTable>, id: &str) -> Result<i64, PriceError> {
         let Some(table) = table else { return Ok(100) };
         Ok(work_at(last_reached(self.thirst_stages, "fromDays", table.thirst)?)?.min(self.hunger(missed_by(table, id))?.0))
+    }
+
+    /// Whether somebody in the house does not eat enough.
+    fn somebody_unfed(&self, table: Option<&MealTable>) -> Result<bool, PriceError> {
+        let Some(table) = table else { return Ok(false) };
+        for id in table.hunger.keys() {
+            if self.hunger(missed_by(table, id))?.1 {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     fn work_percent(&self, table: Option<&MealTable>) -> Result<i64, PriceError> {
@@ -113,6 +125,19 @@ pub fn work_percent(catalog: &PriceCatalog, table: Option<&MealTable>) -> Result
     HungerFigures::of(catalog)?.work_percent(table)
 }
 
+/// Whether everybody in a house eats and drinks enough (`eatsAndDrinksEnough`): nobody unfed, and no thirst that weighs on the work. A slight hunger is no reason.
+pub(crate) fn eats_and_drinks_enough(catalog: &PriceCatalog, table: Option<&MealTable>) -> Result<bool, PriceError> {
+    let figures = HungerFigures::of(catalog)?;
+    let thirst = table.map_or(0, |table| table.thirst);
+    Ok(!figures.somebody_unfed(table)? && work_at(last_reached(figures.thirst_stages, "fromDays", thirst)?)? == 100)
+}
+
+/// What a well-fed gatherer brings back in a day, in portions, at the difficulty of the game (`foragerPortionsOf`).
+pub fn forager_portions(catalog: &PriceCatalog, difficulty: &str) -> Result<i64, PriceError> {
+    let by_difficulty = catalog.figure("meals", "FORAGER_PORTIONS_BY_DIFFICULTY")?;
+    by_difficulty[difficulty].as_i64().ok_or_else(|| PriceError::new(format!("the difficulty \"{difficulty}\" does not say what a gatherer brings back")))
+}
+
 /// How many hands a paid crew lacks one day because its people are too weak (`handsLost`): over the days, exactly the share of their work that is lost.
 pub(crate) fn hands_lost(lost: i64, day: i64) -> i64 {
     (day + 1) * lost / 100 - day * lost / 100
@@ -126,6 +151,15 @@ pub fn longest_hunger(table: Option<&MealTable>) -> i64 {
 /// Baskets of a kind of food.
 type Baskets<'a> = (&'a str, i64);
 
+/// The common reserve of the granary as a house finds it: the portions it still takes in, and those nobody may eat, promised to the bags of the explorers.
+#[derive(Clone, Copy)]
+struct Granary<'a> {
+    fresh: &'a Fresh,
+    room: i64,
+    promised: i64,
+    shelf_factor: usize,
+}
+
 /// What a day of a house is given.
 struct Meals<'a> {
     /// In reach and in season, in the order they are gathered.
@@ -135,8 +169,13 @@ struct Meals<'a> {
     /// How many days each wild food keeps.
     keeps: &'a BTreeMap<String, usize>,
     foragers: i64,
+    /// What a well-fed one brings back.
+    forager_portions: i64,
+    granary: Option<Granary<'a>>,
     /// The portions an explorer's bag still waits for: gathered on top of their own meals, and set aside from them.
     provisions: i64,
+    /// The most wild food it may keep ahead, in portions (what is eaten the same day takes no place); none when nothing gathered may come home.
+    pantry: Option<i64>,
     /// A basket feeds one person for a month: the days of a month.
     meals_per_basket: i64,
     turn: i64,
@@ -147,8 +186,6 @@ struct Meals<'a> {
     /// In their house's order.
     people: &'a [String],
 }
-
-type Fresh = BTreeMap<String, Vec<i64>>;
 
 fn portions_in(food: &Portions) -> i64 {
     food.values().sum()
@@ -164,6 +201,68 @@ fn add(food: &mut Portions, kind: &str, portions: i64) {
 
 fn keeps_of(keeps: &BTreeMap<String, usize>, kind: &str) -> Result<usize, PriceError> {
     keeps.get(kind).copied().ok_or_else(|| PriceError::new(format!("\"{kind}\" is no wild food: how long it keeps is not known")))
+}
+
+/// A night has passed: what was brought is a day older, and what no longer keeps is thrown away. `shelf_factor`: how many times longer than in a house it keeps there.
+fn aged(keeps: &BTreeMap<String, usize>, fresh: &Fresh, shelf_factor: usize) -> Result<Fresh, PriceError> {
+    fresh
+        .iter()
+        .map(|(kind, batches)| {
+            let mut older = vec![0];
+            older.extend(batches);
+            older.truncate(keeps_of(keeps, kind)? * shelf_factor);
+            Ok((kind.clone(), older))
+        })
+        .collect()
+}
+
+fn keep_what_is_left(fresh: &mut Fresh) {
+    fresh.retain(|_, batches| batches.iter().any(|portions| *portions > 0));
+}
+
+/// The gatherers of a house on their day.
+struct Gathering<'a> {
+    /// The portions they can still carry.
+    able: i64,
+    /// The baskets taken from nature, and those left of each kind in reach.
+    gathered: i64,
+    left: Vec<Baskets<'a>>,
+    on_the_way: Portions,
+    brought: Portions,
+    keeps: &'a BTreeMap<String, usize>,
+    basket: i64,
+}
+
+impl Gathering<'_> {
+    fn bring(&mut self, kind: &str, wanted: &mut i64, store: &mut Fresh, shelf_factor: usize) -> Result<(), PriceError> {
+        let held = self.on_the_way.get_mut(kind).expect("a food on the way");
+        let portions = (*wanted).min(*held);
+        *held -= portions;
+        *wanted -= portions;
+        self.able -= portions;
+        add(&mut self.brought, kind, portions);
+        let days = keeps_of(self.keeps, kind)? * shelf_factor;
+        store.entry(kind.to_owned()).or_insert_with(|| vec![0; days])[0] += portions;
+        Ok(())
+    }
+
+    /// Brings so many portions back, as far as they can, into `store`: what was left on the way first.
+    fn gather(&mut self, wanted: i64, store: &mut Fresh, shelf_factor: usize) -> Result<(), PriceError> {
+        let mut wanted = self.able.min(wanted.max(0));
+        for kind in self.on_the_way.keys().cloned().collect::<Vec<_>>() {
+            self.bring(&kind, &mut wanted, store, shelf_factor)?;
+        }
+        for at in 0..self.left.len() {
+            while self.left[at].1 > 0 && wanted > 0 {
+                let kind = self.left[at].0;
+                self.left[at].1 -= 1;
+                self.gathered += 1;
+                add(&mut self.on_the_way, kind, self.basket);
+                self.bring(kind, &mut wanted, store, shelf_factor)?;
+            }
+        }
+        Ok(())
+    }
 }
 
 /// What goes bad first, then what the house holds the most of (it holds a meal at least).
@@ -225,10 +324,14 @@ pub struct Packed {
     pub table: MealTable,
     pub stocks: Stock,
     pub lots: BTreeMap<String, Lots>,
+    /// The granary that gave some of them, and what is left of the common reserve.
+    pub reserve: Option<(String, Fresh)>,
 }
 
-/// What a house that has eaten puts in its explorer's bag, `meals` at most (`FeedHouses.provisionsOf`); none when it has no meal left.
-pub fn pack_provisions(catalog: &PriceCatalog, house: &Building, meals: i64, days_per_month: i64, turn: i64) -> Result<Option<Packed>, PriceError> {
+/// What a house that has eaten puts in its explorer's bag, `meals` at most (`FeedHouses.provisionsOf`): from the common reserve of the granary first, then from its table; none when there is no meal
+/// anywhere.
+pub fn pack_provisions(catalog: &PriceCatalog, world: &World, house_id: &str, meals: i64, days_per_month: i64, turn: i64) -> Result<Option<Packed>, PriceError> {
+    let house = world.buildings.get(house_id).ok_or_else(|| PriceError::new(format!("{house_id} is no building of the hamlet: nobody can take provisions from it")))?;
     let meal = HungerFigures::of(catalog)?.portions_per_meal;
     let need = entries(catalog, &house.kind, "consumer")?.into_iter().find(|need| need["mealByMeal"] == true);
     let need = need.ok_or_else(|| PriceError::new(format!("a \"{}\" has no table: nobody can take provisions from it", house.kind)))?;
@@ -237,6 +340,15 @@ pub fn pack_provisions(catalog: &PriceCatalog, house: &Building, meals: i64, day
     let mut table = house.meal_table.clone().unwrap_or_default();
     let (mut opened, mut packed) = (Portions::new(), Portions::new());
     let mut count = 0;
+    let mut reserve = None;
+    if let Some(mut common) = wild_reserve_of(catalog, world)? {
+        while count < meals && fresh_held(&common.fresh) >= meal {
+            eat_meal(&mut common.fresh, &mut Portions::new(), &mut packed, meal);
+            count += 1;
+        }
+        keep_what_is_left(&mut common.fresh);
+        reserve = (count > 0).then_some((common.id, common.fresh));
+    }
     while count < meals {
         if fresh_held(&table.fresh) + portions_in(&table.reserve) < meal {
             open_basket(&market, &mut opened, &mut table.reserve, &mut table.last_eaten, days_per_month * meal, turn);
@@ -251,62 +363,52 @@ pub fn pack_provisions(catalog: &PriceCatalog, house: &Building, meals: i64, day
         return Ok(None);
     }
     table.reserve.retain(|_, portions| *portions > 0);
-    table.fresh.retain(|_, batches| batches.iter().any(|portions| *portions > 0));
+    keep_what_is_left(&mut table.fresh);
     let total_key = need["totalKey"].as_str().ok_or_else(|| PriceError::new("the diet of a house names no totalKey".to_owned()))?;
     let mut stocks = house.stocks.clone();
     for (good, baskets) in &opened {
         take(&mut stocks, good, *baskets, &categories, total_key);
     }
     let (lots, _) = lots_after(catalog, house, &opened)?;
-    Ok(Some(Packed { meals: count, table, stocks, lots }))
+    Ok(Some(Packed { meals: count, table, stocks, lots, reserve }))
 }
 
 fn immigration_figure(catalog: &PriceCatalog, name: &str) -> Result<i64, PriceError> {
     catalog.figure("immigration", name)?.as_i64().ok_or_else(|| PriceError::new(format!("immigration.{name} is no whole number")))
 }
 
-/// The foragers bring food back, then each eats a meal, the hungriest first; a meal is left on the table for an explorer's bag while everybody eats enough. Returns their table, the baskets taken from nature and those opened, by good.
-fn meal_day(figures: &HungerFigures, table: Option<&MealTable>, day: &Meals) -> Result<(MealTable, i64, Portions), PriceError> {
+/// The foragers bring food back, then each eats a meal, the hungriest first; a meal is left on the table for an explorer's bag while everybody eats enough. While the granary
+/// takes wild food in, they keep the meals of the day and carry the rest there; who finds nothing at home eats from it. Returns their table, the baskets taken from nature and those opened, by good, and what
+/// they leave of the common reserve.
+fn meal_day(figures: &HungerFigures, table: Option<&MealTable>, day: &Meals) -> Result<(MealTable, i64, Portions, Option<Fresh>), PriceError> {
     let before = table.cloned().unwrap_or_default();
-    let (mut reserve, mut on_the_way, mut last_eaten) = (before.reserve, before.on_the_way, before.last_eaten);
-    let (mut brought, mut eaten) = (Portions::new(), Portions::new());
+    let (mut reserve, mut last_eaten) = (before.reserve, before.last_eaten);
+    let mut eaten = Portions::new();
     let meal = figures.portions_per_meal;
     let basket = day.meals_per_basket * meal;
-    // A night has passed.
-    let mut fresh = Fresh::new();
-    for (kind, batches) in before.fresh {
-        let mut aged = vec![0];
-        aged.extend(batches);
-        aged.truncate(keeps_of(day.keeps, &kind)?);
-        fresh.insert(kind, aged);
-    }
+    let mut fresh = aged(day.keeps, &before.fresh, 1)?;
+    let mut common = day.granary.map(|granary| granary.fresh.clone());
 
-    let able = figures.forager_daily * day.foragers * figures.foraging_min_work.max(figures.work_percent(table)?) / 100;
-    let mut wanted = able.min((figures.days_ahead * meal * day.people.len() as i64 + day.provisions - fresh_held(&fresh)).max(0));
-    let mut bring = |kind: &str, on_the_way: &mut Portions, wanted: &mut i64| -> Result<(), PriceError> {
-        let held = on_the_way.get_mut(kind).expect("a food on the way");
-        let portions = (*wanted).min(*held);
-        *held -= portions;
-        *wanted -= portions;
-        add(&mut brought, kind, portions);
-        let days = keeps_of(day.keeps, kind)?;
-        fresh.entry(kind.to_owned()).or_insert_with(|| vec![0; days])[0] += portions;
-        Ok(())
+    let mut gathering = Gathering {
+        able: day.forager_portions * day.foragers * figures.foraging_min_work.max(figures.work_percent(table)?) / 100,
+        gathered: 0,
+        left: day.wild.to_vec(),
+        on_the_way: before.on_the_way,
+        brought: Portions::new(),
+        keeps: day.keeps,
+        basket,
     };
-    for kind in on_the_way.keys().cloned().collect::<Vec<_>>() {
-        bring(&kind, &mut on_the_way, &mut wanted)?;
+    let ahead = |days: i64, fresh: &Fresh| days * meal * day.people.len() as i64 + day.provisions - fresh_held(fresh);
+    if day.pantry.is_some() {
+        gathering.gather(ahead(1, &fresh), &mut fresh, 1)?;
     }
-    let mut gathered = 0;
-    for (kind, held) in day.wild {
-        for _ in 0..*held {
-            if wanted == 0 {
-                break;
-            }
-            gathered += 1;
-            add(&mut on_the_way, kind, basket);
-            bring(kind, &mut on_the_way, &mut wanted)?;
-        }
+    if let (Some(granary), Some(common)) = (&day.granary, &mut common) {
+        gathering.gather(granary.room, common, granary.shelf_factor)?;
     }
+    if let Some(pantry) = day.pantry {
+        gathering.gather(ahead(figures.days_ahead, &fresh).min(pantry - fresh_held(&fresh)), &mut fresh, 1)?;
+    }
+    let Gathering { gathered, mut on_the_way, mut brought, .. } = gathering;
 
     let mut opened = Portions::new();
     // Someone who has just arrived has missed no meal.
@@ -331,10 +433,13 @@ fn meal_day(figures: &HungerFigures, table: Option<&MealTable>, day: &Meals) -> 
             if fresh_held(&fresh) + portions_in(&reserve) >= on_the_table {
                 eat_meal(&mut fresh, &mut reserve, &mut eaten, meal);
                 ate = true;
-                (days[at] - figures.days_a_meal_erases).max(0)
-            } else {
-                (days[at] + 1).min(figures.starvation_days)
+            } else if let (Some(granary), Some(common)) = (&day.granary, &mut common)
+                && fresh_held(common) - granary.promised >= meal
+            {
+                eat_meal(common, &mut Portions::new(), &mut eaten, meal);
+                ate = true;
             }
+            if ate { (days[at] - figures.days_a_meal_erases).max(0) } else { (days[at] + 1).min(figures.starvation_days) }
         };
         hunger.insert(day.people[at].clone(), next);
         missed.insert(day.people[at].clone(), (missed_before[at] * 2 + i64::from(!ate)) & ((1 << figures.window_days) - 1));
@@ -345,9 +450,12 @@ fn meal_day(figures: &HungerFigures, table: Option<&MealTable>, day: &Meals) -> 
     for food in [&mut reserve, &mut on_the_way, &mut brought, &mut eaten] {
         food.retain(|_, portions| *portions > 0);
     }
-    fresh.retain(|_, batches| batches.iter().any(|portions| *portions > 0));
+    keep_what_is_left(&mut fresh);
+    if let Some(common) = &mut common {
+        keep_what_is_left(common);
+    }
     let (drank, thirst) = figures.drink(day, &eaten, before.thirst);
-    Ok((MealTable { fresh, reserve, on_the_way, brought, eaten, last_eaten, missed, hunger, drank, thirst }, gathered, opened))
+    Ok((MealTable { fresh, reserve, on_the_way, brought, eaten, last_eaten, missed, hunger, drank, thirst }, gathered, opened, common))
 }
 
 /// What the row of a house says of the water its tank gives it (the `outcomeField` of that need).
@@ -357,6 +465,8 @@ const WATER_OUTCOME: &str = "lastWaterConsumption";
 pub struct MealsDay<'a> {
     /// The founders' plan: who gathers among them.
     pub plan: &'a [StaffingRule],
+    /// What a well-fed gatherer brings back in a day (`forager_portions`).
+    pub forager_portions: i64,
     /// The calendar's id of the season (`WildFoodCatalog.js` names it so).
     pub season: &'a str,
     pub month_number: i64,
@@ -381,7 +491,17 @@ pub(crate) fn exploring(house: &Building) -> i64 {
     house.free_time.as_ref().and_then(|doing| doing.get("explore")).copied().unwrap_or(0)
 }
 
-/// Every house gathers around it and eats a meal, one after the other in the order of their ids: what one took is gone for the next.
+/// Who eats and works in a house today.
+struct Household {
+    people: Vec<String>,
+    founders: bool,
+    foragers: i64,
+    /// The portions the house sets aside for its explorer's bag, once the common reserve has given what it can.
+    provisions: i64,
+}
+
+/// Every house gathers around it and eats a meal, one after the other in the order of their ids: what one took is gone for the next. What they have beyond the meals of the day goes to the common reserve of
+/// the granary (`wild_reserve.rs`), where whoever lacks food finds some.
 pub fn feed_houses(catalog: &PriceCatalog, world: &mut World, citizens: &Citizens, day: &MealsDay) -> Result<(), PriceError> {
     let figures = HungerFigures::of(catalog)?;
     let meals_per_group = immigration_figure(catalog, "EXPEDITION_MEALS_PER_GROUP")?;
@@ -405,20 +525,44 @@ pub fn feed_houses(catalog: &PriceCatalog, world: &mut World, citizens: &Citizen
         }
     }
 
-    for house_id in world.buildings.keys().cloned().collect::<Vec<_>>() {
-        let house = &world.buildings[&house_id];
-        let Some(need) = entries(catalog, &house.kind, "consumer")?.into_iter().find(|need| need["mealByMeal"] == true) else { continue };
+    // The common reserve: a day older, and shared house after house.
+    let reserve = wild_reserve_of(catalog, world)?;
+    let mut common = match &reserve {
+        Some(reserve) => Some(aged(&keeps, &reserve.fresh, reserve.shelf_factor)?),
+        None => None,
+    };
+    // Who gathers and who leaves is told before anybody eats: the hunger of the day changes nothing to it.
+    let mut households = BTreeMap::new();
+    // The bags that are being filled come first: what they wait for is theirs, unless their own house does not eat enough. What the reserve lacks, the house gathers and sets aside.
+    let mut promised = 0;
+    for (house_id, house) in &world.buildings {
+        if !entries(catalog, &house.kind, "consumer")?.into_iter().any(|need| need["mealByMeal"] == true) {
+            continue;
+        }
         // The explorer on his journey eats what he took along.
         let traveller = house.expedition.as_ref().map(|trip| trip.citizen_id.as_str());
         let people: Vec<String> =
-            citizens.get(&house_id).into_iter().flatten().map(|citizen| citizen.id.clone()).filter(|id| Some(id.as_str()) != traveller).collect();
-        if people.is_empty() && house.meal_table.is_none() {
-            continue;
-        }
+            citizens.get(house_id).into_iter().flatten().map(|citizen| citizen.id.clone()).filter(|id| Some(id.as_str()) != traveller).collect();
         let founders = catalog.category_of(&house.kind)?.is_some_and(|category| category["outsideHealth"] == true);
         let foragers = foragers_of(catalog, world, house, day.plan, founders)?.min((people.len() - house.bedridden().iter().filter(|sick| people.contains(sick)).count()) as i64);
         let about_to_leave = traveller.is_none() && if founders { explorers_among_founders(catalog, world, day.plan)? > 0 } else { exploring(house) > 0 };
-        let provisions = if about_to_leave { house.bag().lacking(meals_per_group) * figures.portions_per_meal } else { 0 };
+        let asked = if about_to_leave { house.bag().lacking(meals_per_group) } else { 0 };
+        let given = match &common {
+            Some(common) if !figures.somebody_unfed(house.meal_table.as_ref())? => asked.min((fresh_held(common) - promised) / figures.portions_per_meal),
+            _ => 0,
+        };
+        promised += given * figures.portions_per_meal;
+        households.insert(house_id.clone(), Household { people, founders, foragers, provisions: (asked - given) * figures.portions_per_meal });
+    }
+    let eaters = households.values().map(|household| household.people.len() as i64).sum();
+    let capacity = if reserve.is_some() { wild_reserve_capacity(catalog, world, eaters, day.days_per_month)? } else { 0 };
+
+    for (house_id, Household { people, founders, foragers, provisions }) in households {
+        let house = &world.buildings[&house_id];
+        let need = entries(catalog, &house.kind, "consumer")?.into_iter().find(|need| need["mealByMeal"] == true).expect("a house that eats");
+        if people.is_empty() && house.meal_table.is_none() {
+            continue;
+        }
         let mut sources = Vec::new();
         if foragers > 0 {
             for (id, kind) in &nature {
@@ -431,12 +575,17 @@ pub fn feed_houses(catalog: &PriceCatalog, world: &mut World, citizens: &Citizen
             sources.sort();
         }
         let categories = goods(need);
+        let periods = need["stockTarget"]["periods"].as_f64().ok_or_else(|| PriceError::new("the diet of a house names no stockTarget".to_owned()))?;
+        let wanted = (demand_of(house, need, day.season)? * periods).ceil() as i64;
         let meals = Meals {
             wild: &sources.iter().map(|source| (source.4, source.5)).collect::<Vec<_>>(),
             market: &categories.iter().map(|good| (*good, amount_of(&house.stocks, good))).collect::<Vec<_>>(),
             keeps: &keeps,
             foragers,
+            forager_portions: day.forager_portions,
+            granary: common.as_ref().zip(reserve.as_ref()).map(|(common, reserve)| Granary { fresh: common, room: (capacity - fresh_held(common)).max(0), promised, shelf_factor: reserve.shelf_factor }),
             provisions,
+            pantry: gathered_room_in_house(catalog, house, categories[0], wanted, day.days_per_month)?,
             meals_per_basket: day.days_per_month,
             turn: day.turn,
             can_die: founders && day.can_die,
@@ -444,7 +593,8 @@ pub fn feed_houses(catalog: &PriceCatalog, world: &mut World, citizens: &Citizen
             raw_water: day.raw_water,
             people: &people,
         };
-        let (table, mut gathered, opened) = meal_day(&figures, house.meal_table.as_ref(), &meals)?;
+        let (table, mut gathered, opened, left) = meal_day(&figures, house.meal_table.as_ref(), &meals)?;
+        common = left;
 
         for (.., id, kind, held) in sources {
             let taken = gathered.min(held);
@@ -489,6 +639,11 @@ pub fn feed_houses(catalog: &PriceCatalog, world: &mut World, citizens: &Citizen
         house.outcomes.insert(field.to_owned(), outcome);
         house.meal_table = Some(table);
     }
+    if let (Some(reserve), Some(common)) = (reserve, common)
+        && common != reserve.fresh
+    {
+        world.buildings.get_mut(&reserve.id).expect("the granary of the reserve").wild_reserve = Some(common);
+    }
     Ok(())
 }
 
@@ -507,7 +662,6 @@ mod tests {
         let juice = serde_json::json!({ "berries": 50 });
         let figures = HungerFigures {
             portions_per_meal: 100,
-            forager_daily: 150,
             foraging_min_work: 75,
             range: 12,
             days_ahead: 2,
@@ -522,7 +676,7 @@ mod tests {
         let people = ["a", "b", "c"].map(str::to_owned);
         let keeps = BTreeMap::from([("fish".to_owned(), 2), ("game".to_owned(), 4), ("berries".to_owned(), 2)]);
         let day = |foragers, wild: &'static [Baskets<'static>], market: &'static [Baskets<'static>]| Meals {
-            wild, market, keeps: &keeps, foragers, provisions: 0, meals_per_basket: 5, turn: 40, can_die: true, clean_water: false, raw_water: true, people: &people,
+            wild, market, keeps: &keeps, foragers, forager_portions: 150, granary: None, provisions: 0, pantry: Some(i64::MAX), meals_per_basket: 5, turn: 40, can_die: true, clean_water: false, raw_water: true, people: &people,
         };
         // Whoever went without for some days missed the meals of the last ones.
         let table = |hunger: [i64; 3]| MealTable {
@@ -534,7 +688,7 @@ mod tests {
         let played = |table: Option<&MealTable>, day: &Meals| meal_day(&figures, table, day).expect("a day");
 
         // The same cases as tests/shared/population/houseMeals.test.js.
-        let (fed, gathered, _) = played(None, &day(3, &[("fish", 9)], &[]));
+        let (fed, gathered, ..) = played(None, &day(3, &[("fish", 9)], &[]));
         assert_eq!((&fed.brought, &fed.eaten, &fed.fresh["fish"], &fed.on_the_way, gathered), (&food(&[("fish", 450)]), &food(&[("fish", 300)]), &vec![150, 0], &food(&[("fish", 50)]), 1));
         let old = MealTable { fresh: Fresh::from([("fish".to_owned(), vec![100, 80]), ("game".to_owned(), vec![0, 250, 0, 0])]), ..MealTable::default() };
         let (next, ..) = played(Some(&old), &day(0, &[], &[]));
@@ -542,7 +696,7 @@ mod tests {
         let (starving, ..) = played(Some(&table([15, 16, 20])), &day(1, &[("fish", 9)], &[]));
         assert_eq!((portions_in(&starving.brought), hunger(&starving)), (112, vec![16, 17, 18]));
         let wheat_first = MealTable { last_eaten: BTreeMap::from([("wheat".to_owned(), 39)]), ..table([3, 0, 0]) };
-        let (at_market, _, opened) = played(Some(&wheat_first), &day(0, &[], &[("wheat", 1), ("carrot", 1)]));
+        let (at_market, _, opened, _) = played(Some(&wheat_first), &day(0, &[], &[("wheat", 1), ("carrot", 1)]));
         assert_eq!((opened, &at_market.reserve, hunger(&at_market)), (food(&[("carrot", 1)]), &food(&[("carrot", 200)]), vec![1, 0, 0]));
         let (dying, ..) = played(Some(&table([29, 30, 4])), &day(0, &[], &[]));
         assert_eq!(hunger(&dying), [30, 30, 5]);

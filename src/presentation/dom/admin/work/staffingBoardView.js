@@ -11,12 +11,13 @@ import { html, raw } from '../../shell/safeHtml.js';
  *
  * After the workplaces of a social category come its free activities (FreeActivityCatalog.js): the same blocks, for those who find no job.
  *
- * The founders' tab has their posts in place of the types of workplace: same blocks, named by FounderPostCatalog.js. The sites' tab has the construction sites, which have no
+ * The founders' tab has their posts in place of the types of workplace: same blocks, named by FounderPostCatalog.js, then the workplaces where they can hold a free post for nothing. The sites' tab has the construction sites, which have no
  * posts to open: how far each is stands there instead.
  *
  * @typedef {'workplaces' | 'founders' | 'sites'} BoardKind
  * @typedef {{ type: string, priority: number, buildingType: string, percent: number, builders: number, waiting: string | null }} SiteBlock `type`: the id of the site
- * @typedef {{ type: string, priority: number, limit: number | null, buildings: number | null, workerNeed: number, open: number, workers: number, state?: string, pay?: number }} StaffingBlock `state`: how the work of a founders' post goes, when somebody holds it;
+ * @typedef {{ type: string, priority: number, limit: number | null, buildings: number | null, workerNeed: number, open: number, workers: number, state?: string, pay?: number, workplace?: string | null, canWork?: boolean, residents?: number }} StaffingBlock `state`: how the work of a founders' post goes, when somebody holds it;
+ *   `workplace`: the type of building a founders' post is in, null for one of their own; `canWork`: whether they eat and drink enough to hold it; `residents`: the residents who hold posts there;
  *   `pay`: what the city pays each of those who gather, in euros a month (0: nothing)
  */
 
@@ -59,9 +60,19 @@ function siteState({ waiting, builders }) {
   return label;
 }
 
+/** What a founders' post in a workplace says of itself: why nobody is there, or who holds the others. */
+function foundersAtWorkplace({ canWork, open, workers, residents }) {
+  if (!canWork && open > 0) return 'Ils ont faim ou soif : partis cueillir';
+  if (residents > 0) return `${residents} habitant${plural(residents)} y travaille${residents > 1 ? 'nt' : ''}`;
+  return workers > 0 ? 'Laisse sa place à un habitant du métier' : 'Personne n’y travaille';
+}
+
 /** What a block says of itself: a founders' post, a construction site, or the buildings of a type. */
 function wordsOf(block, kind) {
   if (kind === 'sites') return { name: buildingName(block.buildingType), icon: html`${raw(buildingIconHtml(block.buildingType))}`, need: `${block.percent} %`, detail: siteState(block) };
+  if (kind === 'founders' && block.workplace) {
+    return { name: buildingName(block.workplace), icon: html`${raw(buildingIconHtml(block.workplace))}`, need: 'sans salaire', detail: foundersAtWorkplace(block) };
+  }
   if (kind === 'founders') {
     const post = FOUNDER_POSTS[block.type];
     if (!post) throw new Error(`[staffing] ${block.type} is not a founders' post of the catalog`);

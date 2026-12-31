@@ -1,8 +1,9 @@
 import { describe, expect, test } from '@jest/globals';
-import { FORAGER_DAILY_PORTIONS, FORAGING_MIN_WORK_PERCENT, HUNGER_WINDOW_DAYS, PORTIONS_PER_MEAL, STARVATION_DAYS, THIRST_STAGES } from '../../../src/shared/population/MealCatalog.js';
-import { consumptionOfMeals, hungerStagesOf, mealDay, missedMealsOf, packProvisions, workPercentOf, worstStage, portionsIn } from '../../../src/shared/population/HouseMealPolicy.js';
+import { FORAGER_PORTIONS_BY_DIFFICULTY, HUNGER_WINDOW_DAYS, STARVATION_DAYS, THIRST_STAGES } from '../../../src/shared/population/MealCatalog.js';
+import { consumptionOfMeals, freshPortions, hungerStagesOf, mealDay, missedMealsOf, packProvisions, workPercentOf, worstStage, portionsIn } from '../../../src/shared/population/HouseMealPolicy.js';
 
 const people = ['a', 'b', 'c'];
+const { easy, medium, hard } = FORAGER_PORTIONS_BY_DIFFICULTY;
 const EMPTY = { fresh: {}, reserve: {}, onTheWay: {}, brought: {}, eaten: {}, lastEaten: {}, drank: { clean: 0, raw: 0, juice: 0 }, thirst: 0 };
 /** Whoever went without for some days missed the meals of the last ones. */
 const tableOf = (days) => ({
@@ -10,7 +11,7 @@ const tableOf = (days) => ({
   missed: Object.fromEntries(people.map((id, at) => [id, 2 ** Math.min(days[at], HUNGER_WINDOW_DAYS) - 1])),
   hunger: Object.fromEntries(people.map((id, at) => [id, days[at]])),
 });
-const day = (table, foragers, fish, market = [], canDie = true, provisions = 0) => mealDay({ table, people, foragers, provisions, wild: [{ kind: 'fish', held: fish }], market, mealsPerBasket: 5, turn: 40, canDie, cleanWater: false, rawWater: true });
+const day = (table, foragers, fish, market = [], canDie = true, provisions = 0) => mealDay({ pantry: Infinity, table, people, foragers, foragerPortions: medium, granary: null, provisions, wild: [{ kind: 'fish', held: fish }], market, mealsPerBasket: 5, turn: 40, canDie, cleanWater: false, rawWater: true });
 const daysOf = ({ table }) => Object.values(table.hunger);
 const wheat = [{ kind: 'wheat', held: 1 }];
 
@@ -41,7 +42,7 @@ describe('a day of a house', () => {
   });
 
   test('a house drinks the water of its tank, else raw water with nobody to fetch it, and the juice of its food in a drought; days without a drink weigh on its work and never kill', () => {
-    const drink = (table, changes) => mealDay({ table, people, foragers: 0, provisions: 0, wild: [], market: [], mealsPerBasket: 5, turn: 40, canDie: true, cleanWater: false, rawWater: false, ...changes }).table;
+    const drink = (table, changes) => mealDay({ pantry: Infinity, table, people, foragers: 0, foragerPortions: medium, granary: null, provisions: 0, wild: [], market: [], mealsPerBasket: 5, turn: 40, canDie: true, cleanWater: false, rawWater: false, ...changes }).table;
     const thirsty = { ...tableOf([0, 0, 0]), thirst: 4 };
     expect(drink(thirsty, { cleanWater: true })).toMatchObject({ drank: { clean: 300, raw: 0, juice: 0 }, thirst: 1 });
     expect(drink(thirsty, { rawWater: true })).toMatchObject({ drank: { clean: 0, raw: 300, juice: 0 }, thirst: 1 });
@@ -69,27 +70,52 @@ describe('a day of a house', () => {
     const settled = (foragers) => {
       let table = null;
       for (let turn = 0; turn < 60; turn += 1) {
-        ({ table } = mealDay({ table, people: six, foragers, provisions: 0, wild: [{ kind: 'game', held: 99 }], market: [], mealsPerBasket: 5, turn, canDie: false, cleanWater: true, rawWater: true }));
+        ({ table } = mealDay({ pantry: Infinity, table, people: six, foragers, foragerPortions: medium, granary: null, provisions: 0, wild: [{ kind: 'game', held: 99 }], market: [], mealsPerBasket: 5, turn, canDie: false, cleanWater: true, rawWater: true }));
       }
       return { worst: worstStage(hungerStagesOf(table)).id, table };
     };
     expect([4, 3, 2, 1, 0].map((foragers) => settled(foragers).worst)).toEqual(['fed', 'peckish', 'hungry', 'veryHungry', 'famine']);
     // Four of them put back to gathering get a famished camp on its feet.
     let { table } = settled(0);
-    for (let turn = 60; turn < 120; turn += 1) ({ table } = mealDay({ table, people: six, foragers: 4, provisions: 0, wild: [{ kind: 'game', held: 99 }], market: [], mealsPerBasket: 5, turn, canDie: false, cleanWater: true, rawWater: true }));
+    for (let turn = 60; turn < 120; turn += 1) ({ table } = mealDay({ pantry: Infinity, table, people: six, foragers: 4, foragerPortions: medium, granary: null, provisions: 0, wild: [{ kind: 'game', held: 99 }], market: [], mealsPerBasket: 5, turn, canDie: false, cleanWater: true, rawWater: true }));
     expect(worstStage(hungerStagesOf(table)).unfed).toBe(false);
   });
 
   test('the bag of an explorer takes what goes bad first, then a basket of the market, as many meals as there are', () => {
     const table = { ...tableOf([0, 0, 0]), fresh: { fish: [150, 0] } };
-    const pack = (meals) => packProvisions({ table, meals, market: wheat, mealsPerBasket: 5, turn: 40 });
+    const pack = (meals) => packProvisions({ table, meals, granary: null, market: wheat, mealsPerBasket: 5, turn: 40 });
     expect(pack(6)).toMatchObject({ meals: 6, table: { fresh: {}, reserve: { wheat: 50 } }, opened: { wheat: 1 } });
     expect(pack(7)).toMatchObject({ meals: 6 });
-    expect(packProvisions({ table: tableOf([0, 0, 0]), meals: 2, market: [], mealsPerBasket: 5, turn: 40 })).toBeNull();
+    expect(packProvisions({ table: tableOf([0, 0, 0]), meals: 2, granary: null, market: [], mealsPerBasket: 5, turn: 40 })).toBeNull();
   });
 
-  test('a house can always recover: as many starving foragers as mouths bring more than they eat', () => {
-    expect((FORAGER_DAILY_PORTIONS * FORAGING_MIN_WORK_PERCENT) / 100).toBeGreaterThan(PORTIONS_PER_MEAL);
+  test('a house can always recover, even where a gatherer brings back no more than he eats: all of a famished house gathering end up well fed', () => {
+    let table = tableOf([15, 15, 15]);
+    for (let turn = 0; turn < 120; turn += 1) ({ table } = mealDay({ pantry: Infinity, table, people, foragers: 3, foragerPortions: hard, granary: null, provisions: 0, wild: [{ kind: 'game', held: 99 }], market: [], mealsPerBasket: 5, turn, canDie: false, cleanWater: true, rawWater: true }));
+    expect(worstStage(hungerStagesOf(table)).id).toBe('fed');
+  });
+
+  // The common reserve of the granary (WildReservePolicy.js): what four founders out of six leave beyond the meals, by difficulty; it fills the bag of the explorer first.
+  test('the surplus of the gatherers goes to the granary, then feeds who lacks and fills the bag of the explorer', () => {
+    const six = Array.from({ length: 6 }, (_, at) => `f${at}`);
+    const lived = (foragerPortions) => {
+      let [table, granary] = [null, { fresh: {}, room: 5000, promised: 0, shelfFactor: 4 }];
+      for (let turn = 0; turn < 5; turn += 1) {
+        const done = mealDay({ pantry: Infinity, table, people: six, foragers: 4, foragerPortions, granary, provisions: 0, wild: [{ kind: 'game', held: 99 }], market: [], mealsPerBasket: 5, turn, canDie: false, cleanWater: true, rawWater: true });
+        ({ table } = done);
+        granary = { ...granary, fresh: done.reserve };
+      }
+      return { held: portionsIn(freshPortions(granary.fresh)), granary, table };
+    };
+    expect([easy, medium, hard].map((portions) => lived(portions).held)).toEqual([1000, 0, 0]);
+    expect(worstStage(hungerStagesOf(lived(hard).table)).id).not.toBe('fed');
+
+    const { granary } = lived(easy);
+    const nobodyGathers = mealDay({ pantry: Infinity, table: null, people, foragers: 0, foragerPortions: easy, granary: { ...granary, promised: 800 }, provisions: 0, wild: [], market: [], mealsPerBasket: 5, turn: 5, canDie: false, cleanWater: true, rawWater: true });
+    expect(daysOf(nobodyGathers).filter((days) => days === 0)).toHaveLength(2);
+    const packed = packProvisions({ table: tableOf([0, 0, 0]), meals: 6, granary: { fresh: granary.fresh, shelfFactor: 4 }, market: [], mealsPerBasket: 5, turn: 5 });
+    expect(packed.meals).toBe(6);
+    expect(portionsIn(freshPortions(packed.reserve))).toBe(400);
   });
 
   test('their work and the hunger of the house are read from the meals each missed; a slight hunger only weighs on the work', () => {

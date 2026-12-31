@@ -4,6 +4,7 @@
 
 import '../../styles/modals/stock-grid.css';
 import { LABOUR_SIGNS, signElement } from '../../shell/SignCatalog.js';
+import { stockPlacesElement } from './stockPlacesView.js';
 
 /** @typedef {import('../presenters/formats/stockGridFormat.js').StockSection} StockSection */
 
@@ -144,8 +145,10 @@ export function stockSectionElement(section) {
   head.append(el('h3', 'stock-section__title', section.title), el('strong', 'stock-section__total', fillText(section)));
   root.append(head);
   if (section.capacity !== null) root.append(stockFillBar(section));
+  if (section.note) root.append(el('p', 'stock-section__note', section.note));
 
-  if (section.cells.length > 0) {
+  if (section.squares) root.append(stockPlacesElement(section.squares));
+  else if (section.cells.length > 0) {
     // The cells are the picture; the goods listed under them say the same in words.
     const grid = el('div', 'stock-grid');
     grid.setAttribute('aria-hidden', 'true');

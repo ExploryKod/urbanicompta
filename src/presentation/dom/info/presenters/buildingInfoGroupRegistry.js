@@ -51,7 +51,7 @@ import {
   formatMarketLayoutHeader,
   formatMarketLayoutOptions,
 } from './formats/marketInfoFormat.js';
-import { marketStockSections, producerStockSections } from './formats/stockGridFormat.js';
+import { marketStockSections, producerStockSections, yardStockSections } from './formats/stockGridFormat.js';
 import { formatBuildingSummaryModel } from './formats/buildingSummaryFormat.js';
 import { renderStockTab } from '../views/stockGridView.js';
 import { renderBuildingSummaryView } from '../views/buildingSummaryView.js';
@@ -142,7 +142,7 @@ const marketStockSummary = (vm) => {
 /** A farm or a workshop between two harvests holds nothing, and that is no shortage. */
 const producerStockSummary = (vm) => ({
   tabId: BUILDING_INFO_TAB_IDS.stocks,
-  stocks: producerStockSections(vm).map((section) => ({ ...section, title: '📦 Stock' })),
+  stocks: producerStockSections(vm).map((section) => (section.id === 'production' ? { ...section, title: '📦 Stock' } : section)),
   missing: [],
 });
 
@@ -283,7 +283,8 @@ export const BUILDING_INFO_GROUP_DEFS = Object.freeze({
     formatLayoutOptions: formatServiceLayoutOptions,
     formatLayoutHeader: formatServiceLayoutHeader,
     tabs: [
-      summaryTabSpec(() => null),
+      summaryTabSpec((vm) => (yardStockSections(vm).length > 0 ? { tabId: BUILDING_INFO_TAB_IDS.stocks, stocks: yardStockSections(vm), missing: [] } : null)),
+      { ...stocksTabSpec(yardStockSections), isVisible: (vm) => yardStockSections(vm).length > 0 },
       stateTabSpec({ state: formatServiceOverviewModel, staff: formatServiceStaffModel }),
       PROBLEMS_TAB_SPEC,
       ...WORKPLACE_CONTEXT_TAB_SPECS,

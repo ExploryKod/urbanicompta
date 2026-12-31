@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::Value;
 
 use crate::book::{Costing, Inflow, Period, PriceBook, scarcity_factor};
+use crate::month_closing::StockWorth;
 use crate::price::{PriceCatalog, Stage};
 use crate::producer_inputs::Settings;
 use crate::world::{Calendar, World, matches};
@@ -203,8 +204,8 @@ pub fn open_prices(
     Ok(Prices { catalog, book, period })
 }
 
-/// What a building's stock of goods is worth at cost, in centimes (`valueStockOf`).
-pub fn stock_value(prices: &Prices, world: &World, building_id: &str) -> Result<i64, String> {
+/// What a building's stock is worth at cost, in centimes (`valueStockOf`): the goods it sells, and the raw materials it keeps.
+pub fn stock_value(prices: &Prices, world: &World, building_id: &str) -> Result<StockWorth, String> {
     let Prices { catalog, book, period } = prices;
     let building = world.buildings.get(building_id).ok_or_else(|| format!("no building {building_id} to value the stock of"))?;
     let roles = catalog.roles(&building.kind).map_err(|error| format!("{error:?}"))?;
@@ -225,7 +226,14 @@ pub fn stock_value(prices: &Prices, world: &World, building_id: &str) -> Result<
             .map_err(|error| format!("the cost of {category} at {building_id}: {error:?}"))?;
         value += held * cost;
     }
-    Ok(value)
+    let mut kept = 0;
+    for material in catalog.materials(&building.kind).map_err(|error| format!("{error:?}"))? {
+        let held = building.stocks.get(material.category).copied().unwrap_or(0);
+        if held > 0 {
+            kept += held * book.material_unit_cost(catalog, &material, *period).map_err(|error| format!("the cost of {} at {building_id}: {error:?}", material.category))?;
+        }
+    }
+    Ok(StockWorth { goods: value, materials: kept })
 }
 
 /// The price of every good with a value and every service, seller by seller.

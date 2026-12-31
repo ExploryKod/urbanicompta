@@ -7,6 +7,7 @@ import { hubLinesOf } from '../../src/contexts/supply/domain/policies/HubStorage
 import { buildingCatalog } from '../../src/shared/building-catalog/buildingCatalog.js';
 import { getMaxStockForBuilding, getResourceRoles, isRoomByStaff, stockRoomOf } from '../../src/shared/building-catalog/resourceRoleQueries.js';
 import { MONTH_IDS } from '../../src/shared/time/TimeCalendar.js';
+import { CLOSED, stockZonesOf } from '../../src/shared/stock-squares/StockPlacesPolicy.js';
 
 /**
  * Some years of collection played by the JS for every hub of the catalog, with drawn stocks, money and storage orders, for the Rust core to play again
@@ -47,7 +48,12 @@ function seeded(seed) {
       // A granary has the room its workers open: a few of them, so that places stay closed.
       const worker = 1 + below(2);
       const room = isRoomByStaff(type) ? { worker, workerNeed: buildingCatalog[type].employment.workerNeed, maxStock: stockRoomOf(type, worker) } : { maxStock: 40 + below(200) };
-      return place(type, { ...room, hubStorageOrders: orders, hubStoragePriority: priority });
+      const stockPlaces = Object.fromEntries(stockZonesOf(type).filter(() => below(2) === 0).map((zone) => {
+        // Some squares kept for each source, some closed, the rest open.
+        let left = zone.squares;
+        return [zone.id, Object.fromEntries([...zone.sources, CLOSED].map((source) => { const kept = below(3) === 0 ? below(left + 1) : 0; left -= kept; return [source, kept]; }))];
+      }));
+      return place(type, { ...room, stockPlaces, hubStorageOrders: orders, hubStoragePriority: priority });
     }));
     const sources = typesWith('producer').flatMap((type) => [1, 2].map(() => place(type, {})));
     // The server keeps the room built and the posts that open it, and reads the room open from them.

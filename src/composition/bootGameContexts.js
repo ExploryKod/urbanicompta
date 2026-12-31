@@ -63,6 +63,7 @@ export function bootGameContexts() {
   const supply = getOrCreateSupplyContext({
     consumerMoney: createConsumerMoneyPort(accounting),
     serviceQueue: createServiceQueuePort(getOrCreateCitizenRegistry()),
+    getDifficultyLevel: () => accounting.getDifficultyLevel(),
   });
   // A house reaches level 3 only if its own business can reach a warehouse: no 'no-hub' gap in any of its recipes.
   housing.setActivityAccessCheck(async (house) => {
@@ -83,6 +84,7 @@ export function bootGameContexts() {
     isFit: (citizen, houseType) => employment.isFit(citizen, houseType),
     explorersByHouse: async () => employment.explorersByHouse(await construction.listAllBuildingRows()),
     packProvisions: (params) => supply.packExplorerProvisions(params),
+    takeFromReserve: (reserve) => supply.takeFromReserve(reserve),
     payExplorer: (params) => accounting.payExplorer(params),
     payTenantSearch: (params) => accounting.housing.payTenantSearch(params),
     welcomeWealthy: (params) => accounting.housing.welcomeWealthy(params),

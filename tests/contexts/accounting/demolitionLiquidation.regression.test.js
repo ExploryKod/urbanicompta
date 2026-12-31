@@ -71,7 +71,7 @@ function liquidatorOf(journal, { cash = 0, stock = 0, standing = ['farm', 'house
     listBuildings: async () => standing.map((id) => ({ id, type: types[id] })),
     getAccountsOf: async (id) => accounts[id] ?? null,
     cashOf: async () => cash,
-    valueStock: async () => [{ value: stock }],
+    valueStock: async () => [{ value: stock, material: false }],
     getOwner: async () => null,
     getWithholdingRates: async () => ({ employeeRate: 0.1, taxRate: { threshold1: 0, rate1: 0.2, threshold2: 1e6, rate2: 0.2 } }),
     // The bank's own books are not exercised here (`bank` only names where the house saves): no credit, no refinancing.

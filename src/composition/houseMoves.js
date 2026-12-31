@@ -89,6 +89,8 @@ export async function followHouseMoves(time) {
   const [{ gatheringAid: aid }, { funds: treasury }] = await Promise.all([getOrCreateAccountingContext().getSalarySettings(), getOrCreateAccountingContext().getSpendableFunds()]);
   const homes = await construction.housingDesk.describeHomesToBuild();
   await guideFirstStages({
+    founders: houses.filter(({ type }) => houseIsOutsideHealth(type)).reduce((sum, { pop }) => sum + pop, 0), foragerPortions: await getOrCreateSupplyContext().getForagerPortions(),
+    founderWorkplaces: getOrCreateEmploymentContext().listFounderWorkplaces(),
     houses, rows, time, tutorial: isTutorialMode(), taxesCollected, tradeOpening, gathering: { aid, treasury, homes: { count: homes.count, cost: homes.cost / 100 } }, month: dayInMonth === 1 ? await monthFigures({ year, monthIndex }) : null, announce,
   });
 

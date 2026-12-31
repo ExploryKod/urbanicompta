@@ -42,7 +42,7 @@ export class DescribeHubMoves {
           .filter((other) => isOperational({ type: other.type, roadCount: other.roadCount, worker: other.worker, workerNeed: other.workerNeed }))
           .map((other) => ({
             id: other.id, type: other.type, distance: manhattanDistance(hub, other), capacity: other.maxStock,
-            room: Math.max(0, hubRoomFor(other, good, other.stocks ?? {}) - comingTo(other.id)),
+            room: Math.max(0, hubRoomFor(other, good, other.stocks ?? {}, 'hub') - comingTo(other.id)),
           }))
           .filter((other) => other.room > 0)
           .sort((a, b) => a.distance - b.distance || compareIds(a.id, b.id)),

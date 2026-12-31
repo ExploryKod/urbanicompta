@@ -186,6 +186,7 @@ pub fn building_of(row: &Value) -> (String, Building) {
             max_percent: whole(&order["maxPercent"]),
         }),
         storage_priority: names(&row["hubStoragePriority"]),
+        stock_places: map_of(&row["stockPlaces"], |places| map_of(places, whole)),
         hub_transfers: row["hubTransfers"]
             .as_array()
             .into_iter()
@@ -317,6 +318,7 @@ pub fn building_of(row: &Value) -> (String, Building) {
             drank: Drank { clean: whole(&table["drank"]["clean"]), raw: whole(&table["drank"]["raw"]), juice: whole(&table["drank"]["juice"]) },
             thirst: whole(&table["thirst"]),
         }),
+        wild_reserve: row.get("wildReserve").filter(|held| !held.is_null()).map(|held| map_of(held, |batches| batches.as_array().expect("the batches of a wild food").iter().map(whole).collect())),
         depot: row["crews"].as_array().map(|crews| DepotStaff {
             crews: crews
                 .iter()
@@ -327,6 +329,7 @@ pub fn building_of(row: &Value) -> (String, Building) {
                     sources: map_of(&crew["sources"], whole),
                     absent: map_of(&crew["absent"], whole),
                     weakened: whole(&crew["weakened"]),
+                    founders: whole(&crew["founders"]),
                 })
                 .collect(),
             floor: map_of(&row["crewFloor"], whole),

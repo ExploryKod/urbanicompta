@@ -93,7 +93,7 @@ export class MarkFailedSales {
     );
     if (working.length === 0) return 'hub_idle';
 
-    const rooms = working.map((hub) => hubRoomsFor(hub, category, hub.stocks ?? {}));
+    const rooms = working.map((hub) => hubRoomsFor(hub, category, hub.stocks ?? {}, 'direct'));
     if (!rooms.some(({ room }) => room > 0)) {
       // Places stand empty, closed for lack of workers.
       if (rooms.some(({ closedRoom }) => closedRoom > 0)) return 'hub_short_staffed';

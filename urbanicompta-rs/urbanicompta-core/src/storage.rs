@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use crate::links::hub_goods;
 use crate::price::{PriceCatalog, PriceError};
 use crate::serving;
+use crate::stock_places::hub_source_rooms;
 use crate::world::{Building, Stock, World, amount_of, take};
 
 /// The share of a hub a good may fill when the player gave no order, in percent.
@@ -103,17 +104,19 @@ fn share_out(lines: &mut [Line], hub: &Building, capacity: i64) -> i64 {
     (awaited - free).max(0)
 }
 
-/// How many units of a good a hub can take in now, and how many more it would with all its workers.
-pub(crate) fn rooms_for(catalog: &PriceCatalog, hub: &Building, category: &str, stocks: &Stock) -> Result<(i64, i64), PriceError> {
+/// How many units of a good a hub can take in now from a source, and how many more it would with all its workers: the storage orders and the squares the player reserved both hold.
+pub(crate) fn rooms_for(catalog: &PriceCatalog, hub: &Building, category: &str, stocks: &Stock, source: &str) -> Result<(i64, i64), PriceError> {
     let (lines, _) = plan(catalog, hub, stocks)?;
     let line = lines.iter().find(|line| line.goods.contains(&category));
     let line = line.ok_or_else(|| PriceError::new(format!("a {} does not store \"{category}\"", hub.kind)))?;
-    Ok((line.room, line.closed_room))
+    let (reserved, reserved_whole) = hub_source_rooms(catalog, hub, category, stocks, source)?;
+    let room = line.room.min(reserved);
+    Ok((room, ((line.room + line.closed_room).min(reserved_whole) - room).max(0)))
 }
 
 /// How many units of a good a hub can take in now.
-pub(crate) fn room_for(catalog: &PriceCatalog, hub: &Building, category: &str, stocks: &Stock) -> Result<i64, PriceError> {
-    Ok(rooms_for(catalog, hub, category, stocks)?.0)
+pub(crate) fn room_for(catalog: &PriceCatalog, hub: &Building, category: &str, stocks: &Stock, source: &str) -> Result<i64, PriceError> {
+    Ok(rooms_for(catalog, hub, category, stocks, source)?.0)
 }
 
 /// The mode the player gave the line of a good.

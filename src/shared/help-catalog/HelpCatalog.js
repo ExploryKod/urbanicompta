@@ -3,11 +3,14 @@ import { RESERVE_SAFE_DAYS } from '../population/CityNeedCatalog.js';
 import { EXPEDITION_MAX_GROUPS, PRESTIGE_LEVELS, WEALTHY_HOME_LEVEL } from '../population/ImmigrationCatalog.js';
 import { DEPARTURE_CAUSES, DISTRESS_SPEEDS } from '../population/DepartureCauseCatalog.js';
 import {
-  CITY_MEAL_WORDS, DAYS_A_MEAL_ERASES, DRINK_WORDS, FORAGER_DAILY_PORTIONS, FORAGING_DAYS_AHEAD, FORAGING_MIN_WORK_PERCENT, HUNGER_STAGES, HUNGER_WINDOW_DAYS, PORTIONS_PER_MEAL, STARVATION_DAYS,
+  CITY_MEAL_WORDS, DAYS_A_MEAL_ERASES, DRINK_WORDS, FORAGER_PORTIONS_BY_DIFFICULTY, FORAGING_DAYS_AHEAD, FORAGING_MIN_WORK_PERCENT, HUNGER_STAGES, HUNGER_WINDOW_DAYS, PORTIONS_PER_MEAL, STARVATION_DAYS, WILD_RESERVE_DAYS,
 } from '../population/MealCatalog.js';
 import { outbreakOf, RAW_WATER_OUTBREAK } from '../population/OutbreakCatalog.js';
 import { RESOURCE_CATEGORY_PRESENTATION } from '../resource-catalog/ResourceCategoryCatalog.js';
 import { WILD_FOODS } from '../resource-catalog/WildFoodCatalog.js';
+import { DIFFICULTY_LEVELS } from '../gameplay/difficulty.js';
+import { FIRST_CHAIN } from '../construction-catalog/ConstructionSiteCatalog.js';
+import { buildingCatalog } from '../building-catalog/buildingCatalog.js';
 import { SEASON_EMOJI, SEASON_IDS, SEASONS } from '../time/TimeCalendar.js';
 
 /**
@@ -36,6 +39,11 @@ const wildKeeps = [Math.min, Math.max].map((pick) => pick(...Object.values(WILD_
 const wildFoodsOf = (season) => Object.keys(WILD_FOODS).filter((kind) => WILD_FOODS[kind].gatheredIn.includes(season)).map((kind) => RESOURCE_CATEGORY_PRESENTATION[kind].label.toLowerCase()).join(', ');
 /** The same for the four seasons, one line each. */
 const wildFoodsBySeason = SEASON_IDS.map((season, at) => `- ${SEASON_EMOJI[SEASONS[at]]} **${SEASONS[at]}** : ${wildFoodsOf(season)}`).join('\n');
+
+/** What a gatherer brings back at each level of difficulty, in meals. */
+const gathererByDifficulty = DIFFICULTY_LEVELS.map(({ id, label }) => `**${(FORAGER_PORTIONS_BY_DIFFICULTY[id] / PORTIONS_PER_MEAL).toLocaleString('fr-FR')}** en ${label}`).join(', ');
+/** The building that keeps the common reserve of wild food, and how many times longer it does than a house. */
+const granary = { name: buildingCatalog[FIRST_CHAIN.granary].displayName.toLowerCase(), factor: buildingCatalog[FIRST_CHAIN.granary].resourceRoles.find((entry) => entry.keepsWildFood).shelfLifeFactor };
 
 const illness = outbreakOf(RAW_WATER_OUTBREAK);
 /** The causes of departure that add up, with how long each takes alone. */
@@ -617,7 +625,8 @@ export const HELP = Object.freeze({
       { label: '🛒 {markets}', text: '{inMarkets} repas' },
       { label: '📦 {hubs}', text: '{inHubs} repas' },
       { label: `${CITY_MEAL_WORDS.wild.emoji} Cueillette et chasse`, text: '{gathered} repas par jour' },
-      { label: '🧺 Pourquoi la réserve fond vite', text: `La nourriture sauvage se garde **${wildKeeps[0]} à ${wildKeeps[1]} jours**, et une maison n’en ramasse jamais plus de **${FORAGING_DAYS_AHEAD} jours** d’avance. Il faut donc assez de chasseurs-cueilleurs **chaque jour** : chacun rapporte au mieux **${(FORAGER_DAILY_PORTIONS / PORTIONS_PER_MEAL).toLocaleString('fr-FR')} repas**.` },
+      { label: '🧺 Pourquoi la réserve fond vite', text: `La nourriture sauvage se garde **${wildKeeps[0]} à ${wildKeeps[1]} jours**, et une maison n’en ramasse jamais plus de **${FORAGING_DAYS_AHEAD} jours** d’avance. Il faut donc assez de chasseurs-cueilleurs **chaque jour** : chacun rapporte au mieux, en repas, ${gathererByDifficulty}.` },
+      { label: `🌾 La réserve du ${granary.name}`, text: `Dès que quelqu’un travaille au ${granary.name}, les maisons y portent ce qu’elles cueillent **en trop**, jusqu’à **${WILD_RESERVE_DAYS} jours** de repas pour toute la ville. La nourriture sauvage s’y garde **${granary.factor} fois** plus longtemps. Elle remplit le sac de l’explorateur, puis nourrit ceux qui n’ont rien. Elle est à tous : ni achetée, ni vendue.` },
       { label: '🍂 Selon la saison', text: wildFoodsBySeason },
       { label: `${DRINK_WORDS.raw.emoji} Et l’eau ?`, text: `Sans citerne, tout le monde boit l’eau des mares. Elle ne manque pas et n’empêche aucune maison de grandir, mais elle n’est pas filtrée : elle peut rendre malade (${illness.icon} ${illness.label.toLowerCase()}, **${illness.days} jours** au lit). Seul l’**été d’une année désastreuse** met les mares à sec : sans citerne, on travaille alors moins bien, puis on part.` },
       { label: '🌾 Récoltes pas encore vendues', text: '{atProducers} repas, **non comptés** : personne ne peut les manger tant qu’ils restent chez le producteur.' },

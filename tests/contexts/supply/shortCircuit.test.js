@@ -59,11 +59,11 @@ describe('the short circuit', () => {
   });
 
   test('a market buys what it can sell before it spoils, within the share of the stall one good may fill', () => {
-    const cap = (more) => directPurchaseCap({ deficit: 20, monthlyNeeds: Array(12).fill(40), lifeLeftTurns: 5, daysPerMonth: 5, heldByStalls: 0, held: 0, heldOfGood: 0, maxStock: 240, maxShare: 0.5, ...more });
+    const cap = (more) => directPurchaseCap({ deficit: 20, monthlyNeeds: Array(12).fill(40), lifeLeftTurns: 5, daysPerMonth: 5, heldByStalls: 0, room: 240, heldOfGood: 0, maxStock: 240, maxShare: 0.5, ...more });
     expect(cap({})).toBe(60);
-    expect(cap({ heldByStalls: 50, held: 50, heldOfGood: 50 })).toBe(10);
+    expect(cap({ heldByStalls: 50, room: 190, heldOfGood: 50 })).toBe(10);
     expect(cap({ lifeLeftTurns: 30 })).toBe(120);
-    expect(cap({ lifeLeftTurns: Infinity, heldByStalls: 100, held: 100, heldOfGood: 100 })).toBe(20);
+    expect(cap({ lifeLeftTurns: Infinity, heldByStalls: 100, room: 140, heldOfGood: 100 })).toBe(20);
     expect(askOfHub({ demand: 30, held: [120, 0, 0], offered: [0, 50, 50], drawn: 0 })).toEqual({ wanted: 20, asks: [false, true, true] });
   });
 

@@ -393,7 +393,7 @@ pub fn send_explorers(catalog: &PriceCatalog, world: &mut World, citizens: &Citi
         let mut packed = None;
         if let Some(traveller) = traveller {
             if bag.lacking(days_per_group) > 0 {
-                packed = pack_provisions(catalog, house, bag.lacking(days_per_group), day.days_per_month, turn)?;
+                packed = pack_provisions(catalog, world, id, bag.lacking(days_per_group), day.days_per_month, turn)?;
                 bag.meals += packed.as_ref().map_or(0, |packed| packed.meals);
             }
             if bag.lacking(days_per_group) > 0 {
@@ -426,14 +426,19 @@ pub fn send_explorers(catalog: &PriceCatalog, world: &mut World, citizens: &Citi
             bag.ordered = false;
         }
         bag.ready_on = if wait == Some("order") { bag.ready_on.or(Some(turn)) } else { None };
+        let mut taken = None;
         let house = world.buildings.get_mut(id).expect("a house");
-        if let Some(Packed { table, stocks, lots, .. }) = packed {
+        if let Some(Packed { table, stocks, lots, reserve, .. }) = packed {
             (house.meal_table, house.stocks, house.lots) = (Some(table), stocks, lots);
+            taken = reserve;
         }
         if bag != before {
             house.explorer_bag = Some(bag);
         }
         (house.expedition, house.expedition_wait) = (trip, wait.map(str::to_owned));
+        if let Some((granary, left)) = taken {
+            world.buildings.get_mut(&granary).expect("the granary of the reserve").wild_reserve = Some(left);
+        }
     }
     Ok(journeys)
 }

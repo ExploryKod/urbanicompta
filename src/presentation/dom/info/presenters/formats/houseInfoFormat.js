@@ -2,7 +2,7 @@
  * House — pure format (VM → display models).
  */
 
-import { FOUNDER_POSTS } from '../../../../../shared/population/FounderPostCatalog.js';
+import { FOUNDER_POSTS, workplaceOfPost } from '../../../../../shared/population/FounderPostCatalog.js';
 import { PORTIONS_PER_MEAL } from '../../../../../shared/population/MealCatalog.js';
 import { freshPortions } from '../../../../../shared/population/HouseMealPolicy.js';
 import { usedUpOf } from '../../../../../shared/population/MonthlyNeedPolicy.js';
@@ -28,6 +28,7 @@ import { HUNGER_CAUSES } from '../../../../../shared/population/HungerCauseCatal
 import { HUNGER_STAGES } from '../../../../../shared/population/MealCatalog.js';
 import { hungerByStage } from '../../../../../shared/population/HouseMealPolicy.js';
 import { buildingIconHtml, buildingName, circuitTexts, goodIcon, goodLabel, goodUnit, seasonalNeedText } from '../../../shell/CatalogVocabulary.js';
+import { squaresOfStock } from './stockGridFormat.js';
 import {
   getConsumerEntries,
   getQuantityConsumerEntry,
@@ -90,9 +91,12 @@ function employersOf({ residents, foundersByPost }) {
       const name = buildingName(type);
       return { emoji: raw(buildingIconHtml(type)), count, label: name, ariaLabel: `${count} de cette maison travaillent : ${name}` };
     });
-  // The founders work in no building: they are at the posts the player shares them out over.
+  // The founders are at the posts the player shares them out over, some of them in a building.
   for (const [post, count] of Object.entries(foundersByPost ?? {})) {
-    if (count > 0) employers.push({ emoji: FOUNDER_POSTS[post].emoji, count, label: count > 1 ? FOUNDER_POSTS[post].plural : FOUNDER_POSTS[post].label, ariaLabel: `${count} de cette maison : ${FOUNDER_POSTS[post].label}` });
+    if (count === 0) continue;
+    const workplace = workplaceOfPost(post);
+    if (workplace) employers.push({ emoji: raw(buildingIconHtml(workplace)), count, label: buildingName(workplace), ariaLabel: `${count} de cette maison travaillent sans salaire : ${buildingName(workplace)}` });
+    else employers.push({ emoji: FOUNDER_POSTS[post].emoji, count, label: count > 1 ? FOUNDER_POSTS[post].plural : FOUNDER_POSTS[post].label, ariaLabel: `${count} de cette maison : ${FOUNDER_POSTS[post].label}` });
   }
   return employers;
 }
@@ -246,13 +250,13 @@ export function formatHouseResourcesModel(vm) {
 
   const basicNeeds = entries
     .filter((entry) => !isService(entry))
-    .map((entry, index) =>
+    .map((entry, index) => ({ squares: houseSquares(vm, entry), ...(
       entry.mealByMeal ? foodNeed(entry, vm) : needOf(
         entry,
         index === 0 ? (vm.lastConsumption ?? null) : (vm.buildingRow?.[entry.outcomeField] ?? null),
         vm.buildingPop,
         vm.buildingRow?.supplyShortfall ?? null,
-      )
+      )) })
     );
   const serviceEntries = entries.filter(isService);
 
@@ -260,6 +264,13 @@ export function formatHouseResourcesModel(vm) {
     caption: RESOURCES_CAPTION,
     needs: serviceEntries.length > 0 ? [...basicNeeds, servicesNeedOf(serviceEntries, vm)] : basicNeeds,
   };
+}
+
+/** The squares of what a house keeps for a need: which source may fill them, for it or for every house of its category; null before its view is read. */
+function houseSquares(vm, entry) {
+  const zoneId = entry.totalKey ?? entry.categories[0];
+  const squares = squaresOfStock(vm, zoneId);
+  return squares && { ...squares, spreadTo: (places) => vm.supply.setStockPlacesOfCategory(vm.uniqueId, zoneId, places), houseName: buildingName(vm.buildingType) };
 }
 
 /** The food of a house, a meal a day each: what was eaten of every food on the last day, wild or from the market, and what the house keeps of it. */

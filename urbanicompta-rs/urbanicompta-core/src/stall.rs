@@ -11,6 +11,7 @@ use crate::harvest::is_operational;
 use crate::links::{all_goods, entries, goods, range_of, road_met, with_role};
 use crate::price::{PriceCatalog, PriceError};
 use crate::serving::{self, Priority};
+use crate::stock_places::stall_room_for;
 use crate::storage::room_for;
 use crate::transfer::{Moved, move_ages};
 use crate::turn::{Economy, Event, Turn, consumers_around, record};
@@ -58,7 +59,8 @@ struct Shelf<'s> {
     life_left_turns: f64,
     days_per_month: f64,
     held_by_stalls: i64,
-    held: i64,
+    /// What it may still take straight from the producers, all goods of the need together.
+    room: i64,
     held_of_good: i64,
     max_stock: i64,
     max_share: f64,
@@ -66,7 +68,7 @@ struct Shelf<'s> {
 
 /// The most units of a good a market still buys straight: what it can sell before the good spoils, within its room and the good's share of the stall.
 fn purchase_cap(shelf: &Shelf) -> i64 {
-    let room = (shelf.max_stock - shelf.held).min((shelf.max_stock as f64 * shelf.max_share).floor() as i64 - shelf.held_of_good);
+    let room = shelf.room.min((shelf.max_stock as f64 * shelf.max_share).floor() as i64 - shelf.held_of_good);
     let eaten = if shelf.life_left_turns.is_infinite() {
         i64::MAX
     } else {
@@ -192,7 +194,7 @@ fn cap_of(catalog: &PriceCatalog, world: &World, stall: &Stall, all: &[Stall], p
         life_left_turns: life - (f64::from(now) - f64::from(born)),
         days_per_month: f64::from(turn.days_per_month),
         held_by_stalls: all.iter().filter(|other| other.total_key == stall.total_key).map(|other| amount_of(&world.buildings[&other.id].stocks, stall.total_key)).sum(),
-        held: amount_of(held, stall.total_key),
+        room: stall_room_for(catalog, &world.buildings[&stall.id], stall.total_key, "direct")?,
         held_of_good: amount_of(held, category),
         max_stock: stall.entry["maxStock"].as_i64().ok_or_else(|| error(format!("a {} that buys from its producers declares no maxStock", stall.kind)))?,
         max_share: stall.direct.max_share,
@@ -206,7 +208,7 @@ fn takes_now(catalog: &PriceCatalog, hub: &Building, producer: &Building, catego
         Some(role) if !role["range"].is_null() => range_of(&role["range"])?,
         _ => i64::MAX,
     };
-    Ok(is_operational(catalog, hub)? && distance(hub, producer) <= range && !producer.unpaid_by_hub && room_for(catalog, hub, category, &hub.stocks)? > 0)
+    Ok(is_operational(catalog, hub)? && distance(hub, producer) <= range && !producer.unpaid_by_hub && room_for(catalog, hub, category, &hub.stocks, "direct")? > 0)
 }
 
 /// The goods of a producer that a market buys straight, and that are on sale now.
@@ -357,7 +359,7 @@ mod tests {
     #[test]
     fn a_market_buys_what_it_sells_in_time_and_asks_its_hubs_for_the_foods_it_lacks() {
         let shelf = |life_left_turns, held_of_good| Shelf {
-            deficit: 20, monthly_needs: &[40.0; 12], life_left_turns, days_per_month: 5.0, held_by_stalls: held_of_good, held: held_of_good, held_of_good, max_stock: 240, max_share: 0.5,
+            deficit: 20, monthly_needs: &[40.0; 12], life_left_turns, days_per_month: 5.0, held_by_stalls: held_of_good, room: 240 - held_of_good, held_of_good, max_stock: 240, max_share: 0.5,
         };
         assert_eq!(purchase_cap(&shelf(5.0, 0)), 60);
         assert_eq!(purchase_cap(&shelf(5.0, 50)), 10);

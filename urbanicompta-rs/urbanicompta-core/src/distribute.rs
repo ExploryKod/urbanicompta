@@ -12,6 +12,7 @@ use crate::housing::TENT_LEVEL;
 use crate::price::{PriceCatalog, PriceError};
 use crate::serving::{self, Circuits, Lots};
 use crate::stall::{bought_directly, direct_purchase};
+use crate::stock_places::market_room_in_house;
 use crate::world::{
     Building, Calendar, CutOff, Missed, Outcome, ShortfallMonth, Shortfalls, World, add, amount_of, matches, normalise, take,
 };
@@ -100,8 +101,13 @@ pub(crate) fn deficit(catalog: &PriceCatalog, consumer: &Building, category: &st
     let Some((need, periods)) = target else {
         return Err(error(format!("\"{}\" holds no stock target for {category}: an unlimited consumer is not ported", consumer.kind)));
     };
+    let wanted = (demand_of(consumer, need, &calendar.season)? * periods).ceil() as i64;
+    // A house shares its pantry between the baskets and what its people gathered, and takes nothing for the squares closed or kept for the gathering.
+    if let Some(room) = market_room_in_house(catalog, consumer, category, wanted, calendar.days_per_month)? {
+        return Ok(room);
+    }
     let held = amount_of(&consumer.stocks, total_key_of(need, &consumer.kind)?).max(0);
-    Ok(((demand_of(consumer, need, &calendar.season)? * periods).ceil() as i64 - held).max(0))
+    Ok((wanted - held).max(0))
 }
 
 /// The small needs are filled fully, what is left is shared equally between the others.

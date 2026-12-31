@@ -21,6 +21,8 @@ pub struct Crew {
     pub absent: Shares,
     /// How many of the others are missing today, too weak from hunger or thirst: they keep their wage.
     pub weakened: i64,
+    /// The founders who hold a post there for nothing, in no `sources`.
+    pub founders: i64,
 }
 
 impl Crew {
@@ -28,8 +30,13 @@ impl Crew {
         self.sources.values().sum()
     }
 
+    /// The posts somebody holds, paid or not.
+    pub fn held(&self) -> i64 {
+        self.hired() + self.founders
+    }
+
     pub fn present(&self) -> i64 {
-        self.hired() - self.absent.values().sum::<i64>() - self.weakened
+        self.held() - self.absent.values().sum::<i64>() - self.weakened
     }
 
     pub fn role(&self) -> &'static str {
@@ -171,7 +178,7 @@ pub fn depot_plans(
                 level = index;
             }
         }
-        let organised = staff.crews.iter().any(|crew| crew.organiser && crew.hired() > 0);
+        let organised = staff.crews.iter().any(|crew| crew.organiser && crew.held() > 0);
         known.push(Known { id: (*id).to_owned(), facts, level, organised, floor: staff.floor.clone() });
     }
     let sharing = |skill: &str| -> Vec<&str> {

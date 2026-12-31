@@ -6,7 +6,7 @@ import { isOnOffer, roomOf } from '../../../domain/policies/HouseCallPolicy.js';
 
 /**
  * Command: once a day, after the groups of the day have moved in, the explorers (docs/gameplay/IMMIGRATION_AND_PRESTIGE.md). The bag of
- * one who is ready takes the meal a day his house leaves on the table for it (HouseMealPolicy.js). He leaves when it is full and the player told him to (OrderExplorer.js), with his pay, if there is a place to offer that
+ * one who is ready is filled from the common reserve of the granary (WildReservePolicy.js), else takes the meal a day his house leaves on the table for it (HouseMealPolicy.js). He leaves when it is full and the player told him to (OrderExplorer.js), with his pay, if there is a place to offer that
  * no other is already looking to fill; he goes to a city of the region for each group he has provisions for, where a group books a place, and comes home. One journey at a time per house.
  *
  * An explorer the founders' property company sent looks for tenants for one house (`expedition.placeId`, SearchTenants.js).
@@ -21,7 +21,8 @@ export class SendExplorers {
    * @param {() => Promise<Map<string, ReadonlyArray<{ id: string, workplaceId: string | null }>>>} deps.citizensByHouse in each house's own order
    * @param {(citizen: object, houseType: string) => boolean} deps.isFit neither sick nor invalid
    * @param {() => Promise<Map<string, number>>} deps.explorersByHouse who is ready to leave, by house
-   * @param {(params: { houseId: string, turn: number, meals: number }) => Promise<{ meals: number, fields: object } | null>} deps.packProvisions the meals the house can spare, up to `meals`, and its fields once they are taken; null when nothing is left
+   * @param {(params: { houseId: string, turn: number, meals: number }) => Promise<{ meals: number, fields: object, reserve: object | null } | null>} deps.packProvisions the meals the common reserve and the house can spare, up to `meals`, the fields of the house once they are taken and what is left of the reserve (null when it gives none); null when there is no meal anywhere
+   * @param {(reserve: object) => Promise<void>} deps.takeFromReserve writes what is left of the common reserve
    * @param {(params: { turn: number, houseId: string, cityId: string }) => Promise<boolean>} deps.pay false when the Treasury cannot
    */
   constructor(deps) {
@@ -66,6 +67,7 @@ export class SendExplorers {
         const packed = lackingIn(before) > 0 ? await this.deps.packProvisions({ houseId: home.id, turn, meals: lackingIn(before) }) : null;
         bag = packed ? { ...before, meals: before.meals + packed.meals } : before;
         if (packed) ({ fields } = packed);
+        if (packed?.reserve) await this.deps.takeFromReserve(packed.reserve);
         if (lackingIn(bag) > 0) wait = 'food';
         else if (toFill <= 0) wait = 'home';
         else if (!bag.ordered) wait = 'order';

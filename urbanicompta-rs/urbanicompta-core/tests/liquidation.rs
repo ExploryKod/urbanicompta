@@ -12,7 +12,7 @@ use urbanicompta_core::import::payslip_from_json;
 use urbanicompta_core::journal::{Journal, LoanTerms};
 use urbanicompta_core::ledger::{Chart, Date, Request, record};
 use urbanicompta_core::liquidation::{Account, Demolition, LiquidationRules, liquidate};
-use urbanicompta_core::month_closing::{ClosingCatalog, Nature};
+use urbanicompta_core::month_closing::{ClosingCatalog, Nature, StockWorth};
 use urbanicompta_core::pay::Bands;
 use urbanicompta_core::rates::BankRules;
 use urbanicompta_core::statements::{IncomeStatement, household_year};
@@ -147,7 +147,7 @@ fn arrears_aid_liquidations_and_statements_are_those_of_js() {
                             kind: optional_text(account, "accountKind").map(str::to_owned),
                             stock: optional_text(account, "stockNature").map(|nature| {
                                 let nature = if nature == "merchandise" { Nature::Merchandise } else { Nature::Production };
-                                (nature, centimes(&op["stockValue"]))
+                                (nature, StockWorth { goods: centimes(&op["stockValue"]), materials: 0 })
                             }),
                         })
                         .collect();

@@ -46,9 +46,11 @@ describe('buildingInfoGroupRegistry tabs', () => {
     ]);
   });
 
-  test('service (FireStation, School, Doctor, ...) has no market tabs', () => {
+  test('a service has no market tabs, and a stock tab only when it holds goods (the construction company\'s yard)', () => {
     const ids = tabIds(BUILDING_INFO_GROUPS.service);
-    expect(ids).not.toContain(BUILDING_INFO_TAB_IDS.stocks);
+    const stocks = getBuildingInfoGroupDef(BUILDING_INFO_GROUPS.service).tabs.find((tab) => tab.id === BUILDING_INFO_TAB_IDS.stocks);
+    expect(stocks.isVisible({ buildingType: 'FireStation', buildingRow: { stocks: {} } })).toBe(false);
+    expect(stocks.isVisible({ buildingType: 'BuildersYard', buildingRow: { stocks: { rock: 3, wood: 0 } } })).toBe(true);
     expect(ids).not.toContain(BUILDING_INFO_TAB_IDS.trade);
   });
 });

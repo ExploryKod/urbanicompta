@@ -18,7 +18,7 @@ export const SEARCH_REFUSALS = Object.freeze({
  * bag first.
  */
 export class SearchTenants {
-  /** @param {Pick<import('./SendExplorers.js').SendExplorers['deps'], 'repository' | 'citizensByHouse' | 'isFit' | 'packProvisions' | 'pay'>} deps */
+  /** @param {Pick<import('./SendExplorers.js').SendExplorers['deps'], 'repository' | 'citizensByHouse' | 'isFit' | 'packProvisions' | 'takeFromReserve' | 'pay'>} deps */
   constructor(deps) {
     this.deps = deps;
   }
@@ -42,9 +42,10 @@ export class SearchTenants {
       const bag = bagOf(home);
       const fromBag = Math.min(bag.meals, mealsForGroups(1));
       const lacking = mealsForGroups(1) - fromBag;
-      const packed = lacking > 0 ? await this.deps.packProvisions({ houseId: home.id, turn, meals: lacking }) : { meals: 0, fields: {} };
+      const packed = lacking > 0 ? await this.deps.packProvisions({ houseId: home.id, turn, meals: lacking }) : { meals: 0, fields: {}, reserve: null };
       if (packed === null || packed.meals < lacking) continue;
       if (!(await this.deps.pay({ turn, houseId: home.id, cityId: firstCityOf(turn) }))) return refused('money');
+      if (packed.reserve) await this.deps.takeFromReserve(packed.reserve);
       await this.deps.repository.saveArrivals(home.id, {
         ...packed.fields,
         ...(fromBag > 0 ? { explorerBag: { ...bag, meals: bag.meals - fromBag, ordered: false, readyOn: null } } : {}),

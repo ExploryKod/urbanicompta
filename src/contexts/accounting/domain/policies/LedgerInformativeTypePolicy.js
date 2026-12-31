@@ -66,6 +66,8 @@ export const INFO_JOURNAL_TYPE_LABELS = {
   // The month's closing (opérations diverses): no money moves, the lines say what the books must show.
   od_stock_up_merchandise: 'Variation de stock : le stock grandit (OD)',
   od_stock_down_merchandise: 'Variation de stock : le stock baisse (OD)',
+  od_stock_up_material: 'Matières premières : le stock grandit (OD)',
+  od_stock_down_material: 'Matières premières : le stock baisse (OD)',
   od_stock_up_production: 'Production stockée : le stock grandit (OD)',
   od_stock_down_production: 'Production stockée : le stock baisse (OD)',
   od_depreciation: 'Dotation aux amortissements (OD)',

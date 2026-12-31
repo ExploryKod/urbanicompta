@@ -9,6 +9,9 @@ import { EXPLORER_WORDS } from './ImmigrationCatalog.js';
  *
  * `priority` is the box a post is in until the player moves it, `limit` how many founders it takes until he changes it (null: all of them): a new game has every founder gathering
  * and hunting.
+ *
+ * The founders can also hold the free posts of the workplaces they know how to build (founderWorkplaces.js), one post of theirs by type of building (`founderWorkPost`). They are not paid for it, and
+ * do it as long as they eat and drink enough. None is open until the player says so (`FOUNDER_WORK`): in the first box, so that opening one takes a founder from the gathering at once.
  */
 export const TAX_COLLECTOR_POST = 'founder-collector';
 export const FORAGER_POST = 'founder-forager';
@@ -22,6 +25,16 @@ export const FOUNDER_POSTS = Object.freeze({
   [TAX_COLLECTOR_POST]: Object.freeze({ label: 'Percepteur', plural: 'Percepteurs', emoji: '🧾', detail: 'Sans lui, ni impôts, ni cotisations, ni allocations', priority: 3, limit: null }),
   [EXPLORER_POST]: Object.freeze({ ...EXPLORER_WORDS, detail: 'Part chercher de nouveaux habitants, payé par la ville', priority: 3, limit: 1 }),
 });
+
+/** What the name of a founders' post in a workplace begins with, before the type of the building. */
+export const FOUNDER_WORK_PREFIX = 'founder-work:';
+export const FOUNDER_WORK = Object.freeze({ priority: 1, limit: 0 });
+
+/** @param {string} buildingType @returns {string} the founders' post in this type of workplace */
+export const founderWorkPost = (buildingType) => `${FOUNDER_WORK_PREFIX}${buildingType}`;
+
+/** @param {string} post @returns {string | null} the type of workplace a founders' post is in; null for those of their own (`FOUNDER_POSTS`) */
+export const workplaceOfPost = (post) => (post.startsWith(FOUNDER_WORK_PREFIX) ? post.slice(FOUNDER_WORK_PREFIX.length) : null);
 
 /** The most founders one post can hold: all those a hamlet can have. */
 export const FOUNDER_POST_SEATS = SOCIAL_CATEGORY.administrators.tiers[1].maxPopulation;

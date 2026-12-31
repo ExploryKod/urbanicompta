@@ -4,6 +4,7 @@ import { CITY_NEEDS } from '../../../../shared/population/CityNeedCatalog.js';
 import { foodCoverOf, heatCoverOf, waterCoverOf } from '../../../../shared/population/CityNeedPolicy.js';
 import { awayFrom } from '../../../../shared/population/ExpeditionPolicy.js';
 import { freshPortions, portionsIn } from '../../../../shared/population/HouseMealPolicy.js';
+import { mealsInReserve } from '../../../../shared/population/WildReservePolicy.js';
 import { PORTIONS_PER_MEAL } from '../../../../shared/population/MealCatalog.js';
 import { aheadOf, monthlyDemandOf, usedUpOf } from '../../../../shared/population/MonthlyNeedPolicy.js';
 import { residentsCountOf } from '../../../../shared/population/residentsCount.js';
@@ -41,12 +42,12 @@ export class DescribeCityNeeds {
       left: (daysPerMonth - dayInMonth) / daysPerMonth,
       servedTo: (house, outcomeField) => (house[outcomeField]?.month === monthNumber ? house[outcomeField] : null),
     };
-    return { food: foodOf(holding, daysPerMonth), water: waterOf(holding, month), heat: heatOf(holding, month) };
+    return { food: foodOf(rows, holding, daysPerMonth), water: waterOf(holding, month), heat: heatOf(holding, month) };
   }
 }
 
-/** A basket feeds one person for a month: as many meals. */
-function foodOf(holding, daysPerMonth) {
+/** A basket feeds one person for a month: as many meals. The common reserve of wild food is at a granary, a hub. */
+function foodOf(rows, holding, daysPerMonth) {
   const { categories } = houseNeedOf(CITY_NEEDS.food);
   const meals = (holders) => unitsIn(holders, categories) * daysPerMonth;
   const dwellings = holding('consumer', categories);
@@ -59,7 +60,7 @@ function foodOf(holding, daysPerMonth) {
       people: sum(houses.map(peopleOf)),
       inHouses: meals(houses) + sum(tables.map(({ fresh, reserve }) => portionsIn(freshPortions(fresh)) + portionsIn(reserve))) / PORTIONS_PER_MEAL,
       inMarkets: meals(holding('distributor', categories)),
-      inHubs: meals(holding('hub', categories)),
+      inHubs: meals(holding('hub', categories)) + mealsInReserve(rows),
       atProducers: meals(holding('producer', categories).filter((producer) => !dwellings.includes(producer))),
       gathered: sum(tables.map(({ brought }) => portionsIn(brought))) / PORTIONS_PER_MEAL,
     }),

@@ -11,10 +11,13 @@ import { FORAGING_SKILL } from './socialCategoryCatalog.js';
  */
 export const PORTIONS_PER_MEAL = 100;
 
-/** What a well-fed forager brings back in a day: a meal and a half, so that four of them feed a house of six. */
-export const FORAGER_DAILY_PORTIONS = 150;
+/**
+ * What a well-fed forager brings back in a day, by the difficulty of the game (difficulty.js): two meals, a meal and a half, or only his own. The same for a founder and for a citizen without a job.
+ * Out of six founders, three feed everybody at the easy level, four at the medium one, and all six at the hard one. Read it with `foragerPortionsOf` (GatheringPolicy.js).
+ */
+export const FORAGER_PORTIONS_BY_DIFFICULTY = Object.freeze({ easy: 200, medium: 150, hard: 100, extreme: 100 });
 
-/** Hunger never leaves a forager less than this share of what he brings, in percent: six starving people still bring more than the six of them eat, and can recover. */
+/** Hunger never leaves a forager less than this share of what he brings, in percent: six starving people still bring most of what they eat, and can recover. */
 export const FORAGING_MIN_WORK_PERCENT = 75;
 
 /** How far from their house people gather, in tiles (Manhattan). */
@@ -22,6 +25,12 @@ export const FORAGING_RANGE = 12;
 
 /** The days of meals a house gathers ahead: wild food goes bad, so once it holds that much for everyone nobody gathers more. */
 export const FORAGING_DAYS_AHEAD = 2;
+
+/**
+ * The common reserve of wild food a granary keeps (`keepsWildFood`, WildReservePolicy.js): the days of meals for the whole city it takes in at most. The most fragile food keeps that long there
+ * (two days, four times over): more would rot before anybody eats it, and strip the trees for nothing.
+ */
+export const WILD_RESERVE_DAYS = 8;
 
 /** How far back the hunger of someone is read, in days: what counts is how many meals he missed in them, so a house fed by halves stays half hungry, and does not slide into the famine. */
 export const HUNGER_WINDOW_DAYS = 10;
@@ -79,6 +88,7 @@ export const CITY_MEAL_WORDS = Object.freeze({
   market: Object.freeze({ emoji: '🛒', label: 'Repas achetés aux marchés' }),
   missing: Object.freeze({ emoji: '❗', label: 'Repas qui manquent' }),
   kept: Object.freeze({ emoji: '🧺', label: 'Repas de cueillette gardés dans les maisons' }),
+  stored: Object.freeze({ emoji: '🌾', label: 'Repas de cueillette gardés au grenier' }),
 });
 
 /** What a house drank on the last day, as the player reads it. */

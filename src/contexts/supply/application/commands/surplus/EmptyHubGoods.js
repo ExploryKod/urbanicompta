@@ -66,7 +66,7 @@ export class EmptyHubGoods {
         let moved = 0;
         let unpaid = false;
         const others = await this.supplyBuildingRepository.findByResourceRole('hub');
-        for (const { hub: destination, room } of rankHubDestinations({ hubs: others, category: good, from: hub, excludeId: hub.id })) {
+        for (const { hub: destination, room } of rankHubDestinations({ hubs: others, category: good, source: 'hub', from: hub, excludeId: hub.id })) {
           const amount = Math.min(left, room);
           if (amount <= 0) continue;
           const bought = await this.#sell(hub.id, destination.id, good, amount, period);
@@ -104,7 +104,7 @@ export class EmptyHubGoods {
         continue;
       }
       const works = isOperational({ type: destination.type, roadCount: destination.roadCount, worker: destination.worker, workerNeed: destination.workerNeed });
-      const fits = works ? Math.min(today, hubRoomFor(destination, good, destination.stocks ?? {})) : 0;
+      const fits = works ? Math.min(today, hubRoomFor(destination, good, destination.stocks ?? {}, 'hub')) : 0;
       const amount = fits > 0 ? await this.#sell(hub.id, toId, good, fits, period) : 0;
       if (amount > 0) sent[good] = (sent[good] ?? 0) + amount;
       if (transfer.units > amount) left.push({ good, toId, units: transfer.units - amount, state: amount > 0 ? 'moving' : fits > 0 ? 'unpaid' : 'blocked' });

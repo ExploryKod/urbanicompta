@@ -15,6 +15,7 @@ import { freshUnitPricer } from '../../services/FreshUnitPricer.js';
 import { shareByExpenditure } from '../../../domain/policies/ExpenditureSharePolicy.js';
 import { circuitsOf, lotKeyMovedThrough } from '../../../domain/policies/HubLotsPolicy.js';
 import { askOfHub } from '../../../domain/policies/StallStockPolicy.js';
+import { stallRoomFor } from '../../../domain/policies/StockRoomPolicy.js';
 import {
   directPurchaseOf,
   getCategoriesForRole,
@@ -86,7 +87,7 @@ export class TransferHubToHub {
     if (sources.length === 0) return { transferred: false, reason: 'no_source_link', transfers: [], totalUnits: 0 };
 
     // What ends the whole draw, whichever hub is next: the target's own state, or its demand met.
-    const settled = new Set(['target_not_found', 'not_transfer_period', 'target_not_operational', 'no_demand', 'target_full']);
+    const settled = new Set(['target_not_found', 'not_transfer_period', 'target_not_operational', 'no_demand', 'target_full', 'target_reserved']);
     const transfers = [];
     const drawn = {};
     let firstRefusal = null;
@@ -204,9 +205,14 @@ export class TransferHubToHub {
       return { transferred: false, reason: 'target_full', transfers: [], totalUnits: 0 };
     }
 
+    const places = stallRoomFor(target, totalKey, 'hub');
+    if (places <= 0) {
+      return { transferred: false, reason: 'target_reserved', transfers: [], totalUnits: 0 };
+    }
+
     // What this client may take of each good depends on who delivered it and who else is waiting (see HubServing).
     const turn = period?.turn ?? 0;
-    const asking = Math.min(wanted, targetCapacity);
+    const asking = Math.min(wanted, targetCapacity, places);
     const available = await Promise.all(categories.map((category, index) => (asks[index] ? this.hubServing.availableTo(source, category, target.id, turn) : 0)));
     await this.priceBook.ensure(period);
     const unitPriceOf = freshUnitPricer({ seller: source, stock: sourceStock, priceBook: this.priceBook, period: { ...period, turn } });

@@ -4,7 +4,7 @@ import { companyAidOf, stakesOf } from '../../domain/policies/CompanyAidLedgerPo
 import { DEPOSIT_GUARANTEE_CAP } from '../../domain/catalogs/BankCatalog.js';
 import { PAYABLE_KINDS, LIQUIDATION_RECOVERY_RATE } from '../../domain/catalogs/PayableCatalog.js';
 import { accountKeyOf, isCentralBankAccount, PERSONAL_ACCOUNT } from '../../domain/policies/AccountKeyPolicy.js';
-import { postedStockOf, stockVariationOf } from '../../domain/policies/MonthClosingPolicy.js';
+import { postedStockOf, stockLinesOf, stockVariationOf } from '../../domain/policies/MonthClosingPolicy.js';
 import { LINE_LABELS, lateWagePayslip, recordDebtPayment, recordLateWage, recordLine } from './DebtLines.js';
 import { receivedInMonth } from '../../domain/policies/PayslipReadingPolicy.js';
 import { depositBalanceOf, depositorsOf } from '../../domain/policies/DepositBalancePolicy.js';
@@ -98,7 +98,7 @@ export class LiquidateDemolishedBuilding {
       const stocks = [];
       if (stockNature) {
         const items = await this.deps.valueStock(buildingId, period);
-        stocks.push({ nature: stockNature, posted: postedStockOf(entries, buildingId, accountKind), live: items.reduce((sum, item) => sum + toCentimes(item.value), 0) });
+        for (const { nature, live } of stockLinesOf(items, stockNature)) stocks.push({ nature, posted: postedStockOf(entries, buildingId, accountKind, nature), live });
       }
       // What the city put into this account and did not take back: the capital it received, less what it already gave back.
       let holding = 0;

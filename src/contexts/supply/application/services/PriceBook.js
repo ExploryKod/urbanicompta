@@ -185,6 +185,11 @@ export class PriceBook {
     return this.#paidCost(state, building, stage, category);
   }
 
+  /** What a unit of a raw material a workplace keeps cost it: what it buys it at now, the price its own product is costed on. @param {{ category: string, from: { buysFromProducers?: boolean } }} material */
+  materialUnitCost({ category, from }, period) {
+    return this.#inputPriceOf(this.#stateOf(period, `the cost of ${category} kept by a workplace`), category, from.buysFromProducers === true);
+  }
+
   /**
    * What a hub will sell a good at next month, once this month's deliveries count in its average cost, and what it would be with more units bought: the forecast of a
    * purchase on the price its own clients pay.

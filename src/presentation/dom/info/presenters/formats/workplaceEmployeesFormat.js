@@ -7,7 +7,7 @@ import { HEALTH_LABELS } from '../../../../../shared/population/HealthFactorCata
 import { MEAL_LABELS } from '../../../../../shared/population/MealCatalog.js';
 import { getSkillDisplay } from '../../../../../shared/population/skillCatalog.js';
 import { getResidentialGroupLabel } from '../../../shell/ResidentialGroupLabels.js';
-import { staffFigureOf } from '../../../../../shared/building-catalog/staffingFigures.js';
+import { staffFigureOf, volunteersOf } from '../../../../../shared/building-catalog/staffingFigures.js';
 import { formatEuro } from '../../../../../contexts/accounting/presentation/formatMoney.js';
 
 /**
@@ -49,6 +49,9 @@ export function formatWorkplaceEmployeesPanel(buildingData, employment, staffing
   const employees = buildingData.employees;
   const workerNeed = staffFigureOf(buildingData, 'worker_need');
   const workers = staffFigureOf(buildingData, 'worker');
+  // The founders who hold a post for nothing are at work, and cost nothing.
+  const founders = volunteersOf(buildingData);
+  const paid = workers - founders;
   const sector = employees.sector || 0;
   const requiredSkill = getBuildingDefinition(buildingType)?.employment?.requiredSkill ?? null;
   // Set for the type of workplace in the Travail panel; null for a building whose posts are named, not hired (the central bank).
@@ -62,6 +65,7 @@ export function formatWorkplaceEmployeesPanel(buildingData, employment, staffing
         ...(requiredSkill ? [{ label: 'Compétence requise', value: getSkillDisplay(requiredSkill).label }] : []),
         ...(rule ? [{ label: 'Priorité', value: `${rule.priority}` }] : []),
         { label: staffLabel(buildingType, employment), value: `${workers}/${workerNeed}` },
+        ...(founders > 0 ? [{ label: 'Dont fondateurs, sans salaire', value: `${founders}` }] : []),
         // Assigned workers who are sick do not work: only said when there are some.
         ...(absentWorkers > 0 ? [{ label: HEALTH_LABELS.absentWorkers, value: `${absentWorkers} sur ${workers}` }] : []),
         // The hungry miss some days, and are paid all the same.
@@ -69,10 +73,10 @@ export function formatWorkplaceEmployeesPanel(buildingData, employment, staffing
         ...(wagePerWorker !== null
           ? [
               { label: 'Salaire (marché du travail)', value: `${formatEuro(wagePerWorker)} par ouvrier et par mois` },
-              ...(workers > 0
+              ...(paid > 0
                 ? [{
                   label: 'Coût des salariés',
-                  value: `${formatEuro(wagePerWorker * workers)} de salaires + ${formatEuro(wagePerWorker * workers * employerContributionRate)} de cotisations patronales par mois, dus même sans vente`,
+                  value: `${formatEuro(wagePerWorker * paid)} de salaires + ${formatEuro(wagePerWorker * paid * employerContributionRate)} de cotisations patronales par mois, dus même sans vente`,
                 }]
                 : []),
             ]

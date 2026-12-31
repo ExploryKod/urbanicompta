@@ -8,7 +8,7 @@ mod common;
 use std::collections::{BTreeMap, BTreeSet};
 
 use urbanicompta_core::journal::{Journal, Line};
-use urbanicompta_core::month_closing::{Building, ClosingCatalog, Holdings, Month, Nature, StockAccount, close_month};
+use urbanicompta_core::month_closing::{Building, ClosingCatalog, Holdings, Month, Nature, StockAccount, StockWorth, close_month};
 use common::*;
 use serde_json::Value;
 
@@ -22,7 +22,7 @@ fn stock_of(stock: &Value) -> StockAccount {
         building_id: text(stock, "buildingId").to_owned(),
         account_kind: optional_text(stock, "accountKind").map(str::to_owned),
         nature,
-        live: centimes(&stock["live"]),
+        live: StockWorth { goods: centimes(&stock["live"]), materials: centimes(&stock["material"]) },
     }
 }
 
@@ -84,8 +84,9 @@ fn the_month_closing_writes_what_the_js_writes() {
     for stock in list(&steps[steps.len() - 1]["stocks"]).iter().map(stock_of) {
         let account = urbanicompta_core::entry::account_key(Some(&stock.building_id), stock.account_kind.as_deref()).expect("account");
         let compte = if stock.nature == Nature::Merchandise { "37" } else { "35" };
-        assert_eq!(journal.fold().balance_of(compte, account.as_deref(), Some(hamlet), None), stock.live, "stock of {}", stock.building_id);
-        books.insert(stock.building_id, stock.live);
+        assert_eq!(journal.fold().balance_of(compte, account.as_deref(), Some(hamlet), None), stock.live.goods, "stock of {}", stock.building_id);
+        assert_eq!(journal.fold().balance_of("31", account.as_deref(), Some(hamlet), None), stock.live.materials, "materials of {}", stock.building_id);
+        books.insert(stock.building_id, stock.live.goods);
     }
     assert_eq!(books.len(), 2);
 }

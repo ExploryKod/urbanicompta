@@ -4,22 +4,49 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::employment::StaffingRule;
-use crate::meals::work_percent;
+use crate::meals::{eats_and_drinks_enough, work_percent};
 use crate::price::{PriceCatalog, PriceError};
-use crate::world::World;
+use crate::world::{Building, World};
 
 /// The founders' social category.
 const FOUNDERS_GROUP: &str = "administrators";
 
-/// Box after box (1 first); in a box each post takes one founder in turn, up to its open posts. `away`: those on a journey, who hold the `explorer` post until they are back.
-pub fn founders_by_post<'a>(founders: i64, plan: &'a [StaffingRule], explorer: &str, away: i64) -> BTreeMap<&'a str, i64> {
+/// What the founders of a hamlet are shared out by (`shareFounders`).
+pub(crate) struct Sharing<'a> {
+    pub founders: i64,
+    pub plan: &'a [StaffingRule],
+    /// The names of their explorers' and gatherers' posts, and what those of their posts in a workplace begin with.
+    pub explorer: &'a str,
+    pub forager: &'a str,
+    pub work: &'a str,
+    /// Those on a journey, who hold the explorers' post until they are back.
+    pub away: i64,
+    /// Whether they eat and drink enough to hold a post in a workplace; when they do not, those without a post gather.
+    pub can_work: bool,
+    /// The free posts of each type of workplace, by the name of the founders' post there.
+    pub seats: &'a BTreeMap<String, i64>,
+}
+
+/// Box after box (1 first); in a box each post takes one founder in turn, up to its open posts.
+pub(crate) fn share_founders<'a>(sharing: &Sharing<'a>) -> BTreeMap<&'a str, i64> {
+    let Sharing { founders, plan, explorer, forager, work, away, can_work, seats } = *sharing;
+    let room = |rule: &StaffingRule| {
+        let seats = if !rule.kind.starts_with(work) {
+            i64::MAX
+        } else if can_work {
+            seats.get(&rule.kind).copied().unwrap_or(0)
+        } else {
+            0
+        };
+        rule.limit.unwrap_or(i64::MAX).min(seats)
+    };
     let mut at: BTreeMap<&str, i64> = plan.iter().map(|rule| (rule.kind.as_str(), if rule.kind == explorer { away } else { 0 })).collect();
     let mut left = (founders - away).max(0);
     let boxes: BTreeSet<i64> = plan.iter().map(|rule| rule.priority).collect();
     for priority in boxes {
         let mut open: Vec<&StaffingRule> = plan.iter().filter(|rule| rule.priority == priority).collect();
         while left > 0 && !open.is_empty() {
-            open.retain(|rule| rule.limit.is_none_or(|limit| at[rule.kind.as_str()] < limit));
+            open.retain(|rule| at[rule.kind.as_str()] < room(rule));
             for rule in &open {
                 if left == 0 {
                     break;
@@ -29,16 +56,33 @@ pub fn founders_by_post<'a>(founders: i64, plan: &'a [StaffingRule], explorer: &
             }
         }
     }
+    if !can_work && let Some(gathering) = at.get_mut(forager) {
+        *gathering += left;
+    }
     at
 }
 
 /// The name the catalog gives a post.
-fn post_of<'c>(catalog: &'c PriceCatalog, name: &str) -> Result<&'c str, PriceError> {
+pub(crate) fn post_of<'c>(catalog: &'c PriceCatalog, name: &str) -> Result<&'c str, PriceError> {
     catalog.figure("founderPosts", name)?.as_str().ok_or_else(|| PriceError::new(format!("{name} is no name of a post")))
 }
 
+pub(crate) fn is_camp(catalog: &PriceCatalog, building: &Building) -> Result<bool, PriceError> {
+    Ok(catalog.definition(&building.kind)?["residentialGroup"] == FOUNDERS_GROUP)
+}
+
+/// Whether the founders eat and drink enough to hold a post in a workplace.
+pub(crate) fn founders_can_work(catalog: &PriceCatalog, world: &World) -> Result<bool, PriceError> {
+    for building in world.buildings.values() {
+        if is_camp(catalog, building)? && !eats_and_drinks_enough(catalog, building.meal_table.as_ref())? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 /// How many founders are on an explorer's journey.
-fn founders_away(catalog: &PriceCatalog, world: &World) -> Result<i64, PriceError> {
+pub(crate) fn founders_away(catalog: &PriceCatalog, world: &World) -> Result<i64, PriceError> {
     let mut away = 0;
     for building in world.buildings.values().filter(|building| building.expedition.is_some()) {
         away += i64::from(catalog.definition(&building.kind)?["residentialGroup"] == FOUNDERS_GROUP);
@@ -46,7 +90,8 @@ fn founders_away(catalog: &PriceCatalog, world: &World) -> Result<i64, PriceErro
     Ok(away)
 }
 
-/// The founders at the post the catalog names: the residents of the founders' house are shared out, less those named to the central bank and those an illness keeps in bed.
+/// The founders at the post the catalog names: the residents of the founders' house are shared out, less those named to a post (the central bank's, a workplace's)
+/// and those an illness keeps in bed.
 fn founders_at(catalog: &PriceCatalog, world: &World, plan: &[StaffingRule], name: &str) -> Result<i64, PriceError> {
     let post = post_of(catalog, name)?;
     let mut founders = 0;
@@ -56,13 +101,29 @@ fn founders_at(catalog: &PriceCatalog, world: &World, plan: &[StaffingRule], nam
         }
         founders -= building.appointed_from.values().sum::<i64>();
     }
-    let at = founders_by_post(founders.max(0), plan, post_of(catalog, "EXPLORER_POST")?, founders_away(catalog, world)?);
+    // Those who hold a post in a workplace are named there: the others are shared out over the posts of their own.
+    let no_seat = BTreeMap::new();
+    let at = share_founders(&Sharing {
+        founders: founders.max(0),
+        plan,
+        explorer: post_of(catalog, "EXPLORER_POST")?,
+        forager: post_of(catalog, "FORAGER_POST")?,
+        work: post_of(catalog, "FOUNDER_WORK_PREFIX")?,
+        away: founders_away(catalog, world)?,
+        can_work: founders_can_work(catalog, world)?,
+        seats: &no_seat,
+    });
     at.get(post).copied().ok_or_else(|| PriceError::new(format!("the founders' plan has no rule for \"{post}\"")))
 }
 
-/// The founders who hold a public office, whom the hamlet pays: the tax collectors and those named to the central bank.
+/// The founders who hold a public office, whom the hamlet pays: the tax collectors and those named to the central bank, never those who hold a post in a workplace.
 pub fn founders_in_office(catalog: &PriceCatalog, world: &World, plan: &[StaffingRule]) -> Result<i64, PriceError> {
-    let named: i64 = world.buildings.values().flat_map(|building| building.appointed_from.values()).sum();
+    let mut named = 0;
+    for building in world.buildings.values().filter(|building| !building.appointed_from.is_empty()) {
+        if catalog.definition(&building.kind)?["employment"]["appointed"] == true {
+            named += building.appointed_from.values().sum::<i64>();
+        }
+    }
     Ok(named + founders_at(catalog, world, plan, "TAX_COLLECTOR_POST")?)
 }
 
@@ -115,7 +176,11 @@ mod tests {
     #[test]
     fn the_founders_fill_the_boxes_in_order_and_in_turn() {
         let rule = |kind: &str, priority, limit| StaffingRule { kind: kind.to_owned(), priority, limit };
-        let with_away = |plan: &[StaffingRule], away| founders_by_post(6, plan, "c", away).into_values().collect::<Vec<_>>();
+        let all = |plan: &[StaffingRule], away, can_work| {
+            let seats = BTreeMap::from([("work:tank".to_owned(), 2)]);
+            share_founders(&Sharing { founders: 6, plan, explorer: "c", forager: "a", work: "work:", away, can_work, seats: &seats }).into_values().collect::<Vec<_>>()
+        };
+        let with_away = |plan: &[StaffingRule], away| all(plan, away, true);
         let shared = |plan: &[StaffingRule]| with_away(plan, 0);
         // The one on a journey holds the explorers' only post: nobody else is asked to leave.
         assert_eq!(with_away(&[rule("a", 1, None), rule("b", 3, None), rule("c", 1, Some(1))], 1), [5, 0, 1]);
@@ -123,5 +188,8 @@ mod tests {
         assert_eq!(shared(&[rule("a", 2, None), rule("b", 3, None), rule("c", 1, Some(1))]), [5, 0, 1]);
         assert_eq!(shared(&[rule("a", 1, None), rule("b", 1, None), rule("c", 1, Some(1))]), [3, 2, 1]);
         assert_eq!(shared(&[rule("a", 1, Some(1)), rule("b", 1, Some(0)), rule("c", 2, Some(1))]), [1, 0, 1]);
+        // At a workplace, as many as it has free posts; once they do not eat enough, none, and whoever has no post gathers.
+        let working = [rule("a", 2, Some(3)), rule("work:tank", 1, None), rule("work:yard", 1, None)];
+        assert_eq!([all(&working, 0, true), all(&working, 0, false)], [[3, 2, 0], [6, 0, 0]]);
     }
 }

@@ -7,13 +7,15 @@ import { EXPEDITION_MAX_GROUPS } from '../../src/shared/population/ImmigrationCa
 import { mealsForGroups } from '../../src/shared/population/ExpeditionPolicy.js';
 import { WILD_FOODS } from '../../src/shared/resource-catalog/WildFoodCatalog.js';
 import { depositKindsOf } from '../../src/shared/building-catalog/depositQueries.js';
-import { EXPLORER_POST, FORAGER_POST, FOUNDER_POSTS } from '../../src/shared/population/FounderPostCatalog.js';
+import { foundersByPost } from '../../src/contexts/employment/domain/policies/FounderPostPolicy.js';
+import { EXPLORER_POST, FORAGER_POST, FOUNDER_POSTS, TAX_COLLECTOR_POST } from '../../src/shared/population/FounderPostCatalog.js';
 import { workPercentOf, portionsIn } from '../../src/shared/population/HouseMealPolicy.js';
+import { FORAGER_PORTIONS_BY_DIFFICULTY } from '../../src/shared/population/MealCatalog.js';
 import { SEASON_IDS } from '../../src/shared/time/TimeCalendar.js';
 import { getFoundingCamp } from '../../src/shared/gameplay/foundingCamp.js';
 
 /**
- * Drawn days of the founders and two houses around them fed by the JS, for the Rust core to feed them again (`urbanicompta-rs/urbanicompta-core/tests/founders.rs`). FOUNDERS_OUT=<file> writes
+ * Drawn days of the founders and two houses around them fed by the JS, with a granary and its common reserve of wild food in two games out of three, for the Rust core to feed them again (`urbanicompta-rs/urbanicompta-core/tests/founders.rs`). FOUNDERS_OUT=<file> writes
  * them.
  */
 const file = process.env.FOUNDERS_OUT;
@@ -35,13 +37,17 @@ function seeded(seed) {
     const goods = getResourceRoles(buildingType).find((entry) => entry.mealByMeal).categories;
     const games = [];
     for (let game = 0; game < 30; game += 1) {
-      const homes = HOUSES.map((id, at) => ({ instanceId: id, id, type: at === 0 ? buildingType : 'House-Red', kind: 'house', level: 1, x: 6 + 4 * at, y: 8, roads: 0, pop: founders, stocks: { food: 0 } }));
+      const homes = HOUSES.map((id, at) => ({ instanceId: id, id, type: at === 0 ? buildingType : 'House-Red', kind: 'house', level: 1, x: 6 + 4 * at, y: 8, roads: 0, pop: founders, stocks: { food: 0 },
+        // The pantry of some houses is kept for a source, or closed.
+        ...(game % 2 === 0 ? {} : { stockPlaces: { food: [{ market: 12 }, { gathering: 6, closed: 6 }, { closed: 12 }, { market: 6 }][(game + at) % 4] } }) }));
       const nature = Array.from({ length: 1 + below(12) }, (_, at) => {
         const type = ['Tree-Chene', 'Tree-Fruit', 'Bush-Berries', 'Water-Piece', 'Wild-Plants', 'Cactus-Pear'][below(6)];
         const kinds = depositKindsOf(type).filter((kind) => WILD_FOODS[kind]);
         return { instanceId: `piece-${at}`, id: `piece-${at}`, type, category: 'nature', x: below(24), y: below(24), roads: 0, stocks: Object.fromEntries(kinds.map((kind) => [kind, below(8)])) };
       });
-      const rows = new Map([...homes, ...nature].map((row) => [row.instanceId, row]));
+      const granary = game % 3 === 2 ? null : { instanceId: 'granary', id: 'granary', type: 'Windmill-001', kind: 'building', x: 0, y: 0, roads: 1, pop: 0, stocks: { food: 0 }, employees: { worker: 0, worker_need: 6 } };
+      const foragerPortions = Object.values(FORAGER_PORTIONS_BY_DIFFICULTY)[game % 4];
+      const rows = new Map([...homes, ...nature, ...(granary ? [granary] : [])].map((row) => [row.instanceId, row]));
       const start = structuredClone([...rows.values()]);
       let foragers = [0, 0, 0];
       let explorers = [0, 0, 0];
@@ -58,6 +64,7 @@ function seeded(seed) {
         // Those ready to leave: the founder on a journey holds the only post of the camp.
         explorersByHouse: async () => new Map(HOUSES.map((house, at) => [house, at === 0 && rows.get(house).expedition ? 0 : explorers[at]])),
         foundersCanDie: () => canDie,
+        foragerPortions: async () => foragerPortions,
       });
       const daysPerMonth = [5, 10, 30][below(3)];
       const days = [];
@@ -75,6 +82,12 @@ function seeded(seed) {
           const inBed = rows.get('camp').outbreak?.sick.length ?? 0;
           foragers[0] = Math.min(foragers[0], founders - inBed - (explorers[0] > 0 || rows.get('camp').expedition ? 1 : 0));
         }
+        // Somebody works at the granary now and then, and its harvests leave it more or less room.
+        if (granary && day % 5 === 0) {
+          rows.get('granary').employees = { worker: below(3), worker_need: 6 };
+          rows.get('granary').stocks = { food: below(3) * 460 };
+        }
+        const atGranary = granary && { workers: rows.get('granary').employees.worker, stocks: rows.get('granary').stocks };
         const [season, monthNumber] = [SEASON_IDS[Math.floor(day / 15)], Math.floor(day / daysPerMonth) + 1];
         // A market delivers now and then.
         const delivered = HOUSES.map(() => (below(9) === 0 ? { [goods[below(goods.length)]]: 1 + below(3) } : {}));
@@ -90,7 +103,12 @@ function seeded(seed) {
         // One game in two has a dry summer.
         const rawWater = !(season === 'summer' && game % 2 === 1);
         await feed.execute({ season, monthNumber, turn: day, daysPerMonth, rawWater });
+        // What the founders levy of the taxes that day: the gatherers and the explorer first.
+        const limits = { [FORAGER_POST]: foragers[0], [EXPLORER_POST]: explorers[0] };
+        const plan = Object.keys(FOUNDER_POSTS).map((type) => ({ type, priority: type in limits ? 1 : 2, limit: limits[type] ?? null }));
+        const collectors = foundersByPost([...rows.values()].map((row) => ({ ...row, appointedFrom: {} })), plan)[TAX_COLLECTOR_POST];
         days.push({
+          taxes: collectors > 0 ? workPercentOf(rows.get('camp').mealTable) : 0,
           season, monthNumber, turn: day, rawWater, foragers, explorers, delivered,
           houses: HOUSES.map((house) => {
             const after = rows.get(house);
@@ -101,13 +119,14 @@ function seeded(seed) {
               bag: after.explorerBag,
               expedition: after.expedition,
               // What the bag of an explorer that waits for so many meals would take that day.
-              asked, provisions: FeedHouses.provisionsOf({ house: after, turn: day, daysPerMonth, meals: asked }),
+              asked, provisions: FeedHouses.provisionsOf({ rows: [...rows.values()], houseId: house, turn: day, daysPerMonth, meals: asked }),
  table: after.mealTable, consumption: after.lastConsumption, workPercent: workPercentOf(after.mealTable), food: after.stocks.food };
           }),
+          granary: atGranary && { ...atGranary, after: rows.get('granary').wildReserve ?? null },
           wild: nature.map(({ instanceId }) => rows.get(instanceId).stocks),
         });
       }
-      games.push({ start, canDie, daysPerMonth, days });
+      games.push({ start, foragerPortions, canDie, daysPerMonth, days });
     }
     const all = games.flatMap((game) => game.days).flatMap((day) => day.houses);
     expect(all.some((house) => Object.values(house.table.hunger).includes(30))).toBe(true);
@@ -118,6 +137,9 @@ function seeded(seed) {
     expect(all.some((house) => house.provisions === null)).toBe(true);
     expect(all.some((house) => house.provisions !== null && house.provisions.fields.stocks.food < house.food)).toBe(true);
     expect(all.some((house) => house.provisions !== null && house.provisions.meals < house.asked)).toBe(true);
+    const reserves = games.flatMap((game) => game.days).filter(({ granary }) => granary?.after && Object.keys(granary.after).length > 0);
+    expect(reserves.length).toBeGreaterThan(100);
+    expect(all.some((house) => house.provisions?.reserve)).toBe(true);
     for (const kind of Object.keys(WILD_FOODS)) expect(all.some((house) => house.table.brought[kind] > 0)).toBe(true);
 
     mkdirSync(dirname(file), { recursive: true });

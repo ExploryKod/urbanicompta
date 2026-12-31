@@ -20,6 +20,11 @@ fn stocks_of(value: &Value) -> BTreeMap<String, i64> {
     object(value).iter().map(|(good, units)| (good.clone(), whole(units))).collect()
 }
 
+/// Wild food, by its kind and by its age.
+fn wild(value: &Value) -> BTreeMap<String, Vec<i64>> {
+    object(value).iter().map(|(kind, batches)| (kind.clone(), list(batches).iter().map(whole).collect())).collect()
+}
+
 #[test]
 #[ignore = "needs the generated scenario and the catalogs"]
 fn the_founders_live_the_same_days_as_in_js() {
@@ -43,17 +48,27 @@ fn the_founders_live_the_same_days_as_in_js() {
     for (number, game) in list(&scenario["games"]).iter().enumerate() {
         let mut world = World::default();
         for row in list(&game["start"]) {
+            let kind = text(row, "type");
+            let ceiling = catalog.max_stock(kind).expect("a ceiling").filter(|ceiling| ceiling.is_finite() && *ceiling > 0.0);
             let building = Building {
-                kind: text(row, "type").to_owned(),
+                kind: kind.to_owned(),
+                max_stock: ceiling.map(|ceiling| ceiling as i64),
+                room_posts: catalog.room_posts(kind).expect("the posts"),
                 x: whole(&row["x"]),
                 y: whole(&row["y"]),
                 inhabitants: row["pop"].as_i64().unwrap_or(0),
                 stocks: stocks_of(&row["stocks"]),
+                stock_places: row["stockPlaces"].as_object().into_iter().flatten().map(|(zone, places)| (zone.clone(), stocks_of(places))).collect(),
                 ..Building::default()
             };
             world.buildings.insert(text(row, "instanceId").to_owned(), building);
         }
         for (at, day) in list(&game["days"]).iter().enumerate() {
+            if day["granary"].is_object() {
+                let granary = world.buildings.get_mut("granary").expect("a granary");
+                granary.workers = Some(whole(&day["granary"]["workers"]));
+                granary.stocks = stocks_of(&day["granary"]["stocks"]);
+            }
             for (house, delivered) in houses.iter().zip(list(&day["delivered"])) {
                 let row = world.buildings.get_mut(*house).expect("a house");
                 for (good, units) in stocks_of(delivered) {
@@ -91,6 +106,7 @@ fn the_founders_live_the_same_days_as_in_js() {
                 .collect();
             let fed = MealsDay {
                 plan: &plan,
+                forager_portions: whole(&game["foragerPortions"]),
                 season: text(day, "season"),
                 month_number: whole(&day["monthNumber"]),
                 turn: whole(&day["turn"]),
@@ -109,13 +125,14 @@ fn the_founders_live_the_same_days_as_in_js() {
                 assert_eq!(row.stocks["food"], whole(&expected["food"]), "the market's food, {at}");
                 let ate = &row.outcomes["lastConsumption"];
                 let held = |stocks: BTreeMap<String, i64>| stocks.into_iter().filter(|(_, units)| *units > 0).collect::<BTreeMap<_, _>>();
-                let packed = pack_provisions(&catalog, row, whole(&expected["asked"]), fed.days_per_month, fed.turn).expect("provisions");
+                let packed = pack_provisions(&catalog, &world, house, whole(&expected["asked"]), fed.days_per_month, fed.turn).expect("provisions");
                 let by_js = &expected["provisions"];
                 let packed_by_js = by_js.is_object().then(|| {
                     let read = json!({ "id": house, "type": row.kind, "x": 0, "y": 0, "roadCount": 0, "stocks": {}, "mealTable": by_js["fields"]["mealTable"] });
-                    (whole(&by_js["meals"]), building_of(&read).1.meal_table.expect("a table"), held(stocks_of(&by_js["fields"]["stocks"])))
+                    let left = by_js["reserve"].is_object().then(|| (text(&by_js["reserve"], "id").to_owned(), wild(&by_js["reserve"]["fields"]["wildReserve"])));
+                    (whole(&by_js["meals"]), building_of(&read).1.meal_table.expect("a table"), held(stocks_of(&by_js["fields"]["stocks"])), left)
                 });
-                assert_eq!(packed.map(|packed| (packed.meals, packed.table, held(packed.stocks))), packed_by_js, "the provisions, {at}");
+                assert_eq!(packed.map(|packed| (packed.meals, packed.table, held(packed.stocks), packed.reserve)), packed_by_js, "the provisions, {at}");
                 let by_js = &expected["consumption"];
                 assert_eq!(
                     json!([ate.month, ate.demand as i64, ate.taken, ate.total_unfed, ate.categories_taken, ate.taken_by_category, ate.taken_by_circuit]),
@@ -124,13 +141,14 @@ fn the_founders_live_the_same_days_as_in_js() {
                 );
                 assert_eq!(work_percent(&catalog, row.meal_table.as_ref()), Ok(whole(&expected["workPercent"])), "{at}");
             }
+            if day["granary"].is_object() {
+                let by_js = &day["granary"]["after"];
+                assert_eq!(world.buildings["granary"].wild_reserve, by_js.is_object().then(|| wild(by_js)), "the common reserve, game {number}, day {at}");
+            }
             for (piece, held) in list(&day["wild"]).iter().enumerate() {
                 assert_eq!(world.buildings[&format!("piece-{piece}")].stocks, stocks_of(held), "piece {piece}, game {number}, day {at}");
             }
-            // One founder is left at least for the taxes, with one on a journey and two in bed.
-            if foragers[0] <= 2 {
-                assert_eq!(taxes_levied(&catalog, &world, &plan).expect("a share"), whole(&day["houses"][0]["workPercent"]));
-            }
+            assert_eq!(taxes_levied(&catalog, &world, &plan).expect("a share"), whole(&day["taxes"]), "the taxes levied, game {number}, day {at}");
             checked += 1;
         }
     }

@@ -153,7 +153,7 @@ export class CollectResourceToHub {
           continue;
         }
         // Asked only when there is something to place: a hub is offered many goods a day, most of them at none.
-        const { room, closedRoom } = available > 0 ? hubRoomsFor(hub, category, running) : { room: 0, closedRoom: 0 };
+        const { room, closedRoom } = available > 0 ? hubRoomsFor(hub, category, running, 'direct') : { room: 0, closedRoom: 0 };
         // The hub pays for what it takes, at the price it is traced at: it takes only what its money and its suppliers' credit cover.
         const price = this.pricing.priceBook.sellingPrice(source, category, period);
         if (!(price >= 0)) throw new Error(`[supply] ${source.type} sells ${category} at ${price}: the hub cannot buy it`);

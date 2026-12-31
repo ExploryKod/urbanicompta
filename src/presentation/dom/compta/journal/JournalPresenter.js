@@ -295,6 +295,7 @@ function createJournalEntryHTML(entry, accounting, hamletNames) {
     vat: 'TVA ventes',
     producer_revenue: 'Ventes HT',
     producer_purchase: 'Achats HT',
+    material_purchase: 'Achats de matières HT',
     works_revenue: 'Travaux facturés HT',
     upkeep_revenue: 'Entretien facturé HT',
     producer_wage: 'Salaires des ouvriers',

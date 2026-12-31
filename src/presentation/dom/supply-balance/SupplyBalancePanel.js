@@ -11,7 +11,8 @@ import { createModalFocusSession } from '../shell/modalFocus.js';
 import { showActiveHamletLabel } from '../admin/supply-traceability/SupplyTraceabilityPanel.js';
 import { getResourceStockShape } from '../../../shared/building-catalog/resourceRoleQueries.js';
 import { HUNGER_CAUSES, HUNGER_RISK } from '../../../shared/population/HungerCauseCatalog.js';
-import { CITY_MEAL_WORDS, FORAGER_DAILY_PORTIONS, HUNGER_STAGES, HUNGER_WINDOW_DAYS, PORTIONS_PER_MEAL } from '../../../shared/population/MealCatalog.js';
+import { CITY_MEAL_WORDS, HUNGER_STAGES, HUNGER_WINDOW_DAYS } from '../../../shared/population/MealCatalog.js';
+import { gatherersFor } from '../../../shared/population/GatheringPolicy.js';
 import { FREE_ACTIVITIES } from '../../../shared/population/FreeActivityCatalog.js';
 import { getSessionGameTime } from '../../../composition/sessionRuntime.js';
 import { drawOnceRead } from '../shell/panelState.js';
@@ -110,10 +111,10 @@ function hungerHtml(hunger) {
 }
 
 /** The last day of meals, wild food included, and what would fill what is missing. */
-function mealsHtml(meals, producerNames) {
+function mealsHtml(meals, producerNames, foragerPortions) {
   const count = (value) => `${value.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} repas`;
   const lines = Object.entries(CITY_MEAL_WORDS).map(([key, { emoji, label }]) => figureHtml(`${emoji} ${label}`, count(meals[key]), key === 'missing' && meals.missing > 0 ? 'warn' : ''));
-  const foragers = Math.ceil((meals.missing * PORTIONS_PER_MEAL) / FORAGER_DAILY_PORTIONS);
+  const foragers = gatherersFor(meals.missing, foragerPortions);
   const { label, emoji } = FREE_ACTIVITIES.forage;
   return blockHtml('meals', 'Repas du dernier jour', lines, meals.missing > 0
     ? `Pour combler le manque : ${foragers} personne${plural(foragers, '', 's')} de plus à « ${emoji} ${label} », s'il reste de la nourriture sauvage près des maisons, ou un bâtiment à nourriture : ${producerNames}.`
@@ -123,10 +124,11 @@ function mealsHtml(meals, producerNames) {
 /**
  * One need as a card: its name and status, then the figures in sections side by side: the theory, what happened over the year, what is in stock, the hunger.
  * @param {object} balance a need of `describeSupplyBalance`
- * @param {{ famished: number, disette: number, penurie: number, atRisk: { disette: number, penurie: number }, meals: import('../../../shared/population/HouseMealPolicy.js').MealCount }} hunger
+ * @param {{ famished: number, disette: number, penurie: number, atRisk: { disette: number, penurie: number }, meals: import('../../../shared/population/HouseMealPolicy.js').MealCount & { stored: number } }} hunger
+ * @param {number} foragerPortions what a well-fed gatherer brings back in a day in this game
  * @returns {import('../shell/safeHtml.js').SafeHtml}
  */
-function balanceCardHtml(balance, hunger) {
+function balanceCardHtml(balance, hunger, foragerPortions) {
   const label = goodLabel(balance.totalKey);
   // What one places to make more: a house's own business comes with its people, it is not built for that.
   const producerNames = namesOfBuildings('producer', balance.categories, { houses: false }).join(' / ');
@@ -164,7 +166,7 @@ function balanceCardHtml(balance, hunger) {
       figureHtml(namesOfBuildings('distributor', balance.categories).join(' / '), units(balance.stocks.distributors)),
     ]),
   ];
-  if (balance.totalKey === getResourceStockShape().totalKey) sections.unshift(mealsHtml(hunger.meals, producerNames), hungerHtml(hunger));
+  if (balance.totalKey === getResourceStockShape().totalKey) sections.unshift(mealsHtml(hunger.meals, producerNames, foragerPortions), hungerHtml(hunger));
   return html`<article class="bal-card">
     ${head}
     ${sentence ? html`<p class="bal-verdict">${sentence}</p>` : ''}
@@ -182,11 +184,11 @@ export async function renderSupplyBalance() {
 
 /** @param {HTMLElement} container */
 async function drawSupplyBalance(container) {
-  const [balances, hunger] = await Promise.all([deps.supply.describeSupplyBalance(), deps.housing.getHunger()]);
+  const [balances, hunger, foragerPortions] = await Promise.all([deps.supply.describeSupplyBalance(), deps.housing.getHunger(), deps.supply.getForagerPortions()]);
   const severity = { missing: 0, leaking: 1, ok: 2, idle: 3 };
   const ordered = [...balances].sort((a, b) => severity[a.verdict] - severity[b.verdict]);
   container.innerHTML = html`<p class="supply-balance-caveat">Le plafond est une théorie : ce que les bâtiments debout pourraient produire à pleine activité. Le reste dit ce qui s'est réellement passé.</p>${ordered
-    .map((balance) => balanceCardHtml(balance, hunger))}`;
+    .map((balance) => balanceCardHtml(balance, hunger, foragerPortions))}`;
 }
 
 const euros = (amount) => `${amount.toFixed(2).replace('.', ',').replace('-', '−')} €`;

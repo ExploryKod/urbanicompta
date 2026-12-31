@@ -17,7 +17,7 @@ use crate::debts::Payables;
 use crate::employment::{SkillMarket, named_people};
 use crate::journal::Journal;
 use crate::ledger::{Chart, Date, LedgerError, Request, must_record};
-use crate::month_closing::{ClosingCatalog, Month as ClosedMonth, close_month};
+use crate::month_closing::{ClosingCatalog, Month as ClosedMonth, StockWorth, close_month};
 use crate::month_end_inputs::{holdings, rentals, spoilage, stock_accounts};
 use crate::month_opening::{Opening, open_month};
 use crate::mortgages::{Books as MortgageBooks, house_owners, not_the_companys};
@@ -171,8 +171,8 @@ pub trait MonthPrices {
     fn service(&self, building: &str, service: &str) -> Result<f64, String>;
     /// What a building sells a good at, before tax, in euros: what its spoiled units would have brought.
     fn spoiled(&self, building: &str, good: &str) -> Result<f64, String>;
-    /// What a building's stock is worth at cost, in centimes.
-    fn stock_value(&self, building: &str) -> Result<i64, String>;
+    /// What a building's stock is worth at cost.
+    fn stock_value(&self, building: &str) -> Result<StockWorth, String>;
 }
 
 /// The month settled and the turn its lines are written on.
@@ -310,10 +310,12 @@ pub fn play_month(
             maintenance: workplace.maintenance,
             wage: workplace.wage,
             skill: workplace.skill,
+            bought_to_be_made: workplace.bought_to_be_made,
             sick_absent: workplace.absent.clone(),
             assigned: workplace.assigned,
             absent: workplace.absent,
             crews: workplace.crews,
+            volunteers: workplace.volunteers,
             premium_rate: workplace.premium_rate,
             // The property company keeps a share of its profit to build.
             enterprises: workplace

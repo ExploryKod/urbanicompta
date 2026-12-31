@@ -13,6 +13,7 @@ import { getFoundingCamp } from '../../../../shared/gameplay/foundingCamp.js';
 import { reserveStory } from '../../../../shared/gameplay/reserveStory.js';
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
 import { FIREWOOD_MAKER, FIRST_CHAIN, FIRST_TANK, TIMBER_CHAIN } from '../../../../shared/construction-catalog/ConstructionSiteCatalog.js';
+import { gatherersFor, gatherersForSurplus } from '../../../../shared/population/GatheringPolicy.js';
 import { SKILL_CATALOG } from '../../../../shared/population/skillCatalog.js';
 import { lowestHouseTierForWorkers } from '../../../../shared/population/workforceQueries.js';
 import { FORAGING_MIN_WORK_PERCENT, HUNGER_STAGES, HUNGER_WINDOW_DAYS, STARVATION_DAYS } from '../../../../shared/population/MealCatalog.js';
@@ -205,23 +206,95 @@ function exchangeLists(cities) {
  */
 const MILESTONE_DRAFTS = {
   // Avant le tour où la ville reçoit son argent de départ : le trésor trouvé en chemin (`amountLabel` : « 500 € ») et le campement des fondateurs, déjà debout, puis les premières
-  // actions, dans l'ordre. Le nombre de fondateurs et leurs postes viennent des catalogues.
-  'starting-fortune': ({ amountLabel }) => {
+  // actions, dans l'ordre. Le nombre de fondateurs et leurs postes viennent des catalogues, et `foragerPortions` (ce que rapporte un cueilleur à cette difficulté) dit combien doivent cueillir.
+  'starting-fortune': ({ amountLabel, foragerPortions }) => {
     const { founders } = getFoundingCamp();
     const forager = FOUNDER_POSTS[FORAGER_POST];
     const builder = FOUNDER_POSTS[BUILDER_POST];
+    const nameOf = (type) => getBuildingDefinition(type).displayName;
+    // Where everybody has to gather, nothing is left over for a granary: the water comes first.
+    const everybodyGathers = gatherersFor(founders, foragerPortions) >= founders;
+    const gatherers = everybodyGathers ? founders - 1 : gatherersFor(founders, foragerPortions);
+    const first = everybodyGathers
+      ? `« **${nameOf(FIRST_TANK)}** » d’abord : son eau **filtrée** évite les maladies. « ${nameOf(FIRST_CHAIN.granary)} » viendra avec les champs, car la cueillette ne laisse rien à garder.`
+      : `« **${nameOf(FIRST_CHAIN.granary)}** » d’abord : il garde le **surplus** de la cueillette, dont vivra l’explorateur. Puis « **${nameOf(FIRST_TANK)}** », pour une eau **filtrée**.`;
     return told('guidance', {
       title: 'Vous décidez de rester',
       body: [
         `Vos **${founders} fondateurs** ont dressé leur campement. Le trésor trouvé en chemin, **${amountLabel}**, est tout l’argent de la ville.`,
-        `## 1. Partager le travail\nTous cherchent à manger. Mettez-en **un ou deux** à bâtir : trop peu de cueilleurs, et la faim arrête tout.\n- ${forager.emoji} **${forager.plural}**\n- ${builder.emoji} **${builder.plural}**\n> work : Décider qui fait quoi`,
-        '## 2. Bâtir juste le nécessaire\nD’abord un **lieu de travail**, puis la **maison** de ceux qui y travailleront. Un bâtiment de trop vide le trésor.',
+        `## 1. Partager le travail\nTous cherchent à manger. Gardez au moins **${gatherers} cueilleurs**${everybodyGathers ? ', au prix d’une petite faim' : ''}, et mettez ${founders - gatherers > 1 ? 'les autres' : 'le dernier'} à bâtir.\n- ${forager.emoji} **${forager.plural}**\n- ${builder.emoji} **${builder.plural}**\n> work : Décider qui fait quoi`,
+        `## 2. Bâtir juste le nécessaire\n${first}\n\nEnsuite seulement, la **maison** de ceux qui y travailleront. Un bâtiment de trop vide le trésor.`,
         '## 3. Garder vos habitants\nLa fiche d’une maison dit ce qu’elle attend :\n- 👁️ **Résumé** : ce qui va, ce qui manque\n- 👥 **Habitants** : ce qui les ferait partir\n- 🌱 **Évolution** : ce qui la fait grandir',
         '## Votre premier but\nUne **ville stable** : une récolte rentrée, de quoi manger jusqu’à la suivante, et personne qui parte.',
       ],
       teaser: 'Vous avez fait votre choix…',
     });
   },
+  // The first workplaces a founder can hold for nothing while nobody of the trade lives here (cityStages.js): the granary, which keeps what is gathered beyond the meals of the day, and the tank.
+  'granary-stands': ({ granaryType, founders, foragerPortions }) => {
+    const gatherers = gatherersForSurplus(founders, foragerPortions);
+    return told('guidance', {
+      title: `« ${getBuildingDefinition(granaryType).displayName} » attend quelqu’un`,
+      body: [
+        'Aucun habitant ne sait encore le tenir. Un **fondateur** le peut, **sans salaire**, tant que tous mangent et boivent assez.',
+        '## La réserve commune\nVos cueilleurs y portent ce qui dépasse les repas du jour. Elle remplit le sac de l’**explorateur**, puis nourrit ceux qui manquent de tout.',
+        gatherers < founders
+          ? `Pour avoir un surplus, il faut **${gatherers} cueilleurs** sur vos ${founders} fondateurs.`
+          : `Ici, la cueillette de vos ${founders} fondateurs ne laisse **aucun surplus** s’ils ne cueillent pas tous : ce bâtiment servira surtout aux récoltes.`,
+        '> work : Ouvrir ce poste à un fondateur',
+      ],
+      teaser: 'Des étagères vides…',
+    });
+  },
+  'tank-stands': ({ tankType }) => told('guidance', {
+    title: `« ${getBuildingDefinition(tankType).displayName} » attend quelqu’un`,
+    body: [
+      'Son eau est **filtrée** : elle évite les maladies que donnent les mares. Mais personne n’y travaille.',
+      'Un **fondateur** peut tenir ce poste, **sans salaire**, tant que tous mangent et boivent assez. Un habitant du métier prendra sa place.',
+      '> work : Ouvrir ce poste à un fondateur',
+    ],
+    teaser: 'L’eau ne coule pas encore…',
+  }),
+  // The common reserve can fill the bag of an explorer who looks for as many groups as he can.
+  'reserve-for-explorer': ({ meals, tankStands, tankType, freeHomes }) => told('guidance', {
+    title: 'De quoi envoyer un explorateur',
+    body: [
+      `La réserve commune garde **${meals} repas** : assez pour un voyage à la recherche de **${EXPEDITION_MAX_GROUPS} groupes**.`,
+      ...(tankStands && freeHomes
+        ? []
+        : [`## Avant le départ\n${[
+          ...(tankStands ? [] : [`- 💧 Bâtir « **${getBuildingDefinition(tankType).displayName}** »`]),
+          ...(freeHomes ? [] : [`- 🏠 Avoir une **maison libre** : « **${houseNameOfGroup('scholars')}** » ou « **${houseNameOfGroup('merchants')}** », dont les métiers serviront d’abord`]),
+        ].join('\n')}`]),
+      'Pendant qu’il voyage, il ne cueille pas : gardez assez de cueilleurs.',
+      '> work : Choisir l’explorateur',
+    ],
+    teaser: 'Le sac est prêt…',
+  }),
+  // The first residents who can hold a post a founder holds: they take it, and they want a wage.
+  'residents-take-over': ({ workplaces }) => told('guidance', {
+    title: 'Ils prennent la relève',
+    body: [
+      `De nouveaux habitants connaissent le métier. Ils remplacent vos fondateurs :\n${workplaces.map((type) => `- 💼 **${getBuildingDefinition(type).displayName}**`).join('\n')}`,
+      'Les fondateurs libérés **retournent cueillir**.',
+      '## Eux veulent un salaire\nUn fondateur vit de son engagement. Un habitant **sans emploi ni revenu** finit par partir. Ceux qui n’ont pas de poste peuvent cueillir, ou partir en **explorateur**, payés par le Trésor.',
+      '> work : Ouvrir juste assez de postes\n> services : Payer la cueillette',
+    ],
+    teaser: 'On se passe les outils…',
+  }),
+  // The founders are hungry or thirsty: they left the posts they held for nothing.
+  'founders-left-posts': ({ workplaces, founders, foragerPortions, thirsty }) => ({
+    ...told('alert', {
+      title: 'Vos fondateurs ont quitté leurs postes',
+      body: [
+        `Ils ont **${thirsty ? 'soif' : 'faim'}** et sont repartis chercher à manger et à boire. Ils ne tiennent plus :\n${workplaces.map((type) => `- 💼 **${getBuildingDefinition(type).displayName}**`).join('\n')}`,
+        `Ils y retourneront **d’eux-mêmes** une fois rétablis. Pour nourrir ${founders} fondateurs, il faut **${gatherersFor(founders, foragerPortions)} cueilleurs**.`,
+        '> work : Garder plus de cueilleurs',
+      ],
+      teaser: 'Des outils posés à terre…',
+    }),
+    quietAfterFirst: true,
+  }),
   // The first settlers without a wage begin to complain: gathering may stay free, or be paid by the Treasury (GatheringAidCatalog.js). The sums are already written in euros.
   'share-treasure': ({ gatherers, aidLabel, costLabel, treasuryLabel, tents, homesLabel, months }) => told('guidance', {
     title: 'Partager le trésor ?',
@@ -455,6 +528,7 @@ const MILESTONE_DRAFTS = {
       '## Que faire ?\n- 💼 Ouvrir des **postes** pour leur métier : un seul salaire par foyer suffit\n- 🧭 En envoyer un comme **explorateur** : la ville le paie, et il ramène du monde',
       'Les ennuis **s’ajoutent** : sans travail, sans revenu et le ventre vide, ils partiront bien plus vite.',
       WAY_TO_WORK,
+      '> services : Payer la cueillette',
     ],
     teaser: 'On murmure devant les tentes…',
   }),

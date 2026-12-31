@@ -81,7 +81,7 @@ describe('the upkeep of the houses is their owner\'s charge', () => {
   });
 
   test('the upkeep paid goes to the construction company, as much as its workers can do; the rest leaves the city', async () => {
-    const yard = { id: 'yard', type: 'BuildersYard', crews: [{ skill: YARD_UPKEEP.skill, sources: { artisans: 1 } }] };
+    const yard = { id: 'yard', type: 'BuildersYard', volunteers: 0, crews: [{ skill: YARD_UPKEEP.skill, sources: { artisans: 1 } }] };
     const paidTo = async (houses) => {
       const journal = await settle({ buildings: [...houses, yard], subsidyRate: 0.5 });
       const upkeep = journal.filter((line) => line.type === 'maintenance' || (line.type === 'subsidy_housing' && !line.transactionId)).reduce((sum, line) => sum + line.amount, 0);

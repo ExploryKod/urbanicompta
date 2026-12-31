@@ -14,6 +14,7 @@ use crate::money::round_quotient;
 const FIXED_ASSETS: &str = "213";
 const MERCHANDISE_STOCK: &str = "37";
 const PRODUCTION_STOCK: &str = "35";
+const MATERIAL_STOCK: &str = "31";
 const MONTHS_PER_YEAR: u32 = 12;
 
 /// The catalogs the closing reads.
@@ -58,6 +59,26 @@ pub enum Nature {
     Merchandise,
     /// Goods made.
     Production,
+    /// Raw materials kept for the recipes.
+    Material,
+}
+
+impl Nature {
+    /// The word its opérations diverses are named by.
+    pub(crate) fn word(self) -> &'static str {
+        match self {
+            Self::Merchandise => "merchandise",
+            Self::Production => "production",
+            Self::Material => "material",
+        }
+    }
+}
+
+/// What a building's stock is worth at cost, in centimes: the goods it sells and the raw materials it keeps, booked apart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StockWorth {
+    pub goods: i64,
+    pub materials: i64,
 }
 
 #[derive(Debug, Clone)]
@@ -65,8 +86,7 @@ pub struct StockAccount {
     pub building_id: String,
     pub account_kind: Option<String>,
     pub nature: Nature,
-    /// What the stock is worth now, at cost, in centimes.
-    pub live: i64,
+    pub live: StockWorth,
 }
 
 #[derive(Debug, Clone)]
@@ -138,8 +158,8 @@ fn greatest_common_divisor(a: i128, b: i128) -> i128 {
 }
 
 /// What the closings already posted of an account's stock, the years a purge closed included.
-pub(crate) fn posted_stock(journal: &Journal, catalog: &ClosingCatalog, account: Option<&str>) -> i64 {
-    let is_stock = |compte: &str| compte == MERCHANDISE_STOCK || compte == PRODUCTION_STOCK;
+pub(crate) fn posted_stock(journal: &Journal, catalog: &ClosingCatalog, account: Option<&str>, nature: Nature) -> i64 {
+    let is_stock = |compte: &str| if nature == Nature::Material { compte == MATERIAL_STOCK } else { compte == MERCHANDISE_STOCK || compte == PRODUCTION_STOCK };
     let mut posted = 0;
     for line in journal.lines().iter().filter(|line| line.account_key() == account) {
         if line.kind == YEAR_CLOSING {
@@ -273,24 +293,25 @@ pub fn close_month(
 
     for stock in stocks {
         let account = account_key(Some(&stock.building_id), stock.account_kind.as_deref())?;
-        let delta = stock.live - posted_stock(journal, catalog, account.as_deref());
-        if delta == 0 {
-            continue;
+        for (nature, live, prefix, description) in [
+            (stock.nature, stock.live.goods, "od_stock", "Variation de stock"),
+            (Nature::Material, stock.live.materials, "od_stock_material", "Variation de stock de matières"),
+        ] {
+            let delta = live - posted_stock(journal, catalog, account.as_deref(), nature);
+            if delta == 0 {
+                continue;
+            }
+            let way = if delta > 0 { "up" } else { "down" };
+            write(journal, catalog, month, Operation {
+                kind: format!("od_stock_{way}_{}", nature.word()),
+                amount: delta.abs(),
+                description,
+                key: format!("{prefix}:{}:{period}", account.as_deref().expect("a building's account")),
+                building_id: Some(&stock.building_id),
+                account_building_id: Some(&stock.building_id),
+                account_kind: stock.account_kind.as_deref(),
+            })?;
         }
-        let way = if delta > 0 { "up" } else { "down" };
-        let nature = match stock.nature {
-            Nature::Merchandise => "merchandise",
-            Nature::Production => "production",
-        };
-        write(journal, catalog, month, Operation {
-            kind: format!("od_stock_{way}_{nature}"),
-            amount: delta.abs(),
-            description: "Variation de stock",
-            key: format!("od_stock:{}:{period}", account.as_deref().expect("a building's account")),
-            building_id: Some(&stock.building_id),
-            account_building_id: Some(&stock.building_id),
-            account_kind: stock.account_kind.as_deref(),
-        })?;
     }
 
     let Some(holdings) = holdings else {

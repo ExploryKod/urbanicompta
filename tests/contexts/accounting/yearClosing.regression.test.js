@@ -87,7 +87,7 @@ describe('year closing — a purge keeps the treasury, the sub-totals and the op
 
     await sessionJournalStore.cleanupOldJournalYears(5);
 
-    expect(postedStockOf(await sessionJournalStore.getJournalEntries(), 'market', null)).toBe(25000);
+    expect(postedStockOf(await sessionJournalStore.getJournalEntries(), 'market', null, 'merchandise')).toBe(25000);
   });
 
   // Regression: the purge folded the deposit lines into the house's à-nouveaux, which keeps 275 but not the bank, so the savings vanished.

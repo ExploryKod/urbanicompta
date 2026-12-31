@@ -27,6 +27,9 @@ function unemployedOf(house, seeking, workersByHouseId) {
   return computeHouseholdEmploymentStatus({ pop: seeking, workers: seeking > workers ? workers + awayFrom(house) : workers }).unemployed;
 }
 
+/** The residents hired in a workplace: its workers, but the founders named to its posts (`appointedFrom`), who are no part of the labour market. */
+const hiredAt = ({ worker, appointedFrom }) => worker - Object.values(appointedFrom).reduce((sum, count) => sum + count, 0);
+
 /**
  * Pure read model: city-wide employment summary from building snapshots.
  *
@@ -90,7 +93,8 @@ export function computeCityEmploymentSummary(buildings, openPosts) {
       continue;
     }
 
-    const worker = building.worker || 0;
+    // A founder who holds a post for nothing leaves it as soon as a resident of the trade can take it: the market still offers it.
+    const worker = hiredAt(building);
     const need = building.workerNeed || 0;
     const sector = building.sector || 0;
 
@@ -109,7 +113,8 @@ export function computeCityEmploymentSummary(buildings, openPosts) {
     byType[building.type].open += open;
     byType[building.type].workers += worker;
 
-    if (worker === 0 && need > 0) {
+    // Nobody at all, not even a founder.
+    if (building.worker === 0 && need > 0) {
       understaffedBuildingIds.push(building.id);
     }
 
@@ -235,7 +240,7 @@ function computeEmploymentByGroup(buildings, workersByHouseId) {
       }
 
       if (isEligibleWorkplace(building) && eligibleSectors.has(building.sector || 0)) {
-        groupAssigned += building.worker || 0;
+        groupAssigned += isAppointedWorkplace(building.type) ? building.worker : hiredAt(building);
       }
     }
 

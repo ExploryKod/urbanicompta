@@ -246,7 +246,7 @@ const ACCOUNTS = {
         ...common, inJournalBatch, listBuildings,
         getAccountsOf: async (id) => ACCOUNTS[id],
         cashOf: async (id, accountKind) => cashOf(accountKey(id, accountKind)) / 100,
-        valueStock: async () => [{ value: stockValue }],
+        valueStock: async () => [{ value: stockValue, material: false }],
         getOwner: async () => ({ id: 'own', businessAccount: 'entreprise:rental' }),
         findBankBuildingId: async () => bank,
         findCentralBankId: async () => central,

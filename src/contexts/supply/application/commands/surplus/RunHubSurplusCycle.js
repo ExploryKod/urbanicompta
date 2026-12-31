@@ -194,6 +194,7 @@ export class RunHubSurplusCycle {
     const ranked = rankHubDestinations({
       hubs: collectingHubs.filter((hub) => !alreadyTried?.has(hub.id) && sellsTo(source, category, hub.id)),
       category,
+      source: 'direct',
       from: source,
       inReach: (hub) => isWithinRange(hub, source, getRangeForRole(hub.type, 'collector') ?? Infinity),
     });

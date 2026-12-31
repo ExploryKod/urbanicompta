@@ -256,6 +256,8 @@ export function createSupplySessionApi(supply) {
     describeScarcity: () => supply.describeScarcity(),
     /** How many people have food, water and heating now, and how long what is there lasts. */
     describeCityNeeds: () => supply.describeCityNeeds(),
+    /** What a gatherer brings back in a day at the difficulty of the game, in portions. */
+    getForagerPortions: () => supply.getForagerPortions(),
     describeHouseMeals: (houseId) => supply.describeHouseMeals(houseId),
     listHubSupplyViews: () => supply.listHubSupplyViews(),
     listSupplyMapBuildings: () => supply.listSupplyMapBuildings(),

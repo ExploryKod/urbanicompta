@@ -143,6 +143,9 @@ fn the_town_does_what_the_js_does() {
             }
             building.wealthy |= patch["wealthy"] == true;
             building.level = patch["level"].as_i64().unwrap_or(building.level);
+            if patch["wildReserve"].is_object() {
+                building.wild_reserve = Some(map_of(&patch["wildReserve"], |batches| list(batches).iter().map(whole).collect()));
+            }
             if patch["explorerBag"].is_object() {
                 let mut row = patch.clone();
                 for (field, value) in [("type", Value::from("patch")), ("x", 0.into()), ("y", 0.into()), ("roadCount", 0.into())] {
@@ -215,7 +218,7 @@ fn the_town_does_what_the_js_does() {
             })
             .collect();
         let distribution =
-            distribute_workers(&catalog, &mut world, &mut citizens, &plan, &free, &demands, text(step, "month"), step["monthOpens"] == true, month_key).unwrap_or_else(|error| panic!("{at}: {error}"));
+            distribute_workers(&catalog, &mut world, &mut citizens, &plan, &founder_plan, &free, &demands, text(step, "month"), step["monthOpens"] == true, month_key).unwrap_or_else(|error| panic!("{at}: {error}"));
         assert_eq!(distribution.available_workers, whole(&expected["available"]), "{at}: available");
         let market: Vec<SkillMarket> = list(&expected["labourMarket"])
             .iter()
@@ -237,7 +240,7 @@ fn the_town_does_what_the_js_does() {
         let departed = run_monthly_departures(&catalog, &mut world, &mut citizens, month_key, month_key, &signals, &paid, &mut arrive);
         assert_eq!(departed, Ok(leavers_of(&expected["departed"])), "{at}: departures");
         if !list(&expected["departed"]).is_empty() {
-            distribute_workers(&catalog, &mut world, &mut citizens, &plan, &free, &demands, text(step, "month"), step["monthOpens"] == true, month_key).unwrap_or_else(|error| panic!("{at}: {error}"));
+            distribute_workers(&catalog, &mut world, &mut citizens, &plan, &founder_plan, &free, &demands, text(step, "month"), step["monthOpens"] == true, month_key).unwrap_or_else(|error| panic!("{at}: {error}"));
         }
 
         let rows = buildings_of(&expected["rows"]);

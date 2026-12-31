@@ -15,11 +15,12 @@ use crate::choices::Choices;
 use crate::city_trade::{Duties, TradeLine, TradeState, Traded, Trading};
 use crate::city_prices::{Prices, calendar_of, open_prices, stock_value};
 use crate::health::{Month as HealthMonth, evolve_health};
-use crate::meals::{MealsDay, feed_houses};
+use crate::meals::{MealsDay, feed_houses, forager_portions};
 use crate::housing::{Evolution, Pace, evolve_houses, run_daily_departures, run_monthly_departures, watch_wealthy};
 use crate::immigration::{Emigration, ExplorersDay, pay_explorers, populations, send_explorers, settle_emigration, welcome_groups};
 use crate::month_play::write_off_vacant_rents;
 use crate::outbreaks::run_outbreaks;
+use crate::month_closing::StockWorth;
 use crate::price::PriceError;
 use crate::rates::MONTHS_PER_YEAR;
 use crate::rents::rent_arrears_months;
@@ -121,7 +122,7 @@ impl MonthPrices for Booked<'_> {
         self.price(building, good)
     }
 
-    fn stock_value(&self, building: &str) -> Result<i64, String> {
+    fn stock_value(&self, building: &str) -> Result<StockWorth, String> {
         stock_value(self.prices, self.world, building)
     }
 }
@@ -339,7 +340,8 @@ impl Game {
         let plans = choices.as_ref().map(|choices| (choices.founder_plan.as_slice(), choices.free_time.as_slice(), choices.climate_phase()));
         let (founder_plan, free_time, climate) = plans.ok_or_else(|| format!("turn {turn}: the hamlet's choices were not recorded: who gathers is not known"))?;
         let raw_water = has_raw_water(&prices.catalog, climate, &date.season).map_err(failed)?;
-        let meal = MealsDay { plan: founder_plan, season: &date.season, month_number, turn, days_per_month: self.days_per_month, can_die: month.lose_mode, raw_water };
+        let each = forager_portions(&prices.catalog, &month.difficulty).map_err(failed)?;
+        let meal = MealsDay { plan: founder_plan, forager_portions: each, season: &date.season, month_number, turn, days_per_month: self.days_per_month, can_die: month.lose_mode, raw_water };
         feed_houses(&prices.catalog, &mut world, &citizens, &meal).map_err(failed)?;
         // Those the raw water makes ill keep to their bed, and one may die of it.
         let waterborne_deaths =
@@ -408,7 +410,7 @@ impl Game {
         }
         let share_out = |world: &mut World, citizens: &mut Citizens| {
             let demands = site_demands(&prices.catalog, world, founder_plan, &sites).map_err(failed)?;
-            let distribution = distribute_workers(&prices.catalog, world, citizens, &month.staffing, free_time, &demands, &date.month, day.day_in_month == 1, turn).map_err(failed)?;
+            let distribution = distribute_workers(&prices.catalog, world, citizens, &month.staffing, founder_plan, free_time, &demands, &date.month, day.day_in_month == 1, turn).map_err(failed)?;
             // The supply counts the workers who are there: the sick stay at home, and so do those too weak to work.
             for building in world.buildings.values_mut() {
                 let absent: i64 = building.absent_sources.values().sum();

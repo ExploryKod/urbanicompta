@@ -11,7 +11,7 @@ test('the bag is prepared for more cities, and only a full one can be sent out',
     prepareExplorer: async ({ groups }) => { explorer.bag = bagFor(explorer.bag, groups); },
     orderExplorer: async ({ leaves }) => { explorer.bag = { ...explorer.bag, ordered: leaves }; return true; },
   };
-  const gathering = gatheringOf({ table: null, foragers: 3, toFeed: 6, inReach: { game: 9 } });
+  const gathering = gatheringOf({ table: null, foragers: 3, toFeed: 6, inReach: { game: 9 }, foragerPortions: 150 });
   await mountExplorersPanel(document.body, { load: async () => ({ explorers: [explorer], gathering, turn: 10 }), desk, homeId: 'camp' });
   const press = async (selector) => { document.querySelector(selector).click(); await new Promise((done) => { setTimeout(done); }); };
 

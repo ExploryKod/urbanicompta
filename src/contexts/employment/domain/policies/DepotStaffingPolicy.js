@@ -1,4 +1,4 @@
-import { buildersTradesOf, crewFactsOf, hiredIn } from '../../../../shared/building-catalog/siteCrewQueries.js';
+import { buildersTradesOf, crewFactsOf, heldIn } from '../../../../shared/building-catalog/siteCrewQueries.js';
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
 import { YARD_UPKEEP } from '../../../../shared/construction-catalog/ConstructionSiteCatalog.js';
 import { compareIds } from '../../../../shared/ordering/compareIds.js';
@@ -29,7 +29,7 @@ export function depotPlansOf({ depots, sites, upkeep, isHeld, monthOpens }) {
   const sorted = [...depots].sort((a, b) => compareIds(a.id, b.id)).map((depot) => {
     const facts = crewFactsOf(depot.type);
     const level = facts.levels.findLast((candidate, index) => index === 0 || isHeld(candidate.organiserSkill));
-    return { ...depot, facts, level, organised: depot.crews.some((crew) => crew.role === 'organiser' && hiredIn(crew) > 0) };
+    return { ...depot, facts, level, organised: depot.crews.some((crew) => crew.role === 'organiser' && heldIn(crew) > 0) };
   });
   const buildersOf = (skill) => sorted.filter((depot) => depot.organised && depot.level.builderSkills.includes(skill));
   /** @type {Record<string, number>} the builders the sites and the upkeep ask for, by trade */

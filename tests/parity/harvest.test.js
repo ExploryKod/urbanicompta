@@ -17,6 +17,7 @@ const file = process.env.HARVEST_OUT;
 
 const MONTHS = 30;
 const DAYS = 5;
+const PRICE = 3;
 const SEASONS = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter'];
 
 const producers = () => Object.keys(buildingCatalog).filter((type) => getResourceRoles(type).some((role) => role.role === 'producer'));
@@ -72,6 +73,8 @@ function world() {
       removeBuilding: async ({ instanceId }) => rows.delete(instanceId),
       hubServing,
       dealGate: { isOpen: async (category) => deals.has(category) },
+      // Some have money to buy ahead, some have none; the price and the purse are made up.
+      pricing: { priceBook: { ensure: async () => {}, sellingPrice: () => PRICE }, purchasingPower: async ({ buyerId }) => (buyerId.startsWith('full-') ? 20 : 0) },
       recordInputPurchase: async ({ buyerId, hubId, category, quantity }) => purchases.push({ buyerId, hubId, category, quantity }),
       yieldFactors: { climate: async () => yields.climate },
     });

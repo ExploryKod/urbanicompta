@@ -7,22 +7,26 @@ import {
 } from '../../../domain/value-objects/ResourceStock.js';
 import { matchesSchedule } from '../../../domain/policies/ResourceSchedulePolicy.js';
 import { isLockedForPeriod, buildLockUpdate } from '../../../domain/policies/PeriodLockPolicy.js';
-import { getResourceRoles, sellerStockShape, stockShapeFor } from '../../../domain/policies/ResourceRolePolicy.js';
-import {
-  findNaturalSourcesInRange,
-  isWithinRange,
-  manhattanDistance,
-} from '../../../domain/policies/ResourceRangePolicy.js';
+import { getResourceRoles, hasResourceRole, sellerStockShape, stockShapeFor } from '../../../domain/policies/ResourceRolePolicy.js';
+import { findNaturalSourcesInRange } from '../../../domain/policies/ResourceRangePolicy.js';
 import { getDaysPerMonth } from '../../../../../config/events.js';
 import { getBuildingDefinition } from '../../../../../shared/building-catalog/buildingCatalog.js';
 import { firstHarvestYearOf } from '../../../../../shared/building-catalog/openPosts.js';
 import { getMaxStockForBuilding } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
 import { tickPerfEnabled } from '../../../../../core/diagnostics/tickPerf.js';
 import { hasMakers } from '../../../../../shared/building-identity/houseLevel.js';
-import { compareIds } from '../../../../../shared/ordering/compareIds.js';
+import { cycleOutputOf, materialTargetOf, materialsOf, outputRoomOf } from '../../../../../shared/building-catalog/materialStock.js';
+import { roundToCentime } from '../../../../../shared/money/roundToCentime.js';
+import { addToLot, lotKeyMovedThrough, lotsOnceUsedUp, reconcileLots } from '../../../domain/policies/HubLotsPolicy.js';
+import { affordableUnits } from '../../../domain/policies/ProducerSalePolicy.js';
+import { materialRoomFor } from '../../../domain/policies/StockRoomPolicy.js';
+import { planDraws } from './planDraws.js';
 
 /** Measurement only: a production slower than this is detailed in the console (`[tick-perf] produce …`). */
 const SLOW_PRODUCTION_MS = 20;
+
+/** An input taken from the building's own stock: what it was delivered, or a raw material it bought ahead. */
+const isOwnInput = (input) => !input.from || input.from.reserveMonths > 0;
 
 /**
  * Command: a building produces resource units into its own stock, gated by
@@ -53,7 +57,8 @@ const SLOW_PRODUCTION_MS = 20;
  *     `from: { role, range }` is not read from the building's own stock but
  *     drawn from the nearest working buildings of that role (a warehouse hub)
  *     within `range` that hold the good, taken only once every input is there. With
- *     `buysFromProducers`, who makes the good sells it too, the nearest first.
+ *     `buysFromProducers`, who makes the good sells it too, the nearest first. With `reserveMonths`, it is bought ahead
+ *     and the recipe takes it from the building's own stock (see `#restock`).
  *   - `cycle: [steps]` — the entry is a CHAIN of steps instead of one production. Each step is
  *     `{ id, when, amount | factor, inputs?, missed?, wait? }`: the first sets a base (`amount`), each
  *     next one multiplies the running value (`factor`), and the product is credited to the stock only
@@ -89,7 +94,9 @@ export class ProduceResource {
    *   building removal, so Supply is handed it rather than reaching into it).
    *   `hubServing` says how much of a hub's goods this building may draw (see HubServing).
    */
-  constructor(supplyBuildingRepository, { removeBuilding, hubServing, dealGate, recordInputPurchase, yieldFactors } = {}) {
+  constructor(supplyBuildingRepository, { removeBuilding, hubServing, dealGate, recordInputPurchase, pricing, yieldFactors } = {}) {
+    /** What a unit costs at its seller and what the buyer can still spend: a workplace buys its materials ahead with it. @type {{ priceBook: object, purchasingPower: (params: { buyerId: string, period: object }) => Promise<number> } | null} */
+    this.pricing = pricing ?? null;
     this.supplyBuildingRepository = supplyBuildingRepository;
     /**
      * What can move an entry's yield, by the name a catalog entry declares (`yieldFactor: 'climate'`): each is given the good and the period and answers the multiplier of the
@@ -146,76 +153,100 @@ export class ProduceResource {
   }
 
   /**
-   * Where an input declared with `from` would be drawn from: the nearest sellers at work (the hubs, and who makes it
-   * when the recipe `buysFromProducers`) within range, as `[{ holderId, category, amount }]`, or null when together they
-   * cannot cover `need`. Nothing is taken here — the caller commits once every input is covered.
-   */
-  async #planDraw(building, input, need, turn) {
-    const { range = Infinity, buysFromProducers = false } = input.from;
-    const holders = (await this.hubServing.listSellers(input.category, { makers: buysFromProducers }))
-      .filter((holder) => holder.id !== building.id && holder.x != null && holder.y != null && isWithinRange(building, holder, range))
-      .sort(
-        (a, b) => manhattanDistance(building, a) - manhattanDistance(building, b) || compareIds(a.id, b.id)
-      );
-
-    // Ask the nearest holder: what this recipe wants is remembered there, so a client ranked below it does not
-    // take the stock from under it (and what it gets is added when it is taken).
-    if (holders[0]) {
-      await this.hubServing.recordDemand({ hubId: holders[0].id, category: input.category, client: building.id, turn, wanted: need, served: 0 });
-    }
-
-    const draws = [];
-    let left = need;
-    for (const holder of holders) {
-      const amount = Math.min(await this.hubServing.availableTo(holder, input.category, building.id, turn), left);
-      if (amount <= 0) continue;
-      draws.push({ holderId: holder.id, category: input.category, amount });
-      left -= amount;
-      if (left <= 0) break;
-    }
-    return left <= 0 ? draws : null;
-  }
-
-  /**
    * Plan a set of recipe inputs: own-stock ones are checked in place, `from` ones drawn from holders in
    * range. All or nothing; nothing is taken here.
    * @returns {Promise<{ missing: boolean, ownInputs: object[], draws: object[] }>}
    */
   async #planInputs(building, inputs, need, turn) {
-    const ownInputs = inputs.filter((input) => !input.from);
+    const ownInputs = inputs.filter(isOwnInput);
     const draws = [];
     let missing = ownInputs.some((input) => getCategoryAmount(building.stocks, input.category) < need(input));
-    for (const input of inputs.filter((candidate) => candidate.from)) {
+    for (const input of inputs.filter((candidate) => !isOwnInput(candidate))) {
       if (missing) break;
-      const plan = await this.#planDraw(building, input, need(input), turn);
-      if (plan) draws.push(...plan);
+      const plan = await planDraws({ hubServing: this.hubServing, buyer: building, input, need: need(input), turn });
+      if (plan.left <= 0) draws.push(...plan.draws);
       else missing = true;
     }
     return { missing, ownInputs, draws };
   }
 
+  /** One draw from a seller: out of its stock and lots, logged as a sale. @returns {Promise<{ holder: object, takes: Array<{ key: string, amount: number }> }>} */
+  async #buy(building, draw, period, turn) {
+    if (!this.recordInputPurchase) throw new Error(`[supply] ${building.id} draws ${draw.category} from a hub but ProduceResource has no recordInputPurchase: inputs would be free`);
+    const holder = await this.supplyBuildingRepository.findById(draw.holderId);
+    const takes = await this.hubServing.take({ hubId: draw.holderId, category: draw.category, client: building.id, amount: draw.amount, turn });
+    await this.hubServing.recordDemand({ hubId: draw.holderId, category: draw.category, client: building.id, turn, wanted: 0, served: draw.amount });
+    await this.recordInputPurchase({ period, buyerId: building.id, hubId: draw.holderId, category: draw.category, quantity: draw.amount });
+    const { categories, totalKey } = sellerStockShape(holder.type, draw.category);
+    await this.supplyBuildingRepository.saveStocks(draw.holderId, {
+      ...holder.stocks,
+      ...takeCategoryAmount(holder.stocks, draw.category, draw.amount, categories, totalKey),
+    });
+    return { holder, takes };
+  }
+
+  /**
+   * Refills the raw materials a workplace keeps (materialStock.js), from the nearest sellers, before it works. What its recipe takes at once is bought whatever its money, as a debt
+   * the month will settle; the months ahead only with the money and the credit it has. A partial delivery is taken: the rest comes when a seller has it.
+   */
+  async #restock(building, period) {
+    const materials = materialsOf(building.type);
+    if (materials.length === 0 || !isOperational(building)) return building;
+    let { stocks, lots } = building;
+    let budget = null;
+    let bought = false;
+    for (const material of materials) {
+      const { category } = material;
+      const held = getCategoryAmount(stocks, category);
+      const lacking = materialTargetOf(material, period.monthIndex) - held;
+      if (lacking <= 0) continue;
+      if (!this.pricing) throw new Error(`[supply] ${building.id} keeps ${category} but ProduceResource was given no pricing: it cannot tell what it can afford`);
+      const turn = period.turn;
+      await this.pricing.priceBook.ensure(period);
+      budget ??= await this.pricing.purchasingPower({ buyerId: building.id, period });
+      let atOnce = Math.min(lacking, Math.max(0, material.amount - held));
+      const plan = await planDraws({ hubServing: this.hubServing, buyer: building, input: material, need: lacking, turn, roomFrom: (source, planned) => materialRoomFor({ ...building, stocks, lots }, category, source, planned) });
+      for (const draw of plan.draws) {
+        const seller = await this.supplyBuildingRepository.findById(draw.holderId);
+        const price = this.pricing.priceBook.sellingPrice(seller, category, period);
+        const needed = Math.min(atOnce, draw.amount);
+        const amount = Math.max(needed, affordableUnits({ wanted: draw.amount, budget: Math.max(0, budget), price }));
+        if (amount <= 0) break;
+        const { holder, takes } = await this.#buy(building, { ...draw, amount }, period, turn);
+        atOnce -= Math.min(atOnce, amount);
+        budget = roundToCentime(budget - amount * price);
+        const before = reconcileLots(lots?.[category], getCategoryAmount(stocks, category));
+        const isHub = hasResourceRole(holder.type, 'hub', category);
+        lots = { ...lots, [category]: takes.reduce((next, take) => addToLot(next, isHub ? lotKeyMovedThrough(take.key, holder.type) : take.key, take.amount), before) };
+        const shape = stockShapeFor(category);
+        stocks = { ...stocks, ...addCategoryAmount(stocks, category, amount, shape.categories, shape.totalKey) };
+        bought = true;
+      }
+    }
+    if (!bought) return building;
+    await this.supplyBuildingRepository.saveStocks(building.id, stocks);
+    await this.supplyBuildingRepository.updateBuildingFields(building.id, { lots });
+    return { ...building, stocks, lots };
+  }
+
   /** Take what #planInputs planned; returns the building's stock without its own inputs. */
   async #takeInputs(building, plan, need, period) {
     const turn = period?.turn ?? 0;
-    for (const draw of plan.draws) {
-      if (!this.recordInputPurchase) throw new Error(`[supply] ${building.id} draws ${draw.category} from a hub but ProduceResource has no recordInputPurchase: inputs would be free`);
-      const holder = await this.supplyBuildingRepository.findById(draw.holderId);
-      await this.hubServing.take({ hubId: draw.holderId, category: draw.category, client: building.id, amount: draw.amount, turn });
-      await this.hubServing.recordDemand({ hubId: draw.holderId, category: draw.category, client: building.id, turn, wanted: 0, served: draw.amount });
-      await this.recordInputPurchase({ period, buyerId: building.id, hubId: draw.holderId, category: draw.category, quantity: draw.amount });
-      const { categories, totalKey } = sellerStockShape(holder.type, draw.category);
-      await this.supplyBuildingRepository.saveStocks(draw.holderId, {
-        ...holder.stocks,
-        ...takeCategoryAmount(holder.stocks, draw.category, draw.amount, categories, totalKey),
-      });
-    }
+    for (const draw of plan.draws) await this.#buy(building, draw, period, turn);
     let nextStock = building.stocks;
+    const used = {};
     for (const input of plan.ownInputs) {
       const shape = stockShapeFor(input.category);
       nextStock = {
         ...nextStock,
         ...takeCategoryAmount(nextStock, input.category, need(input), shape.categories, shape.totalKey),
       };
+      used[input.category] = need(input);
+    }
+    // A material keeps the trace of where it came from: what is used leaves its lots.
+    if (materialsOf(building.type).length > 0 && plan.ownInputs.length > 0) {
+      const { lots } = await this.supplyBuildingRepository.findById(building.id);
+      await this.supplyBuildingRepository.updateBuildingFields(building.id, { lots: lotsOnceUsedUp({ lots, stocks: building.stocks }, used, () => false).lots });
     }
     return nextStock;
   }
@@ -250,6 +281,8 @@ export class ProduceResource {
     // A step done can open the next one in the same tick (a late step catching up), never more than one lap.
     for (let guard = 0; guard <= steps.length; guard += 1) {
       const step = steps[state.index];
+      // No room for what the whole chain makes: it does not begin another.
+      if (state.index === 0 && entry.outputRoom && getCategoryAmount(stock, category) + cycleOutputOf(entry) > entry.outputRoom) break;
       const open = !step.when || matchesSchedule(step.when, period);
       if (open) state.opened = true;
 
@@ -364,6 +397,7 @@ export class ProduceResource {
     if (entries.length === 0 || !entries[0].categories?.[0]) {
       return { produced: false, reason: 'unknown_resource_category' };
     }
+    building = await this.#timed('restock', () => this.#restock(building, period));
 
     const credited = {};
     let firstFailure = null;
@@ -498,10 +532,10 @@ export class ProduceResource {
         amount = Math.min(amount, available);
       }
 
-      // A reservoir cannot overflow: a building that declares a stock ceiling (a tank, a power plant) makes only what fits
+      // A reservoir cannot overflow: a building that declares a stock ceiling (a tank, a power plant), or the room it has for what it makes (`outputRoom`), makes only what fits
       // under it, and burns only the share of its inputs that makes. Full, it makes nothing and takes nothing.
       let share = staffed;
-      const ceiling = getMaxStockForBuilding(building.type);
+      const ceiling = outputRoomOf(building.type, category) ?? getMaxStockForBuilding(building.type);
       if (Number.isFinite(ceiling) && amount > 0) {
         const room = Math.max(0, Math.floor(ceiling - getCategoryAmount(building.stocks, category)));
         if (room <= 0) {

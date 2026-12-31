@@ -100,7 +100,8 @@ export function createHousingContext({ housingBuildingRepository } = {}) {
      *   countPartners: () => Promise<number>,
      *   isFit: (citizen: object, houseType: string) => boolean,
      *   explorersByHouse: () => Promise<Map<string, number>>,
-     *   packProvisions: (params: { houseId: string, turn: number, meals: number }) => Promise<{ meals: number, fields: object } | null>,
+     *   packProvisions: (params: { houseId: string, turn: number, meals: number }) => Promise<{ meals: number, fields: object, reserve: object | null } | null>,
+     *   takeFromReserve: (reserve: object) => Promise<void>,
      *   payExplorer: (params: { turn: number, houseId: string, cityId: string }) => Promise<boolean>,
      *   welcomeWealthy: (params: { turn: number, houses: ReadonlyArray<{ id: string, type: string, level: number }> }) => Promise<void>,
      *   householdMoney: (houseId: string) => Promise<number>,
@@ -176,7 +177,7 @@ export function createHousingContext({ housingBuildingRepository } = {}) {
       if ((await welcomeHouseGroups.populationOverrideCheck()) !== null) return;
       await new SendExplorers({
         repository: housingBuildingRepositoryImpl, citizensByHouse,
-        isFit: ports.isFit, explorersByHouse: ports.explorersByHouse, packProvisions: ports.packProvisions, pay: ports.payExplorer,
+        isFit: ports.isFit, explorersByHouse: ports.explorersByHouse, packProvisions: ports.packProvisions, takeFromReserve: ports.takeFromReserve, pay: ports.payExplorer,
       }).execute({ turn });
     },
 
@@ -184,7 +185,7 @@ export function createHousingContext({ housingBuildingRepository } = {}) {
     async searchTenants({ turn, houseId }) {
       const ports = requireMovePorts();
       return new SearchTenants({
-        repository: housingBuildingRepositoryImpl, citizensByHouse, isFit: ports.isFit, packProvisions: ports.packProvisions, pay: ports.payTenantSearch,
+        repository: housingBuildingRepositoryImpl, citizensByHouse, isFit: ports.isFit, packProvisions: ports.packProvisions, takeFromReserve: ports.takeFromReserve, pay: ports.payTenantSearch,
       }).execute({ turn, houseId });
     },
 

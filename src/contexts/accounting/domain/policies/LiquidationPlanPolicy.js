@@ -21,7 +21,7 @@ import { rateOfCentimes } from '../../../../shared/money/fixedPoint.js';
 /**
  * @param {object} account
  * @param {number} account.cash what the account holds, in centimes (it may be below nothing: an overdraft)
- * @param {Array<{ nature: 'merchandise' | 'production', posted: number, live: number }>} account.stocks each stock the books carry (`posted`) and what it is worth at cost now (`live`)
+ * @param {Array<{ nature: 'merchandise' | 'production' | 'material', posted: number, live: number }>} account.stocks each stock the books carry (`posted`) and what it is worth at cost now (`live`)
  * @param {ReadonlyArray<{ id: string, rank: number, amount: number }>} account.debts what the account owes, by creditor and kind
  * @param {number} account.holding what the city put into the company and did not take back, in centimes
  * @param {number} account.loan what the company still owes the city of its working-capital loans, in centimes
@@ -32,7 +32,7 @@ import { rateOfCentimes } from '../../../../shared/money/fixedPoint.js';
  * @param {number} account.refinancing what a bank owes the central bank, in centimes
  * @param {number} account.depositGuaranteeCap what the city guarantees each saver of a bank at most, in centimes
  * @returns {{
- *   stockOut: Array<{ nature: 'merchandise' | 'production', posted: number }>,
+ *   stockOut: Array<{ nature: 'merchandise' | 'production' | 'material', posted: number }>,
  *   stockProceeds: number,
  *   paid: Map<string, number>,
  *   unpaid: Map<string, number>,

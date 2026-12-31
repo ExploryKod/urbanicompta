@@ -24,6 +24,27 @@ pub struct Workforce<'c> {
     pub skill: &'c str,
 }
 
+/// A good a workplace buys ahead for its recipe and keeps (`materialStock.js`).
+#[derive(Debug, Clone, Copy)]
+pub struct Material<'c> {
+    pub category: &'c str,
+    /// What the recipe takes each time.
+    pub amount: i64,
+    /// The most it keeps.
+    pub room: i64,
+    reserve_months: i64,
+    /// The only months it is used in; null for all of them.
+    months: &'c Value,
+    /// The recipe's input, as its catalog entry declares it: where it is bought.
+    pub input: &'c Value,
+}
+
+impl Material<'_> {
+    pub fn from_maker(&self) -> bool {
+        self.input["from"]["buysFromProducers"] == true
+    }
+}
+
 /// What a producer makes in a month at full staffing, and what it draws for it.
 #[derive(Debug)]
 pub struct Output<'c> {
@@ -252,6 +273,43 @@ impl PriceCatalog {
     /// The most a building holds, from the first role that declares a ceiling.
     pub fn max_stock(&self, building_type: &str) -> Result<Option<f64>, PriceError> {
         Ok(self.roles(building_type)?.iter().filter_map(|role| role["maxStock"].as_f64()).find(|ceiling| *ceiling > 0.0))
+    }
+
+    /// The goods a workplace buys ahead, in the order of its recipes.
+    pub fn materials(&self, building_type: &str) -> Result<Vec<Material<'_>>, PriceError> {
+        let listed = self.figure("derived", "materialsByType")?[building_type].as_array();
+        let mut materials = Vec::new();
+        for given in listed.into_iter().flatten() {
+            let whole = |field: &str| given[field].as_i64().ok_or_else(|| missing(format_args!("the {field} of a material of \"{building_type}\"")));
+            materials.push(Material {
+                category: text(&given["category"], "a material's good")?,
+                amount: whole("amount")?,
+                room: whole("room")?,
+                reserve_months: whole("reserveMonths")?,
+                months: &given["months"],
+                input: given,
+            });
+        }
+        Ok(materials)
+    }
+
+    /// What a workplace wants to hold of a material: what its recipe uses over the months to come, this one included.
+    pub fn material_target(&self, material: &Material, month_index: i64) -> Result<i64, PriceError> {
+        let Some(used_in) = material.months.as_array() else { return Ok(material.room) };
+        let months = self.figure("derived", "monthIds")?.as_array().ok_or_else(|| missing("the months"))?;
+        let asked = (0..material.reserve_months).filter(|ahead| used_in.contains(&months[(month_index + ahead) as usize % months.len()])).count();
+        Ok(material.amount * asked as i64)
+    }
+
+    /// The goods a building buys to make others of them (601), and not to sell them again (607).
+    pub fn bought_to_be_made(&self, building_type: &str) -> Result<Vec<String>, PriceError> {
+        let listed = self.figure("derived", "boughtToBeMadeByType")?[building_type].as_array();
+        listed.into_iter().flatten().map(|good| Ok(text(good, "a good bought to be made")?.to_owned())).collect()
+    }
+
+    /// The most a workplace keeps of a good it makes before it stops making it.
+    pub fn output_room(&self, building_type: &str, category: &str) -> Result<Option<i64>, PriceError> {
+        Ok(self.roles(building_type)?.iter().filter(|role| role["role"] == "producer" && Self::covers(role, category)).find_map(|role| role["outputRoom"].as_i64()))
     }
 
     /// How many workers open all the room of a hub whose workers open it one by one (`roomByStaff`); none for the others.

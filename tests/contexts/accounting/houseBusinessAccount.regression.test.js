@@ -71,10 +71,10 @@ describe('a house that runs its own business is booked on its business account, 
     expect(sale.accountKind).toBe('entreprise:cooperative');
   });
 
-  test('buying its raw material from a warehouse is producer_purchase on the house\'s entreprise account', async () => {
+  test('buying its raw material from a warehouse is material_purchase on the house\'s entreprise account', async () => {
     const journal = await settle([{ sellerId: 'warehouse-1', buyerId: HOUSE, good: 'pot', amountHT: 30 }]);
 
-    const purchase = journal.find((line) => line.type === 'producer_purchase' && line.accountBuildingId === HOUSE);
+    const purchase = journal.find((line) => line.type === 'material_purchase' && line.accountBuildingId === HOUSE);
     expect(purchase).toBeDefined();
     expect(purchase.accountKind).toBe('entreprise:cooperative');
   });

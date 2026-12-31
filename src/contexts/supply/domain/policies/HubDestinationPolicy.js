@@ -20,12 +20,13 @@ const modeFor = (hub, category) => hubOrdersOf(hub.type, hub.hubStorageOrders)[h
  * @param {object} params
  * @param {Array<object>} params.hubs Hub snapshots (type, x, y, stocks, maxStock, roadCount, worker, workerNeed, hubStorageOrders).
  * @param {string} params.category The good to place.
+ * @param {'direct' | 'hub'} params.source Who brings it: its producer, or a hub that gives it away.
  * @param {{ x: number, y: number }} params.from Where the goods are now.
  * @param {string | null} [params.excludeId] A hub not to send it to (the one being emptied).
  * @param {(hub: object) => boolean} [params.inReach] Whether a hub can be served from where the goods are (its collector range).
  * @returns {Array<{ hub: object, room: number, mode: string }>}
  */
-export function rankHubDestinations({ hubs, category, from, excludeId = null, inReach = () => true }) {
+export function rankHubDestinations({ hubs, category, source, from, excludeId = null, inReach = () => true }) {
   const candidates = [];
   for (const hub of hubs) {
     if (hub.id === excludeId || hub.x == null || hub.y == null || !inReach(hub)) continue;
@@ -33,7 +34,7 @@ export function rankHubDestinations({ hubs, category, from, excludeId = null, in
     if (!productIds.includes(category)) continue;
     if (!isOperational({ type: hub.type, roadCount: hub.roadCount, worker: hub.worker, workerNeed: hub.workerNeed })) continue;
 
-    const room = hubRoomFor(hub, category, hub.stocks ?? {});
+    const room = hubRoomFor(hub, category, hub.stocks ?? {}, source);
     if (!(room > 0)) continue;
     candidates.push({ hub, room, mode: modeFor(hub, category) });
   }

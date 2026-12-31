@@ -5,6 +5,8 @@
 import * as buildings from '../../src/shared/building-catalog/buildingCatalog.js';
 import * as openPosts from '../../src/shared/building-catalog/openPosts.js';
 import { costedPostsOf } from '../../src/shared/building-catalog/openPosts.js';
+import { goodsBoughtToBeMade, materialsOf } from '../../src/shared/building-catalog/materialStock.js';
+import { stockZonesOf } from '../../src/shared/stock-squares/StockPlacesPolicy.js';
 import { harvestScheduleOf, salesNatureOf } from '../../src/shared/building-catalog/resourceRoleQueries.js';
 import { buildingMaintenanceCost, maintenanceCategoryOf } from '../../src/contexts/accounting/domain/policies/BuildingMaintenanceBreakdownPolicy.js';
 import { kindHasSolidity, monthlyWearOf } from '../../src/shared/solidity/SolidityPolicy.js';
@@ -95,6 +97,11 @@ const derived = Object.freeze({
   monthlyWearByType: Object.fromEntries(Object.keys(buildings.buildingCatalog).filter((type) => buildings.buildingCatalog[type].construction && kindHasSolidity(resolveBuildingKind(type)) && !['nature', 'zones', 'infrastructure'].includes(buildings.buildingCatalog[type].construction.category)).map((type) => [type, monthlyWearOf(type)])),
   // Null: the building sells nothing, so it carries no stock.
   salesNatureByType: Object.fromEntries(Object.keys(buildings.buildingCatalog).map((type) => [type, salesNatureOf(type)])),
+  // The goods a workplace buys ahead, and those it buys to make others of them.
+  materialsByType: Object.fromEntries(Object.keys(buildings.buildingCatalog).map((type) => [type, materialsOf(type)]).filter(([, materials]) => materials.length > 0)),
+  boughtToBeMadeByType: Object.fromEntries(Object.keys(buildings.buildingCatalog).map((type) => [type, goodsBoughtToBeMade(type)]).filter(([, goods]) => goods.length > 0)),
+  // The stocks the player may reserve squares of, with what can fill them.
+  stockZonesByType: Object.fromEntries(Object.keys(buildings.buildingCatalog).map((type) => [type, stockZonesOf(type)]).filter(([, zones]) => zones.length > 0)),
   // The harvest month of each field that feeds the citizens.
   harvestScheduleByType: Object.fromEntries(Object.keys(buildings.buildingCatalog).map((type) => [type, harvestScheduleOf([type])]).filter(([, schedule]) => schedule.values.length > 0)),
   // The posts a company's month, and the unit it makes, are costed on.
