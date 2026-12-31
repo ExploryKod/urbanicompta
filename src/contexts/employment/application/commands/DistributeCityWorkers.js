@@ -132,8 +132,8 @@ export class DistributeCityWorkers {
       laborSources.filter((building) => provides(building, skillKey, level));
 
     // The appointed posts first: the house that grants the skill names its residents to them, whoever they are (they look for no job, so they are not in
-    // the pool above), a resident taking at most one post. A house with fewer residents than posts leaves the rest empty: the building is then closed.
-    const appointableById = new Map(laborSources.map((building) => [building.id, citizenPopFromHouse(building.type, building.pop)]));
+    // the pool above), a resident taking at most one post, and none while he is on an explorer's journey. A house with fewer residents than posts leaves the rest empty: the building is then closed.
+    const appointableById = new Map(laborSources.map((building) => [building.id, citizenPopFromHouse(building.type, building.pop) - awayFrom(building)]));
     const appointedFromById = new Map();
     for (const workplace of appointedWorkplaces) {
       let missing = workplace.workerNeed;

@@ -45,7 +45,7 @@ export function waitWords(wait) {
 }
 
 const STAGE_WORDS = Object.freeze({
-  away: ({ expedition }, turn) => `Parti : ${journeyWords(expedition, turn)}`,
+  away: ({ expedition }, turn) => `Parti : ${journeyWords(expedition, turn)}. Personne ne prend sa place`,
   packing: ({ bag }) => `Prépare son sac : ${bag.meals} repas sur ${mealsForGroups(bag.groups)}`,
   // A house or the money may be missing when the day of the departure comes.
   ordered: ({ wait }) => (wait === 'home' || wait === 'money' ? `Départ demandé, mais ${waitWords(wait)}` : 'Part demain'),

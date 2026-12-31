@@ -69,7 +69,7 @@ describe('the groups that move in', () => {
 
   test('a house in distress, serving its penalty, or full takes nobody; the founders\' never does', async () => {
     for (const house of [
-      { departures: { jobless: { left: 0, of: 6, count: 5, settledAt: 9 } } }, { repopulationBans: { hungry: { until: 30, remaining: 20 } } }, { pop: 6 }, { type: 'House-Mayor', pop: 1 },
+      { departures: { jobless: { left: 0, of: 6, count: 5, settledAt: 9 } } }, { repopulationBans: { hungry: { until: 30, remaining: 20 } } }, { pop: 6 }, { pop: 6, expedition: { citizenId: 'c1' } }, { type: 'House-Mayor', pop: 1 },
     ]) {
       const neighbours = neighboursFor(1);
       const town = new Town([{ id: 'h1', type: 'House-Red', pop: 0, ...house, booking: null }, ...neighbours]);

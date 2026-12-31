@@ -258,7 +258,8 @@ pub fn distribute_workers(
             residents.iter().filter(|citizen| is_away(house, citizen) || is_invalid(category, citizen, invalid_after)).count() as i64
         });
         pool.push((hireable(catalog, category, house)? - invalid).max(0));
-        appointable.push(house.inhabitants);
+        // Whoever is on an explorer's journey is named to nothing.
+        appointable.push(house.inhabitants - i64::from(house.expedition.is_some()));
     }
     let available_workers = pool.iter().zip(&connected).filter(|(_, connected)| **connected).map(|(count, _)| count).sum();
 

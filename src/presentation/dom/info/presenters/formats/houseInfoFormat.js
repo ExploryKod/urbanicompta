@@ -3,6 +3,8 @@
  */
 
 import { FOUNDER_POSTS, workplaceOfPost } from '../../../../../shared/population/FounderPostCatalog.js';
+import { awayFrom } from '../../../../../shared/population/ExpeditionPolicy.js';
+import { EXPLORER_WORDS } from '../../../../../shared/population/ImmigrationCatalog.js';
 import { PORTIONS_PER_MEAL } from '../../../../../shared/population/MealCatalog.js';
 import { freshPortions } from '../../../../../shared/population/HouseMealPolicy.js';
 import { usedUpOf } from '../../../../../shared/population/MonthlyNeedPolicy.js';
@@ -59,7 +61,10 @@ export function formatHouseLayoutHeader(vm) {
   const dwellingLabel = getHouseDwellingLevelLabel(vm.houseLevel);
   const dwellingAria = getHouseDwellingLevelAriaLabel(vm.houseLevel);
   // The dwelling's name and its level in brackets: the level is the house's own (it moves as the house evolves).
-  const meta = html`<span aria-label="${dwellingAria}">${dwellingLabel} (niv. ${vm.houseLevel})</span> ·<span aria-label="${vm.buildingPop} habitants sur ${maxPop}">${vm.buildingPop}/${maxPop} hab.</span>`;
+  // Whoever is on an explorer's journey still lives there, so nobody takes his place: the count says he is not at home.
+  const away = awayFrom(vm.buildingRow ?? {});
+  const journey = away > 0 ? `, dont ${away} en voyage` : '';
+  const meta = html`<span aria-label="${dwellingAria}">${dwellingLabel} (niv. ${vm.houseLevel})</span> ·<span aria-label="${vm.buildingPop} habitants sur ${maxPop}${journey}">${vm.buildingPop}/${maxPop} hab.${journey}</span>`;
 
   return { title, meta, accent: group };
 }
@@ -91,6 +96,8 @@ function employersOf({ residents, foundersByPost }) {
       const name = buildingName(type);
       return { emoji: raw(buildingIconHtml(type)), count, label: name, ariaLabel: `${count} de cette maison travaillent : ${name}` };
     });
+  const away = residents.filter(({ status }) => status === 'away').length;
+  if (away > 0 && !foundersByPost) employers.push({ emoji: EXPLORER_WORDS.emoji, count: away, label: EXPLORER_WORDS.label, ariaLabel: `${away} de cette maison en voyage : ${EXPLORER_WORDS.label}` });
   // The founders are at the posts the player shares them out over, some of them in a building.
   for (const [post, count] of Object.entries(foundersByPost ?? {})) {
     if (count === 0) continue;

@@ -26,9 +26,10 @@ const firstRentOf = (type) => {
  * @param {ReturnType<import('./housingWorks.js').createHousingWorks>} deps.housingWorks
  * @param {() => Promise<ReadonlyArray<object>>} deps.listRows the buildings of the hamlet
  * @param {() => number} deps.currentTurn
+ * @param {() => Promise<void>} deps.shareWorkers shares the workers out again, after an order that took somebody away
  * @param {() => Promise<void>} deps.showFunds shows what the city can spend, after an order that may have moved it
  */
-export function createHousingDesk({ accounting, housing, housingWorks, listRows, currentTurn, showFunds }) {
+export function createHousingDesk({ accounting, housing, housingWorks, listRows, currentTurn, shareWorkers, showFunds }) {
   const books = () => accounting().housing;
   const ordered = async (order) => {
     const result = await order;
@@ -106,7 +107,11 @@ export function createHousingDesk({ accounting, housing, housingWorks, listRows,
     defer: (houseId) => books().book.defer({ turn: currentTurn(), houseId }),
     /** @param {{ houseId: string, centimes: number }} params */
     cede: ({ houseId, centimes }) => ordered(books().cede({ turn: currentTurn(), houseId, centimes })),
-    /** @param {string} houseId */
-    searchTenants: (houseId) => housing().searchTenants({ turn: currentTurn(), houseId }),
+    /** Whoever leaves gives up what he was doing at once: he is in one place only. @param {string} houseId */
+    async searchTenants(houseId) {
+      const result = await housing().searchTenants({ turn: currentTurn(), houseId });
+      if (result.sent) await shareWorkers();
+      return result;
+    },
   };
 }

@@ -27,12 +27,12 @@ const TONE_ORDER = Object.freeze({ danger: 0, warning: 1, ok: 2 });
 
 const card = (fields) => ({ note: null, tone: 'ok', fill: null, ...fields });
 
-/** How many of those who look for a job have one. Null for a house where nobody looks for one. */
+/** How many of those who look for a job have one; the explorer on his journey is at work. Null for a house where nobody looks for one. */
 function workCard({ buildingType, buildingPop, residents }) {
   if (!houseSeeksWork(buildingType) || buildingPop === 0) return null;
   const facts = { icon: '👷', label: 'Au travail', tabId: BUILDING_INFO_TAB_IDS.foyer };
   if (!residents) return card({ ...facts, value: UNREAD });
-  const workers = residents.filter(({ status }) => status === 'worker').length;
+  const workers = residents.filter(({ status }) => status === 'worker' || status === 'away').length;
   const seeking = workers + residents.filter(({ status }) => status === 'unemployed').length;
   if (seeking === 0) return null;
   return card({ ...facts, value: `${workers} / ${seeking}`, tone: workers === 0 ? 'danger' : workers < seeking ? 'warning' : 'ok' });

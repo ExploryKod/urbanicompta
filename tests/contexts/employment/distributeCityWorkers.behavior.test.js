@@ -496,6 +496,13 @@ describe('Employment — DistributeCityWorkers', () => {
       expect(repo.get('CentralBank-1').workerSources).toEqual({});
     });
 
+    test('a founder on a journey is in one place only: he is named to nothing and nobody is counted twice', async () => {
+      const repo = new InMemoryEmploymentBuildingRepository([{ ...mayorHouse(2), expedition: { citizenId: 'c1' } }, centralBank()]);
+      await new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel, citizens: noCitizens }).execute({ plan, founderPlan, freeTime: freeTimePlanOf({}), sites: [], upkeep: 0, monthIndex: 6, monthOpens: false, turn: 0 });
+
+      expect(repo.get('CentralBank-1').appointedFrom).toEqual({ 'House-Mayor-1': 1 });
+    });
+
     test('a house with a single administrator leaves a post empty', async () => {
       const repo = new InMemoryEmploymentBuildingRepository([mayorHouse(1), centralBank()]);
       await new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel, citizens: noCitizens }).execute({ plan, founderPlan, freeTime: freeTimePlanOf({}), sites: [], upkeep: 0, monthIndex: 6, monthOpens: false, turn: 0 });

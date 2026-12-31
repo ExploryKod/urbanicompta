@@ -110,6 +110,7 @@ export function createConstructionContext({
   });
   const housingDesk = createHousingDesk({
     accounting: getOrCreateAccountingContext, housing: getOrCreateHousingContext, housingWorks, listRows: () => repository.listAllRows(), currentTurn: getSessionGameTime,
+    shareWorkers: async () => { await getOrCreateEmploymentContext().distributeCityWorkers(); },
     showFunds: async () => updateSessionDisplayedFunds((await getOrCreateAccountingContext().getSpendableFunds()).funds),
   });
   const deliverFinishedSites = new DeliverFinishedSites({

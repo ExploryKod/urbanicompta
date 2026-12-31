@@ -74,6 +74,7 @@ import { isInvalid } from '../contexts/housing/domain/policies/InvalidityPolicy.
 import { INCOME_STATEMENT, accountLabelOf, pcgOfJournalType } from '../shared/accounting-catalog/PcgJournalCatalog.js';
 import { buildingFinanceFigures, cashMovementsOf, householdBudgetOf, householdMarginsOf, householdPayOf, householdLastMonthOf, incomeStatementOf } from '../contexts/accounting/domain/policies/BuildingFinancePolicy.js';
 import { residentsOfHouse } from '../contexts/accounting/domain/policies/HouseResidentsPolicy.js';
+import { travellerOf } from '../shared/population/ExpeditionPolicy.js';
 import { payslipViewOf } from '../contexts/accounting/domain/policies/PayslipReadingPolicy.js';
 import { GetCitizenPayslips } from '../contexts/accounting/application/queries/GetCitizenPayslips.js';
 import { namedPeopleOf } from './namedPeople.js';
@@ -2985,7 +2986,7 @@ export function createAccountingContext(deps = {}) {
       // Whether each is invalid now (HealthFactorCatalog.js), read from the citizen and the rule of his category: the sheet says so.
       const rule = houseInvalidityRule(house.type);
       const invalidOf = new Map(citizens.map((citizen) => [citizen.id, isInvalid(citizen, rule)]));
-      const residents = residentsOfHouse({ houseId, citizens, seeksWork: houseSeeksWork(house.type), wealthy: house.wealthy === true, isInvalid: ({ id }) => invalidOf.get(id) });
+      const residents = residentsOfHouse({ houseId, citizens, seeksWork: houseSeeksWork(house.type), wealthy: house.wealthy === true, isInvalid: ({ id }) => invalidOf.get(id), travellerId: travellerOf(house) });
       const typeOf = new Map(rows.map((row) => [row.id, row.type]));
 
       // What each received on the first day of this month, for the one before: net, as their payslip says.
