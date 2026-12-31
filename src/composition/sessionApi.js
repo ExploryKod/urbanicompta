@@ -106,6 +106,7 @@ export function createAccountingSessionApi(accounting, cityAssets = null) {
     setHousingAidRate: (rate) => accounting.setHousingAidRate(rate),
     getHousingAffordability: () => accounting.getHousingAffordability(),
     getCityAidBoard: () => accounting.getCityAidBoard(),
+    getGatheringAid: () => accounting.getGatheringAid(),
     getHouseMaintenanceSubsidyRate: () => accounting.getHouseMaintenanceSubsidyRate(),
     setHouseMaintenanceSubsidyRate: (rate) => accounting.setHouseMaintenanceSubsidyRate(rate),
     getCompanyAid: () => accounting.getCompanyAid(),
@@ -414,6 +415,8 @@ export function assembleSessionApi({
       announceMilestone: (params) => intelligence.announceMilestone(params),
       payForNewsItem: (params) => intelligence.payForNewsItem(params),
       canAffordContribution: (amount) => intelligence.canAffordContribution(amount),
+      recordCityEvent: (params) => intelligence.recordCityEvent(params),
+      listCityEvents: () => intelligence.listCityEvents(),
     });
   }
   if (gameplay) {
