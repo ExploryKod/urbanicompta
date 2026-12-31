@@ -4,6 +4,7 @@ import { RunDepartures } from '../../../src/contexts/housing/application/command
 import { OrderExplorer } from '../../../src/contexts/housing/application/commands/growth/OrderExplorer.js';
 import { SendExplorers } from '../../../src/contexts/housing/application/commands/growth/SendExplorers.js';
 import { EXPEDITION_MEALS_PER_GROUP, EXPEDITION_REACH_DAYS, PRESTIGE_LEVELS } from '../../../src/shared/population/ImmigrationCatalog.js';
+import { prestigeOfHouses } from '../../../src/contexts/housing/application/queries/DescribePrestige.js';
 import { WatchWealthyHouses } from '../../../src/contexts/housing/application/commands/departure/WatchWealthyHouses.js';
 import { promisesNobleHome } from '../../../src/contexts/housing/domain/policies/WealthyHomePolicy.js';
 import { hireableResidents, wouldWorkAs } from '../../../src/shared/population/workforceQueries.js';
@@ -12,6 +13,7 @@ import { DexieHouseHistoryRepository } from '../../../src/contexts/housing/infra
 import { canTakeGroup } from '../../../src/contexts/housing/domain/policies/HouseCallPolicy.js';
 import { withDeaths } from '../../../src/shared/population/MourningPolicy.js';
 import { formatHouseHistory, formatHouseMoves, whyLeftEmpty } from '../../../src/presentation/dom/info/presenters/formats/houseMovesFormat.js';
+import { INVALIDITY_MONTHS } from '../../../src/shared/population/HealthFactorCatalog.js';
 import { DEPARTURE_CAUSES } from '../../../src/shared/population/DepartureCauseCatalog.js';
 import { MOURNING_DAYS, ARRIVAL_DELAY_DAYS, HOUSE_GROUP } from '../../../src/shared/population/HouseMovesCatalog.js';
 
@@ -246,6 +248,24 @@ describe('the groups that move out', () => {
     for (let turn = 0; turn < 10; turn += 1) await judge(repository, turn);
     await judge(repository, 10, 'farm');
     expect(repository.house).toMatchObject({ pop: 6, joblessSince: null, departures: {} });
+  });
+
+  test('nobody leaves for want of a job from a house of invalids, who can hold none; one who could work is enough to', async () => {
+    const popAfter = async (people) => {
+      const repository = new Repository({ pop: 6, livedInSince: 0, incomeOn: 999 });
+      const run = new RunDepartures(repository, async () => new Map([['h1', people]]));
+      for (let turn = 0; turn <= jobless.threshold; turn += 1) await run.executeDay({ turn, daysPerMonth: 5, patience: 100, benefitPercent: 0, gatheringAid: 0 });
+      return repository.house.pop;
+    };
+    const invalid = { id: 'c1', workplaceId: null, severeMonths: INVALIDITY_MONTHS, invalid: false };
+    expect([await popAfter([invalid]), await popAfter([invalid, { ...invalid, id: 'c2', severeMonths: 0 }])]).toEqual([6, 0]);
+  });
+
+  test('an invalid takes nothing off the share of the settlers who have a job', () => {
+    const person = { health: 100, mentalHealth: 100, workplaceId: null, severeMonths: 0, invalid: false };
+    const jobsOf = (people) => prestigeOfHouses([{ id: 'h1', type: 'House-Red', level: 1, pop: people.length }], new Map([['h1', people]]), 0).measures.jobs;
+    const worker = { ...person, workplaceId: 'farm' };
+    expect([jobsOf([worker, person]), jobsOf([worker, { ...person, severeMonths: INVALIDITY_MONTHS }])]).toEqual([50, 100]);
   });
 
   test('gathering keeps everyone when the city pays for it, and only then', async () => {

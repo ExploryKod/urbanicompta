@@ -8,7 +8,7 @@ use serde_json::Value;
 use crate::harvest::is_operational;
 use crate::links::{entries, range_of, with_role};
 use crate::meals::longest_hunger;
-use crate::people::{Citizen, Citizens, house_ids, noble_level, seeking_work, set_population};
+use crate::people::{Citizen, Citizens, house_ids, is_invalid, noble_level, seeking_work, set_population};
 use crate::price::{PriceCatalog, PriceError};
 use crate::world::{Awaiting, Ban, Building, Crisis, Move, World, distance};
 
@@ -246,7 +246,7 @@ pub struct Leaver {
     pub before: i64,
 }
 
-/// The causes counted in days, read on how the day before ended: nobody of the house has a paid job nor is on an explorer's journey, no money has come in for more than a month, somebody has
+/// The causes counted in days, read on how the day before ended: somebody of the house could work (an invalid cannot), and nobody has a paid job nor is on an explorer's journey, no money has come in for more than a month, somebody has
 /// gone without a meal, the house has had nothing to drink, somebody is ill.
 pub fn run_daily_departures(
     catalog: &PriceCatalog,
@@ -257,6 +257,7 @@ pub fn run_daily_departures(
     arrival: &mut impl FnMut(&str) -> Result<Citizen, PriceError>,
 ) -> Result<Vec<Leaver>, PriceError> {
     let mut signals: Signals = ["jobless", "noIncome", "hungry", "thirsty", "sick"].into_iter().map(|signal| (signal.to_owned(), BTreeMap::new())).collect();
+    let invalid_after = catalog.health_figure("INVALIDITY_MONTHS")?;
     let mut houses = Vec::new();
     for id in house_ids(catalog, world)? {
         let house = world.buildings.get_mut(&id).expect("a house");
@@ -264,9 +265,11 @@ pub fn run_daily_departures(
         if category["outsideHealth"] == true {
             continue;
         }
-        let works = citizens.get(&id).is_some_and(|residents| residents.iter().any(|citizen| citizen.workplace_id.is_some()));
+        let residents = citizens.get(&id).map(Vec::as_slice).unwrap_or_default();
+        let works = residents.iter().any(|citizen| citizen.workplace_id.is_some());
+        let can_work = residents.iter().any(|citizen| !is_invalid(category, citizen, invalid_after));
         let gathers = pace.gathering_paid && house.free_time.as_ref().and_then(|doing| doing.get("forage")).is_some_and(|&hands| hands > 0);
-        let jobless = seeking_work(category, house) > 0 && house.expedition.is_none() && !gathers && !works;
+        let jobless = seeking_work(category, house) > 0 && house.expedition.is_none() && !gathers && can_work && !works;
         house.jobless_since = jobless.then(|| house.jobless_since.unwrap_or(turn));
         let lived = house.inhabitants > 0;
         let no_income = if house.expedition.is_some() {

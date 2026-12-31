@@ -1,7 +1,8 @@
 import { SOCIAL_CATEGORY } from '../../../../shared/population/socialCategoryCatalog.js';
 import { prestigeOf, settlersReadingOf } from '../../../../shared/population/PrestigePolicy.js';
-import { foundersHouseOf, houseIsOutsideHealth } from '../../../../shared/population/workforceQueries.js';
+import { foundersHouseOf, houseInvalidityRule, houseIsOutsideHealth } from '../../../../shared/population/workforceQueries.js';
 import { bagOf } from '../../../../shared/population/ExpeditionPolicy.js';
+import { isInvalid } from '../../domain/policies/InvalidityPolicy.js';
 import { isOnOffer } from '../../domain/policies/HouseCallPolicy.js';
 import { residentialGroupOfType } from '../../domain/policies/HouseCapacityPolicy.js';
 
@@ -19,6 +20,7 @@ export function prestigeOfHouses(houses, citizens, partners) {
     topLevel: Math.max(...Object.keys(SOCIAL_CATEGORY[residentialGroupOfType(type)].tiers).map(Number)),
     // Nobody has eaten yet in a house that was never lived in.
     fed: lastConsumption && pop > 0 ? { taken: lastConsumption.taken ?? 0, demand: lastConsumption.demand ?? 0 } : null,
+    invalid: (citizens.get(id) ?? []).filter((citizen) => citizen.workplaceId === null && isInvalid(citizen, houseInvalidityRule(type))).length,
     citizens: citizens.get(id) ?? [],
   })));
   return { ...prestigeOf({ inhabitants: houses.reduce((sum, { pop }) => sum + pop, 0), partners, settlers }), settlers };

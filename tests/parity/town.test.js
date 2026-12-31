@@ -127,6 +127,7 @@ const harnessCitizen = (citizen) => ({
  */
 async function drawnCities() {
   const draw = seeded(7);
+  const invalidDraw = seeded(41);
   const settlersHouses = Object.entries(SOCIAL_CATEGORY).filter(([, { outsideHealth }]) => outsideHealth !== true)
     .map(([group, { tiers }]) => ({ type: Object.keys(buildingCatalog).find((type) => buildingCatalog[type].residentialGroup === group), top: Math.max(...Object.keys(tiers).map(Number)) }));
   const seen = { levels: new Set(), waiting: 0, filled: 0, renown: 0, wealth: 0 };
@@ -161,7 +162,7 @@ async function drawnCities() {
       }));
       citizens[rows.at(-1).id] = Array.from({ length: pop }, (_, index) => harnessCitizen({
         id: uuid(`4000${String(n).padStart(4, '0')}`, index), arrivalTurn: 0, constitution: { convergence: 1, sensitivity: 1 }, workplaceId: draw.chance(jobs + 0.05) ? 'work' : null,
-        health: 100 * health + draw.next(), mentalHealth: 80, severeMonths: 0, invalid: false,
+        health: 100 * health + draw.next(), mentalHealth: 80, severeMonths: 0, invalid: invalidDraw.chance(0.15),
       }));
     }
     // The warehouse the business of a house draws from.
@@ -196,7 +197,7 @@ async function drawnCities() {
 
 (file ? describe : describe.skip)('the town of the month', () => {
   test('writes what drawn months do', async () => {
-    const draw = seeded(7);
+    const draw = seeded(47);
     const citizenDraw = seeded(23);
     const deathDraw = seeded(53);
     const hungerDraw = seeded(71);
@@ -243,6 +244,10 @@ async function drawnCities() {
     for (const row of (await rows()).filter(({ type }) => buildingCatalog[type].residentialGroup)) {
       if (row.type === 'House-Mayor' || draw.chance(0.7)) await housing.saveArrivals(row.instanceId, { pop: 6, livedInSince: 0 });
     }
+    // A house of invalids for life: nobody there could hold a post, and nobody leaves for want of one.
+    const invalidHouse = (await rows()).findLast(({ type, pop }) => type === 'House-Red' && pop > 0);
+    const invalids = (await registry.forHamlet(TEST_HAMLET_ID)).get(invalidHouse.instanceId).map((citizen) => ({ ...citizen, invalid: true }));
+    await db.transaction('rw', db.houses, db.citizens, () => registry.updateHealth(invalids));
     const residentsAtStart = await citizens();
     const start = (await rows()).map(harnessRow);
     const houseRows = start.filter((row) => buildingCatalog[row.type].residentialGroup);
@@ -311,7 +316,7 @@ async function drawnCities() {
     const departures = new RunDepartures(housing, citizensByHouse);
     const wealthyWatch = new WatchWealthyHouses(housing, citizensByHouse);
 
-    const seen = { volunteers: 0, atRest: 0, fromReserve: 0, weakened: 0, renown: 0, explorer: 0, journeys: 0, home: 0, food: 0, order: 0, money: 0, up: 0, down: 0, arrived: 0, impatient: 0, jobless: 0, hungry: 0, noIncome: 0, thirsty: 0, bedridden: 0, plague: 0, hastened: 0, foraging: 0, building: 0, health: 0, suicides: 0, departed: 0, disappointed: 0, richWorkers: 0, invalid: 0, absent: 0, appointed: 0, builders: 0, btp: 0 };
+    const seen = { unable: 0, volunteers: 0, atRest: 0, fromReserve: 0, weakened: 0, renown: 0, explorer: 0, journeys: 0, home: 0, food: 0, order: 0, money: 0, up: 0, down: 0, arrived: 0, impatient: 0, jobless: 0, hungry: 0, noIncome: 0, thirsty: 0, bedridden: 0, plague: 0, hastened: 0, foraging: 0, building: 0, health: 0, suicides: 0, departed: 0, disappointed: 0, richWorkers: 0, invalid: 0, absent: 0, appointed: 0, builders: 0, btp: 0 };
     const steps = [];
     for (month = 0; month < MONTHS; month += 1) {
       const monthIndex = month % 12;
@@ -334,7 +339,7 @@ async function drawnCities() {
           // The player prepares an explorer, and most of the time tells him to leave.
           if (draw.chance(0.6)) patch.explorerBag = { ...bagOf(row), groups: 1 + draw.below(EXPEDITION_MAX_GROUPS), ordered: draw.chance(0.8) };
           const without = (Object.values(row.mealTable?.hunger ?? {})[0] ?? 0) + 1;
-          const thirst = draw.chance(0.9) && deprived.get(row.instanceId) === 'thirst' ? (row.mealTable?.thirst ?? 0) + 1 : 0;
+          const thirst = draw.chance(0.97) && deprived.get(row.instanceId) === 'thirst' ? (row.mealTable?.thirst ?? 0) + 1 : 0;
           const drank = { clean: 0, raw: draw.chance(0.9) ? 600 : 0, juice: 0 };
           patch.mealTable = { thirst, drank, fresh: {}, reserve: draw.chance(0.7) ? { wheat: 700 } : {}, onTheWay: {}, brought: {}, eaten: {}, lastEaten: {}, missed: { someone: 0, ...Object.fromEntries((residents[row.instanceId] ?? []).map(({ id }) => [id, hungerDraw.chance(0.6) ? 0 : 2 ** hungerDraw.below(11) - 1])) }, hunger: { someone: draw.chance(0.9) && deprived.get(row.instanceId) === 'hunger' ? without : 0 } };
           // The founders themselves do not eat enough some days: they leave the workplaces.
@@ -410,6 +415,8 @@ async function drawnCities() {
         targetPop: change.targetPop,
         unmet: (change.unmetRequirements ?? []).map(({ kind, category, current, target }) => ({ kind, category, current, target })),
       }));
+      seen.unable += after.filter((row) => row.pop > 0 && row.type !== 'House-Mayor' && !row.expedition && row.joblessSince == null
+        && residentsAfter[row.id].every((citizen) => citizen.invalid && citizen.workplaceId === null)).length;
       seen.up += changes.filter((change) => change.targetLevel > change.previousLevel).length;
       seen.down += changes.filter((change) => change.targetLevel < change.previousLevel).length;
       seen.arrived += arrived;

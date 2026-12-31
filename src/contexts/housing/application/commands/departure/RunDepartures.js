@@ -5,7 +5,8 @@ import { daysBeforeLeaving, distressRate, strainAfter } from '../../../../../sha
 import { longestHunger } from '../../../../../shared/population/HouseMealPolicy.js';
 import { bedriddenOf } from '../../../../../shared/population/OutbreakCatalog.js';
 import { awayFrom } from '../../../../../shared/population/ExpeditionPolicy.js';
-import { houseIsOutsideHealth, residentsSeekingWork } from '../../../../../shared/population/workforceQueries.js';
+import { isInvalid } from '../../../domain/policies/InvalidityPolicy.js';
+import { houseInvalidityRule, houseIsOutsideHealth, residentsSeekingWork } from '../../../../../shared/population/workforceQueries.js';
 
 /** The day the household that lives there began. */
 function livedInSinceOf({ id, livedInSince }) {
@@ -43,7 +44,7 @@ export class RunDepartures {
 
   /**
    * The causes counted in days, read on how the day before ended:
-   * - `jobless`: nobody of the house has a paid job, nor gathers for the city's pay (GatheringAidCatalog.js), nor is on an explorer's journey (`house.joblessSince`, the day it began);
+   * - `jobless`: somebody of the house could work (a house of invalids is without a job for no fault of the city's) and nobody has a paid job, nor gathers for the city's pay (GatheringAidCatalog.js), nor is on an explorer's journey (`house.joblessSince`, the day it began);
    * - `noIncome`: no money has come in for more than a month (`house.incomeOn`, the day it last did: executeMonth), whatever the reason: a wage that is not paid is none. A rich household lives on its fortune;
    * - `hungry`, `thirsty`: the longest without a meal, the days without a drink; `sick`: somebody is ill.
    * @param {{ turn: number, daysPerMonth: number, patience: number, benefitPercent: number, gatheringAid: number }} params `patience`: in percent (patienceOf); `benefitPercent`: the rate of the unemployment benefit
@@ -58,7 +59,10 @@ export class RunDepartures {
     const paidByCity = new Set();
     const houses = (await this.repository.findResidentialHouses()).filter((house) => !houseIsOutsideHealth(house.type));
     for (const house of houses) {
-      const jobless = residentsSeekingWork(house) > 0 && awayFrom(house) === 0 && !isPaidToGather(house, gatheringAid) && !(residents.get(house.id) ?? []).some((citizen) => citizen.workplaceId !== null);
+      const people = residents.get(house.id) ?? [];
+      const rule = houseInvalidityRule(house.type);
+      const jobless = residentsSeekingWork(house) > 0 && awayFrom(house) === 0 && !isPaidToGather(house, gatheringAid)
+        && people.some((citizen) => !isInvalid(citizen, rule)) && !people.some((citizen) => citizen.workplaceId !== null);
       joblessSince.set(house.id, jobless ? house.joblessSince ?? turn : null);
       signals.jobless.set(house.id, jobless ? turn - joblessSince.get(house.id) : 0);
       const lived = house.pop > 0;

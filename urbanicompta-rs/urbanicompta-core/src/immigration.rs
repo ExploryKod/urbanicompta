@@ -55,6 +55,7 @@ fn measures_of(catalog: &PriceCatalog, world: &World, citizens: &Citizens, house
     let inhabitants = houses.iter().map(|id| world.buildings[id].inhabitants).sum();
     let (mut pop, mut housed, mut comfort, mut demand, mut taken) = (0, 0, 0, 0, 0);
     let (mut people, mut seekers, mut health, mut working) = (0, 0, 0, 0);
+    let invalid_after = catalog.health_figure("INVALIDITY_MONTHS")?;
     for id in houses {
         let house = &world.buildings[id];
         let category = category(catalog, house)?;
@@ -72,7 +73,8 @@ fn measures_of(catalog: &PriceCatalog, world: &World, citizens: &Citizens, house
         }
         for citizen in citizens.get(id).into_iter().flatten() {
             people += 1;
-            seekers += i64::from(!house.wealthy || citizen.workplace_id.is_some());
+            // Neither the rich nor an invalid needs a job.
+            seekers += i64::from(citizen.workplace_id.is_some() || (!house.wealthy && !is_invalid(category, citizen, invalid_after)));
             health += citizen.health.floor() as i64;
             working += i64::from(citizen.workplace_id.is_some());
         }
