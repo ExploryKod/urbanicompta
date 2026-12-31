@@ -22,8 +22,8 @@ const CARRIED_MONTH = 0;
 /** @param {string | null} accountKey @param {string} hamletId @returns {string} */
 const scopeKeyOf = (hamletId, accountKey) => `${hamletId}\u0000${accountKey ?? ''}`;
 
-/** `types`: what the lines of each type moved of the cash (centimes, below nothing when paid out). `closedTypes`: the year's total of each type in a closed year (euros).
- * @typedef {{ totals: Map<string, { debit: number, credit: number }>, flows: Map<string, { in: number, out: number }>, types: Map<string, number>, closedTypes: Map<string, number> }} MonthFold */
+/** `types`: what the lines of each type moved of the cash (centimes, below nothing when paid out). `closedTypes`: the year's total of each type in a closed year (euros). `closedProduct`: the domestic product of each month (1 to 12) of a closed year (centimes).
+ * @typedef {{ totals: Map<string, { debit: number, credit: number }>, flows: Map<string, { in: number, out: number }>, types: Map<string, number>, closedTypes: Map<string, number>, closedProduct: Map<number, number> }} MonthFold */
 
 export class LegsFold {
   /** @type {Map<string, { hamletId: string, accountKey: string | null, years: Map<number, Map<number, MonthFold>> }>} */
@@ -64,7 +64,7 @@ export class LegsFold {
     }
     const months = scope.years.get(year) ?? new Map();
     scope.years.set(year, months);
-    const fold = months.get(month) ?? { totals: new Map(), flows: new Map(), types: new Map(), closedTypes: new Map() };
+    const fold = months.get(month) ?? { totals: new Map(), flows: new Map(), types: new Map(), closedTypes: new Map(), closedProduct: new Map() };
     months.set(month, fold);
     const legs = postingsOf(entry);
     for (const leg of legs) {
@@ -77,6 +77,8 @@ export class LegsFold {
     else fold.types.set(entry.type, (fold.types.get(entry.type) ?? 0) + cashChangeOfLegs(legs));
     // What moved the cash: a year closed by a purge no longer has its lines, so it says it in its digest.
     if (opening && !entry.closing?.cashFlows) throw new Error(`[fold] the closing of year ${entry.year} carries no cash flows: it was written by an older purge`);
+    if (opening && !entry.closing.product) throw new Error(`[fold] the closing of year ${entry.year} carries no product: it was written by an older purge`);
+    if (opening) for (const [closedMonth, centimes] of Object.entries(entry.closing.product)) fold.closedProduct.set(Number(closedMonth), (fold.closedProduct.get(Number(closedMonth)) ?? 0) + centimes);
     const flows = opening ? Object.entries(entry.closing.cashFlows).map(([account, flow]) => ({ account, ...flow })) : cashFlowsOfLegs(legs);
     for (const flow of flows) {
       const kept = fold.flows.get(flow.account) ?? { in: 0, out: 0 };
@@ -158,6 +160,35 @@ export class LegsFold {
       }
     }
     return byAccount;
+  }
+
+  /**
+   * Every month of every account of a hamlet, in one pass: what a series month by month is added up from.
+   * @param {string} hamletId
+   * @param {(accountKey: string | null, key: number, totals: Map<string, { debit: number, credit: number }>) => void} visit `key`: `year × 12 + (month - 1)`; the à-nouveaux of a closed year are no month
+   */
+  forEachMonthOf(hamletId, visit) {
+    for (const scope of this.#scopes.values()) {
+      if (scope.hamletId !== hamletId) continue;
+      for (const [year, months] of scope.years) {
+        for (const [month, { totals }] of months) if (month !== CARRIED_MONTH) visit(scope.accountKey, year * 12 + (month - 1), totals);
+      }
+    }
+  }
+
+  /** What each month of the closed years produced, as their digests kept it. @param {string} hamletId @returns {Map<number, number>} centimes, by the key of `forEachMonthOf` */
+  closedProductsOf(hamletId) {
+    const products = new Map();
+    for (const scope of this.#scopes.values()) {
+      if (scope.hamletId !== hamletId) continue;
+      for (const [year, months] of scope.years) {
+        for (const [month, centimes] of months.get(CARRIED_MONTH)?.closedProduct ?? []) {
+          const key = year * 12 + (month - 1);
+          products.set(key, (products.get(key) ?? 0) + centimes);
+        }
+      }
+    }
+    return products;
   }
 
   /**

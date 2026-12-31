@@ -14,9 +14,18 @@ import {
 } from './SupplyTraceabilityPresenter.js';
 import { listQuantityConsumerNeeds, monthlyAmountOf } from '../../../../shared/building-catalog/resourceRoleQueries.js';
 import { html } from '../../shell/safeHtml.js';
+import { surveyLine } from '../../shell/surveyNote.js';
 
 /** @type {{ supply: object } | null} */
 let deps = null;
+
+/**
+ * There is nothing to count: not in the year chosen, or not yet at all.
+ * @param {HTMLElement} container @param {number | null} selectedYear @param {string} first what brings the first figure
+ */
+function showNothingCounted(container, selectedYear, first) {
+    container.replaceChildren(surveyLine(selectedYear === null ? `Nos statisticiens n’ont encore rien à compter : les chiffres viendront avec ${first}.` : 'Rien à compter cette année-là.'));
+}
 
 /** Category pill selected in the Satisfaction tab, or null for food (default). */
 let activeChartCategory = null;
@@ -373,7 +382,7 @@ function renderNeedStats(container, transactions, needTotalKey, need, needLabel,
         .sort((a, b) => a.year !== b.year ? b.year - a.year : b.month - a.month);
 
     if (filtered.length === 0) {
-        container.innerHTML = `<div class="no-supply-stats"><div class="no-supply-stats-icon">📊</div><div class="no-supply-stats-text">Aucune donnée de consommation enregistrée pour ce besoin.</div></div>`;
+        showNothingCounted(container, selectedYear, 'la première consommation');
         return;
     }
 
@@ -430,7 +439,7 @@ function renderProductionStats(container, transactions, category, selectedYear) 
     );
 
     if (relevant.length === 0) {
-        container.innerHTML = `<div class="no-supply-stats"><div class="no-supply-stats-icon">📊</div><div class="no-supply-stats-text">Aucune production enregistrée pour ce bien.</div></div>`;
+        showNothingCounted(container, selectedYear, 'la première production');
         return;
     }
 
@@ -497,7 +506,7 @@ function renderDeliveryStats(container, transactions, category, selectedYear) {
     );
 
     if (relevant.length === 0) {
-        container.innerHTML = `<div class="no-supply-stats"><div class="no-supply-stats-icon">📊</div><div class="no-supply-stats-text">Aucune livraison enregistrée pour ce besoin.</div></div>`;
+        showNothingCounted(container, selectedYear, 'la première livraison');
         return;
     }
 
@@ -654,7 +663,7 @@ async function renderSatisfactionChart() {
     const consumerNeeds = listQuantityConsumerNeeds();
 
     if (!activeChartCategory) {
-        container.innerHTML = `<div class="no-supply-stats"><div class="no-supply-stats-icon">📊</div><div class="no-supply-stats-text">Aucune donnée disponible</div></div>`;
+        showNothingCounted(container, selectedYear, 'les premiers repas');
         return;
     }
 
@@ -689,7 +698,7 @@ async function renderSatisfactionChart() {
             .filter(d => selectedYear === null || d.year === selectedYear)
             .sort((a, b) => a.year !== b.year ? b.year - a.year : b.month - a.month);
         if (filteredData.length === 0) {
-            container.innerHTML = `<div class="no-supply-stats"><div class="no-supply-stats-icon">📊</div><div class="no-supply-stats-text">Aucune donnée disponible</div></div>`;
+            showNothingCounted(container, selectedYear, 'les premiers repas');
             return;
         }
         const dataByYear = {};

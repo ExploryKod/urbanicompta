@@ -182,6 +182,25 @@ export const HELP = Object.freeze({
       { label: 'Tant qu’il n’y a pas de marché', text: 'On ne peut pas comparer des prix qui n’existent pas encore : le chiffre attend un marché plutôt que d’être deviné.' },
     ],
   },
+  'economy.productHistory': {
+    about: 'l’évolution du PIB par habitant',
+    title: 'Le PIB par habitant au fil du temps',
+    message: 'Chaque date donne le PIB des **douze mois** qui s’y terminent, divisé par les habitants à ce moment-là. Une seule bonne récolte ne fait donc pas bondir les barres.',
+    items: [
+      { label: 'Nominal', text: 'Ce que la ville produit, aux prix d’ici.' },
+      { label: 'En PPA', text: 'Ce que ce PIB permet vraiment d’acheter. S’il monte moins vite que le nominal, ce sont surtout les prix qui ont monté.' },
+      { label: 'Plus d’habitants', text: 'Le PIB par habitant peut baisser alors que la ville produit plus : de nouveaux venus ne travaillent pas toujours tout de suite.' },
+    ],
+  },
+  'economy.productCities': {
+    about: 'le PIB par habitant des autres villes',
+    title: 'Votre ville et les autres',
+    message: 'Le PIB **nominal** compte aux prix de chaque ville. Le PIB **en PPA** compte aux mêmes prix pour toutes : c’est lui qui dit où l’on vit le mieux.',
+    items: [
+      { label: 'PPA plus haute que le nominal', text: 'La vie y est bon marché : un petit revenu y achète plus.' },
+      { label: 'Nominal plus haut que la PPA', text: 'La ville est chère : ses habitants gagnent plus, mais chaque euro y achète moins.' },
+    ],
+  },
   'economy.gni': {
     about: 'le PNB',
     title: 'Le produit national brut (PNB)',

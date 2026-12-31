@@ -164,14 +164,14 @@ export function initAdministratorPanel(deps = {}) {
     if (import.meta.env?.DEV) console.info(`[admin-perf] section ${sectionId} shown in ${(performance.now() - startedAt).toFixed(0)} ms (synchronous part)`);
   }
 
-  /** The categories on show: the closed ones (openScreens.js) are passed over, but for the one the player is on. */
-  const shownButtons = () => navButtons.filter((btn) => !btn.hasAttribute('data-screen-closed') || btn.classList.contains('selected'));
+  /** The categories the arrow keys go through: the closed ones (openScreens.js), greyed, are passed over, but for the one the player is on. */
+  const openButtons = () => navButtons.filter((btn) => !btn.hasAttribute('data-screen-closed') || btn.classList.contains('selected'));
 
   /**
    * @param {number} delta
    */
   function moveTabSelection(delta) {
-    const shown = shownButtons();
+    const shown = openButtons();
     if (shown.length === 0) return;
     const currentIndex = Math.max(
       0,
@@ -236,14 +236,14 @@ export function initAdministratorPanel(deps = {}) {
         break;
       case 'Home':
         event.preventDefault();
-        if (shownButtons()[0]?.dataset.section) {
-          showSection(shownButtons()[0].dataset.section, { focusTab: true });
+        if (openButtons()[0]?.dataset.section) {
+          showSection(openButtons()[0].dataset.section, { focusTab: true });
         }
         break;
       case 'End':
         event.preventDefault();
         {
-          const last = shownButtons().at(-1);
+          const last = openButtons().at(-1);
           if (last?.dataset.section) {
             showSection(last.dataset.section, { focusTab: true });
           }
@@ -251,6 +251,8 @@ export function initAdministratorPanel(deps = {}) {
         break;
       case 'Enter':
       case ' ':
+        // A closed category is pressed as with the mouse: it says when it opens.
+        if (!openButtons().includes(target)) break;
         event.preventDefault();
         {
           const sectionId = target.dataset.section;

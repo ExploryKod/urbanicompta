@@ -45,7 +45,7 @@ describe('the first stages of a city', () => {
     // October, months of 5 days: the wheat is sold in August, 10 months away. 12 people eat, 2 of them what they gather.
     const goal = ({ home = {}, rows = [field, ...others], held = 500, time = 100 } = {}) => stagesOf({
       houses: [tent('a', 'House-Purple'), tent('b', 'House-Red', home)], rows, time,
-      month: { key: 2, treasury: null, unemployment: 0, bankType: null, monthIndex: 9, daysPerMonth: 5, food: { categories: ['wheat'], people: 12, gathered: 2, held } },
+      month: { key: 2, treasury: null, unemployment: 0, bankType: null, monthIndex: 9, daysPerMonth: 5, food: { categories: ['wheat'], people: 12, gathered: 2, held }, firstEconomy: null },
     }).find(({ milestoneId }) => ['stable-city', 'chain-works'].includes(milestoneId));
 
     expect(goal().milestoneId).toBe('stable-city');
@@ -58,6 +58,16 @@ describe('the first stages of a city', () => {
     const { milestoneId, params } = goal({ rows: [{ type: 'Farm-Wheat' }, ...others], held: 60 });
     const { body } = milestoneDraft(milestoneId, params);
     for (const word of ['première récolte', 'août', '6 jours', '50']) expect(body).toContain(word);
+  });
+
+  test('the first time the economy is measured is told with its figures, and opens its screen', () => {
+    const month = { key: 0, treasury: null, unemployment: 0, bankType: null, monthIndex: 5, daysPerMonth: 5, food: { categories: [], people: 12, gathered: 12, held: 0 } };
+    const firstEconomy = { months: 6, gdp: -120, population: 12, publicDebt: { gross: 0 } };
+    const [report] = stagesOf({ houses: [], month: { ...month, firstEconomy } });
+    expect(report.milestoneId).toBe('first-statistics');
+    const { body } = milestoneDraft(report.milestoneId, report.params);
+    for (const word of ['négative', 'IDH', '> economy']) expect(body).toContain(word);
+    expect(told({ houses: [], month: { ...month, firstEconomy: null } })).toEqual([]);
   });
 
   test('when those who gather for nothing begin to complain, the city may share its treasure with them; once it does, it is not proposed', () => {

@@ -231,6 +231,11 @@
     font-weight: 500;
 }
 
+/* The first year has none before it (FinancesSectionPresenter.js) */
+.finances-table.finances-table--first-year .last-year-col {
+    display: none;
+}
+
 .finances-table .finances-row-label {
     font-weight: 500;
     color: var(--primary);

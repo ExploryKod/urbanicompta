@@ -41,6 +41,7 @@
 .delay-ui-wrapper,
 .hud-bar,
 .hud-bar__start,
+.hud-bar__middle,
 .hud-bar__end,
 .hud-bar__row {
   pointer-events: none;
@@ -51,12 +52,11 @@
 }
 
 /* -------------------------------------------------------------------------
-   Status strip above the bottom buttons: the tutorial's objective and the circles of alert (AlertCircles.js, alert-circles.css)
+   Status strip above the bottom buttons: the tutorial's objective (TutorialObjective.js)
    ------------------------------------------------------------------------- */
 
 /*
- * The tutorial's objective and the circles of alert share one strip above the bottom buttons: side by side in landscape,
- * stacked in portrait. The strip clears the construction row (wide screens) or the bottom band (phone and tablet, where the open group sits in the band).
+ * The strip clears the construction row (wide screens) or the bottom band (phone and tablet, where the open group sits in the band).
  * It lets clicks through to the map.
  */
 .hud-pills {
@@ -75,7 +75,6 @@
   flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 8px;
   pointer-events: none;
 }
 
@@ -86,13 +85,6 @@
 @media screen and (max-width: 1024px) {
   .hud-pills {
     bottom: calc(var(--hud-bottom-height) + env(safe-area-inset-bottom, 0px) + 8px);
-  }
-}
-
-@media screen and (orientation: portrait) {
-  .hud-pills {
-    flex-direction: column;
-    gap: 6px;
   }
 }
 
@@ -108,7 +100,7 @@
   max-width: 100%;
 }
 
-/* Full-width row: left column (exit) + right column (time/budget, camera) */
+/* Full-width row: left column (exit) + middle column (the city's needs and levels, the circles of alert under them) + right column (time/budget, camera) */
 .hud-bar {
   display: flex;
   flex-direction: row;
@@ -131,6 +123,15 @@
   flex: 0 0 auto;
   align-items: flex-start;
   z-index: 1;
+}
+
+/* All the room between the two corners, so that the circles never run under them */
+.hud-bar__middle {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
 }
 
 .hud-bar__end {

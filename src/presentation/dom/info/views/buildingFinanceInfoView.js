@@ -1,5 +1,6 @@
 import { balanceSheetView } from './balanceSheetView.js';
 import { loadingNote } from '../../shell/loadingState.js';
+import { surveyLine } from '../../shell/surveyNote.js';
 import { accountLedgerView, trialBalanceView } from './accountLedgerView.js';
 import { labelCells } from './stackableTable.js';
 import { initScrollStripArrows } from '../../shell/scrollStripArrows.js';
@@ -350,6 +351,7 @@ async function renderAccount(container, model, accountKind, rows, stillCurrent =
     ...(administratorPay ? [administratorPayNotice(administratorPay)] : []),
     months,
     financeToolbar(model, accountKind, isPersonal, showContent),
+    ...comparisonNote(finance),
     content,
     cash,
     cashDetails,
@@ -359,6 +361,13 @@ async function renderAccount(container, model, accountKind, rows, stillCurrent =
     ...(isPersonal && bankId ? depositControls(model, bankId, rerender) : []),
     periodNote,
   );
+}
+
+/** What the account cannot be compared with yet, in the game's first year or its first month: a line instead of a column of zeros. @returns {HTMLElement[]} */
+function comparisonNote(finance) {
+  if (finance.scope === 'year') return finance.years.previous === null ? [surveyLine('La comparaison avec l’année précédente commence en janvier.')] : [];
+  // A first month read again later has nothing to come.
+  return finance.hasMonthBefore || finance.month !== finance.currentMonth ? [] : [surveyLine('Le premier mois complet se lira en février.')];
 }
 
 /** The month of this year the account is read at (null: the current one); a per-viewer convenience, not game state. */
@@ -622,7 +631,7 @@ function statementTable(rows, finance, onOpenDetail = null) {
 }
 
 /**
- * The columns of the table: the month columns by default, the year pill swaps them for last year and this year so far (the PCG's N-1 and N).
+ * The columns of the table: the month columns by default (the game's first month has none before it), the year pill swaps them for last year and this year so far (the PCG's N-1 and N).
  * @param {{ scope?: string, years?: { previous: number | null, current: number }, lastMonth: object | null, monthToDate: object }} finance
  * @returns {Array<{ label: string, figures: object }>}
  */
@@ -633,7 +642,7 @@ function columnsOf(finance) {
       { label: `Année ${finance.years.current} (en cours)`, figures: finance.monthToDate },
     ];
   }
-  return [{ label: 'Mois dernier', figures: finance.lastMonth }, { label: 'Cumul du mois', figures: finance.monthToDate }];
+  return [...(finance.hasMonthBefore ? [{ label: 'Mois dernier', figures: finance.lastMonth }] : []), { label: 'Cumul du mois', figures: finance.monthToDate }];
 }
 
 /**

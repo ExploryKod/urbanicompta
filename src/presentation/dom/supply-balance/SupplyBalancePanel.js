@@ -16,6 +16,7 @@ import { FREE_ACTIVITIES } from '../../../shared/population/FreeActivityCatalog.
 import { getSessionGameTime } from '../../../composition/sessionRuntime.js';
 import { drawOnceRead } from '../shell/panelState.js';
 import { html } from '../shell/safeHtml.js';
+import { surveyHtml } from '../shell/surveyNote.js';
 import { drawFoodCycles } from './FoodCyclesView.js';
 
 /** @type {{ supply: { describeSupplyBalance: () => Promise<Array<object>>, describePurchasingPower: () => Promise<object>, describeFoodCycles: () => Promise<object> }, housing: { getHunger: () => Promise<{ famished: number, disette: number, penurie: number, atRisk: { disette: number, penurie: number } }> }, popupManager?: object | null } | null} */
@@ -233,7 +234,7 @@ export async function renderPurchasingPower() {
 async function drawPurchasingPower(container) {
   const power = await deps.supply.describePurchasingPower();
   if (!power.ready) {
-    container.innerHTML = html`<div class="supply-balance-caveat"><p><strong>Pas encore de chiffres.</strong> Le pouvoir d’achat se lit sur un mois de comptes complet : il s’affiche au début du deuxième mois.</p></div>`;
+    container.innerHTML = html`${surveyHtml({ settledMonths: power.months, neededMonths: 1, note: 'Le pouvoir d’achat se lit sur un mois de comptes complet.' })}`;
     return;
   }
   const basis = power.months === 12 ? `l'année ${power.year}` : `les ${power.months} premiers mois`;

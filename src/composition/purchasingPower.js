@@ -2,16 +2,23 @@ import { developmentIndexOf, isServedNow } from '../shared/population/Developmen
 import { roundToCentime } from '../shared/money/roundToCentime.js';
 
 /**
- * The purchasing power of the houses, by kind of house (a social category is named by its house): what a house earns in a month, what it must pay whatever it does (taxes,
- * contributions, services, rent), what is left to live on, and what its basic needs cost at the markets' prices. The two readings come from two contexts (the journal's, the markets'),
- * joined here by house. Nothing is stored; a house with no basket throws, a need no market prices is told apart, never given a price.
- *
- * @param {object} params
- * @param {Array<{ id: string, type: string, savings: number, income: number, mandatory: number, goodsBought: number }>} params.households the accounting's monthly averages per house
- * @param {Array<{ houseId: string, pop: number, cost: number, needs: Array<{ totalKey: string, unitPrice: number | null }> }>} params.baskets the supply's monthly basket per house
- * @returns {Array<{ type: string, houses: number, residents: number, perHouse: { savings: number, income: number, mandatory: number, livingMargin: number, goodsBought: number, basket: number }, coverage: number | null, housesShort: number, unpriced: string[] }>}
- *   `coverage`: the living margin over the basket (1 = it just covers the basic needs), null when the basket is nothing; `unpriced`: the needs no market sells, left out of the basket
+ * What the same basket costs at the reference chain's prices over what it costs at the markets here: above 1 where life is cheaper.
+ * @param {Array<{ needs: Array<{ unitPrice: number | null, cost: number, referenceCost: number }> }>} baskets the supply's baskets
+ * @returns {number | null} null when no market prices a need yet
  */
+export function parityOf(baskets) {
+  let actual = 0;
+  let reference = 0;
+  for (const basket of baskets) {
+    for (const need of basket.needs) {
+      if (need.unitPrice === null) continue;
+      actual += need.cost;
+      reference += need.referenceCost;
+    }
+  }
+  return actual > 0 ? Math.round((reference / actual) * 1000) / 1000 : null;
+}
+
 /**
  * What the economy of the hamlet is worth once prices are compared with the reference chain's: the domestic product in purchasing power parity (the product, scaled by what the
  * same basket costs at the reference prices over what it costs at the hamlet's), the same per inhabitant, and the debts against the product. The accounting's figures are joined
@@ -23,16 +30,7 @@ import { roundToCentime } from '../shared/money/roundToCentime.js';
  */
 export function economyOf({ economy, baskets }) {
   if (!economy.ready) return economy;
-  let actual = 0;
-  let reference = 0;
-  for (const basket of baskets) {
-    for (const need of basket.needs) {
-      if (need.unitPrice === null) continue;
-      actual += need.cost;
-      reference += need.referenceCost;
-    }
-  }
-  const parity = actual > 0 ? Math.round((reference / actual) * 1000) / 1000 : null;
+  const parity = parityOf(baskets);
   const perInhabitant = (amount) => (economy.population > 0 ? Math.round((amount * 100) / economy.population) / 100 : null);
   const share = (amount) => (economy.gdp > 0 ? Math.round((amount / economy.gdp) * 1000) / 10 : null);
   const debt = economy.publicDebt;
@@ -72,6 +70,17 @@ export function developmentOf({ economy, reading, periodKey }) {
   return { population, fedShare, unemploymentPercentage: reading.unemploymentPercentage, incomePerInhabitant, ...index };
 }
 
+/**
+ * The purchasing power of the houses, by kind of house (a social category is named by its house): what a house earns in a month, what it must pay whatever it does (taxes,
+ * contributions, services, rent), what is left to live on, and what its basic needs cost at the markets' prices. The two readings come from two contexts (the journal's, the markets'),
+ * joined here by house. Nothing is stored; a house with no basket throws, a need no market prices is told apart, never given a price.
+ *
+ * @param {object} params
+ * @param {Array<{ id: string, type: string, savings: number, income: number, mandatory: number, goodsBought: number }>} params.households the accounting's monthly averages per house
+ * @param {Array<{ houseId: string, pop: number, cost: number, needs: Array<{ totalKey: string, unitPrice: number | null }> }>} params.baskets the supply's monthly basket per house
+ * @returns {Array<{ type: string, houses: number, residents: number, perHouse: { savings: number, income: number, mandatory: number, livingMargin: number, goodsBought: number, basket: number }, coverage: number | null, housesShort: number, unpriced: string[] }>}
+ *   `coverage`: the living margin over the basket (1 = it just covers the basic needs), null when the basket is nothing; `unpriced`: the needs no market sells, left out of the basket
+ */
 export function purchasingPowerOf({ households, baskets }) {
   const basketOf = new Map(baskets.map((basket) => [basket.houseId, basket]));
   const kinds = new Map();

@@ -1185,7 +1185,7 @@
                 type="button"
                 class="info-box economy-box stats-buttons"
                 id="economy-btn"
-                title="Économie : PIB, dette"
+                title="Économie : PIB, dette, IDH"
                 aria-label="Ouvrir l'économie du hameau"
             >
                 <span class="budget-icon" aria-hidden="true">
@@ -1374,8 +1374,12 @@
                         <div class="hud-bar__row hud-bar__row--slot" aria-hidden="true"></div>
                     </div>
 
-                    <!-- The city's needs, then its levels: prestige, economy, health (cityLevelsHud.js) -->
-                    <div id="city-levels" class="city-levels" role="group" aria-label="Besoins et niveaux de la ville"></div>
+                    <div class="hud-bar__middle">
+                        <!-- The city's needs, then its levels: prestige, economy, health (cityLevelsHud.js) -->
+                        <div id="city-levels" class="city-levels" role="group" aria-label="Besoins et niveaux de la ville"></div>
+                        <!-- One circle per kind of problem or event of the city, drawn by AlertCircles.js -->
+                        <div id="alert-circles" class="alert-circles" hidden></div>
+                    </div>
 
                     <div class="hud-bar__end">
                         <!-- Touch HUD (≤1024px): three buttons in the top-right corner, one under the other; each opens its panel to its left (hudTopRight.js) -->
@@ -1642,7 +1646,7 @@
             </nav>
 
             <!--
-                The tutorial's objective and the circles of alert, above the bottom buttons: stacked in portrait, side by side in landscape (hud.css, .hud-pills).
+                The tutorial's objective, above the bottom buttons (hud.css, .hud-pills).
                 Keep the objective's label short: it is cut with an ellipsis in one line.
             -->
             <div id="hud-pills" class="hud-pills">
@@ -1651,8 +1655,6 @@
                     <span class="tutorial-objective__label"></span>
                     <strong class="tutorial-objective__count"></strong>
                 </div>
-                <!-- One circle per kind of problem or event of the city, drawn by AlertCircles.js -->
-                <div id="alert-circles" class="alert-circles" hidden></div>
             </div>
 
             <!-- The fold toggles of the two bottom groups, outside them so that they stay put whatever the groups do (hudFoldGroup.js) -->
@@ -2144,6 +2146,7 @@
                                 100% de la population est enregistrée pour les impôts
                             </div>
 
+                            <div id="finances-year-before" data-finances-view="budget"></div>
                             <table class="finances-table" data-finances-view="budget">
                                 <thead>
                                     <tr>

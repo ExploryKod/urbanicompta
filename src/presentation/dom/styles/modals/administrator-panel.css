@@ -140,9 +140,16 @@
     transition: background-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
 }
 
-/* A screen no dépêche has spoken of yet (openScreens.js); the one the player was led to stays while it is on show. */
+/* A screen no dépêche has spoken of yet (openScreens.js) is greyed; the one the player was led to is not, while it is on show. */
 [data-screen-closed]:not(.selected) {
-    display: none !important;
+    filter: grayscale(1);
+    opacity: 0.4;
+}
+
+.administrator-nav-btn[data-screen-closed]:not(.selected):hover {
+    background-color: #fafafa;
+    color: var(--cta);
+    transform: none;
 }
 
 .administrator-nav-btn svg {

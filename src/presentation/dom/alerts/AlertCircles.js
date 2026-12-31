@@ -2,7 +2,7 @@ import { buildingName } from '../shell/CatalogVocabulary.js';
 import { AlertBoard } from './AlertBoard.js';
 
 /**
- * The circles above the bottom buttons: the problems of the city and what has just happened there (AlertBoard.js says which). The ring of an event empties with the time it has left; the
+ * The circles under the city's needs and levels, at the top of the screen: the problems of the city and what has just happened there (AlertBoard.js says which). The ring of an event empties with the time it has left; the
  * ring of a problem stays full, for only its solution takes it away. A press opens a small card that says what it is and goes to the building.
  *
  * Built with the DOM and text nodes only: a name in a sentence is never markup.

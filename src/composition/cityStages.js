@@ -69,8 +69,9 @@ export function stabilityOf({ houses, rows, time, month: { monthIndex, daysPerMo
  * @param {object} city
  * @param {number} city.time
  * @param {null | { first: boolean, cities: object[], staffed: boolean }} city.tradeOpening the neighbouring cities that start to trade today, null when none does
- * @param {null | { key: string | number, treasury: { aids: Array<{ id: string, label: string, cost: number }>, income: number, spending: number, monthsLeft: number | null } | null, unemployment: number, bankType: string | null, monthIndex: number, daysPerMonth: number, food: object }} city.month
- *   the figures of the month just closed, on the first day of the next one only; `key`: the year, for what is told once a year; `monthIndex`, `daysPerMonth`, `food`: see stabilityOf
+ * @param {null | { key: string | number, treasury: { aids: Array<{ id: string, label: string, cost: number }>, income: number, spending: number, monthsLeft: number | null } | null, unemployment: number, bankType: string | null, monthIndex: number, daysPerMonth: number, food: object, firstEconomy: null | { months: number, gdp: number, population: number, publicDebt: { gross: number } } }} city.month
+ *   the figures of the month just closed, on the first day of the next one only; `key`: the year, for what is told once a year; `monthIndex`, `daysPerMonth`, `food`: see stabilityOf;
+ *   `firstEconomy`: the economy, the month it is measured for the first time (getHamletEconomy), null in the others
  */
 function readGoals({ houses, rows, time, tradeOpening, month }) {
   const goals = [];
@@ -80,11 +81,18 @@ function readGoals({ houses, rows, time, tradeOpening, month }) {
   }
   if (month === null) return goals;
 
-  const { key, treasury, unemployment, bankType } = month;
+  const { key, treasury, unemployment, bankType, firstEconomy } = month;
   const stability = stabilityOf({ houses, rows, time, month });
   const stable = stability?.stable === true;
   if (stable) goals.push({ milestoneId: 'stable-city', params: { quietMonths: QUIET_MONTHS } });
   else if (stability) goals.push({ milestoneId: 'chain-works', params: { chain: FIRST_CHAIN, quietMonths: QUIET_MONTHS, ...stability } });
+  if (firstEconomy !== null) {
+    const { months, gdp, population, publicDebt } = firstEconomy;
+    goals.push({
+      milestoneId: 'first-statistics',
+      params: { months, losing: gdp < 0, productLabel: formatEuro(gdp), perInhabitantLabel: population > 0 ? formatEuro(gdp / population) : null, debtLabel: publicDebt.gross > 0 ? formatEuro(publicDebt.gross) : null },
+    });
+  }
   if (bankType !== null) goals.push({ milestoneId: 'first-bank', params: { bankType } });
   if (treasury !== null) {
     const { aids, income, spending, monthsLeft } = treasury;

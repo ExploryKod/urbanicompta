@@ -220,7 +220,7 @@ export class CityBuildingsPresenter {
     preview.setAttribute('role', 'status');
     const show = () => {
       share.textContent = `${percent.value} %`;
-      if (aid.missing === null) preview.textContent = 'Ce qui lui manque sera connu après deux mois de salaires : l’aide commencera alors.';
+      if (aid.missing === null) preview.textContent = 'Nos statisticiens chiffrent ce qui lui manque : il leur faut deux mois de salaires. L’aide commencera alors.';
       else if (aid.missing === 0) preview.textContent = 'Il ne lui manque rien en ce moment : la ville ne verserait rien.';
       else {
         const amount = this.accounting.quoteOperatingAid({ aidBase: aid.aidBase, percent: Number(percent.value), monthlyCap: Number(cap.value) });

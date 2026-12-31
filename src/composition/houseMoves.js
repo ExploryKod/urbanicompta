@@ -23,13 +23,14 @@ import { getOrCreateTradeContext } from './createTradeContext.js';
 /** What the goals of the city are read from, once a month. @param {{ year: number, monthIndex: number }} date */
 async function monthFigures({ year, monthIndex }) {
   const accounting = getOrCreateAccountingContext();
-  const [treasury, solvency, { unemploymentPercentage }, { food }] = await Promise.all([
-    accounting.getCityAidBoard(), accounting.getBankSolvency(), getOrCreateEmploymentContext().getCityEmploymentSummary(), getOrCreateSupplyContext().describeCityNeeds(),
+  const [treasury, solvency, { unemploymentPercentage }, { food }, economy] = await Promise.all([
+    accounting.getCityAidBoard(), accounting.getBankSolvency(), getOrCreateEmploymentContext().getCityEmploymentSummary(), getOrCreateSupplyContext().describeCityNeeds(), accounting.getHamletEconomy(),
   ]);
   const { categories, people, inHouses, inMarkets, inHubs, gathered } = food;
   return {
     key: year, treasury, unemployment: unemploymentPercentage, bankType: solvency === null ? null : solvency.bankType,
     monthIndex, daysPerMonth: TimeManager.DAYS_PER_MONTH, food: { categories, people, gathered, held: inHouses + inMarkets + inHubs },
+    firstEconomy: economy.ready && economy.firstMeasure ? economy : null,
   };
 }
 

@@ -4,6 +4,9 @@ import { createSliderRow } from '../sliderRow.js';
 import { UNRESOLVED_TERM, goodIcon, goodLabel } from '../../shell/CatalogVocabulary.js';
 import { FOUNDER_POSTS, TAX_COLLECTOR_POST } from '../../../../shared/population/FounderPostCatalog.js';
 import { administratorPayNotice } from '../../shell/administratorPayNotice.js';
+import { surveyNode } from '../../shell/surveyNote.js';
+import { getSessionGameTime } from '../../../../composition/sessionRuntime.js';
+import { TimeManager } from '../../../../shared/time/TimeManager.js';
 
 /** What the market says of a skill this month, in words and in the colour family of the journal. */
 const SIGNALS = Object.freeze({
@@ -258,6 +261,11 @@ export class WagesSectionPresenter {
   #socialCard(social, collected) {
     const card = el('section', 'price-card');
     card.append(el('h3', 'price-card-title', 'Sécurité sociale — dernier règlement'));
+    // Nothing is settled before the second month: the zeros of the first one would read as figures.
+    if (collected && getSessionGameTime() < TimeManager.DAYS_PER_MONTH) {
+      card.append(surveyNode({ settledMonths: 0, neededMonths: 1 }));
+      return card;
+    }
     const table = el('table', 'price-table');
     const row = (label, amount, tone) => {
       const tr = el('tr');

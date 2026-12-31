@@ -5,6 +5,8 @@ import { SellCityStake } from '../contexts/accounting/application/services/SellC
 import { InjectCompanyAid } from '../contexts/accounting/application/services/InjectCompanyAid.js';
 import { COMPANY_AID_BOUNDS, DEFAULT_COMPANY_AID } from '../contexts/accounting/domain/catalogs/CompanyAidCatalog.js';
 import { SettleCompanyAid } from '../contexts/accounting/application/services/SettleCompanyAid.js';
+import { MONTHS_BEFORE_FIRST_POINT, monthKeyOf, monthlyProductOf, productHistoryOf } from '../contexts/accounting/domain/policies/ProductHistoryPolicy.js';
+import { DexieEconomyReadingRepository } from '../contexts/accounting/infrastructure/dexie/DexieEconomyReadingRepository.js';
 import { MINIMUM_MEASURED_MONTHS, domesticProductOf, externalInterestOf, privateDebtOf, publicDebtOf as hamletPublicDebtOf } from '../contexts/accounting/domain/policies/HamletEconomyPolicy.js';
 import { getSessionGameTime, getSessionProcessLoanPayments } from './sessionRuntime.js';
 import { CustomsDutyRepository } from '../contexts/accounting/infrastructure/persistence/CustomsDutyRepository.js';
@@ -512,6 +514,10 @@ export function createAccountingContext(deps = {}) {
   });
   // The wage the labour market gives each (skill, level), never under the city's minimum wage when it has one (see WageRatePolicy.js).
   const wageRateRepository = new DexieWageRateRepository();
+  const economyReadings = new DexieEconomyReadingRepository();
+  const countInhabitants = async () => (await dexieDb.houses.toArray())
+    .filter((row) => isActiveHamletRow(row) && resolveBuildingKind(row.type) === BUILDING_KIND_HOUSE)
+    .reduce((sum, row) => sum + residentsCountOf(row), 0);
   const marketWageRateOf = async () => {
     const [latest, settings] = await Promise.all([wageRateRepository.latestRows(), hamletFiscalRates.getSalarySettings()]);
     const floor = wageFloorOf(settings);
@@ -2320,7 +2326,8 @@ export function createAccountingContext(deps = {}) {
       const fromKey = Math.max(0, toKey - (MONTHS_PER_YEAR - 1));
       const months = toKey - fromKey + 1;
       // Too few months of accounts say nothing of the economy (the companies are still founding themselves): it is not measured yet.
-      if (months < MINIMUM_MEASURED_MONTHS) return { ready: false, months: toKey === 0 ? 0 : months, minimumMonths: MINIMUM_MEASURED_MONTHS };
+      // The running month is one of the measured ones: the months to live before are one less.
+      if (months < MINIMUM_MEASURED_MONTHS) return { ready: false, settledMonths: toKey, neededMonths: MINIMUM_MEASURED_MONTHS - 1 };
       const hamletId = requireActiveHamletId();
       const fold = await journalRepository.getLegsFold();
       const window = { hamletId, fromKey, toKey };
@@ -2333,11 +2340,13 @@ export function createAccountingContext(deps = {}) {
       const debt = hamletPublicDebtOf(cityTotals, portfolio);
       const external = externalInterestOf(fold.totalsByAccount(window).get(null) ?? new Map(), debt);
       const privateDebt = privateDebtOf(upToNow);
-      const population = (await dexieDb.houses.toArray()).filter((row) => isActiveHamletRow(row) && resolveBuildingKind(row.type) === BUILDING_KIND_HOUSE).reduce((sum, row) => sum + residentsCountOf(row), 0);
+      const population = await countInhabitants();
       const gdp = toYear(product.gdp);
       return {
         ready: true,
         months,
+        // The one month the economy is measured for the first time: a dépêche tells it (cityStages.js).
+        firstMeasure: months === MINIMUM_MEASURED_MONTHS,
         population,
         gdp,
         valueAdded: toYear(product.valueAdded),
@@ -2368,6 +2377,22 @@ export function createAccountingContext(deps = {}) {
         householdSavings: toEuros(privateDebt.householdSavings),
         companyCash: toEuros(privateDebt.companyCash),
       };
+    },
+
+    /** The inhabitants and the prices of a month, on its last day (economyReadings.js). @param {{ year: number, monthIndex: number, parity: number | null }} reading */
+    async recordEconomyReading({ year, monthIndex, parity }) {
+      await economyReadings.save({ hamletId: requireActiveHamletId(), year, monthIndex, population: await countInhabitants(), parity });
+    },
+
+    /**
+     * The product per inhabitant, month after month (ProductHistoryPolicy.js).
+     * @returns {Promise<{ points: ReturnType<typeof productHistoryOf>, settledMonths: number, neededMonths: number }>} `neededMonths`: the full months of accounts before the first point
+     */
+    async getProductHistory() {
+      const hamletId = requireActiveHamletId();
+      const nowKey = monthKeyOf(gameTimePort.getTimeInfo(gameTimePort.currentTurn()));
+      const [fold, readings] = await Promise.all([journalRepository.getLegsFold(), economyReadings.listOf(hamletId)]);
+      return { points: productHistoryOf({ products: monthlyProductOf(fold, hamletId), readings, nowKey }), settledMonths: nowKey, neededMonths: MONTHS_BEFORE_FIRST_POINT };
     },
 
     /**
@@ -2412,7 +2437,7 @@ export function createAccountingContext(deps = {}) {
      * @param {{ month?: number | null, year?: boolean }} [view] `month` (1 to the current month of this year): the account as it stood at the end of that month, every
      *   figure read as if that month were the current one; null for now. `year`: last year's figures and this year's so far, in the place of
      *   the two month columns (`scope: 'year'`)
-     * @returns {Promise<{ lastMonth: object, monthToDate: object, year: object, cash: number, month: number, currentMonth: number }>}
+     * @returns {Promise<{ lastMonth: object, monthToDate: object, hasMonthBefore?: boolean, year: object, cash: number, month: number, currentMonth: number }>}
      */
     async getBuildingFinance(buildingId, accountKind, { month = null, year: yearView = false } = {}) {
       const now = gameTimePort.getTimeInfo(gameTimePort.currentTurn());
@@ -2485,6 +2510,8 @@ export function createAccountingContext(deps = {}) {
           ? { ...monthToDate, ...householdLastMonthOf(entries, buildingId, { settled, bought: previous }) }
           : monthToDate,
         monthToDate,
+        // The first month of the game has none before it.
+        hasMonthBefore: previous.year >= 0,
         year: { ...buildingFinanceFigures(entries, buildingId, { year: now.year, accountKind, salesNature }), spoilage: await spoilageOf(now.year) },
         cash: snapshot.funds,
         month: viewedMonth,

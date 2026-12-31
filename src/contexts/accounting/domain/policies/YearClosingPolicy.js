@@ -4,6 +4,7 @@
  * carried result (12). The line keeps what the purge would otherwise lose:
  *   - the à-nouveaux, its legs: the treasury (the cash is the balance of 512), the balance sheet and the grand livre read them like any other écriture;
  *   - the net flow of the year, which is the treasury's effect of the year;
+ *   - what the account produced each month of the year, which the history of the domestic product reads (ProductHistoryPolicy.js);
  *   - the year's totals per journal type, i.e. the sub-totals the yearly summary and the city ledger show (a digest, never a leg).
  *
  * Loan lines are kept as they are: a loan whose schedule runs past the purge still needs its contract and installments.
@@ -16,6 +17,7 @@ import { AID_TYPES } from './CompanyAidLedgerPolicy.js';
 import { STATE_ARREARS_KINDS, stateArrearsTypesOf } from '../../../../shared/accounting-catalog/StateArrearsCatalog.js';
 import { moneyDirectionOf } from './TreasuryFromJournalPolicy.js';
 import { accountKeyOf } from './AccountKeyPolicy.js';
+import { domesticProductOf } from './HamletEconomyPolicy.js';
 import { postingsOf } from './AccountLedgerPolicy.js';
 import { buildingTypeOfConstruction, constructionPartOf, latestMonth } from './MonthClosingPolicy.js';
 import { OPENING_JOURNAL, assertBalanced, cashFlowsOfLegs, entryLegsOf, isEcriture } from './EntryLegsPolicy.js';
@@ -85,6 +87,8 @@ export function buildYearClosingLine({ year, hamletId, accountBuildingId, accoun
   const assetNets = new Map();
   let resultCentimes = 0;
   const constructions = new Map();
+  const accountKey = accountKeyOf({ accountBuildingId, accountKind });
+  const product = new Map();
   let lastTurn = -Infinity;
   for (const line of lines) {
     const direction = moneyDirectionOf(line);
@@ -99,13 +103,19 @@ export function buildYearClosingLine({ year, hamletId, accountBuildingId, accoun
         kept.out += flow.out;
         cashFlows.set(flow.account, kept);
       }
+      const totals = new Map();
       for (const leg of postingsOf(line)) {
+        const total = totals.get(leg.account) ?? { debit: 0, credit: 0 };
+        totals.set(leg.account, { debit: total.debit + leg.debit, credit: total.credit + leg.credit });
         const legNet = leg.debit - leg.credit;
         if (leg.account[0] === '6' || leg.account[0] === '7') resultCentimes -= legNet;
         else accountNets.set(leg.account, (accountNets.get(leg.account) ?? 0) + legNet);
         // The fixed assets the books carry, per building: the owner's closing needs to know which buildings are already in its books.
         if (leg.account === '213' && line.buildingInstanceId) assetNets.set(line.buildingInstanceId, (assetNets.get(line.buildingInstanceId) ?? 0) + legNet);
       }
+      // The product is a sum of legs, so a month's is the sum of its lines'.
+      const { gdp } = domesticProductOf(new Map([[accountKey, totals]]));
+      if (gdp !== 0) product.set(line.month, (product.get(line.month) ?? 0) + gdp);
     }
     const part = constructionPartOf(line);
     if (part) {
@@ -139,7 +149,7 @@ export function buildYearClosingLine({ year, hamletId, accountBuildingId, accoun
     accountKind,
     amount: Math.abs(net),
     description: `Clôture de l'année ${year} (${lines.length} lignes)`,
-    businessKey: `${YEAR_CLOSING_TYPE}:${hamletId}:${year}:${accountKeyOf({ accountBuildingId, accountKind }) ?? 'city'}`,
+    businessKey: `${YEAR_CLOSING_TYPE}:${hamletId}:${year}:${accountKey ?? 'city'}`,
     journal: OPENING_JOURNAL,
     legs: legs.length > 0 ? assertBalanced(legs, YEAR_CLOSING_TYPE) : legs,
     // What the closing keeps beside its écriture: a digest of the year that is gone (read-only, never a leg).
@@ -152,6 +162,8 @@ export function buildYearClosingLine({ year, hamletId, accountBuildingId, accoun
       // What moved the cash in the year, by account (centimes): the city's ledger reads the year from it once its lines are gone.
       cashFlows: Object.fromEntries([...cashFlows].map(([account, flow]) => [account, flow])),
       result: resultCentimes / 100,
+      // What the account produced, by month (1 to 12), in centimes.
+      product: Object.fromEntries(product),
       assets: Object.fromEntries([...assetNets].filter(([, centimes]) => centimes !== 0).map(([id, centimes]) => [id, centimes / 100])),
       constructions: Object.fromEntries(
         [...constructions]

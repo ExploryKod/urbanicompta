@@ -5,7 +5,7 @@ import { getSessionGameTime } from '../../../../composition/sessionRuntime.js';
 import { TimeManager } from '../../../../shared/time/TimeManager.js';
 import { buildingName } from '../../shell/CatalogVocabulary.js';
 import { formatEuro } from '../../../../contexts/accounting/presentation/formatMoney.js';
-
+import { surveyLine, surveyNode } from '../../shell/surveyNote.js';
 
 const ALL_HAMLETS_VALUE = 'all';
 
@@ -47,6 +47,15 @@ export class FinancesSectionPresenter {
 
   init() {
     this.loadFinancialData();
+  }
+
+  /** The first year has none before it: its column would be all zeros, so it is put away and a line says when it comes. @param {boolean} exists */
+  #showYearBefore(exists) {
+    const table = document.querySelector('#finances-board .finances-table');
+    const note = document.getElementById('finances-year-before');
+    if (!table || !note) throw new Error('[finances] the budget table or #finances-year-before is missing from the page');
+    table.classList.toggle('finances-table--first-year', !exists);
+    note.replaceChildren(...(exists ? [] : [surveyLine('La comparaison avec l’année dernière commence en janvier.')]));
   }
 
   /** The pills that switch the view of the board, and the button that downloads every view in one JSON file. Bound once. */
@@ -110,6 +119,7 @@ export class FinancesSectionPresenter {
       });
       if (load !== this._latestLoad) return;
       this.financialData = financialData;
+      this.#showYearBefore(TimeManager.getTimeInfo(getSessionGameTime()).year > 0);
       this.render();
       await this.loadCityStatements(load);
     } catch (error) {
@@ -160,7 +170,7 @@ export class FinancesSectionPresenter {
     if (!period) {
       // The very first month of the game: no month has closed yet, so there is nothing to rank.
       if (periodLabel) periodLabel.textContent = '';
-      body.replaceChildren(emptyRankingRow('Pas encore de mois révolu.'));
+      body.replaceChildren(emptyRankingRow(surveyNode({ settledMonths: 0, neededMonths: 1 })));
       return;
     }
 
@@ -252,13 +262,13 @@ function rankingRow(rank, entry) {
   return row;
 }
 
-/** @param {string} text */
-function emptyRankingRow(text) {
+/** @param {string | HTMLElement} content */
+function emptyRankingRow(content) {
   const row = document.createElement('tr');
   const cell = document.createElement('td');
   cell.colSpan = 3;
   cell.className = 'producer-ranking-empty';
-  cell.textContent = text;
+  cell.append(content);
   row.append(cell);
   return row;
 }

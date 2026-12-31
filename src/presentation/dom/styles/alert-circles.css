@@ -1,12 +1,11 @@
 /*
- * The circles of alert (AlertCircles.js), in the strip above the bottom buttons (hud.css, .hud-pills): one circle per kind of problem or event, whose ring is its only border.
- * The strip lets the clicks through to the map: only the circles and the card take them.
+ * The circles of alert (AlertCircles.js), under the city's needs and levels in the top bar (hud.css, .hud-bar__middle): one circle per kind of problem or event, whose ring is its only border.
+ * Their row lets the clicks through to the map: only the circles and the card take them.
  */
 .alert-circles {
-  position: relative;
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 100%;
+  /* As wide as the middle column, without ever widening it: many circles go to the next line */
+  width: 0;
+  min-width: 100%;
 }
 
 .alert-circles[hidden] {
@@ -172,11 +171,13 @@
   }
 }
 
-/* What a circle says: a small card above the strip, as wide as a phone allows. */
+/* What a circle says: a small card under the circles, as wide as a phone allows. It has no `top`, so it stays where the page puts it: right under their last line. */
 .alert-card {
   position: fixed;
   left: 50%;
-  bottom: calc(var(--hud-bottom-height) + env(safe-area-inset-bottom, 0px) + var(--hud-fab-row-gap) + var(--hud-fab-row-height) + 76px);
+  /* Over the corners of the top bar */
+  z-index: 2;
+  margin-top: 8px;
   display: flex;
   flex-direction: column;
   width: min(360px, calc(100vw - 2 * var(--hud-gutter)));
@@ -279,17 +280,16 @@
   }
 }
 
-/* Phone and tablet: the bottom band is lower (hud.css, .hud-pills) */
-@media screen and (max-width: 1024px) {
-  .alert-card {
-    bottom: calc(var(--hud-bottom-height) + env(safe-area-inset-bottom, 0px) + 68px);
+/* A phone in portrait: one more circle fits between the two corners */
+@media screen and (max-width: 420px) {
+  .alert-circles__row {
+    gap: 6px 4px;
   }
 }
 
-/* A phone held in landscape has little height: the card may take most of it */
+/* A phone held in landscape has little height: the card stops above the bottom buttons */
 @media screen and (orientation: landscape) and (max-height: 500px) {
   .alert-card {
     min-height: 120px;
-    max-height: 55vh;
   }
 }

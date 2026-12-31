@@ -227,6 +227,11 @@ db.version(29).stores({
   cityEvents: '++id, hamletId, turn',
 });
 
+// v30: the inhabitants and the prices of each month (DexieEconomyReadingRepository.js), which the journal cannot tell of a past month: one row per hamlet and month.
+db.version(30).stores({
+  economyReadings: '[hamletId+year+monthIndex], hamletId',
+});
+
 // The residents of a house are its citizens (residentsProjection.js): `pop` is not stored on the house row, it is served on every read of the table from the count the
 // citizens make. The citizens' hooks keep that count: a change moves it at once (what the code reads right after writing is true), and a transaction that fails gives
 // back what it moved.

@@ -6,6 +6,8 @@ import { describe, test, expect } from '@jest/globals';
 import sessionJournalStore, { resetSessionLedgerBufferForTests } from '../../../src/composition/accountingSessionJournal.js';
 import { getTreasurySnapshot, resetAccountingContextForTests } from '../../../src/composition/accountingOps.js';
 import { getOrCreateAccountingContext } from '../../../src/composition/createAccountingContext.js';
+import { monthlyProductOf } from '../../../src/contexts/accounting/domain/policies/ProductHistoryPolicy.js';
+import { requireActiveHamletId } from '../../../src/core/persistence/hamlet/hamletSession.js';
 import { useGameTurnForTests } from '../../../src/composition/sessionRuntime.js';
 import { postedStockOf } from '../../../src/contexts/accounting/domain/policies/MonthClosingPolicy.js';
 import { depositBalanceOf, depositInterestsOf } from '../../../src/contexts/accounting/domain/policies/DepositBalancePolicy.js';
@@ -31,8 +33,14 @@ describe('year closing — a purge keeps the treasury, the sub-totals and the op
     const yearOneBefore = (await sessionJournalStore.getYearlyFinancialSummary()).find((y) => y.year === 1);
     const loansBefore = (await getTreasurySnapshot()).loans;
 
+    const products = async () => new Map([...monthlyProductOf(await sessionJournalStore.getLegsFold(), requireActiveHamletId())].filter(([, centimes]) => centimes !== 0));
+    const productsBefore = await products();
+
     const result = await sessionJournalStore.cleanupOldJournalYears(5);
     expect(result.closed).toBeGreaterThan(0);
+    // The history of the product, month by month, outlives the lines.
+    expect([...productsBefore.values()].filter((centimes) => centimes === 6000)).toHaveLength(8);
+    expect([...await products()].sort()).toEqual([...productsBefore].sort());
 
     const snapshot = await getTreasurySnapshot();
     expect(snapshot.funds).toBe(balanceBefore);

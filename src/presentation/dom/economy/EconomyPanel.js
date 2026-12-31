@@ -1,6 +1,6 @@
 /**
  * EconomyPanel — the panel the button under the supply one opens: how big is the economy of the hamlet, how much does it owe and to whom, how well do its inhabitants live? Only a
- * reading: nothing here asks the player for a decision. Three tabs, each a few tables: Production (the domestic product), Dettes (public and of the companies), Développement (the
+ * reading: nothing here asks the player for a decision. Three tabs, each a few tables: Production (the domestic product, its history and that of the other cities, ProductViews.js), Dettes (public and of the companies), Développement (the
  * human development index and what it is made of). The figures come from `supply.describeEconomy()`, all derived from the journal, the markets and the houses, never stored; the
  * words a service goes by are the catalog's.
  */
@@ -12,10 +12,12 @@ import { showActiveHamletLabel } from '../admin/supply-traceability/SupplyTracea
 import { bindStaticHelps } from '../shell/HelpButton.js';
 import { showReadFailure, showReading } from '../shell/panelState.js';
 import { html } from '../shell/safeHtml.js';
+import { surveyHtml } from '../shell/surveyNote.js';
 import { tableHtml } from './ecoTable.js';
+import { renderProductViews } from './ProductViews.js';
 import { renderTradeBalanceTab } from './TradeBalanceTab.js';
 
-/** @type {{ supply: { describeEconomy: () => Promise<object> }, accounting: { getCityBorrowing: () => Promise<object> }, popupManager?: object | null } | null} */
+/** @type {{ supply: { describeEconomy: () => Promise<object> }, accounting: { getCityBorrowing: () => Promise<object>, getProductHistory: () => Promise<object> }, popupManager?: object | null } | null} */
 let deps = null;
 
 /** @type {ReturnType<typeof createModalFocusSession> | null} */
@@ -163,19 +165,12 @@ const TABS = Object.freeze([
   Object.freeze({ id: 'development', label: 'Développement', render: developmentHtml }),
 ]);
 
-/**
- * What the tabs say while the economy is not measured yet: why there is no figure, how far the count is, and what to do meanwhile. Never a bare "…".
- * @param {{ months: number, minimumMonths: number }} economy a `describeEconomy` that is not ready
- * @returns {import('../shell/safeHtml.js').SafeHtml}
- */
-function notMeasuredHtml(economy) {
-  if (typeof economy.minimumMonths !== 'number') throw new Error('[economy] the economy that is not measured must say its minimum months (minimumMonths)');
-  const left = Math.max(economy.minimumMonths - economy.months, 0);
-  return html`<div class="supply-balance-caveat">
-    <p><strong>Pas encore de chiffres.</strong> Le PIB, les dettes rapportées au PIB et l'IDH se calculent sur les comptes de plusieurs mois : au début, les entreprises viennent d'être fondées, dépensent plus qu'elles n'ont vendu, et un chiffre calculé maintenant ne dirait rien de l'économie.</p>
-    <p>Comptes déjà clos : ${economy.months} mois sur ${economy.minimumMonths} nécessaires${left > 0 ? ` (encore ${left} mois)` : ''}. En attendant, faites travailler vos entreprises : logez des habitants, pourvoyez les emplois, ouvrez un marché.</p>
-  </div>`;
-}
+/** What the tabs say while the economy is not measured yet: when the figures come, why not before, and what to do meanwhile. Never a bare "…". */
+const notMeasuredHtml = ({ settledMonths, neededMonths }) => surveyHtml({
+  settledMonths,
+  neededMonths,
+  note: 'Vos entreprises viennent d’être fondées : un PIB calculé trop tôt ne dirait rien. En attendant, logez des habitants, pourvoyez les emplois, ouvrez un marché.',
+});
 
 /** Renders the economy of the hamlet into its tabs. */
 export async function renderEconomy() {
@@ -191,15 +186,31 @@ export async function renderEconomy() {
   }
 }
 
+/** What the figures are of. @param {object} economy a ready `describeEconomy` */
+function captionOf({ months, population }) {
+  const basis = months === 12 ? 'les 12 derniers mois' : `les ${months} premiers mois, ramenés à une année`;
+  return `Chiffres annuels sur ${basis}, les dettes à l'instant. ${population.toLocaleString('fr-FR')} habitants.`;
+}
+
+/** Draws the Production tab again from what was read, or null while the economy is not measured. @type {(() => void) | null} */
+let drawProduction = null;
+
 async function drawEconomy() {
   const [economy, borrowing] = await Promise.all([deps.supply.describeEconomy(), deps.accounting.getCityBorrowing()]);
   // What the city paid abroad in interest: the commentary of the trade tab quotes it. Not known while the economy is not measured.
   lastInterest = economy.ready ? economy.externalInterest : null;
-  const basis = economy.ready ? (economy.months === 12 ? 'les 12 derniers mois' : `les ${economy.months} premiers mois, ramenés à une année`) : '';
+  drawProduction = null;
   for (const tab of TABS) {
     const content = document.getElementById(`economy-${tab.id}-tab`);
+    if (tab.id === 'production' && economy.ready) {
+      const figures = html`<p class="supply-balance-caveat">${captionOf(economy)}</p>${tab.render(economy)}`;
+      // Its graphs take their width from the tab: drawn once it is on show (see showTab).
+      drawProduction = () => renderProductViews(content, { economy, figures, readHistory: () => deps.accounting.getProductHistory() });
+      drawProduction();
+      continue;
+    }
     const markup = economy.ready
-      ? html`<p class="supply-balance-caveat">Chiffres annuels sur ${basis}, les dettes à l'instant. ${economy.population.toLocaleString('fr-FR')} habitants.</p>${tab.render(economy, borrowing)}`
+      ? html`<p class="supply-balance-caveat">${captionOf(economy)}</p>${tab.render(economy, borrowing)}`
       : notMeasuredHtml(economy);
     content.innerHTML = html`${markup}`;
     bindStaticHelps(content);
@@ -227,6 +238,7 @@ function showTab(id) {
   });
   document.querySelectorAll('#economy-panel .eco-tab-content').forEach((content) => content.classList.toggle('active', content.id === `economy-${id}-tab`));
   if (id === 'trade') drawTradeTab();
+  if (id === 'production') drawProduction?.();
 }
 
 /** @param {{ supply: object, popupManager?: object | null }} panelDeps */

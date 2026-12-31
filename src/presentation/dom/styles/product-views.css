@@ -1,0 +1,97 @@
+/* The views of the Production tab (ProductViews.js): the choices as one row of segments, then a graph over its table. */
+.product-choices {
+    display: flex;
+    gap: 4px;
+    width: fit-content;
+    max-width: 100%;
+    margin-bottom: 12px;
+    padding: 4px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.05);
+}
+
+.product-choice {
+    appearance: none;
+    min-height: 40px;
+    padding: 0 16px;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: rgba(0, 0, 0, 0.65);
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.product-choice:hover {
+    background: rgba(251, 129, 34, 0.08);
+}
+
+.product-choice[aria-pressed='true'] {
+    background: #fff;
+    color: #e65100;
+}
+
+.product-view {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+}
+
+.product-view .product-choices {
+    margin-bottom: 0;
+}
+
+.product-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    margin: 4px 0 0;
+    font-size: 0.8rem;
+    color: rgba(0, 0, 0, 0.65);
+}
+
+.product-legend span::before {
+    content: '';
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin-right: 6px;
+    border-radius: 3px;
+}
+
+/* The two colours of MEASURES, productChart.js. */
+.product-legend__nominal::before {
+    background: #257de0;
+}
+
+.product-legend__ppp::before {
+    background: #f47230;
+}
+
+/* The graph fills a box of a set height (the library sizes its canvas to it). */
+.product-chart {
+    position: relative;
+    min-width: 0;
+    height: clamp(240px, 42vh, 360px);
+    margin: 8px 0 0;
+}
+
+/* One city under another, where the width is short. */
+.product-chart--lines {
+    height: 480px;
+}
+
+@media (max-width: 420px) {
+    .product-choices {
+        width: 100%;
+    }
+
+    .product-choice {
+        flex: 1 1 auto;
+        padding: 0 8px;
+    }
+}

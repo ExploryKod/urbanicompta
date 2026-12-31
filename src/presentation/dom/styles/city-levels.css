@@ -3,7 +3,6 @@
   display: flex;
   flex: none;
   height: var(--hud-chip-height, 40px);
-  margin-inline: auto;
   border-radius: var(--border-radius-small);
   background: var(--game-chrome-bg);
   box-shadow: var(--game-chrome-shadow);
@@ -82,7 +81,7 @@
 
 /* The server's detail unfolds over the same room on a phone. */
 @media screen and (max-width: 1024px) {
-  .hud-bar:has(.server-chip__detail:not([hidden])) .city-levels {
+  .hud-bar:has(.server-chip__detail:not([hidden])) .hud-bar__middle {
     display: none;
   }
 }

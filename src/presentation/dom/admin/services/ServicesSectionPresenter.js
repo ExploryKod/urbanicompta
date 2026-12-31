@@ -4,6 +4,7 @@ import { formatEuro } from '../../../../contexts/accounting/presentation/formatM
 import { GATHERING_AID_WORDS } from '../../../../shared/accounting-catalog/GatheringAidCatalog.js';
 import { goodLabel } from '../../shell/CatalogVocabulary.js';
 import { createSliderRow } from '../sliderRow.js';
+import { surveyNode } from '../../shell/surveyNote.js';
 
 /**
  * The Services tab, for the active hamlet. First what the city's aids cost, then the share of the rents and of the houses' upkeep the city pays, then one subsidy slider per social service. A service that no building
@@ -120,7 +121,7 @@ export function gatheringConsequence(aid, { gatherers, treasury, monthsLeftAt, h
  * @param {{ houses: number, shortAt: (rate: number) => number } | null} affordability
  */
 export function housingConsequence(percent, affordability) {
-  if (!affordability) return 'Il faut deux mois de comptes et une maison louée pour savoir qui pourrait payer.';
+  if (!affordability) return 'Nos statisticiens diront qui pourrait payer après deux mois de comptes, avec une maison louée.';
   const short = affordability.shortAt(percent / 100);
   if (short === 0) return `À ${percent} %, toutes les maisons peuvent payer leur part.`;
   return `À ${percent} %, ${short} maison${short > 1 ? 's' : ''} ne ${short > 1 ? 'pourraient' : 'pourrait'} plus payer.`;
@@ -138,10 +139,7 @@ function aidBoardCard(board) {
   title.textContent = 'Aides de la ville';
   card.append(title);
   if (!board) {
-    const hint = document.createElement('p');
-    hint.className = 'commerce-customs-hint';
-    hint.textContent = 'Le premier bilan arrive à la fin du mois.';
-    card.append(hint);
+    card.append(surveyNode({ settledMonths: 0, neededMonths: 1 }));
     return card;
   }
   const list = document.createElement('dl');

@@ -280,6 +280,17 @@ const MILESTONE_DRAFTS = {
     ],
     teaser: 'Les pièces s’empilent…',
   }),
+  // The accounts are long enough to measure the economy (MINIMUM_MEASURED_MONTHS): the statisticians the screens spoke of (surveyNote.js) give their first figures.
+  'first-statistics': ({ months, losing, productLabel, perInhabitantLabel, debtLabel }) => told('city_life', {
+    title: 'Nos statisticiens rendent leur premier rapport',
+    body: [
+      `**${months} mois** de comptes : c’est assez pour **mesurer votre économie**.`,
+      `## Les premiers chiffres\n- ${LEVEL_FACTORS.product.emoji} **Production (PIB)** : **${productLabel}** sur une année${perInhabitantLabel ? `, soit **${perInhabitantLabel}** par habitant` : ''}\n- 🏛️ **Dette de la ville** : ${debtLabel ? `**${debtLabel}**` : 'aucune'}`,
+      ...(losing ? ['Une production **négative** est courante au début : vos entreprises achètent encore plus qu’elles ne vendent.'] : []),
+      '## Et vos habitants ?\nL’**IDH** dit comment ils vivent : nourriture et soins, école, revenu. Il est dans l’onglet **Développement**.\n> economy : La richesse, la dette et la vie des habitants',
+    ],
+    teaser: 'Un gros dossier vient d’être posé sur votre bureau…',
+  }),
   // The first neighbouring cities start to trade (TradeOpeningPolicy.js): why now, what can be exchanged with whom, and what is still missing before a deal is made.
   'first-trade': ({ cities, staffed }) => {
     const { homes, building } = TRADE_OPENING;
