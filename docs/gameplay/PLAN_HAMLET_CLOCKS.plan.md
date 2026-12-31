@@ -75,7 +75,27 @@ Ces points ne gênent pas tant qu'il n'y a qu'une date. Avec plusieurs, ce sont 
 | **D1** | Qui peut changer le taux directeur, commun à tous ? | **Le hameau le plus avancé seulement.** Les autres relisent l'histoire. Sinon, un hameau en retard changerait un taux que les autres ont déjà vécu |
 | **D2** | Les relations avec les villes partenaires et les douanes sont-elles propres à chaque hameau ? | **Oui.** Chaque hameau est un État, et une relation dépend de ce qu'il a fait à ses propres dates |
 | **D3** | Que deviennent les totaux du pays ? | **Les retirer** de l'affichage courant et ne montrer que le hameau visible. Une somme de dates différentes ne veut rien dire |
-| **D4** | Quand un hameau s'ouvre-t-il, hors code de triche ? | À décider : un niveau de prestige, une ville stable, ou libre dès le début |
+| **D4** | Quand un hameau s'ouvre-t-il, hors code de triche ? | **Piste retenue, pas encore décidée** : des objectifs à atteindre (§5.1) |
+
+### 5.1 La piste pour D4 : des objectifs à atteindre
+
+Le joueur-concepteur penche pour des objectifs de plusieurs sortes. Les seuils et leur combinaison restent à choisir.
+
+| Objectif | Ce que le jeu mesure déjà | Ce qui manque |
+|---|---|---|
+| PIB par habitant | `getHamletEconomy`, à partir de juin de l'an 1 | Rien |
+| IDH | `developmentOf` (`purchasingPower.js`) | Rien, mais il n'existe qu'avec un service de santé **et** d'éducation : c'est un objectif de ville avancée |
+| Barre du haut : Prestige, Économie, Santé | Les niveaux et leurs seuils (`CityLevelCatalog.js`, `readCityLevels`) | Rien |
+| Achats | Le Trésor et le journal | Décider ce qu'on achète (le terrain du hameau, par exemple) et à quel prix |
+| Explorateurs | Les voyages vers les villes (`ExpeditionPolicy.js`) | Une destination nouvelle : le lieu du futur hameau |
+| Autres | | À lister |
+
+Points à tenir quand ce sera décidé :
+
+- **Déclarer les conditions dans un catalogue**, hameau par hameau, avec les mots et les seuils de `LEVEL_FACTORS`, plutôt que d'écrire une règle par objectif.
+- **Un hameau ouvert le reste.** Le PIB, l'IDH et les trois niveaux peuvent redescendre : ils ouvrent, ils ne referment pas.
+- **Ne pas compter deux fois la même chose.** Le niveau d'Économie demande déjà un PIB par habitant, et le prestige compte déjà les habitants, l'alimentation et la santé.
+- **Un achat fait sortir l'argent du hameau qui paie, à sa date.** Le nouveau hameau commence avec son propre trésor : lui envoyer cet argent serait un échange entre deux dates (§8).
 
 ## 6. L'ordre du travail
 
