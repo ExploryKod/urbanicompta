@@ -118,6 +118,8 @@ part égale des places (`stockRoomOf`, `resourceRoleQueries.js` ; côté serveur
 
 - Chaque cause a sa durée quand elle est seule : aucun emploi 30 jours, aucun revenu au foyer 30 jours, aucun repas 10 jours, aucune eau 20 jours.
 - Quand il y en a plusieurs, **tous les comptes vont plus vite** : × 1,5 à deux, × 2 à trois, × 2,5 à quatre. Les durées seules ont été allongées pour que ce cumul garde un sens.
+- **Aucun emploi** ne compte pas dans une maison dont tous les habitants sont **invalides** : ils ne peuvent tenir aucun poste. Un seul habitant capable de travailler suffit pour que le compte coure. Sans pension
+  ni autre argent, ils partent tout de même faute de revenu.
 - **Des malades** dans la maison comptent comme une cause de plus, mais ne font partir personne à eux seuls.
 - **Aucun revenu** se compte par foyer, pas par personne : un salaire, une allocation, une pension, une cueillette payée ou la paie d'un explorateur suffit (`HouseholdIncomeCatalog.js`). Un mois de grâce le précède, celui d'une paie.
 - La **difficulté** règle la patience : × 1,5 en Facile, × 1 en Moyen, × 0,75 en Difficile, × 0,5 en Extrême.

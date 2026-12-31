@@ -59,7 +59,7 @@ Un niveau est un **palier** : un seuil chiffré par facteur (`asks`), et il faut
 - **Pourquoi des paliers et non une somme** : une première version additionnait les habitants et 12 par ville partenaire. Le prestige se lisait comme un nombre d'habitants, et le nombre rattrapait tout le reste.
 - Les six fondateurs seuls restent au niveau 0 : les premiers groupes viennent de l'explorateur.
 - **Villes** : celles avec qui l'on a **vraiment échangé** depuis moins d'un an (`lastTradedTurn` de la relation, `isTradingWith`). Une relation ouverte ne compte pas : le jeu les ouvre toutes le premier jour.
-- Alimentation, santé, emploi et confort sont lus sur les colons, pas sur les fondateurs.
+- Alimentation, santé, emploi et confort sont lus sur les colons, pas sur les fondateurs. L'emploi se lit parmi ceux qui peuvent en avoir besoin : ni les riches ni les **invalides** sans poste n'y comptent.
 - **Vraies maisons** : la part des colons qui ne vivent pas sous une tente ([TENTS_AND_HOUSES.md](TENTS_AND_HOUSES.md)).
 - À partir du niveau 4, la ville crée une **demande de logement**, et quelques groupes arrivent **riches**, là où une maison peut vite atteindre le niveau 3.
 
