@@ -2,7 +2,7 @@ import db from '../dexie/db.js';
 import { canonicalizeHouseRecord } from '../../../shared/building-identity/index.js';
 import { createCitizen } from '../../../shared/citizens/Citizen.js';
 import { CALENDAR_SETTING_NAME } from '../../../config/events.js';
-import { writeGameClock } from '../game-clock/gameClock.js';
+import { writeHamletClock } from '../hamlet/hamletClock.js';
 import { DEFAULT_HAMLET_SLUG } from '../hamlet/hamletSession.js';
 import { HAMLET_CATALOG } from '../../../shared/hamlet-catalog/hamletCatalog.js';
 
@@ -71,8 +71,8 @@ export async function importPrefab(prefab) {
       await db.citizens.bulkPut(citizens.map((citizen) => ({ ...citizen })));
       await db.journal.bulkPut(journal.map((entry) => ({ ...entry })));
       await db.supplyTraceability.bulkPut(transactions.map((row) => ({ ...row })));
-      await db.cityRelations.bulkPut(relations.map((relation) => ({ ...relation })));
+      await db.cityRelations.bulkPut(relations.map((relation) => ({ ...relation, hamletId })));
     }
   );
-  await writeGameClock(prefab.turn);
+  await writeHamletClock(hamletId, prefab.turn);
 }

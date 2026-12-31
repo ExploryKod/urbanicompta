@@ -4,6 +4,7 @@ import {
 } from '../../../session/SessionLedgerBuffer.js';
 import { JournalSessionPersistencePort } from '../../../../application/ports/JournalSessionPersistencePort.js';
 import db from '../../../../../../core/persistence/dexie/db.js';
+import { requireActiveHamletId } from '../../../../../../core/persistence/hamlet/hamletSession.js';
 
 /**
  * Flushes SessionLedgerBuffer pending rows into Dexie `journal` table.
@@ -15,13 +16,17 @@ export class DexieJournalSessionPersistenceAdapter extends JournalSessionPersist
     this.db = dexieDb;
   }
 
-  /** @returns {Promise<void>} */
+  /**
+   * The journal of the hamlet that is played, and of it alone: the others stand at another day, so no total, no purge and no key may mix them. Another hamlet is played on
+   * a page of its own, which starts from an empty memory.
+   * @returns {Promise<void>}
+   */
   async ensureHydrated() {
     if (sessionLedgerBuffer.isHydrated()) {
       return;
     }
 
-    const idbEntries = await this.db.journal.toArray();
+    const idbEntries = await this.db.journal.where('hamletId').equals(requireActiveHamletId()).sortBy('id');
     if (idbEntries.length > 0) {
       sessionLedgerBuffer.hydrateFromIdb(idbEntries);
     } else {

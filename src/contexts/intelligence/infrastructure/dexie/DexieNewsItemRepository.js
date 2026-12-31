@@ -3,7 +3,7 @@ import { createNewsItem } from '../../domain/NewsItem.js';
 import { requireActiveHamletId } from '../../../../core/persistence/hamlet/hamletSession.js';
 
 /**
- * Dexie adapter — table `newsItems`.
+ * Dexie adapter — table `newsItems`: the dépêches of the hamlet that is played. Each hamlet is told its own story, so the same one may be written in several.
  */
 export class DexieNewsItemRepository {
   /**
@@ -18,7 +18,7 @@ export class DexieNewsItemRepository {
    * @returns {Promise<import('../../domain/NewsItem.js').NewsItem | null>}
    */
   async getById(id) {
-    const row = await db.newsItems.get(id);
+    const row = await db.newsItems.get([requireActiveHamletId(), id]);
     return row ? createNewsItem(row) : null;
   }
 
@@ -26,7 +26,7 @@ export class DexieNewsItemRepository {
    * @param {string} id
    */
   async deleteById(id) {
-    await db.newsItems.delete(id);
+    await db.newsItems.delete([requireActiveHamletId(), id]);
   }
 
   /**
@@ -35,7 +35,7 @@ export class DexieNewsItemRepository {
    */
   async hasAnyForTurnAndSource(turn, sourceId) {
     const count = await db.newsItems
-      .where({ turn: Number(turn) || 0, sourceId })
+      .where('[hamletId+turn+sourceId]').equals([requireActiveHamletId(), Number(turn) || 0, sourceId])
       .count();
     return count > 0;
   }
@@ -44,16 +44,16 @@ export class DexieNewsItemRepository {
    * @param {string} prefix
    */
   async hasAnyWithIdPrefix(prefix) {
-    return (await db.newsItems.where('id').startsWith(prefix).count()) > 0;
+    return (await db.newsItems.where('[hamletId+id]').between([requireActiveHamletId(), prefix], [requireActiveHamletId(), `${prefix}\uffff`]).count()) > 0;
   }
 
   async listIncoming() {
-    const rows = await db.newsItems.where('lifecycle').equals('incoming').toArray();
+    const rows = await db.newsItems.where('[hamletId+lifecycle]').equals([requireActiveHamletId(), 'incoming']).toArray();
     return rows.map((row) => createNewsItem(row));
   }
 
   async listArchived() {
-    const rows = await db.newsItems.where('lifecycle').equals('archived').toArray();
+    const rows = await db.newsItems.where('[hamletId+lifecycle]').equals([requireActiveHamletId(), 'archived']).toArray();
     return rows.map((row) => createNewsItem(row));
   }
 }

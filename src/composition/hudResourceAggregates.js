@@ -4,7 +4,7 @@
  */
 
 import db from '../core/persistence/dexie/db.js';
-import { hamletIdOf, getActiveHamletId } from '../core/persistence/hamlet/hamletSession.js';
+import { isActiveHamletRow } from '../core/persistence/hamlet/hamletSession.js';
 import { getSuppliedCategories } from '../shared/building-catalog/resourceRoleQueries.js';
 import { depositKindsOf, listDepositKinds, listTileDeposits } from '../shared/building-catalog/depositQueries.js';
 import { hasResourceRole } from '../contexts/supply/domain/policies/ResourceRolePolicy.js';
@@ -41,16 +41,6 @@ export function isHudCityHubRow(row) {
  */
 export function isHudNatureRow(row) {
   return String(row?.category || '') === 'nature';
-}
-
-/**
- * @param {object} row
- * @param {'country' | 'active' | string} scope
- */
-function rowMatchesScope(row, scope) {
-  if (scope === 'country') return true;
-  const hamletId = scope === 'active' ? getActiveHamletId() : scope;
-  return hamletIdOf(row) === hamletId;
 }
 
 /**
@@ -148,14 +138,13 @@ export function sumStockValues(stocks) {
 }
 
 /**
- * @param {'country' | 'active' | string} [scope='active']
  * @returns {Promise<{
  *   city: Record<string, number>,
  *   cityTotal: number,
  * }>}
  */
-export async function getHudResourceScopeSnapshot(scope = 'active') {
-  const rows = (await db.houses.toArray()).filter((row) => rowMatchesScope(row, scope));
+export async function getHudResourceSnapshot() {
+  const rows = (await db.houses.toArray()).filter(isActiveHamletRow);
   const city = sumCityStocksFromRows(rows);
   return {
     city,
@@ -164,7 +153,6 @@ export async function getHudResourceScopeSnapshot(scope = 'active') {
 }
 
 /**
- * @param {'country' | 'active' | string} [scope='active']
  * @param {{ city?: object | null }} [options]
  * @returns {Promise<{
  *   nature: Record<string, number>,
@@ -172,10 +160,10 @@ export async function getHudResourceScopeSnapshot(scope = 'active') {
  *   natureTotal: number,
  * }>}
  */
-export async function getHudNatureResourceScopeSnapshot(scope = 'active', options = {}) {
-  const rows = (await db.houses.toArray()).filter((row) => rowMatchesScope(row, scope));
+export async function getHudNatureResourceSnapshot(options = {}) {
+  const rows = (await db.houses.toArray()).filter(isActiveHamletRow);
   const nature = sumNatureStocksFromRows(rows);
-  // The ground's deposits are map-global (not tagged per hamlet) — same count for country & active.
+  // The ground's deposits are read from the map on screen, which is this hamlet's.
   for (const { kind } of listTileDeposits()) nature[kind] = countDepositTiles(options.city, kind);
   return {
     nature,

@@ -4,6 +4,7 @@
  * Ces tests vérifient les opérations de journal (journal entries)
  */
 
+import { requireActiveHamletId } from '../src/core/persistence/hamlet/hamletSession.js';
 import Dexie from 'dexie';
 import { JournalManager } from '../src/composition/accountingSessionJournal.js';
 import { resetSessionLedgerBufferForTests } from '../src/composition/accountingSessionJournal.js';
@@ -20,7 +21,7 @@ function createTestDb() {
         game: 'name',
         budget: 'name',
         objectives: 'name',
-        journal: '++id, turn, date, type, amount, description',
+        journal: '++id, turn, date, type, amount, description, hamletId',
         foodTraceability: '++id, turn, month, year, date, transactionType, fromId, fromCoords, toId, toCoords, foodType, quantity, price'
     });
     return db;
@@ -348,7 +349,7 @@ describe('JournalManager', () => {
             amount: 100,
             description,
             year,
-            hamletId: 'h1',
+            hamletId: requireActiveHamletId(),
             // A line on disk carries the legs it was booked with.
             journal: 'BQ',
             legs: [{ account: '512', debit: 10000, credit: 0 }, { account: '73111', debit: 0, credit: 10000 }],

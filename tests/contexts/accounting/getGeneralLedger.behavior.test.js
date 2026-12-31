@@ -16,7 +16,7 @@ function createTestDb() {
   const testDb = new Dexie('testGeneralLedgerDb');
   testDb.version(1).stores({
     budget: 'name',
-    journal: '++id, turn, date, type, amount, description',
+    journal: '++id, turn, date, type, amount, description, hamletId',
   });
   return testDb;
 }

@@ -1,15 +1,16 @@
 /**
- * The customs duties: one per traded good and per flow (import / export), for the whole city, kept apart from the hamlets'
+ * The customs duties: one per traded good and per flow (import / export), for each hamlet, kept apart from its
  * rates (see HamletFiscalRateRepository). They are part of the game: a row of its database, deleted with it and held by its
  * saved games. Written from the catalog's defaults at boot (a good the table lacks gets its default; a duty already set is
  * kept); a missing good or an out-of-bounds value throws, nothing is guessed at read time.
  */
 
 import db from '../../../../core/persistence/dexie/db.js';
+import { requireActiveHamletId } from '../../../../core/persistence/hamlet/hamletSession.js';
 import { CUSTOMS_FLOWS, CUSTOMS_RATE_BOUNDS } from '../../domain/catalogs/FiscalRateCatalog.js';
 import { readDifficultyPreset } from './readDifficultyPreset.js';
 
-const SETTING_NAME = 'customsDuties';
+const settingOf = (hamletId) => `customsDuties:${hamletId}`;
 
 /** @typedef {{ import: Record<string, number>, export: Record<string, number> }} CustomsDuties */
 
@@ -34,10 +35,11 @@ export class CustomsDutyRepository {
 
   /**
    * Boot: gives every traded good the duty of each flow it takes, from the catalog, unless one is already stored.
+   * @param {string} hamletId
    * @param {ReadonlyArray<{ good: string, flows: ReadonlyArray<'import' | 'export'> }>} tradedGoods
    */
-  async ensure(tradedGoods) {
-    const row = (await this.db.gameSettings.get(SETTING_NAME)) ?? { name: SETTING_NAME, import: {}, export: {} };
+  async ensure(hamletId, tradedGoods) {
+    const row = (await this.db.gameSettings.get(settingOf(hamletId))) ?? { name: settingOf(hamletId), import: {}, export: {} };
     const missing = tradedGoods.flatMap(({ good, flows }) => flows.filter((flow) => row[flow][good] === undefined).map((flow) => ({ good, flow })));
     if (missing.length === 0) return;
     // The duties a game starts with depend on its difficulty: the level's general duty, unless it sets a good apart.
@@ -97,7 +99,7 @@ export class CustomsDutyRepository {
   }
 
   async #read() {
-    const row = await this.db.gameSettings.get(SETTING_NAME);
+    const row = await this.db.gameSettings.get(settingOf(requireActiveHamletId()));
     if (!row) throw new Error('[fiscal] the customs duties are not set: writeGameSettings() must run at boot');
     return row;
   }

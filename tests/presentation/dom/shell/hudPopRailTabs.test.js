@@ -15,7 +15,6 @@ function mountRail() {
       <div class="hud-pop-rail__tabs">
         <div class="hud-pop-rail__tablist hud-pop-rail__tablist--controls" role="tablist">
           <button type="button" id="hud-pop-rail-drag" class="hud-pop-rail__tab hud-pop-rail__tab--drag">✋</button>
-          <button type="button" id="hud-pop-rail-scope" class="hud-pop-rail__tab hud-pop-rail__tab--scope">Scope</button>
         </div>
         <div class="hud-pop-rail__tablist hud-pop-rail__tablist--views" role="tablist">
           <button type="button" role="tab" data-tab="pop-details" aria-controls="hud-pop-panel-details" aria-selected="true">Pop</button>

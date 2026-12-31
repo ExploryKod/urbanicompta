@@ -43,6 +43,9 @@ describe('the session API', () => {
 
 describe('the economy in the session API', () => {
   test('joins the accounting\'s reading of the hamlet with the markets\' baskets, on the supply side', async () => {
+    const { default: db } = await import('../../src/core/persistence/dexie/db.js');
+    const { requireActiveHamletId } = await import('../../src/core/persistence/hamlet/hamletSession.js');
+    await db.hamlets.put({ id: requireActiveHamletId() });
     const { assembleSessionApi } = await import('../../src/composition/sessionApi.js');
     const publicDebt = { gross: 50, net: 40, loans: 50, domesticLoans: 50 };
     const accounting = { getHamletEconomy: async () => ({ ready: true, population: 10, gdp: 200, gni: 200, publicDebt, privateDebt: { total: 0 }, householdSavings: 0 }) };

@@ -13,7 +13,7 @@ describe('a saved game', () => {
     const bench = await startPrefabBench('urbanicompta-tour-107');
     try {
       const tab = storage({ 'urbanicompta.gameMode': 'solo' });
-      const given = { db, tab, hamletId: bench.prefab.hamletId, deaths: { famine: 1 } };
+      const given = { db, tab, hamletId: bench.prefab.hamletId };
       // As the server gives it back: through JSON.
       const saved = JSON.parse(JSON.stringify(await takeSnapshot(given)));
       const residents = (await db.houses.toArray()).map((row) => row.pop);

@@ -1,5 +1,5 @@
 import { describe, test, expect } from '@jest/globals';
-import { employmentShortfallCauses, sumShortfallCauses } from '../../../src/contexts/employment/domain/policies/EmploymentShortfallPolicy.js';
+import { employmentShortfallCauses } from '../../../src/contexts/employment/domain/policies/EmploymentShortfallPolicy.js';
 import { houseUnemploymentCauses } from '../../../src/shared/population/workforceQueries.js';
 
 // A house's unemployed: out of work for lack of the skill the vacant posts of their class ask for, or because no post is free for them.
@@ -39,11 +39,5 @@ describe('why people are out of work and why posts stay empty', () => {
     expect(employmentShortfallCauses({ unemployed: 3, unemployedNoRoad: 3, lack: 2 })).toEqual({
       unemployedNoSkill: 0, unemployedNoPosts: 0, unemployedNoRoad: 3, lackNoSkill: 0, lackNoHands: 2,
     });
-  });
-
-  test('the country adds up its hamlets: they are not matched against each other', () => {
-    const a = employmentShortfallCauses({ unemployed: 2, unemployedNoRoad: 0, lack: 0 });
-    const b = employmentShortfallCauses({ unemployed: 0, unemployedNoRoad: 0, lack: 2 });
-    expect(sumShortfallCauses([a, b])).toMatchObject({ unemployedNoSkill: 0, unemployedNoPosts: 2, lackNoSkill: 0, lackNoHands: 2 });
   });
 });

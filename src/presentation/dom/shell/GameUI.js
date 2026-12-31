@@ -72,7 +72,6 @@ import { msToSpeedLevel, SPEED_LEVEL_MAX } from '../../../shared/gameplay/Simula
 import { getResidentialGroupTitle } from './ResidentialGroupLabels.js';
 import { allSocialGroups } from '../../../composition/employmentCatalog.js';
 import { laborSlotFromStats } from '../../../composition/hudPopulationAggregates.js';
-import { getHudPopRailScope, HUD_POP_RAIL_SCOPE_EVENT } from './hudPopRailScope.js';
 import { raw } from './safeHtml.js';
 import { LABOUR_SIGNS } from './SignCatalog.js';
 import { wildFoodOf } from '../../../shared/resource-catalog/WildFoodCatalog.js';
@@ -157,18 +156,16 @@ function laborFigures(slot) {
 }
 
 /** Who the figures on show are about, as the tooltips say it */
-const SCOPE_WORDS = Object.freeze({ country: 'Pays', hamlet: 'Hameau visible' });
-
 /**
- * The tooltip of a labour block's first row (the whole city's, or a class's): what the percentage is, then what it comes to in the scope on show.
+ * The tooltip of a labour block's first row (the whole city's, or a class's): what the percentage is, then what it comes to in the hamlet.
  * The row's own icon says nothing else, so its own title goes.
  * @param {Element | null} row
- * @param {{ heading: string, definition: string, scope: 'country' | 'hamlet', slot: object }} words the slot is a `laborSlotFromStats` answer
+ * @param {{ heading: string, definition: string, slot: object }} words the slot is a `laborSlotFromStats` answer
  */
-function setLaborRowWords(row, { heading, definition, scope, slot }) {
+function setLaborRowWords(row, { heading, definition, slot }) {
     if (!row) return;
     row.querySelector('.pop-detail-emoji, .pop-detail-labor-icon')?.removeAttribute('title');
-    const lines = [heading, definition, `${SCOPE_WORDS[scope]} : ${laborFigures(slot)}`];
+    const lines = [heading, definition, laborFigures(slot)];
     row.setAttribute('title', lines.join('\n'));
     row.setAttribute('aria-label', lines.join('. '));
 }
@@ -188,23 +185,22 @@ const LABOR_CAUSE_WORDS = Object.freeze({
 /**
  * @param {{ row: Element | null, value: Element | null }} nodes
  * @param {string} cause
- * @param {number} figure the count of the scope on show
- * @param {string} scopeTitle who the cell is about: the whole city, or a social category
- * @param {'country' | 'hamlet'} scope
+ * @param {number} figure
+ * @param {string} subject who the cell is about: the whole city, or a social category
  */
-function setLaborCauseCell(nodes, cause, figure, scopeTitle, scope) {
+function setLaborCauseCell(nodes, cause, figure, subject) {
     if (!nodes.row) return;
     setHudCount(nodes.value, figure);
     nodes.row.classList.toggle('is-zero', !(figure > 0));
     const { unit, what, whatMany = what, hint } = LABOR_CAUSE_WORDS[cause];
     const count = (n) => `${n} ${unit}${n === 1 ? '' : 's'} ${n === 1 ? what : whatMany}`;
-    nodes.row.title = `${scopeTitle} : ${unit}s ${whatMany} — ${hint}`;
-    nodes.row.setAttribute('aria-label', `${scopeTitle} — ${SCOPE_WORDS[scope].toLowerCase()} : ${count(figure)}. ${hint}`);
+    nodes.row.title = `${subject} : ${unit}s ${whatMany} — ${hint}`;
+    nodes.row.setAttribute('aria-label', `${subject} : ${count(figure)}. ${hint}`);
 }
 
 /**
  * @param {Record<string, { row: Element | null, value: Element | null }>} nodesByGroup
- * @param {Record<string, number> | null} counts the counts of the scope on show, by social group (null: not known yet, the cells stay as they are)
+ * @param {Record<string, number> | null} counts the counts by social group (null: not known yet, the cells stay as they are)
  */
 function setGroupCounts(nodesByGroup, counts) {
     if (!counts) return;
@@ -216,14 +212,13 @@ function setGroupCounts(nodesByGroup, counts) {
 }
 
 /**
- * What the population rail was last given, by kind, kept so that it can be drawn again for the other scope (hudPopRailScope.js) without asking the
- * game for its figures again. Each kind holds both scopes' figures; `drawRail*` writes the one of the scope on show.
+ * What the population rail was last given, by kind: the figures of the hamlet that is played.
  * @type {{ totals: object | null, famished: object | null, hungerRisk: object | null, hungerStages: object | null, meals: object | null, group: object | null, resources: object | null }}
  */
 const railHud = { totals: null, famished: null, hungerRisk: null, hungerStages: null, meals: null, group: null, resources: null };
 
 /**
- * In the map editor there is no hamlet yet: the "nature" tab shows what the map being built holds (set by EditorMapResources), for both scopes, in place of
+ * In the map editor there is no hamlet yet: the "nature" tab shows what the map being built holds (set by EditorMapResources), in place of
  * the figures read from the hamlet's records. Null outside the editor.
  * @type {Record<string, number> | null}
  */
@@ -237,20 +232,15 @@ export function showEditorMapNature(totals) {
     drawRailResources();
 }
 
-/** @returns {'country' | 'hamlet'} the scope on show */
-function railScope() {
-    return getHudPopRailScope();
-}
-
 function drawRailTotals() {
-    const totals = railHud.totals?.[railScope()];
+    const totals = railHud.totals;
     if (!totals) return;
     setHudCount(displayPopTotal, totals.totalPop);
     setHudCount(displayPopActiveTotal, totals.workersCount);
 }
 
 function drawRailFamished() {
-    const famished = railHud.famished?.[railScope()];
+    const famished = railHud.famished;
     if (!famished) return;
     setHudCount(displayFedPop, famished.fed);
     setHudCount(displayDisettePop, famished.disette);
@@ -259,14 +249,14 @@ function drawRailFamished() {
 
 /** The last day of meals: whole meals, what is missing rounded up and in red. */
 function drawRailMeals() {
-    const meals = railHud.meals?.[railScope()];
+    const meals = railHud.meals;
     if (!meals) return;
     for (const [key, node] of Object.entries(popMealNodes)) setHudCount(node, key === 'missing' ? Math.ceil(meals[key]) : meals[key]);
     popMealNodes.missing?.classList.toggle('pop-detail-value--lack', meals.missing > 0);
 }
 
 function drawRailHungerRisk() {
-    const risk = railHud.hungerRisk?.[railScope()];
+    const risk = railHud.hungerRisk;
     if (!risk) return;
     if (iconHungerRisk) {
         iconHungerRisk.textContent = HUNGER_RISK.icon;
@@ -277,7 +267,7 @@ function drawRailHungerRisk() {
 
 /** How many are at each degree of hunger. */
 function drawRailHungerStages() {
-    const stages = railHud.hungerStages?.[railScope()];
+    const stages = railHud.hungerStages;
     if (!stages) return;
     for (const [id, node] of Object.entries(popHungerNodes)) setHudCount(node, stages[id]);
 }
@@ -285,25 +275,18 @@ function drawRailHungerStages() {
 function drawRailGroupHud() {
     const payload = railHud.group;
     if (!payload) return;
-    const scope = railScope();
-    const country = scope === 'country';
-    // The payload carries both scopes (the game's read models); the rail shows one.
-    const pick = (ofCountry, ofHamlet) => (country ? ofCountry : ofHamlet);
+    setGroupCounts(popGroupPopNodes, payload.pop);
+    setGroupCounts(popGroupWorkerNodes, payload.workers);
 
-    setGroupCounts(popGroupPopNodes, pick(payload.popCountry ?? {}, payload.popHamlet ?? null));
-    setGroupCounts(popGroupWorkerNodes, pick(payload.workersCountry ?? {}, payload.workersHamlet ?? null));
-
-    const slot = laborSlotFromStats(pick(payload.laborCountry, payload.laborHamlet));
+    const slot = laborSlotFromStats(payload.labor);
     setLaborCell(displayLabor, slot);
     setLaborRowWords(displayLabor?.closest('.pop-detail-labor-head'), {
         heading: 'Travail et chômage — toutes catégories',
         definition: 'Part des habitants qui cherchent un travail et n\'en ont pas, toutes catégories confondues. Le détail de ses causes est dessous.',
-        scope,
         slot,
     });
 
-    const groups = pick(payload.groupsCountry, payload.groupsHamlet);
-    const groupCauses = pick(payload.groupCausesCountry, payload.groupCausesHamlet);
+    const { groups, groupCauses, causes } = payload;
     for (const group of allSocialGroups()) {
         const nodes = popGroupLaborNodes[group];
         if (!nodes) continue;
@@ -313,7 +296,6 @@ function drawRailGroupHud() {
         setLaborRowWords(nodes.row, {
             heading: `Travail et chômage — ${groupTitle}`,
             definition: 'Part des habitants de cette catégorie qui cherchent un travail et n\'en ont pas. Le détail de ses causes est dessous.',
-            scope,
             slot: slotOfGroup,
         });
 
@@ -322,14 +304,13 @@ function drawRailGroupHud() {
         nodes.row?.closest('.pop-labor-group')?.querySelector('.pop-labor-causes')
             ?.setAttribute('aria-label', `Causes du chômage et des postes vides — ${groupTitle}`);
         for (const [cause, causeNodes] of Object.entries(popGroupLaborCauseNodes[group] ?? {})) {
-            setLaborCauseCell(causeNodes, cause, groupCauses?.[group]?.[cause] ?? 0, groupTitle, scope);
+            setLaborCauseCell(causeNodes, cause, groupCauses?.[group]?.[cause] ?? 0, groupTitle);
         }
     }
 
     // Why people are out of work and why posts stay empty, the whole city's.
-    const causes = pick(payload.causesCountry, payload.causesHamlet);
     for (const [cause, nodes] of Object.entries(popLaborCauseNodes)) {
-        setLaborCauseCell(nodes, cause, causes?.[cause] ?? 0, 'Toutes catégories', scope);
+        setLaborCauseCell(nodes, cause, causes?.[cause] ?? 0, 'Toutes catégories');
     }
 }
 
@@ -346,9 +327,8 @@ function drawWildFoodRow(row, kind, left, most, season) {
 function drawRailResources() {
     const payload = railHud.resources;
     if (!payload && !editorMapNature) return;
-    const country = railScope() === 'country';
-    const city = country ? payload?.cityCountry : payload?.cityHamlet;
-    const nature = editorMapNature ?? (country ? payload.natureCountry : payload.natureHamlet);
+    const city = payload?.city;
+    const nature = editorMapNature ?? payload.nature;
     for (const product of HUD_CITY_RESOURCE_PRODUCTS) {
         const nodes = popResourceCityNodes[product];
         if (!nodes) continue;
@@ -359,22 +339,9 @@ function drawRailResources() {
         if (!nodes) continue;
         setHudCount(nodes.value, nature?.[product] ?? 0);
         // (the map editor has no season and nothing taken yet: the count is all there is to say)
-        if (!editorMapNature && wildFoodOf(product)) drawWildFoodRow(nodes.row, product, nature[product], (country ? payload.natureCapacityCountry : payload.natureCapacityHamlet)[product], payload.season);
+        if (!editorMapNature && wildFoodOf(product)) drawWildFoodRow(nodes.row, product, nature[product], payload.natureCapacity[product], payload.season);
     }
 }
-
-function drawRail() {
-    drawRailTotals();
-    drawRailFamished();
-    drawRailHungerRisk();
-    drawRailHungerStages();
-    drawRailMeals();
-    drawRailGroupHud();
-    drawRailResources();
-}
-
-// Another scope on show: the same figures, drawn for it.
-window.addEventListener(HUD_POP_RAIL_SCOPE_EVENT, drawRail);
 
 /**
  * Visible HUD date stays abbreviated; screen readers get the full month name.
@@ -584,51 +551,47 @@ class GameUI {
     /**
      * The population of the houses (all their residents, the huts and the administrators included) and the workers placed in a workplace
      * (what the per-class worker rows add up to).
-     * @param {number} totalPopulation
-     * @param {number} workersCount
-     * @param {{ totalPop: number, workersCount: number } | null} [hamlet] the active hamlet's own figures
+     * @param {{ totalPop: number, workersCount: number }} totals
      */
-    updatePopulationTotals(totalPopulation, workersCount, hamlet = null) {
-        railHud.totals = { country: { totalPop: totalPopulation, workersCount }, hamlet };
+    updatePopulationTotals(totals) {
+        railHud.totals = totals;
         drawRailTotals();
     }
 
     /**
      * Updates the hunger displays: the inhabitants fed, then the two ways to go hungry told apart (see HungerCauseCatalog.js): the words and the disette icon come from the catalog.
-     * @param {{ fed: number, disette: number, penurie: number }} country - Country-wide counts
-     * @param {{ fed: number, disette: number, penurie: number }} [hamlet] - Active hamlet famished counts
+     * @param {{ fed: number, disette: number, penurie: number }} famished
      */
-    updateFamishedPopulation(country, hamlet = null) {
+    updateFamishedPopulation(famished) {
         if (iconFed) iconFed.title = `${FED.label} : ${FED.detail}`;
         if (iconDisette) {
             iconDisette.textContent = HUNGER_CAUSES.disette.icon;
             iconDisette.title = HUNGER_CAUSES.disette.label;
         }
         if (iconPenurie) iconPenurie.title = HUNGER_CAUSES.penurie.label;
-        railHud.famished = { country, hamlet };
+        railHud.famished = famished;
         drawRailFamished();
     }
 
     /**
      * Updates the early warning of hunger (see HUNGER_RISK): the inhabitants whose house still misses part of its ration today. It is a forecast that moves
      * every day, apart from the famished counts (the month's consumption record); its tooltip tells the two causes apart.
-     * @param {{ disette: number, penurie: number }} country
-     * @param {{ disette: number, penurie: number }} [hamlet]
+     * @param {{ disette: number, penurie: number }} risk
      */
-    updateHungerRisk(country, hamlet = null) {
-        railHud.hungerRisk = { country, hamlet };
+    updateHungerRisk(risk) {
+        railHud.hungerRisk = risk;
         drawRailHungerRisk();
     }
 
-    /** How many inhabitants are at each degree of hunger, by stage id. @param {Record<string, number>} country @param {Record<string, number>} hamlet */
-    updateHungerStages(country, hamlet) {
-        railHud.hungerStages = { country, hamlet };
+    /** How many inhabitants are at each degree of hunger, by stage id. @param {Record<string, number>} stages */
+    updateHungerStages(stages) {
+        railHud.hungerStages = stages;
         drawRailHungerStages();
     }
 
-    /** The city's last day of meals: needed, from the wild, from the markets, missing. @param {object} country @param {object} hamlet */
-    updateMeals(country, hamlet) {
-        railHud.meals = { country, hamlet };
+    /** The city's last day of meals: needed, from the wild, from the markets, missing. @param {object} meals */
+    updateMeals(meals) {
+        railHud.meals = meals;
         drawRailMeals();
     }
 
@@ -687,43 +650,34 @@ class GameUI {
     }
 
     /**
-     * Population / workers / labor market by social group (country + hamlet).
+     * Population / workers / labor market by social group.
      * Labor cells show lack when present, otherwise unemployment %.
      *
      * @param {{
-     *   popCountry?: Record<string, number>,
-     *   popHamlet?: Record<string, number>,
-     *   workersCountry?: Record<string, number>,
-     *   workersHamlet?: Record<string, number>,
-     *   laborCountry?: { unemployed?: number, unemploymentPercentage?: number, lack?: number },
-     *   laborHamlet?: { unemployed?: number, unemploymentPercentage?: number, lack?: number },
-     *   groupsCountry?: Record<string, { workerPool?: number, assigned?: number, unemployed?: number, unemploymentPercentage?: number, lack?: number }>,
-     *   groupsHamlet?: Record<string, { workerPool?: number, assigned?: number, unemployed?: number, unemploymentPercentage?: number, lack?: number }>,
-     *   causesCountry?: Record<string, number>,
-     *   causesHamlet?: Record<string, number>,
-     *   groupCausesCountry?: Record<string, Record<string, number>>,
-     *   groupCausesHamlet?: Record<string, Record<string, number>>,
+     *   pop: Record<string, number>,
+     *   workers: Record<string, number>,
+     *   labor: { unemployed: number, unemploymentPercentage: number, lack: number },
+     *   groups: Record<string, { workerPool: number, assigned: number, unemployed: number, unemploymentPercentage: number, lack: number }>,
+     *   causes: Record<string, number>,
+     *   groupCauses: Record<string, Record<string, number>>,
      * }} payload
      */
-    updateGroupHud(payload = {}) {
+    updateGroupHud(payload) {
         railHud.group = payload;
         drawRailGroupHud();
     }
 
     /**
-     * Dual-column resource rail: city and map nature deposits.
+     * Resource rail: city and map nature deposits.
      *
      * @param {{
-     *   cityCountry?: Record<string, number>,
-     *   cityHamlet?: Record<string, number>,
-     *   natureCountry?: Record<string, number>,
-     *   natureHamlet?: Record<string, number>,
-     *   natureCapacityCountry?: Record<string, number>,
-     *   natureCapacityHamlet?: Record<string, number>,
-     *   season?: string,
+     *   city: Record<string, number>,
+     *   nature: Record<string, number>,
+     *   natureCapacity: Record<string, number>,
+     *   season: string,
      * }} payload
      */
-    updateResourcesHud(payload = {}) {
+    updateResourcesHud(payload) {
         railHud.resources = payload;
         drawRailResources();
     }
@@ -745,7 +699,6 @@ class GameUI {
      * possibly after they have arrived.
      */
     resetInitialHud() {
-        // What the rail was given belongs to the city that went: a scope switch must not draw it again for the new one
         Object.assign(railHud, { totals: null, famished: null, hungerRisk: null, hungerStages: null, meals: null, group: null, resources: null });
         for (const value of document.querySelectorAll('#hud-pop-rail .pop-detail-value')) {
             value.textContent = '…';

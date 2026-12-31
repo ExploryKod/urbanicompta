@@ -13,11 +13,12 @@ import { createMapSessionApi } from './mapSessionApi.js';
 
 /**
  * Light bootstrap for /world — no game runtime or ECS tick.
+ * @param {{ hamletId: string | null }} params the hamlet the player comes from: its partners are the ones on the map; null, the starting one
  * @returns {Promise<{ mapApi: ReturnType<typeof createMapSessionApi> }>}
  */
-export async function bootMapContexts() {
+export async function bootMapContexts({ hamletId }) {
   await waitForDatabaseReady();
-  await ensureHamletCatalog();
+  await ensureHamletCatalog({ requestedId: hamletId });
 
   const housing = getOrCreateHousingContext();
   const employment = getOrCreateEmploymentContext({

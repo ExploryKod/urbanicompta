@@ -71,3 +71,12 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* The day the hamlet stands at, and whether it is the capital: it wraps rather than being cut */
+.hamlet-switcher__where {
+  max-width: 84px;
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: center;
+  color: #4d565f;
+}

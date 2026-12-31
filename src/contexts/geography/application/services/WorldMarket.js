@@ -2,13 +2,13 @@ import { cropTargetOf, nextWorldIndex } from '../../domain/policies/WorldMarketP
 import { MONTHS_PER_YEAR } from '../../../../shared/time/TimeCalendar.js';
 
 /**
- * Application service — the world price of each traded good, month by month (WorldMarketPolicy.js). The series is drawn once and kept (the game's settings): asked for a month,
- * it is advanced from where it stopped, month after month, so the world has its own memory and the same month reads the same every time.
+ * Application service — the world price of each traded good, month by month (WorldMarketPolicy.js). The series is drawn once and every month of it is kept: asked for
+ * a month not drawn yet, it is advanced from where it stopped, month after month. So the world is the same for every hamlet, whatever the order they reach a month in.
  */
 export class WorldMarket {
   /**
    * @param {object} deps
-   * @param {{ get: () => Promise<{ monthKey: number, indices: Record<string, number> } | null>, save: (state: object) => Promise<void> }} deps.repository
+   * @param {{ get: (monthKey: number) => Promise<Record<string, number> | null>, latest: () => Promise<{ monthKey: number, indices: Record<string, number> } | null>, save: (month: { monthKey: number, indices: Record<string, number> }) => Promise<void> }} deps.repository
    * @param {ReadonlyArray<string>} deps.goods the goods that cross a border
    * @param {(good: string) => boolean} deps.isCrop whether the world's harvest sets the good's price
    * @param {(year: number) => Promise<{ harvestFactor: number }>} deps.worldClimateOfYear
@@ -24,9 +24,10 @@ export class WorldMarket {
    */
   async indicesAt(period) {
     const target = period.year * MONTHS_PER_YEAR + period.monthIndex;
-    const state = (await this.deps.repository.get()) ?? { monthKey: -1, indices: Object.fromEntries(this.deps.goods.map((good) => [good, 1])) };
-    if (target < state.monthKey) throw new Error(`[world-market] month ${target} was asked, but the market already stands at ${state.monthKey}: the past is not redrawn`);
-    if (target === state.monthKey) return state.indices;
+    const known = await this.deps.repository.get(target);
+    if (known) return known;
+    const state = (await this.deps.repository.latest()) ?? { monthKey: -1, indices: Object.fromEntries(this.deps.goods.map((good) => [good, 1])) };
+    if (target < state.monthKey) throw new Error(`[world-market] month ${target} has no price, and the market already stands at ${state.monthKey}: the past is not redrawn`);
     let { indices } = state;
     for (let key = state.monthKey + 1; key <= target; key += 1) {
       const worldFactor = (await this.deps.worldClimateOfYear(Math.floor(key / MONTHS_PER_YEAR))).harvestFactor;
@@ -36,8 +37,8 @@ export class WorldMarket {
         target: this.deps.isCrop(good) ? cropTargetOf(worldFactor) : 1,
         shock: (this.deps.random() + this.deps.random() + this.deps.random() - 1.5) * (2 / 1.5),
       })]));
+      await this.deps.repository.save({ monthKey: key, indices });
     }
-    await this.deps.repository.save({ monthKey: target, indices });
     return indices;
   }
 

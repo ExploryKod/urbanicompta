@@ -401,7 +401,7 @@ export class SessionJournalStore {
     }
 
     /**
-     * Clear all journal entries
+     * Clear all journal entries of the hamlet that is played
      * @returns {Promise<number>} Number of entries deleted
      */
     async clearAllEntries() {
@@ -411,8 +411,7 @@ export class SessionJournalStore {
     async #clearNow() {
         await this.ensureHydrated();
         const bufferCount = this._buffer.clear();
-        const idbCount = await this.db.journal.count();
-        await this.db.journal.clear();
+        const idbCount = await this.db.journal.where('hamletId').equals(requireActiveHamletId()).delete();
         return Math.max(bufferCount, idbCount);
     }
 

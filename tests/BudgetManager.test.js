@@ -7,6 +7,7 @@
  * Note: fake-indexeddb est initialisé dans tests/setup.js AVANT que db.js ne soit chargé.
  */
 
+import { requireActiveHamletId } from '../src/core/persistence/hamlet/hamletSession.js';
 import { rentalValueOf } from '../src/shared/population/rentalValue.js';
 import { seedTestHamlet } from './helpers/testHamlet.js';
 import Dexie from 'dexie';
@@ -38,7 +39,7 @@ function createTestDb() {
         budget: 'name',
         objectives: 'name',
         gameSettings: 'name',
-        journal: '++id, turn, date, type, amount, description',
+        journal: '++id, turn, date, type, amount, description, hamletId',
         foodTraceability: '++id, turn, month, year, date, transactionType, fromId, fromCoords, toId, toCoords, foodType, quantity, price'
     });
     return db;
@@ -584,9 +585,9 @@ describe('BudgetManager', () => {
         
         beforeEach(async () => {
             await testDb.journal.bulkAdd([
-                { turn: 1, date: new Date('2024-01-01').toISOString(), type: 'housing_tax', amount: 50, description: 'Test 1' },
-                { turn: 2, date: new Date('2024-01-02').toISOString(), type: 'construction', amount: 30, description: 'Test 2' },
-                { turn: 3, date: new Date('2024-01-03').toISOString(), type: 'housing_tax', amount: 20, description: 'Test 3' }
+                { turn: 1, date: new Date('2024-01-01').toISOString(), type: 'housing_tax', amount: 50, description: 'Test 1', hamletId: requireActiveHamletId() },
+                { turn: 2, date: new Date('2024-01-02').toISOString(), type: 'construction', amount: 30, description: 'Test 2', hamletId: requireActiveHamletId() },
+                { turn: 3, date: new Date('2024-01-03').toISOString(), type: 'housing_tax', amount: 20, description: 'Test 3', hamletId: requireActiveHamletId() }
             ]);
 
             await budgetManager.initialize(200);

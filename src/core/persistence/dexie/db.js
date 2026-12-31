@@ -232,6 +232,22 @@ db.version(30).stores({
   economyReadings: '[hamletId+year+monthIndex], hamletId',
 });
 
+// v31 and v32: each hamlet has its own calendar (docs/gameplay/HAMLET_CLOCKS.md), so what a hamlet lived through names it. A table whose key changes is dropped, then made again.
+// - `hamletClocks`: the day each hamlet stands at, and who died there (hamletClock.js);
+// - `worldMarketMonths`: the world's prices of every month drawn, which a hamlet that comes later reads again;
+// - `monetaryDecisions`: what the player decided for the federation, dated, in the order he decided it.
+db.version(31).stores({ cityRelations: null, tradeVolumeLimits: null, newsItems: null });
+db.version(32).stores({
+  hamletClocks: 'hamletId',
+  worldMarketMonths: 'monthKey',
+  monetaryDecisions: '++id, turn',
+  cityRelations: '[hamletId+cityId], hamletId',
+  relationEvents: '++id, [hamletId+cityId], hamletId, turn',
+  tradeVolumeLimits: '[hamletId+flow+good], hamletId',
+  tradePolicyEvents: '++id, hamletId, turn, authority, flow, good',
+  newsItems: '[hamletId+id], [hamletId+lifecycle], [hamletId+turn+sourceId]',
+});
+
 // The residents of a house are its citizens (residentsProjection.js): `pop` is not stored on the house row, it is served on every read of the table from the count the
 // citizens make. The citizens' hooks keep that count: a change moves it at once (what the code reads right after writing is true), and a transaction that fails gives
 // back what it moved.

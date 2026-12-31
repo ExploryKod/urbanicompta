@@ -4,7 +4,6 @@
  */
 import { NotLoggedIn, whoAmI } from '../../../composition/savesApi.js';
 import { getSessionGame } from '../../../composition/sessionRuntime.js';
-import { getDeathsByCause } from '../../../composition/gameplayMortalityState.js';
 import { isServerOn, serverState } from '../../../composition/serverStatus.js';
 import { isDesktopApp } from '../../../config/desktopApp.js';
 import { serverIndicator } from '../shell/serverIndicator.js';
@@ -29,7 +28,7 @@ async function capture() {
   const game = getSessionGame();
   // A day being played would be saved half done.
   await game.whenDayDone();
-  const data = await takeSnapshot({ db, tab: sessionStorage, hamletId: game.getActiveHamletId(), deaths: getDeathsByCause() });
+  const data = await takeSnapshot({ db, tab: sessionStorage, hamletId: game.getActiveHamletId() });
   return { turn: game.time, data };
 }
 

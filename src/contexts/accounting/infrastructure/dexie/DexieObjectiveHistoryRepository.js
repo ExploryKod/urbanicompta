@@ -1,7 +1,8 @@
 import db from '../../../../core/persistence/dexie/db.js';
+import { isActiveHamletRow, requireActiveHamletId } from '../../../../core/persistence/hamlet/hamletSession.js';
 
 /**
- * Dexie adapter — objective success/failure history (`objectives` table).
+ * Dexie adapter — objective success/failure history of the hamlet that is played (`objectives` table).
  */
 export class DexieObjectiveHistoryRepository {
   constructor(database = db) {
@@ -11,6 +12,7 @@ export class DexieObjectiveHistoryRepository {
   async recordObjectiveFailure(failureData) {
     const failure = {
       name: `failure_${Date.now()}`,
+      hamletId: requireActiveHamletId(),
       objectiveId: failureData.objectiveId,
       failureType: failureData.type || 'threshold_spiral',
       failureTurn: failureData.turn,
@@ -33,7 +35,7 @@ export class DexieObjectiveHistoryRepository {
 
   async getAllFailures() {
     try {
-      return await this.db.objectives.toArray();
+      return (await this.db.objectives.toArray()).filter(isActiveHamletRow);
     } catch (error) {
       console.error('[DexieObjectiveHistoryRepository] Error retrieving failures:', error);
       return [];
@@ -42,7 +44,7 @@ export class DexieObjectiveHistoryRepository {
 
   async getFailuresForObjective(objectiveId) {
     try {
-      const allFailures = await this.db.objectives.toArray();
+      const allFailures = (await this.db.objectives.toArray()).filter(isActiveHamletRow);
       return allFailures.filter((failure) => failure.objectiveId === objectiveId);
     } catch (error) {
       console.error('[DexieObjectiveHistoryRepository] Error retrieving failures for objective:', error);
@@ -53,6 +55,7 @@ export class DexieObjectiveHistoryRepository {
   async recordObjectiveSuccess(successData) {
     const success = {
       name: `success_${Date.now()}`,
+      hamletId: requireActiveHamletId(),
       objectiveId: successData.objectiveId,
       successTurn: successData.turn,
       successDetails: successData.details || {},

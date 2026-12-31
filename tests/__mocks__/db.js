@@ -15,7 +15,7 @@ db.version(1).stores({
     game: 'name',
     budget: 'name',
     objectives: 'name',
-    journal: '++id, turn, date, type, amount, description',
+    journal: '++id, turn, date, type, amount, description, hamletId',
     foodTraceability: '++id, turn, month, year, date, transactionType, fromId, fromCoords, toId, toCoords, foodType, quantity, price'
 });
 

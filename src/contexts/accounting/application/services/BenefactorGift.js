@@ -1,7 +1,7 @@
 import { benefactorOf } from '../../domain/policies/BenefactorGiftPolicy.js';
 
 /**
- * Application service — the gift of a partner city (BenefactorGiftCatalog.js). Once per game:
+ * Application service — the gift of a partner city (BenefactorGiftCatalog.js). Once per hamlet, in its own first years:
  *   - `offerIfDue`: when the city has no money left and a benefactor trades with it, the offer is made (kept in the game's settings) and returned so the player is told;
  *   - `answer`: the player accepts (the gift is an écriture of the State, once: its business key) or refuses (nothing moves, for now it has no consequence).
  */
@@ -29,7 +29,7 @@ export class BenefactorGift {
   async offerIfDue({ time, partnerIds }) {
     if (await this.deps.repository.get()) return null;
     const { amount, benefactors, firstYears } = this.deps.catalog;
-    // Only a newcomer is helped: after the game's first years no gift is offered any more.
+    // Only a newcomer is helped: after the hamlet's first years no gift is offered any more.
     if (this.deps.getTimeInfo(time).year >= firstYears) return null;
     const cityId = benefactorOf({ funds: await this.deps.cityFunds(), borrowingOpen: await this.deps.borrowingOpen(), partnerIds, benefactors });
     if (!cityId) return null;

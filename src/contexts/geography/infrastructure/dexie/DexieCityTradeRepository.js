@@ -1,4 +1,5 @@
 import db from '../../../../core/persistence/dexie/db.js';
+import { requireActiveHamletId } from '../../../../core/persistence/hamlet/hamletSession.js';
 
 /**
  * @typedef {{
@@ -13,29 +14,34 @@ import db from '../../../../core/persistence/dexie/db.js';
  * }} CityRelationRow
  */
 
+/** A relation as the game reads it: whose it is goes without saying, only the hamlet that is played is read. */
+const relationOf = ({ hamletId: _hamletId, ...relation }) => relation;
+
+/** The trade relations of the hamlet that is played: each hamlet is a State, with its own partners. */
 export class DexieCityTradeRepository {
   /** @param {string} cityId @returns {Promise<CityRelationRow | undefined>} */
-  getRelation(cityId) {
-    return db.cityRelations.get(cityId);
+  async getRelation(cityId) {
+    const row = await db.cityRelations.get([requireActiveHamletId(), cityId]);
+    return row && relationOf(row);
   }
 
   /** @returns {Promise<CityRelationRow[]>} */
-  getAllRelations() {
-    return db.cityRelations.toArray();
+  async getAllRelations() {
+    return (await db.cityRelations.where('hamletId').equals(requireActiveHamletId()).toArray()).map(relationOf);
   }
 
   /** @returns {Promise<CityRelationRow[]>} */
-  getActiveRelations() {
-    return db.cityRelations.where('status').equals('active').toArray();
+  async getActiveRelations() {
+    return (await this.getAllRelations()).filter(({ status }) => status === 'active');
   }
 
   /** @param {CityRelationRow} relation @returns {Promise<void>} */
   async saveRelation(relation) {
-    await db.cityRelations.put(relation);
+    await db.cityRelations.put({ ...relation, hamletId: requireActiveHamletId() });
   }
 
   /** @param {string} cityId @returns {Promise<void>} */
   async deleteRelation(cityId) {
-    await db.cityRelations.delete(cityId);
+    await db.cityRelations.delete([requireActiveHamletId(), cityId]);
   }
 }

@@ -16,8 +16,8 @@ async function main() {
     throw new Error('world map root not found');
   }
 
-  const { mapApi } = await bootMapContexts();
   const fromHamlet = new URLSearchParams(window.location.search).get('hamlet');
+  const { mapApi } = await bootMapContexts({ hamletId: fromHamlet });
   const exitLink = document.querySelector('.map-page-exit-btn');
   if (exitLink && fromHamlet) exitLink.href = `/game/${fromHamlet}`;
   initCheatCodePrompt();

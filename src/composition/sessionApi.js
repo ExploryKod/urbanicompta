@@ -35,7 +35,7 @@ import {
 import {
   hasResourceRole,
 } from '../contexts/supply/domain/policies/ResourceRolePolicy.js';
-import { getDevelopmentReading, getHudPopulationScopeSnapshot } from './hudPopulationAggregates.js';
+import { getDevelopmentReading, getHudPopulationSnapshot } from './hudPopulationAggregates.js';
 import { isRoadBuildingType } from '../contexts/construction/domain/policies/FootprintAvailabilityPolicy.js';
 import { listRoadPaintCells } from '../contexts/construction/domain/policies/RoadPaintPolicy.js';
 import { isEmploymentWorkplaceType } from './employmentOps.js';
@@ -93,6 +93,7 @@ export function createAccountingSessionApi(accounting, cityAssets = null) {
     getExternalBalance: (options) => accounting.getExternalBalance(options),
     getHamletEconomy: () => accounting.getHamletEconomy(),
     getProductHistory: () => accounting.getProductHistory(),
+    getOtherHamletsProduct: () => accounting.getOtherHamletsProduct(),
     getActiveLoans: () => accounting.getActiveLoans(),
     getGeneralLedger: (filters) => accounting.getGeneralLedger(filters),
     getCityLedgerYearComparison: (options) => accounting.getCityLedgerYearComparison(options),
@@ -144,6 +145,7 @@ export function createAccountingSessionApi(accounting, cityAssets = null) {
     getCentralBankType: () => accounting.getCentralBankType(),
     setPolicyRate: (rate) => accounting.setPolicyRate(rate),
     setReserveRatio: (ratio) => accounting.setReserveRatio(ratio),
+    becomeCapital: () => accounting.becomeCapital(),
     getLoanTerms: (params) => accounting.getLoanTerms(params),
     listExternalLenders: (params) => accounting.listExternalLenders(params),
     coverBankShortfall: (params) => accounting.coverBankShortfall(params),
@@ -326,7 +328,7 @@ export function createHousingSessionApi(housing) {
     listCitizens: async () => [...(await getOrCreateCitizenRegistry().forHamlet(requireActiveHamletId())).values()].flat(),
     /** How many inhabitants of the active hamlet go hungry, for which of the two causes (disette: they cannot pay; pénurie: nothing to buy), how many are at each stage of hunger, and their last day of meals. */
     getHunger: async () => {
-      const snapshot = await getHudPopulationScopeSnapshot('active');
+      const snapshot = await getHudPopulationSnapshot();
       return { famished: snapshot.famishedPopulation, disette: snapshot.disettePopulation, penurie: snapshot.penuriePopulation, atRisk: snapshot.hungerRisk, stages: snapshot.hungerStages, meals: snapshot.meals };
     },
   });

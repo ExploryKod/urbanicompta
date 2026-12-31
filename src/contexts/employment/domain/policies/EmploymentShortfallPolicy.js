@@ -26,16 +26,3 @@ export function employmentShortfallCauses({ unemployed, unemployedNoRoad, lack }
     lackNoHands: Math.max(0, lack - mismatched),
   });
 }
-
-/**
- * The causes of several hamlets, added up (each was worked out in its own hamlet).
- * @param {ReadonlyArray<Readonly<ShortfallCauses>>} perHamlet
- * @returns {Readonly<ShortfallCauses>}
- */
-export function sumShortfallCauses(perHamlet) {
-  const total = { unemployedNoSkill: 0, unemployedNoPosts: 0, unemployedNoRoad: 0, lackNoSkill: 0, lackNoHands: 0 };
-  for (const causes of perHamlet) {
-    for (const key of Object.keys(total)) total[key] += causes[key];
-  }
-  return Object.freeze(total);
-}

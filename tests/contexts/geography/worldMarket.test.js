@@ -15,11 +15,16 @@ describe('the world market', () => {
     expect(cropTargetOf(1.2)).toBeLessThan(1);
   });
 
-  test('the series is drawn once and kept: the same month reads the same, the past is not redrawn', async () => {
-    let state = null;
+  test('the series is drawn once and kept: whatever the order the hamlets reach a month in, its prices are the same', async () => {
+    const months = new Map();
+    const latest = () => Math.max(...months.keys());
     let draws = 0;
     const market = new WorldMarket({
-      repository: { get: async () => state, save: async (next) => { state = next; } },
+      repository: {
+        get: async (month) => months.get(month) ?? null,
+        latest: async () => (months.size ? { monthKey: latest(), indices: months.get(latest()) } : null),
+        save: async ({ monthKey, indices }) => { months.set(monthKey, indices); },
+      },
       goods: ['grain', 'iron'],
       isCrop: (good) => good === 'grain',
       worldClimateOfYear: async () => ({ harvestFactor: 0.6 }),
@@ -27,11 +32,14 @@ describe('the world market', () => {
     });
     const first = await market.indicesAt({ year: 0, monthIndex: 5 });
     const drawnSoFar = draws;
+    // A hamlet that comes later goes through the months already lived.
+    expect(await market.indicesAt({ year: 0, monthIndex: 2 })).toEqual(months.get(2));
     expect(await market.indicesAt({ year: 0, monthIndex: 5 })).toEqual(first);
     expect(draws).toBe(drawnSoFar);
     // A bad world harvest pulls the grain up month after month, while iron stays where it was.
     expect(first.grain).toBeGreaterThan(1);
     expect(first.iron).toBe(1);
+    months.delete(2);
     await expect(market.indicesAt({ year: 0, monthIndex: 2 })).rejects.toThrow(/past is not redrawn/);
   });
 

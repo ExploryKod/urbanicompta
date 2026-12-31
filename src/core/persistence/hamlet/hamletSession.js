@@ -68,6 +68,13 @@ export function hamletSlugOf(hamletId) {
   return knownHamlets.get(hamletId)?.slug ?? null;
 }
 
+/** @param {string} hamletId @returns {string} The name the player reads. */
+export function hamletNameOf(hamletId) {
+  const hamlet = knownHamlets.get(hamletId);
+  if (!hamlet) throw new Error(`[hamletSession] no hamlet ${hamletId}: it has no name`);
+  return hamlet.name;
+}
+
 /** @param {string} hamletId */
 export function isKnownHamletId(hamletId) {
   return knownHamlets.has(hamletId);

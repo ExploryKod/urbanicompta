@@ -1,10 +1,12 @@
 /**
  * The three views of the Production tab of the economy panel: the figures of today, the product per inhabitant date after date, and beside that of the other cities.
+ * The player's other hamlets are among them, at this one's date.
  * The two graphs are one (productChart.js) over the same table: nominal and in purchasing power parity. What is drawn is read from the journal (ProductHistoryPolicy.js) and, for the
  * other cities, from the catalog (`cityProductOf`).
  */
 import '../styles/product-views.css';
 import { getWorldCityById } from '../../../composition/worldCityCatalog.js';
+import { formatYearlyRate } from '../../../contexts/accounting/presentation/formatMoney.js';
 import { TimeManager } from '../../../shared/time/TimeManager.js';
 import { TRADE_CATALOG, cityProductOf, developmentOf } from '../../../shared/trade-catalog/TradeCatalog.js';
 import { unresolvedTerm } from '../shell/CatalogVocabulary.js';
@@ -48,13 +50,20 @@ export function datesEvery(points, { step, most }) {
 }
 
 /**
- * The cities side by side, the richest first in purchasing power parity; the player's is one of them.
+ * The cities side by side, the richest first in purchasing power parity; the player's is one of them, and so are his other hamlets, real cities at the same date.
  * @param {{ gdp: number | null, gdpPpp: number | null }} own what the player's city makes per inhabitant
+ * @param {{ policyRate: number | null, hamlets: Array<{ name: string, turn: number, point: { nominal: number | null, ppp: number | null, policyRate: number } | null }> }} others `getOtherHamletsProduct`
  * @returns {Array<{ label: string, hint: string, nominal: number | null, ppp: number | null, own: boolean }>}
  */
-export function citiesRanked(own) {
+export function citiesRanked(own, others) {
+  const hintOf = ({ turn, point }) => {
+    if (!point) return `Votre hameau, au ${TimeManager.formatTime(turn, { abbreviated: false })} : pas de chiffre à votre date`;
+    const otherRate = point.policyRate !== others.policyRate ? ` ; taux directeur vécu : ${formatYearlyRate(point.policyRate)}` : '';
+    return `Votre hameau, à la même date${otherRate}`;
+  };
   return [
     { label: 'Votre ville', hint: '', nominal: own.gdp, ppp: own.gdpPpp, own: true },
+    ...others.hamlets.map((hamlet) => ({ label: hamlet.name, hint: hintOf(hamlet), nominal: hamlet.point?.nominal ?? null, ppp: hamlet.point?.ppp ?? null, own: false })),
     ...TRADE_CATALOG.map((entry) => ({ label: getWorldCityById(entry.cityId)?.name ?? unresolvedTerm('city name', entry.cityId), hint: developmentOf(entry).label, ...cityProductOf(entry), own: false })),
   ].sort((a, b) => (b.ppp ?? -Infinity) - (a.ppp ?? -Infinity));
 }
@@ -118,9 +127,9 @@ async function drawHistory(box, readHistory) {
   draw();
 }
 
-/** @param {HTMLElement} box @param {{ perInhabitant: { gdp: number | null, gdpPpp: number | null } }} economy */
-function drawCities(box, { perInhabitant }) {
-  const cities = citiesRanked(perInhabitant);
+/** @param {HTMLElement} box @param {{ perInhabitant: { gdp: number | null, gdpPpp: number | null } }} economy @param {() => Promise<object>} readHamlets */
+async function drawCities(box, { perInhabitant }, readHamlets) {
+  const cities = citiesRanked(perInhabitant, await readHamlets());
   const upright = box.clientWidth >= cities.length * PAIR_WIDTH;
   const rank = cities.findIndex(({ own }) => own) + 1;
   const missing = perInhabitant.gdp === null ? 'Votre ville attend ses premiers habitants.' : 'Votre ville n’a pas de PIB en PPA : il attend un marché, pour comparer les prix.';
@@ -141,14 +150,14 @@ const reportGraph = (error) => console.error('[economy] the graph of the product
 /**
  * Draws the tab in its container, on the view the player last chose. The tab must be on show: the graphs take their width from it.
  * @param {HTMLElement} container
- * @param {{ economy: object, figures: import('../shell/safeHtml.js').SafeHtml, readHistory: () => Promise<object> }} params `economy`: a ready `describeEconomy`; `figures`: the tables of today
+ * @param {{ economy: object, figures: import('../shell/safeHtml.js').SafeHtml, readHistory: () => Promise<object>, readHamlets: () => Promise<object> }} params `economy`: a ready `describeEconomy`; `figures`: the tables of today
  */
-export function renderProductViews(container, { economy, figures, readHistory }) {
+export function renderProductViews(container, { economy, figures, readHistory, readHamlets }) {
   container.innerHTML = html`${choicesHtml({ name: 'view', items: VIEWS.map(({ id, label }) => ({ value: id, label })), chosen: shown.view, label: 'Présentation du PIB' })}<div class="product-view"></div>`;
   const box = container.querySelector('.product-view');
   container.querySelectorAll('[data-view]').forEach((button) => button.addEventListener('click', () => {
     shown.view = button.dataset.view;
-    renderProductViews(container, { economy, figures, readHistory });
+    renderProductViews(container, { economy, figures, readHistory, readHamlets });
     container.querySelector(`[data-view="${shown.view}"]`).focus();
   }));
   if (shown.view === 'history') {
@@ -156,7 +165,7 @@ export function renderProductViews(container, { economy, figures, readHistory })
     return;
   }
   if (shown.view === 'cities') {
-    drawCities(box, economy);
+    drawOnceRead(box, () => drawCities(box, economy, readHamlets)).catch((error) => console.error('[economy] the cities could not be compared:', error));
     return;
   }
   box.innerHTML = html`${figures}`;

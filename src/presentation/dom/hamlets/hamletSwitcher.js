@@ -1,5 +1,8 @@
 import Splide from '@splidejs/splide';
 import { getActiveHamletId, listHamlets } from '../../../core/persistence/hamlet/hamletSession.js';
+import { readCapitalHamletId } from '../../../core/persistence/hamlet/capitalHamlet.js';
+import { listHamletDays } from '../../../core/persistence/hamlet/hamletClock.js';
+import { TimeManager } from '../../../shared/time/TimeManager.js';
 import { raw } from '../shell/safeHtml.js';
 
 const HOUSE_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22a1 1 0 0 1-1-1v-4a1 1 0 0 1 .445-.832l3-2a1 1 0 0 1 1.11 0l3 2A1 1 0 0 1 22 17v4a1 1 0 0 1-1 1z"/><path d="M18 10a8 8 0 0 0-16 0c0 4.993 5.539 10.193 7.399 11.799a1 1 0 0 0 .601.2"/><path d="M18 22v-3"/><circle cx="10" cy="10" r="3"/></svg>`;
@@ -42,6 +45,13 @@ function applyCardState(card, hamlet, isActive) {
   card.setAttribute('aria-label', hamlet.name);
 }
 
+/** Where the hamlet stands: each lives its own days. @param {{ id: string, unlocked: boolean }} hamlet @param {{ days: Map<string, number>, capitalId: string }} game */
+function whereOf(hamlet, { days, capitalId }) {
+  const day = days.get(hamlet.id);
+  if (day === undefined) return hamlet.unlocked ? 'À fonder' : '';
+  return `${hamlet.id === capitalId ? 'Capitale · ' : ''}${TimeManager.formatTime(day)}`;
+}
+
 function buildSlide(hamlet, isActive) {
   const slide = document.createElement('li');
   slide.className = 'splide__slide hamlet-switcher__slide';
@@ -59,7 +69,10 @@ function buildSlide(hamlet, isActive) {
   name.className = 'hamlet-switcher__name';
   name.textContent = hamlet.name;
 
-  item.append(card, name);
+  const where = document.createElement('span');
+  where.className = 'hamlet-switcher__where';
+
+  item.append(card, name, where);
   slide.append(item);
   return slide;
 }
@@ -88,6 +101,11 @@ async function openHamletSwitcher() {
       applyCardState(card, hamlet, hamlet.id === activeId);
     }
   }
+  const [days, capitalId] = await Promise.all([listHamletDays(), readCapitalHamletId()]);
+  for (const card of list.querySelectorAll('.hamlet-card')) {
+    const hamlet = hamlets.find((candidate) => candidate.id === card.dataset.hamletId);
+    card.parentElement.querySelector('.hamlet-switcher__where').textContent = whereOf(hamlet, { days, capitalId });
+  }
   bar.classList.add('mobile-build-bar--open');
   bar.setAttribute('aria-hidden', 'false');
   switcherButton.classList.add('active');
@@ -110,7 +128,7 @@ async function openHamletSwitcher() {
 
 /**
  * Hamlet carousel opened from the bottom bar, styled and placed like the construction bar.
- * Choosing a card travels to that hamlet on the same page.
+ * Choosing a card travels to that hamlet, at the day it stands.
  * @param {{ getGame: () => { travelToHamlet: (hamletId: string) => Promise<boolean> } | null | undefined }} deps
  */
 export function initHamletSwitcher({ getGame }) {

@@ -516,7 +516,8 @@ export class DexieSupplyTraceabilityRepository {
   /** @param {number} turn @param {number|null} [month=null] */
   async getTransactionsForMonth(turn, month = null) {
     await this.#flush();
-    let query = this.db.supplyTraceability.where('turn').equals(turn);
+    const hamletId = requireActiveHamletId();
+    let query = this.db.supplyTraceability.where('turn').equals(turn).and((transaction) => transaction.hamletId === hamletId);
 
     if (month !== null) {
       query = query.and((transaction) => transaction.month === month);
@@ -563,7 +564,7 @@ export class DexieSupplyTraceabilityRepository {
   }
 
   /**
-   * All merchant_sale rows for a given city partner, newest first.
+   * The active hamlet's merchant_sale rows for a given city partner, newest first.
    * @param {string} cityId
    */
   async getMerchantSalesForCity(cityId) {
@@ -571,8 +572,9 @@ export class DexieSupplyTraceabilityRepository {
     // `.extra` object to read back; the recorded fields (cityId, good, grossRevenue, ...) are
     // top-level, same as turn/month/year/quantity/price.
     await this.#flush();
+    const hamletId = requireActiveHamletId();
     const all = await this.db.supplyTraceability
-      .filter((t) => t.transactionType === 'merchant_sale' && t.cityId === cityId)
+      .filter((t) => t.hamletId === hamletId && t.transactionType === 'merchant_sale' && t.cityId === cityId)
       .toArray();
     return all.sort((a, b) => b.turn - a.turn || b.month - a.month);
   }

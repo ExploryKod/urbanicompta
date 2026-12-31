@@ -23,7 +23,6 @@ import { initHudPopRailCollapse } from '../shell/hudPopRailCollapse.js';
 import { initHudFoldGroup } from '../shell/hudFoldGroup.js';
 import { initHudTopRight } from '../shell/hudTopRight.js';
 import { initHelpMenu } from '../shell/helpMenu.js';
-import { initHudPopRailScope } from '../shell/hudPopRailScope.js';
 import { adoptHudFabDockChildren } from '../shell/hudFabDock.js';
 import { initCheatCodePrompt } from '../shell/CheatCodePrompt.js';
 import { initCompactToolbar, close as closeBuildBar } from '../tools/CompactToolbar.js';
@@ -136,7 +135,6 @@ export async function initAppBoot() {
     scrollArrowId: 'hud-actions-next',
     exclusiveWith: 'hud-build-row-toggle',
   });
-  initHudPopRailScope();
   const parametersPanel = initParametersPanel({
     pauseGame,
     playGame,

@@ -14,6 +14,13 @@ use crate::price::{PriceCatalog, PriceError};
 use crate::rules::{Random, advance_world_market, draw_climate_year};
 use crate::world::World;
 
+/// A year of a climate another hamlet has already lived.
+#[derive(Debug, Clone)]
+struct KnownYear {
+    phase: String,
+    harvest_factor: f64,
+}
+
 #[derive(Debug, Clone)]
 pub struct Choices {
     /// The VAT set on each good, in percent.
@@ -33,6 +40,10 @@ pub struct Choices {
     /// The month the world market stands at, counted from the first, and each traded good's price index then.
     world_month: i64,
     world_indices: BTreeMap<String, f64>,
+    /// The months and the years after this hamlet's that another one has already lived: read again, never drawn anew. Each hamlet has its own calendar.
+    world_ahead: BTreeMap<i64, BTreeMap<String, f64>>,
+    world_years_ahead: BTreeMap<i64, KnownYear>,
+    climate_ahead: BTreeMap<i64, KnownYear>,
     /// The world's harvest of the year: the market's crops follow it.
     world_harvest: f64,
     /// The year of the world's climate, and its phase.
@@ -75,7 +86,25 @@ impl Choices {
         let market = &recorded["worldMarket"];
         let year = |name: &str| recorded[name]["year"].as_i64().ok_or_else(|| missing(name));
         let phase = |name: &str| recorded[name]["phase"].as_str().map(str::to_owned).ok_or_else(|| missing(name));
+        let key = |text: &str, name: &str| text.parse::<i64>().map_err(|_| missing(name));
+        let months = market["ahead"].as_object().ok_or_else(|| missing("worldMarket.ahead"))?;
+        let years_ahead = |name: &str| -> Result<BTreeMap<i64, KnownYear>, String> {
+            let years = recorded[name]["ahead"].as_object().ok_or_else(|| missing(&format!("{name}.ahead")))?;
+            years
+                .iter()
+                .map(|(year, known)| {
+                    let phase = known["phase"].as_str().ok_or_else(|| missing(&format!("{name}.ahead phase")))?.to_owned();
+                    Ok((key(year, name)?, KnownYear { phase, harvest_factor: figure(&known["harvestFactor"], name)? }))
+                })
+                .collect()
+        };
         Ok(Self {
+            world_ahead: months
+                .iter()
+                .map(|(month, indices)| Ok((key(month, "worldMarket.ahead")?, table(indices, "worldMarket.ahead")?)))
+                .collect::<Result<_, String>>()?,
+            world_years_ahead: years_ahead("worldClimate")?,
+            climate_ahead: years_ahead("climate")?,
             world_year: year("worldClimate")?,
             world_phase: phase("worldClimate")?,
             climate_year: year("climate")?,
@@ -111,22 +140,22 @@ impl Choices {
         &self.climate_phase
     }
 
-    /// The city's harvest factor of a year whose climate was not drawn yet: the years are drawn in order (`YearClimate.js`). None for
-    /// a year already drawn.
+    /// The city's harvest factor of a year whose climate was not drawn yet: the years are drawn in order (`YearClimate.js`), those another
+    /// hamlet has lived are read. None for the year it stands in.
     pub fn new_climate(&mut self, catalog: &PriceCatalog, year: i64, random: &mut Random) -> Result<Option<f64>, PriceError> {
         let mut factor = None;
         while self.climate_year < year {
-            let drawn = draw_climate_year(catalog, &self.climate_phase, random)?;
-            self.climate_phase = drawn.phase;
+            let next = year_after(catalog, &self.climate_ahead, self.climate_year, &self.climate_phase, random)?;
+            self.climate_phase = next.phase;
             self.climate_year += 1;
-            factor = Some(drawn.harvest_factor);
+            factor = Some(next.harvest_factor);
             self.climate_factor = factor;
         }
         Ok(factor)
     }
 
-    /// The world's price indices in a month: drawn month after month from where the market stands, never redrawn. A month of a new
-    /// year draws the world's climate of that year first, from `climate`.
+    /// The world's price indices in a month: drawn month after month from where the market stands, never redrawn: a month another
+    /// hamlet has lived is read. A month of a new year draws the world's climate of that year first, from `climate`.
     pub fn world_prices(
         &mut self,
         catalog: &PriceCatalog,
@@ -141,13 +170,16 @@ impl Choices {
         let goods: Vec<String> = listed.filter_map(Value::as_str).map(str::to_owned).collect();
         while self.world_month < month {
             while self.world_year < (self.world_month + 1) / 12 {
-                let drawn = draw_climate_year(catalog, &self.world_phase, climate)?;
-                self.world_phase = drawn.phase;
-                self.world_harvest = drawn.harvest_factor;
+                let next = year_after(catalog, &self.world_years_ahead, self.world_year, &self.world_phase, climate)?;
+                self.world_phase = next.phase;
+                self.world_harvest = next.harvest_factor;
                 self.world_year += 1;
             }
-            advance_world_market(catalog, &goods, &mut self.world_indices, self.world_harvest, random)?;
             self.world_month += 1;
+            match self.world_ahead.get(&self.world_month) {
+                Some(known) => self.world_indices = known.clone(),
+                None => advance_world_market(catalog, &goods, &mut self.world_indices, self.world_harvest, random)?,
+            }
         }
         Ok(self.world_indices.clone())
     }
@@ -205,6 +237,21 @@ impl Choices {
             deposit_rate: (policy_rate - spread).max(0.0),
         })
     }
+}
+
+/// The climate of the year that follows `year`: the one another hamlet has lived, or one drawn now.
+fn year_after(
+    catalog: &PriceCatalog,
+    ahead: &BTreeMap<i64, KnownYear>,
+    year: i64,
+    phase: &str,
+    random: &mut Random,
+) -> Result<KnownYear, PriceError> {
+    if let Some(known) = ahead.get(&(year + 1)) {
+        return Ok(known.clone());
+    }
+    let drawn = draw_climate_year(catalog, phase, random)?;
+    Ok(KnownYear { phase: drawn.phase, harvest_factor: drawn.harvest_factor })
 }
 
 fn central_bank_works(catalog: &PriceCatalog, world: &World) -> Result<bool, PriceError> {

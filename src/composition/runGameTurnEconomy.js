@@ -3,6 +3,7 @@
  * Persists gameplay snapshot + runs accounting ProcessTurnBudget.
  */
 
+import { requireActiveHamletId } from '../core/persistence/hamlet/hamletSession.js';
 import { getOrCreateCityAssetsContext } from './createCityAssetsContext.js';
 import { getOrCreateAccountingContext } from './createAccountingContext.js';
 import { getOrCreateConstructionContext } from './createConstructionContext.js';
@@ -42,7 +43,8 @@ export async function persistGameplayTurn({ gameStore, housing, time }) {
   const totalImmoExpenses = totalValue || 0;
 
   await gameStore.addGameItems({
-    name: time === 0 ? 'gameplay_init' : `gameplay_${time}`,
+    // Each hamlet has its own days: two of them play the same turn.
+    name: `gameplay_${requireActiveHamletId()}_${time}`,
     turn: time,
     population: totalPop,
     maxPop: 5000,

@@ -556,12 +556,12 @@
   /* The rail's own box is wider than what shows (the strip beside the tabs, the corner under them): only its panels and tabs take touches (below) */
   pointer-events: none;
   box-sizing: border-box;
-  /* drag + scope + details + emploi + ville + commerce + nature */
-  --hud-pop-tab-min-count: 7;
+  /* drag + details + emploi + ville + commerce + nature */
+  --hud-pop-tab-min-count: 6;
   --hud-pop-tab-height: 46px;
   --hud-pop-tab-gap: 3px;
   --hud-pop-rail-tabs-inset-top: var(--game-chrome-radius);
-  /* Pop rail chrome header (close / scope) */
+  /* Pop rail chrome header (close) */
   --hud-pop-rail-header-height: 36px;
   --hud-pop-rail-chrome-btn-size: 28px;
   --hud-pop-rail-chrome-icon-size: 16px;
@@ -738,23 +738,6 @@
   filter: none;
 }
 
-.hud-pop-rail__tab--scope {
-  --tab-color: #6d7fa8;
-  touch-action: manipulation;
-  filter: none;
-}
-
-.hud-pop-rail__tab--scope svg {
-  display: block;
-  width: 14px;
-  height: 14px;
-  pointer-events: none;
-}
-
-.hud-pop-rail__tab--scope svg[hidden] {
-  display: none;
-}
-
 .hud-pop-rail__tab--drag:active {
   cursor: grabbing;
 }
@@ -832,8 +815,7 @@
 
 .hud-pop-rail__collapse:focus-visible,
 .hud-pop-rail__expand:focus-visible,
-.hud-pop-rail__tab--drag:focus-visible,
-.hud-pop-rail__tab--scope:focus-visible {
+.hud-pop-rail__tab--drag:focus-visible {
   outline: 3px solid var(--cta);
   outline-offset: 2px;
 }
@@ -1074,11 +1056,6 @@
   font-weight: 700;
   line-height: 1;
   font-variant-numeric: tabular-nums;
-  color: var(--primary);
-}
-
-/* A figure that follows the rail's scope (GameUI writes the one of the scope on show): the hamlet's are in its accent colour, the country's in the text's */
-.hud-pop-rail[data-pop-scope="hamlet"] .pop-detail-value--scoped {
   color: var(--hud-hamlet-accent, #2d7a4f);
 }
 
@@ -1179,12 +1156,8 @@
   overflow: hidden;
 }
 
-.hud-pop-rail .pop-detail-value--lack {
-  color: #cc0000;
-}
-
-.hud-pop-rail[data-pop-scope="hamlet"] .pop-detail-value--scoped.pop-detail-value--lack,
-.hud-pop-rail[data-pop-scope="hamlet"] .pop-labor-line--lack {
+.hud-pop-rail .pop-detail-value--lack,
+.hud-pop-rail .pop-labor-line--lack {
   color: #e05555;
 }
 

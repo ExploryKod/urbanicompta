@@ -6,6 +6,7 @@ import { getOrCreateAccountingContext } from '../../src/composition/createAccoun
 import { getOrCreateSupplyContext } from '../../src/composition/createSupplyContext.js';
 import { ClimateRepository } from '../../src/contexts/supply/infrastructure/dexie/ClimateRepository.js';
 import { DexieSupplyTraceabilityRepository } from '../../src/contexts/supply/infrastructure/dexie/DexieSupplyTraceabilityRepository.js';
+import { DexieRelationEventRepository } from '../../src/contexts/geography/infrastructure/dexie/DexieRelationEventRepository.js';
 import { WorldMarketRepository } from '../../src/contexts/geography/infrastructure/dexie/WorldMarketRepository.js';
 import { listTradedGoodIds } from '../../src/shared/trade-catalog/TradeCatalog.js';
 import { getOrCreateTradeContext } from '../../src/composition/createTradeContext.js';
@@ -49,7 +50,7 @@ const PROVOKED_DRAWS = [0.001, 0.6, 0.3, 0.9, 0.004];
 async function provokeTrade(context) {
   const event = async (turn, cityId, kind, good, flow, weight, cause) => {
     const { year, monthIndex } = TimeManager.getTimeInfo(turn);
-    await db.relationEvents.add({ cityId, kind, good, flow, weight, cause, turn, year, monthIndex });
+    await new DexieRelationEventRepository().record({ cityId, kind, good, flow, weight, cause, turn, year, monthIndex });
   };
   await event(100, 'maris', 'embargo_decreed', 'gold', 'export', -12);
   await event(100, 'silvania', 'embargo_decreed', 'exoticWood', 'import', -12);

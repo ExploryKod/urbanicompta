@@ -6,7 +6,7 @@
 /** The tables the server's game is read from (`rustGameInputs.js`). */
 const TABLES = [
   'houses', 'citizens', 'journal', 'supplyTraceability', 'cityRelations', 'relationEvents', 'tradeVolumeLimits', 'tradePolicyEvents',
-  'wageRates', 'gameSettings', 'hamlets', 'constructionSites',
+  'wageRates', 'gameSettings', 'hamlets', 'constructionSites', 'monetaryDecisions',
 ];
 
 /** @param {import('dexie').Dexie} db */
@@ -20,14 +20,16 @@ export function watchGame(db) {
     const table = db.table(name);
     table.hook('creating', () => { mark(); });
     table.hook('deleting', () => { mark(); });
-    table.hook('updating', (modifications, _key, row) => {
-      // A row written again as it was changes nothing; the clock moves every day.
-      if (Object.keys(modifications).length === 0 || (name === 'gameSettings' && row.name === 'clock')) return;
+    table.hook('updating', (modifications) => {
+      // A row written again as it was changes nothing.
+      if (Object.keys(modifications).length === 0) return;
       mark();
     });
   }
   return {
     changed: () => changed,
+    /** The game reached a day that changes what the server holds: a decision of the capital, already written. */
+    mark,
     reset: () => {
       changed = false;
     },

@@ -3,8 +3,8 @@ import 'fake-indexeddb/auto';
 import db from '../../src/core/persistence/dexie/db.js';
 import { setActiveHamletId } from '../../src/core/persistence/hamlet/hamletSession.js';
 import {
-  getHudResourceScopeSnapshot,
-  getHudNatureResourceScopeSnapshot,
+  getHudResourceSnapshot,
+  getHudNatureResourceSnapshot,
   sumCityStocksFromRows,
   sumNatureStocksFromRows,
   countDepositTiles,
@@ -45,7 +45,7 @@ describe('hudResourceAggregates', () => {
     });
   });
 
-  test('country scope aggregates all hamlets; active scope only the visible one', async () => {
+  test('counts the stores of the hamlet that is played alone', async () => {
     await db.houses.bulkPut([
       {
         instanceId: '11111111-1111-4111-8111-111111111111',
@@ -65,11 +65,7 @@ describe('hudResourceAggregates', () => {
       },
     ]);
 
-    const country = await getHudResourceScopeSnapshot('country');
-    const active = await getHudResourceScopeSnapshot('active');
-
-    expect(country.city).toEqual({ wheat: 8, carrot: 1, cabbage: 0, turnip: 0, melon: 0, pumpkin: 0, egg: 0, milk: 0, bread: 0, cabbageSoup: 0 });
-    expect(country.cityTotal).toBe(9);
+    const active = await getHudResourceSnapshot();
 
     expect(active.city).toEqual({ wheat: 5, carrot: 0, cabbage: 0, turnip: 0, melon: 0, pumpkin: 0, egg: 0, milk: 0, bread: 0, cabbageSoup: 0 });
     expect(active.cityTotal).toBe(5);
@@ -103,7 +99,7 @@ describe('hudResourceAggregates', () => {
     expect(countDepositTiles(city, 'clay')).toBe(3);
   });
 
-  test('nature scope splits tree/boulder stocks by hamlet; clay is map-global', async () => {
+  test('nature counts the trees and boulders of the hamlet that is played, and the clay of its map', async () => {
     await db.houses.bulkPut([
       {
         instanceId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
@@ -139,11 +135,9 @@ describe('hudResourceAggregates', () => {
       tiles: [[{ deposits: { clay: true } }]],
     };
 
-    const country = await getHudNatureResourceScopeSnapshot('country', { city });
-    const active = await getHudNatureResourceScopeSnapshot('active', { city });
+    const active = await getHudNatureResourceSnapshot({ city });
 
     const noFood = Object.fromEntries(Object.keys(WILD_FOODS).map((kind) => [kind, 0]));
-    expect(country.nature).toEqual({ ...noFood, wood: 80, rock: 10, clay: 1, iron: 2, gold: 0 });
     expect(active.nature).toEqual({ ...noFood, wood: 50, rock: 10, clay: 1, iron: 2, gold: 0 });
   });
 });

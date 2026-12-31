@@ -76,12 +76,13 @@ function createServerChip() {
 const openSocket = () => new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/urbanicompta-ws`);
 
 export function createServerMode() {
+  const watch = watchGame(db);
   const remote = createRemoteSimulation({
     openConnection: isDesktopApp() ? openLocalConnection : openSocket,
     readGame,
     askLogin: openLogin,
     session: serverSession,
-    watch: watchGame(db),
+    watch,
     applyDay: applyServerDay,
     onLost: () => {
       failures += 1;
@@ -134,6 +135,9 @@ export function createServerMode() {
   return {
     /** The player leaves the game: a day that waits for the server is no longer waited for. */
     giveUp: () => remote.giveUp(),
+
+    /** What the server holds is no longer the game: it is sent again before the next day. */
+    gameChanged: () => watch.mark(),
 
     /** Connects and has the server open this game, standing at `turn`. */
     join: async (turn) => {

@@ -28,9 +28,10 @@ describe('the product per inhabitant, date after date', () => {
   });
 
   test('every city of the catalog has its product, and the player\'s takes its place among them, last without a market', () => {
-    const cities = citiesRanked({ gdp: 100, gdpPpp: 100 });
+    const alone = { policyRate: 0.02, hamlets: [] };
+    const cities = citiesRanked({ gdp: 100, gdpPpp: 100 }, alone);
     expect(cities.every(({ nominal, ppp }) => nominal > 0 && ppp > 0)).toBe(true);
     expect(cities.map(({ ppp }) => ppp)).toEqual(cities.map(({ ppp }) => ppp).sort((a, b) => b - a));
-    expect(citiesRanked({ gdp: 100, gdpPpp: null }).at(-1).own).toBe(true);
+    expect(citiesRanked({ gdp: 100, gdpPpp: null }, alone).at(-1).own).toBe(true);
   });
 });

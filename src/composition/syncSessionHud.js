@@ -6,10 +6,10 @@ import { getOrCreateAccountingContext } from './createAccountingContext.js';
 import { getOrCreateHousingContext } from './createHousingContext.js';
 import { getDeathsByCause } from './gameplayMortalityState.js';
 import {
-  getHudPopulationScopeSnapshot,
+  getHudPopulationSnapshot,
   mapEmploymentGroupsForHud,
 } from './hudPopulationAggregates.js';
-import { getHudResourceScopeSnapshot, getHudNatureResourceScopeSnapshot } from './hudResourceAggregates.js';
+import { getHudResourceSnapshot, getHudNatureResourceSnapshot } from './hudResourceAggregates.js';
 import { getSessionCity, getSessionGameTime } from './sessionRuntime.js';
 import { SEASON_IDS } from '../shared/time/TimeCalendar.js';
 import { TimeManager } from '../shared/time/TimeManager.js';
@@ -29,16 +29,16 @@ function workerCountsFromGroups(groups) {
 }
 
 /**
- * Sync population rail: country totals + active hamlet (dual column).
+ * Sync population rail: the figures of the hamlet that is played.
  *
  * @param {{
- *   updateFamishedPopulation?: (country: { fed: number, disette: number, penurie: number }, hamlet?: { fed: number, disette: number, penurie: number }) => void,
- *   updateHungerRisk?: (country: { disette: number, penurie: number }, hamlet?: { disette: number, penurie: number }) => void,
+ *   updateFamishedPopulation?: (famished: { fed: number, disette: number, penurie: number }) => void,
+ *   updateHungerRisk?: (risk: { disette: number, penurie: number }) => void,
  *   updateDeaths?: (n: number) => void,
  *   updateSickDeaths?: (n: number) => void,
  *   updateSuicides?: (n: number) => void,
- *   updateHungerStages?: (country: Record<string, number>, hamlet: Record<string, number>) => void,
- *   updateMeals?: (country: import('../shared/population/HouseMealPolicy.js').MealCount, hamlet: import('../shared/population/HouseMealPolicy.js').MealCount) => void,
+ *   updateHungerStages?: (stages: Record<string, number>) => void,
+ *   updateMeals?: (meals: import('../shared/population/HouseMealPolicy.js').MealCount) => void,
  *   updateIllness?: (illness: { physical: { mild: number, severe: number }, mental: { mild: number, severe: number } }) => void,
  *   updatePopulationTotals?: Function,
  *   updateGroupHud?: Function,
@@ -48,77 +48,35 @@ export async function syncPopRailHud(gameUI) {
   if (!gameUI) return;
 
   try {
-    const [country, hamlet] = await Promise.all([
-      getHudPopulationScopeSnapshot('country'),
-      getHudPopulationScopeSnapshot('active'),
-    ]);
+    const { employment, ...hamlet } = await getHudPopulationSnapshot();
+    gameUI.updateFamishedPopulation?.({ fed: hamlet.fedPopulation, disette: hamlet.disettePopulation, penurie: hamlet.penuriePopulation });
+    gameUI.updateHungerRisk?.(hamlet.hungerRisk);
+    gameUI.updateHungerStages?.(hamlet.hungerStages);
+    gameUI.updateMeals?.(hamlet.meals);
 
-    gameUI.updateFamishedPopulation?.(
-      { fed: country.fedPopulation, disette: country.disettePopulation, penurie: country.penuriePopulation },
-      { fed: hamlet.fedPopulation, disette: hamlet.disettePopulation, penurie: hamlet.penuriePopulation }
-    );
-
-    gameUI.updateHungerRisk?.(country.hungerRisk, hamlet.hungerRisk);
-    gameUI.updateHungerStages?.(country.hungerStages, hamlet.hungerStages);
-    gameUI.updateMeals?.(country.meals, hamlet.meals);
-
-    const countryGroups = mapEmploymentGroupsForHud(
-      country.employment.byGroup,
-      country.employment.bySkill
-    );
-    const hamletGroups = mapEmploymentGroupsForHud(
-      hamlet.employment.byGroup,
-      hamlet.employment.bySkill
-    );
-
+    const groups = mapEmploymentGroupsForHud(employment.byGroup, employment.bySkill);
+    const workers = workerCountsFromGroups(groups);
     // The workers' head figure is what the per-class worker rows below it add up to, never a count of its own.
-    const sumOf = (counts) => Object.values(counts).reduce((sum, count) => sum + count, 0);
-    gameUI.updatePopulationTotals?.(country.totalPop, sumOf(workerCountsFromGroups(countryGroups)), {
-      totalPop: hamlet.totalPop,
-      workersCount: sumOf(workerCountsFromGroups(hamletGroups)),
-    });
+    gameUI.updatePopulationTotals?.({ totalPop: hamlet.totalPop, workersCount: Object.values(workers).reduce((sum, count) => sum + count, 0) });
 
     gameUI.updateGroupHud?.({
-      popCountry: country.popByGroup,
-      popHamlet: hamlet.popByGroup,
-      workersCountry: workerCountsFromGroups(countryGroups),
-      workersHamlet: workerCountsFromGroups(hamletGroups),
-      laborCountry: {
-        unemployed: country.employment.unemployed,
-        unemploymentPercentage: country.employment.unemploymentPercentage,
-        lack: country.employment.lack,
-      },
-      laborHamlet: {
-        unemployed: hamlet.employment.unemployed,
-        unemploymentPercentage: hamlet.employment.unemploymentPercentage,
-        lack: hamlet.employment.lack,
-      },
-      groupsCountry: countryGroups,
-      groupsHamlet: hamletGroups,
-      causesCountry: country.employmentCauses,
-      causesHamlet: hamlet.employmentCauses,
-      groupCausesCountry: country.employmentGroupCauses,
-      groupCausesHamlet: hamlet.employmentGroupCauses,
+      pop: hamlet.popByGroup,
+      workers,
+      labor: { unemployed: employment.unemployed, unemploymentPercentage: employment.unemploymentPercentage, lack: employment.lack },
+      groups,
+      causes: hamlet.employmentCauses,
+      groupCauses: hamlet.employmentGroupCauses,
     });
   } catch (err) {
     console.warn('[syncPopRailHud] population:', err);
   }
 
   try {
-    const city = getSessionCity();
-    const [resourcesCountry, resourcesHamlet, natureCountry, natureHamlet] = await Promise.all([
-      getHudResourceScopeSnapshot('country'),
-      getHudResourceScopeSnapshot('active'),
-      getHudNatureResourceScopeSnapshot('country', { city }),
-      getHudNatureResourceScopeSnapshot('active', { city }),
-    ]);
+    const [stored, ground] = await Promise.all([getHudResourceSnapshot(), getHudNatureResourceSnapshot({ city: getSessionCity() })]);
     gameUI.updateResourcesHud?.({
-      cityCountry: resourcesCountry.city,
-      cityHamlet: resourcesHamlet.city,
-      natureCountry: natureCountry.nature,
-      natureHamlet: natureHamlet.nature,
-      natureCapacityCountry: natureCountry.natureCapacity,
-      natureCapacityHamlet: natureHamlet.natureCapacity,
+      city: stored.city,
+      nature: ground.nature,
+      natureCapacity: ground.natureCapacity,
       season: SEASON_IDS[TimeManager.getTimeInfo(getSessionGameTime()).seasonIndex],
     });
   } catch (err) {

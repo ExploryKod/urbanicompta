@@ -1,5 +1,5 @@
 /**
- * Boot treasury + HUD funds for a new game session.
+ * Boot treasury + HUD funds of the hamlet that is played.
  */
 
 import { getOrCreateAccountingContext } from './createAccountingContext.js';
@@ -9,7 +9,7 @@ import { holdBudgetReadyForOpening, setBudgetReadyPromise } from './budgetReadyG
  * @param {object} params
  * @param {{ updateFunds: (n: number) => void }} params.gameUI
  * @param {() => Promise<void>} [params.restoreClock] Restores the game clock before the treasury is read: the turn is the clock's.
- * @param {boolean} params.freshGame True only when the player chose a new game in the menu: the
+ * @param {boolean} params.freshGame True only when the hamlet begins (a new game, or the first time the player goes there): its
  *   treasury and journal are then reset. Any other page load (returning from the map, a refresh)
  *   keeps what the save already has.
  */

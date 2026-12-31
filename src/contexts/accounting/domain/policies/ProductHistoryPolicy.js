@@ -9,7 +9,8 @@
 import { MONTHS_PER_YEAR } from '../../../../shared/time/TimeCalendar.js';
 import { MINIMUM_MEASURED_MONTHS, domesticProductOf } from './HamletEconomyPolicy.js';
 
-/** @typedef {{ hamletId: string, year: number, monthIndex: number, population: number, parity: number | null }} EconomyReading `parity`: the reference basket's price over its price here, null with no market */
+/** @typedef {{ hamletId: string, year: number, monthIndex: number, population: number, parity: number | null, policyRate: number }} EconomyReading `parity`: the reference basket's price over its price here, null with no market;
+ *   `policyRate`: the federation's rate as the hamlet lived it, which another hamlet may have lived otherwise */
 
 /** The full months of accounts the first point needs: the economy is measured in the month that follows them, which counts as one of its own (MINIMUM_MEASURED_MONTHS). */
 export const MONTHS_BEFORE_FIRST_POINT = MINIMUM_MEASURED_MONTHS - 1;
@@ -34,7 +35,7 @@ export function monthlyProductOf(fold, hamletId) {
  * @param {Map<number, number>} params.products `monthlyProductOf`
  * @param {EconomyReading[]} params.readings
  * @param {number} params.nowKey the running month: it has no point, its accounts are not in yet
- * @returns {Array<{ key: number, year: number, monthIndex: number, months: number, nominal: number | null, ppp: number | null }>} the oldest first, in euros a year per inhabitant;
+ * @returns {Array<{ key: number, year: number, monthIndex: number, months: number, nominal: number | null, ppp: number | null, policyRate: number }>} the oldest first, in euros a year per inhabitant;
  *   null when nobody lived there, and for `ppp` when no market sold anything
  */
 export function productHistoryOf({ products, readings, nowKey }) {
@@ -42,11 +43,11 @@ export function productHistoryOf({ products, readings, nowKey }) {
     .map((reading) => ({ ...reading, key: monthKeyOf(reading) }))
     .filter(({ key }) => key < nowKey && key + 1 >= MONTHS_BEFORE_FIRST_POINT)
     .sort((a, b) => a.key - b.key)
-    .map(({ key, year, monthIndex, population, parity }) => {
+    .map(({ key, year, monthIndex, population, parity, policyRate }) => {
       const months = Math.min(MONTHS_PER_YEAR, key + 1);
       let centimes = 0;
       for (let month = key - months + 1; month <= key; month += 1) centimes += products.get(month) ?? 0;
       const perInhabitant = (scale) => (population > 0 ? Math.round((centimes * MONTHS_PER_YEAR * scale) / (months * population)) / 100 : null);
-      return { key, year, monthIndex, months, nominal: perInhabitant(1), ppp: parity === null ? null : perInhabitant(parity) };
+      return { key, year, monthIndex, months, nominal: perInhabitant(1), ppp: parity === null ? null : perInhabitant(parity), policyRate };
     });
 }

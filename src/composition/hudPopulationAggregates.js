@@ -1,12 +1,12 @@
 /**
- * HUD population read models — country-wide vs scoped hamlet.
+ * HUD population read models — of the hamlet that is played, never of several together: they do not stand at the same day.
  * Composition-only: reads Dexie directly, reuses domain policies.
  */
 
 import db from '../core/persistence/dexie/db.js';
 import { createEmptyStocks } from '../shared/building-catalog/resourceRoleQueries.js';
-import { hamletIdOf, getActiveHamletId } from '../core/persistence/hamlet/hamletSession.js';
-import { employmentShortfallCauses, sumShortfallCauses } from '../contexts/employment/domain/policies/EmploymentShortfallPolicy.js';
+import { isActiveHamletRow, requireActiveHamletId } from '../core/persistence/hamlet/hamletSession.js';
+import { employmentShortfallCauses } from '../contexts/employment/domain/policies/EmploymentShortfallPolicy.js';
 import { computeCityFamishedPopulation, computeCityHungerRisk } from '../contexts/housing/domain/policies/FamishedPopulationPolicy.js';
 import { computeCityEmploymentSummary, openPostsInHamlet } from '../contexts/employment/domain/computeCityEmploymentSummary.js';
 import { staffingPlanOf } from '../contexts/employment/domain/policies/StaffingPlanPolicy.js';
@@ -193,17 +193,6 @@ function toEmploymentSnapshot(row) {
 }
 
 /**
- * @param {object} row
- * @param {'country' | 'active' | string} scope
- */
-function rowMatchesScope(row, scope) {
-  if (scope === 'country') return true;
-  const hamletId = scope === 'active' ? getActiveHamletId() : scope;
-  return hamletIdOf(row) === hamletId;
-}
-
-/**
- * @param {'country' | 'active' | string} [scope='active']
  * @returns {Promise<{
  *   totalPop: number,
  *   popByGroup: Record<string, number>,
@@ -217,8 +206,8 @@ function rowMatchesScope(row, scope) {
  *   employment: ReturnType<typeof computeCityEmploymentSummary>,
  * }>}
  */
-export async function getHudPopulationScopeSnapshot(scope = 'active') {
-  const rows = (await db.houses.toArray()).filter((row) => rowMatchesScope(row, scope));
+export async function getHudPopulationSnapshot() {
+  const rows = (await db.houses.toArray()).filter(isActiveHamletRow);
 
   const residential = rows
     .filter((row) => isResidentialHouseType(normalizeResidentialType(row.type || '')))
@@ -228,32 +217,11 @@ export async function getHudPopulationScopeSnapshot(scope = 'active') {
   const { fedPopulation, famishedPopulation, disettePopulation, penuriePopulation } = computeCityFamishedPopulation(residential);
   const hungerRisk = computeCityHungerRisk(residential);
 
-  // The posts the player opened are a hamlet's own (its staffing plan), as are its workers: both are worked out hamlet by hamlet.
-  const buildingsByHamlet = new Map();
-  for (const row of rows) {
-    const hamletId = hamletIdOf(row);
-    if (!buildingsByHamlet.has(hamletId)) buildingsByHamlet.set(hamletId, []);
-    buildingsByHamlet.get(hamletId).push(toEmploymentSnapshot(row));
-  }
-  const openPosts = new Map();
-  for (const [hamletId, buildings] of buildingsByHamlet) {
-    const hamlet = await db.hamlets.get(hamletId);
-    if (!hamlet) throw new Error(`[hud] hamlet ${hamletId} has buildings but no row: its staffing plan cannot be read`);
-    // No field: the player changed nothing in this hamlet's plan.
-    for (const [id, posts] of openPostsInHamlet(buildings, staffingPlanOf(hamlet.employmentStaffing ?? {}))) openPosts.set(id, posts);
-  }
-  const employment = computeCityEmploymentSummary([...buildingsByHamlet.values()].flat(), openPosts);
-
-  // Why people are out of work and posts empty is worked out hamlet by hamlet (workers do not commute): the country is the sum of its hamlets.
-  let employmentCauses = employment.causes;
-  let employmentGroupCauses = groupCausesOf(employment);
-  if (scope === 'country') {
-    const summaries = [...buildingsByHamlet.values()].map((buildings) => computeCityEmploymentSummary(buildings, openPosts));
-    employmentCauses = sumShortfallCauses(summaries.map((summary) => summary.causes));
-    employmentGroupCauses = Object.fromEntries(
-      allSocialGroups().map((group) => [group, sumShortfallCauses(summaries.map((summary) => groupCausesOf(summary)[group]))])
-    );
-  }
+  const buildings = rows.map(toEmploymentSnapshot);
+  const hamlet = await db.hamlets.get(requireActiveHamletId());
+  if (!hamlet) throw new Error(`[hud] hamlet ${requireActiveHamletId()} has no row: its staffing plan cannot be read`);
+  // No field: the player changed nothing in this hamlet's plan.
+  const employment = computeCityEmploymentSummary(buildings, openPostsInHamlet(buildings, staffingPlanOf(hamlet.employmentStaffing ?? {})));
 
   return {
     totalPop,
@@ -266,8 +234,8 @@ export async function getHudPopulationScopeSnapshot(scope = 'active') {
     hungerStages: hungerByStage(residential),
     meals: mealsOfHouses(residential),
     employment,
-    employmentCauses,
-    employmentGroupCauses,
+    employmentCauses: employment.causes,
+    employmentGroupCauses: groupCausesOf(employment),
   };
 }
 
@@ -277,8 +245,8 @@ export async function getHudPopulationScopeSnapshot(scope = 'active') {
  * @returns {Promise<{ population: number, famished: number, unemploymentPercentage: number, houses: Array<{ pop: number, servedFlags: Record<string, number> }> }>}
  */
 export async function getDevelopmentReading() {
-  const snapshot = await getHudPopulationScopeSnapshot('active');
-  const rows = (await db.houses.toArray()).filter((row) => rowMatchesScope(row, 'active') && isResidentialHouseType(normalizeResidentialType(row.type || '')));
+  const snapshot = await getHudPopulationSnapshot();
+  const rows = (await db.houses.toArray()).filter((row) => isActiveHamletRow(row) && isResidentialHouseType(normalizeResidentialType(row.type || '')));
   return {
     population: snapshot.totalPop,
     famished: snapshot.famishedPopulation,
@@ -299,7 +267,7 @@ export async function getDevelopmentReading() {
  *   services: Record<string, { asked: number, lacking: number, losing: number }> }>}
  */
 export async function getHousesReading({ periodKey, turn }) {
-  const rows = (await db.houses.toArray()).filter((row) => rowMatchesScope(row, 'active')
+  const rows = (await db.houses.toArray()).filter((row) => isActiveHamletRow(row)
     && isResidentialHouseType(normalizeResidentialType(row.type || '')) && !houseIsOutsideHealth(row.type));
   const services = Object.fromEntries(getServiceCategories().map((category) => [category, { asked: 0, lacking: 0, losing: 0 }]));
   const reading = { count: rows.length, inhabitants: 0, free: 0, calling: 0, banned: 0, mourning: 0, leaving: [], services };

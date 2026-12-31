@@ -6,6 +6,7 @@ import { journalCodeOf } from '../shared/accounting-catalog/PcgJournalCatalog.js
 import { getOrCreateCitizenRegistry } from './citizenRegistry.js';
 import { requireActiveHamletId } from '../core/persistence/hamlet/hamletSession.js';
 import { getOrCreateAccountingContext } from './createAccountingContext.js';
+import { WorldMarketRepository } from '../contexts/geography/infrastructure/dexie/WorldMarketRepository.js';
 import { getOrCreateSupplyContext } from './createSupplyContext.js';
 import { recordDeaths } from './gameplayMortalityState.js';
 import { listResidentialTypes } from '../shared/building-identity/index.js';
@@ -68,9 +69,9 @@ async function writeDeliveries(day, hamletId) {
   }));
 }
 
-async function writeTrade(day) {
-  if (day.relations) await db.cityRelations.bulkPut(day.relations);
-  if (day.relationEvents?.length) await db.relationEvents.bulkAdd(day.relationEvents);
+async function writeTrade(day, hamletId) {
+  if (day.relations) await db.cityRelations.bulkPut(day.relations.map((relation) => ({ ...relation, hamletId })));
+  if (day.relationEvents?.length) await db.relationEvents.bulkAdd(day.relationEvents.map((event) => ({ ...event, hamletId })));
 }
 
 async function writeDrawn(day, hamletId, time) {
@@ -79,7 +80,7 @@ async function writeDrawn(day, hamletId, time) {
     await db.wageRates.bulkAdd(day.wages.map((wage) => ({ ...wage, hamletId, turn: time, year, month: monthIndex + 1 })));
   }
   if (!day.drawn) return;
-  await db.gameSettings.put({ name: 'worldMarket', ...day.drawn.worldMarket });
+  await new WorldMarketRepository().save(day.drawn.worldMarket);
   for (const name of ['climate', 'worldClimate']) {
     const { year: drawnYear, phase, harvestFactor } = day.drawn[name];
     // No factor: that climate was not drawn anew.
@@ -95,7 +96,7 @@ export async function applyServerDay(day) {
   // The journal's memory must hold the disk's lines before it is given new ones.
   await sessionJournalStore.ensureHydrated();
   const written = [];
-  const tables = [db.houses, db.citizens, db.journal, db.supplyTraceability, db.cityRelations, db.relationEvents, db.wageRates, db.gameSettings, db.constructionSites];
+  const tables = [db.houses, db.citizens, db.journal, db.supplyTraceability, db.cityRelations, db.relationEvents, db.wageRates, db.gameSettings, db.worldMarketMonths, db.constructionSites];
   await db.transaction('rw', tables, async () => {
     await writeBuildings(day);
     await writeSites(day);
@@ -106,7 +107,7 @@ export async function applyServerDay(day) {
       written.push({ row, id: await db.journal.add(row) });
     }
     await writeDeliveries(day, hamletId);
-    await writeTrade(day);
+    await writeTrade(day, hamletId);
     await writeDrawn(day, hamletId, day.turn);
   });
   // Only after the commit: the memory never holds a line the disk refused.

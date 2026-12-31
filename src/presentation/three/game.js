@@ -29,7 +29,7 @@ import { applyEditorMapLayoutToCity } from '../../contexts/world-layout/applicat
 import { createEditorNatureStackLayoutPort } from '../../contexts/world-layout/infrastructure/adapters/presentation/EditorNatureStackLayoutAdapter.js';
 import { getEditorMapRepository } from '../../composition/editorMapRepository.js';
 import { createScene } from './scene.js';
-import { createCity, clearCityTiles, initializeEditorCityTiles } from './city.js';
+import { createCity, initializeEditorCityTiles } from './city.js';
 import { syncEmploymentAfterBuildingChange } from '../../composition/syncEmploymentAfterBuildingChange.js';
 import { hasSupplyLinks, syncSupplyLinksAfterBuildingChange } from '../../composition/syncSupplyLinksAfterBuildingChange.js';
 import { isConfirmedBeforeDemolition, previewDemolitionLiquidation } from '../../composition/constructionTreasuryBridge.js';
@@ -41,7 +41,6 @@ import { ensureGameRuntimeBootstrapped } from '../../composition/ensureGameRunti
 import { bootGameContexts } from '../../composition/bootGameContexts.js';
 import { bootTreasuryHud } from '../../composition/bootTreasuryHud.js';
 import { awaitBudgetReady } from '../../composition/budgetReadyGate.js';
-import { isFreshGameIntent } from '../pages/site/bootSession.js';
 import { performReset } from '../dom/boot/ResetGameFlow.js';
 import { resolveSelectedCitySize } from '../../composition/resolveCitySize.js';
 import { hydrateCityTilesFromRows } from '../../contexts/construction/application/services/HydrateCityTilesFromBuildings.js';
@@ -55,7 +54,6 @@ import {
   getHamletPlots,
   saveHamletPlots,
   requireActiveHamletId,
-  setActiveHamletId,
 } from '../../core/persistence/hamlet/hamletSession.js';
 import { HAMLET_ACCESS_CHANGED_EVENT, canTravelToHamlet } from '../../core/persistence/hamlet/hamletAccess.js';
 import { runGameTick, settleHudRefresh } from '../../composition/runGameTick.js';
@@ -78,8 +76,7 @@ import { BUILDING_KIND_FARM, resolveBuildingKind } from '../../shared/building-i
 import { formatEuro } from '../../contexts/accounting/presentation/formatMoney.js';
 import { bindSessionRuntime, getSessionGameTime } from '../../composition/sessionRuntime.js';
 import { syncSessionHud } from '../../composition/syncSessionHud.js';
-import { recordDeaths, resetCumulativeDeaths } from '../../composition/gameplayMortalityState.js';
-import { PENDING_DEATHS_KEY } from '../../core/persistence/saves/gameSnapshot.js';
+import { getCumulativeDeaths, getDeathsByCause, recordDeaths, resetCumulativeDeaths } from '../../composition/gameplayMortalityState.js';
 import { computeBuildingReach, listPlacedBuildings } from '../../shared/building-catalog/buildingReach.js';
 import { chainGapsOf, typesInCity } from '../../shared/building-catalog/chainGapQueries.js';
 import { buildingCatalog, getBuildingDefinition, isUndemolishable } from '../../shared/building-catalog/buildingCatalog.js';
@@ -185,7 +182,7 @@ import { canPlaceBuildingAtTileWithSupplyRules } from '../../composition/canPlac
 import { isRoadBuildingType } from '../../composition/constructionCatalog.js';
 import { createPlacementRotationHud } from './placement/placementRotationHud.js';
 import { getSelectableMeshIds, resolveSelectedMeshId } from './meshs/resolveBuildingMesh.js';
-import { readGameClock, writeGameClock } from '../../core/persistence/game-clock/gameClock.js';
+import { readHamletClock, writeHamletClock, writeHamletDeaths } from '../../core/persistence/hamlet/hamletClock.js';
 import { showTutorialObjective } from '../dom/onboarding/TutorialObjective.js';
 import { clearHighlight, highlightTarget, keepPointingAt } from '../dom/onboarding/tutorialHighlight.js';
 import { updateStatusIconTooltip } from '../dom/tools/StatusIconTooltip.js';
@@ -219,14 +216,9 @@ let stopBuildingCollapseFailureToasts = null;
 let stopCompanyLiquidationFailureToasts = null;
 let stopPlotsChanged = null;
 
-export function createGame(gameStore, assetManager, citySize = null) {
+/** @param {boolean} foundsHamlet the hamlet begins now: its first day, its treasure and its founders */
+export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
   resetCumulativeDeaths();
-  // A loaded game starts with the deaths it was saved with.
-  const loadedDeaths = sessionStorage.getItem(PENDING_DEATHS_KEY);
-  if (loadedDeaths !== null) {
-    sessionStorage.removeItem(PENDING_DEATHS_KEY);
-    for (const [cause, count] of Object.entries(JSON.parse(loadedDeaths))) recordDeaths(count, cause);
-  }
 
   let activeToolId = '';
   /** How many times S was pressed for the active tool — see resolveSelectedMeshId. */
@@ -797,7 +789,6 @@ export function createGame(gameStore, assetManager, citySize = null) {
     showErrorToast(`🏦 ${failure.name} est en faillite mais n'a pas pu être liquidée : ${failure.reason}. Nouvel essai le mois prochain.`, { timeout: 8000 });
   });
   gameUI.updateTimeDisplay(time);
-  const freshGame = isFreshGameIntent();
 
   // The contexts first: the accounting is a singleton wired (labour market, selling prices) by this call, so nothing
   // may ask for it before.
@@ -816,12 +807,16 @@ export function createGame(gameStore, assetManager, citySize = null) {
   } = bootGameContexts();
   bootTreasuryHud({
     gameUI,
-    freshGame,
-    // Returning to a save resumes its day counter; only a new game starts at day 0.
+    freshGame: foundsHamlet,
+    // The hamlet is found again at the day it was left; one that begins starts at day 0.
     restoreClock: async () => {
-      time = freshGame ? 0 : await readGameClock();
-      if (freshGame) await writeGameClock(0);
-      logGameOpened({ fresh: freshGame, date: () => `day ${time}, ${TimeManager.formatTime(time)}` });
+      const hamletId = requireActiveHamletId();
+      if (foundsHamlet) await writeHamletClock(hamletId, 0);
+      const clock = await readHamletClock(hamletId);
+      time = clock.turn;
+      for (const [cause, count] of Object.entries(clock.deaths)) recordDeaths(count, cause);
+      gameUI.updateTimeDisplay(time);
+      logGameOpened({ fresh: foundsHamlet, date: () => `day ${time}, ${TimeManager.formatTime(time)}` });
     },
   });
   const { construction: constructionApi } = sessionApi;
@@ -829,7 +824,8 @@ export function createGame(gameStore, assetManager, citySize = null) {
   stopPlotsChanged?.();
   stopPlotsChanged = getSharedEventBus().subscribe(PLOTS_CHANGED_EVENT, () => {
     loadPlots().catch((error) => console.error('[game] The plots could not be drawn again:', error));
-  });  const {
+  });
+  const {
     isRoadBuildingType,
     listRoadPaintCells,
     canPlaceBuildingAtTile,
@@ -892,7 +888,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
   });
   const city = createCity(resolveSelectedCitySize(citySize));
   let isTraveling = false;
-  /** Serializes first boot and later hamlet swaps so two initialize() never overlap. */
+  /** The hamlet's scene being built, once per page. */
   let hamletSceneGate = Promise.resolve();
   /** Why the first load of the hamlet's scene failed (null while it loads or once it has loaded): no day may be simulated on a scene that does not exist. */
   let sceneLoadError = null;
@@ -911,7 +907,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
     if (!getActiveHamletId()) {
       await ensureHamletCatalog({ requestedId: parseGameHamletPath(window.location.pathname) });
     }
-    // The staffing plan is the hamlet's own (set from the work panel while in it): read it in as the hamlet becomes the active one, boot or travel.
+    // The staffing plan is the hamlet's own (set from the work panel while in it): read it in as the page opens on it.
     await employment.loadStaffingPlan(requireActiveHamletId());
     const activeChip = document.getElementById('game-active-hamlet');
     const activeHamlet = (await listHamlets()).find((h) => h.id === getActiveHamletId());
@@ -1058,15 +1054,11 @@ export function createGame(gameStore, assetManager, citySize = null) {
   }
 
   /**
-   * Unload current 3D hamlet and hydrate another from Dexie (same canvas).
+   * Leaves for another hamlet, which stands at its own day: the page opens again on it, so nothing of this one (its day, its journal, its figures, the server's copy) is
+   * left in memory. This hamlet stays as it is until the player comes back.
    * @param {string} hamletId
    */
   async function travelToHamlet(hamletId) {
-    try {
-      await hamletSceneGate;
-    } catch {
-      /* First load failed; still attempt the swap. */
-    }
     if (!hamletId || hamletId === getActiveHamletId() || isTraveling) {
       return false;
     }
@@ -1076,25 +1068,12 @@ export function createGame(gameStore, assetManager, citySize = null) {
     isTraveling = true;
     const wasPaused = Boolean(isPause);
     try {
-      // What was built in construction mode belongs to the hamlet being left: it is digested before the city is replaced
+      // What was built in construction mode belongs to the hamlet being left: it is digested before leaving.
       await settlePendingChanges();
-      loaderManager.show();
-      if (!wasPaused) {
-        game?.pause?.();
-      }
-      closeBuildingInfoOverlay();
-      placementRotationHud?.hide();
-      scene.placementGhost?.clear?.();
-      touchPendingPlacement = null;
-      // The points of a road belong to the map being left
-      cancelRoadPaint();
-
-      setActiveHamletId(hamletId);
-      clearCityTiles(city);
-      await loadActiveHamletScene();
-      await refreshPlacementPresentation();
-      await refreshEmploymentPresentationForCity();
-      window.history.replaceState(null, '', `/game/${hamletId}`);
+      loaderManager.show('Voyage vers l’autre hameau…');
+      game.pause();
+      await game.settle();
+      window.location.assign(`/game/${hamletId}`);
       return true;
     } catch (error) {
       console.error('[Game] travelToHamlet failed:', error);
@@ -1102,13 +1081,10 @@ export function createGame(gameStore, assetManager, citySize = null) {
         'Le voyage vers l’autre hameau a échoué. Merci de réessayer.',
         { timeout: 6000 }
       );
-      return false;
-    } finally {
       loaderManager.hide(280);
       isTraveling = false;
-      if (!wasPaused) {
-        await game?.play?.();
-      }
+      if (!wasPaused) game.play();
+      return false;
     }
   }
 
@@ -1376,7 +1352,7 @@ export function createGame(gameStore, assetManager, citySize = null) {
     sessionApi,
   });
 
-  hamletSceneGate = loadActiveHamletScene({ foundsCamp: freshGame && !isEditorMode() }).then(async () => {
+  hamletSceneGate = loadActiveHamletScene({ foundsCamp: foundsHamlet && !isEditorMode() }).then(async () => {
     await refreshPlacementPresentation();
     await refreshEmploymentPresentationForCity();
     loaderManager.hide(500);
@@ -3310,6 +3286,8 @@ export function createGame(gameStore, assetManager, citySize = null) {
     },
   };
 
+  /** The deaths the hamlet's clock holds (hamletClock.js): written again only when somebody died. */
+  let savedDeaths = null;
   /** Whether a tick is playing days, not merely waiting to be allowed to. */
   let dayInProgress = false;
   const recordDayPace = createDayPace({ report: logPlay });
@@ -3385,9 +3363,15 @@ export function createGame(gameStore, assetManager, citySize = null) {
       }
       const computed = performance.now() - startedAt;
       time += 1;
-      await writeGameClock(time);
+      await writeHamletClock(requireActiveHamletId(), time);
+      // The capital decided on that day, before this hamlet reached it: the server holds the older rates.
+      if (serverMode && (await accounting.federalRatesChangeOn(time))) serverMode.gameChanged();
       const silent = day < days - 1;
       await game.update(time, { silent });
+      if (getCumulativeDeaths() !== savedDeaths) {
+        await writeHamletDeaths(requireActiveHamletId(), getDeathsByCause());
+        savedDeaths = getCumulativeDeaths();
+      }
       recordDayPace({ turn: time, total: performance.now() - startedAt, computed, allowed: gameLoop.intervalMs / days });
       const stopping = isPause || isOver;
       // The panels that follow the turn (shelf-life bars, finances board) read the journal or the supply again on this event: a silent day of a batch is never shown,

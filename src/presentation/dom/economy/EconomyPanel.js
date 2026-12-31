@@ -205,7 +205,7 @@ async function drawEconomy() {
     if (tab.id === 'production' && economy.ready) {
       const figures = html`<p class="supply-balance-caveat">${captionOf(economy)}</p>${tab.render(economy)}`;
       // Its graphs take their width from the tab: drawn once it is on show (see showTab).
-      drawProduction = () => renderProductViews(content, { economy, figures, readHistory: () => deps.accounting.getProductHistory() });
+      drawProduction = () => renderProductViews(content, { economy, figures, readHistory: () => deps.accounting.getProductHistory(), readHamlets: () => deps.accounting.getOtherHamletsProduct() });
       drawProduction();
       continue;
     }

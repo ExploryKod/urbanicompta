@@ -2,18 +2,18 @@ import { describe, expect, test, beforeEach } from '@jest/globals';
 import 'fake-indexeddb/auto';
 import db from '../../src/core/persistence/dexie/db.js';
 import { setActiveHamletId } from '../../src/core/persistence/hamlet/hamletSession.js';
-import { getHousesReading, getHudPopulationScopeSnapshot } from '../../src/composition/hudPopulationAggregates.js';
+import { getHousesReading, getHudPopulationSnapshot } from '../../src/composition/hudPopulationAggregates.js';
 import { H, setupHamlets } from '../helpers/hamletIds.js';
 import { seedResidents } from '../helpers/buildingDb.js';
 
-describe('getHudPopulationScopeSnapshot', () => {
+describe('getHudPopulationSnapshot', () => {
   beforeEach(async () => {
     await db.delete();
     await db.open();
     await setupHamlets();
   });
 
-  test('country scope sums all hamlets', async () => {
+  test('counts the hamlet that is played, not the others', async () => {
     await db.houses.bulkPut([
       {
         instanceId: '11111111-1111-4111-8111-111111111111',
@@ -41,12 +41,9 @@ describe('getHudPopulationScopeSnapshot', () => {
     await seedResidents('11111111-1111-4111-8111-111111111111', H['eraanurbs'], 5);
     await seedResidents('22222222-2222-4222-8222-222222222222', H['clairiere'], 3);
 
-    const country = await getHudPopulationScopeSnapshot('country');
-    const active = await getHudPopulationScopeSnapshot('active');
+    const active = await getHudPopulationSnapshot();
 
-    expect(country.totalPop).toBe(8);
     expect(active.totalPop).toBe(5);
-    expect(country.popByGroup.merchants).toBe(8);
     expect(active.popByGroup.merchants).toBe(5);
   });
 

@@ -6,12 +6,10 @@
 const FORMAT = 1;
 /** What the tab holds of the running game (its mode, its mission, its map). */
 const TAB_KEYS = ['urbanicompta.gameMode', 'urbanicompta.missionId', 'urbanicompta.missionMapLayoutId', 'urbanicompta.customMapLayout'];
-/** Deaths are counted in memory: a loaded game finds them here as it starts. */
-export const PENDING_DEATHS_KEY = 'urbanicompta.pendingDeaths';
 
 /** Leaving a game: what the tab held of it goes with its database. */
 export function forgetTabGame(tab) {
-  for (const key of [...TAB_KEYS, PENDING_DEATHS_KEY]) tab.removeItem(key);
+  for (const key of TAB_KEYS) tab.removeItem(key);
 }
 
 /** A value a JSON cannot hold as it is would come back changed: the save is refused, naming it. */
@@ -37,9 +35,8 @@ function assertJson(value, path) {
  * @param {import('dexie').Dexie} params.db the game's database
  * @param {Storage} params.tab the tab's storage
  * @param {string} params.hamletId the hamlet shown
- * @param {Record<string, number>} params.deaths the deaths counted, by cause
  */
-export async function takeSnapshot({ db, tab, hamletId, deaths }) {
+export async function takeSnapshot({ db, tab, hamletId }) {
   const tables = {};
   await db.transaction('r', db.tables, async () => {
     for (const table of db.tables) {
@@ -50,7 +47,7 @@ export async function takeSnapshot({ db, tab, hamletId, deaths }) {
   });
   assertJson(tables, 'tables');
   const session = Object.fromEntries(TAB_KEYS.map((key) => [key, tab.getItem(key)]).filter(([, value]) => value !== null));
-  return { format: FORMAT, dbVersion: db.verno, hamletId, deaths, session, tables };
+  return { format: FORMAT, dbVersion: db.verno, hamletId, session, tables };
 }
 
 /** Refuses a saved game this version of the game cannot open, before anything of the current one is touched. */
@@ -80,5 +77,4 @@ export async function restoreSnapshot({ snapshot, db, tab }) {
     if (key in snapshot.session) tab.setItem(key, snapshot.session[key]);
     else tab.removeItem(key);
   }
-  tab.setItem(PENDING_DEATHS_KEY, JSON.stringify(snapshot.deaths));
 }

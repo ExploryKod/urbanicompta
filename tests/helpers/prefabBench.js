@@ -3,7 +3,7 @@ import db from '../../src/core/persistence/dexie/db.js';
 import { loadPrefab } from '../../src/shared/prefabs/prefabCatalog.js';
 import { importPrefab } from '../../src/core/persistence/prefab/importPrefab.js';
 import { ensureHamletCatalog } from '../../src/core/persistence/hamlet/hamletSession.js';
-import { writeGameClock } from '../../src/core/persistence/game-clock/gameClock.js';
+import { writeHamletClock } from '../../src/core/persistence/hamlet/hamletClock.js';
 import { writeGameDifficulty } from '../../src/core/persistence/game-city/gameDifficulty.js';
 import { GUIDED_DIFFICULTY } from '../../src/shared/gameplay/difficulty.js';
 import { initGameCalendar } from '../../src/config/events.js';
@@ -120,7 +120,7 @@ export async function startPrefabBench(prefabId, { replay = null, disasters = fa
     async playDay(turn) {
       // The clock the accounting reads live (`getSessionGameTime`) and the saved one: the game moves both at each turn.
       useGameTurnForTests(turn);
-      await writeGameClock(turn);
+      await writeHamletClock(prefab.hamletId, turn);
       await refreshGrid(turn);
       await runtime.runSimulation({ city, time: turn });
       const { totalPop = 0 } = await housing.getCityPopulationSummary();

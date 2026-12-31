@@ -107,7 +107,10 @@ import { getResourceBaseValue, getServiceCategories } from '../shared/resource-c
 import {
   canAffordFromBudget,
 } from '../contexts/accounting/application/queries/treasury/GameTreasuryProjections.js';
-import { isActiveHamletRow, listHamlets, requireActiveHamletId } from '../core/persistence/hamlet/hamletSession.js';
+import { hamletNameOf, isActiveHamletRow, listHamlets, requireActiveHamletId } from '../core/persistence/hamlet/hamletSession.js';
+import { LegsFold } from '../contexts/accounting/domain/policies/LegsFold.js';
+import { listHamletDays } from '../core/persistence/hamlet/hamletClock.js';
+import { ensureCapitalHamlet, nameCapitalHamlet, readCapitalHamletId } from '../core/persistence/hamlet/capitalHamlet.js';
 import { buildingMaintenanceCost, maintenanceCategoryOf } from '../contexts/accounting/domain/policies/BuildingMaintenanceBreakdownPolicy.js';
 import { CloseMonthAccounts } from '../contexts/accounting/application/services/CloseMonthAccounts.js';
 import { FundNewCompanies } from '../contexts/accounting/application/services/FundNewCompanies.js';
@@ -722,23 +725,28 @@ export function createAccountingContext(deps = {}) {
     return centralBankAccountOf(requireActiveHamletId());
   };
   // The policy rate in force and whether the player can move it (LoanRatePolicy.js): read from the hamlet's central banks, how many residents are named to their posts.
-  // The levers are the federation's (one policy rate, one reserve ratio for every State: PLAN_BANK_MONEY.md), moved by the player while the central bank of some State
-  // works, whichever hamlet he stands in. The refinancing is each State's own: only this State's central bank lends to this State's bank.
+  // The levers are the federation's (one policy rate, one reserve ratio for every State: PLAN_BANK_MONEY.md), moved from the capital while its central bank works. What
+  // was decided by a hamlet's day stands there, central bank or not; nothing decided, the catalog's defaults do. The refinancing is each State's own: only this State's central bank lends to this State's bank.
   const policyRateStatus = async () => {
     const posts = getBuildingDefinition(centralBankType).employment.workerNeed;
     const works = (row) => Object.values(row.employees?.appointedFrom ?? {}).reduce((sum, count) => sum + count, 0) >= posts;
-    const federationRows = (await dexieDb.houses.toArray()).filter((row) => row.type === centralBankType);
-    const policy = await federalMonetaryPolicy.get();
+    const [banks, policy, capitalId] = await Promise.all([centralBankRows(), federalMonetaryPolicy.get(gameTimePort.currentTurn()), readCapitalHamletId()]);
+    const isCapital = capitalId === requireActiveHamletId();
+    const withoutCentralBank = (lever) => (policy.decided[lever] ? policy[lever] : DEFAULT_FEDERAL_MONETARY_POLICY[lever]);
+    const status = policyRateStatusOf({
+      setRate: policy.policyRate,
+      defaultRate: withoutCentralBank('policyRate'),
+      setReserveRatio: policy.reserveRatio,
+      defaultReserveRatio: withoutCentralBank('reserveRatio'),
+      centralBanks: banks.map((row) => ({ named: works(row) ? posts : 0, posts })),
+    });
     return {
-      ...policyRateStatusOf({
-        setRate: policy.policyRate,
-        defaultRate: DEFAULT_FEDERAL_MONETARY_POLICY.policyRate,
-        setReserveRatio: policy.reserveRatio,
-        defaultReserveRatio: DEFAULT_FEDERAL_MONETARY_POLICY.reserveRatio,
-        centralBanks: federationRows.map((row) => ({ named: works(row) ? posts : 0, posts })),
-      }),
+      ...status,
+      ...(isCapital ? {} : { available: false, reasons: ['notCapital'] }),
+      isCapital,
+      capitalName: hamletNameOf(capitalId),
       // Whether this State's own central bank works: only then can it refinance this State's bank.
-      refinancingAvailable: (await centralBankRows()).some(works),
+      refinancingAvailable: status.available,
       centralBankType,
     };
   };
@@ -2246,23 +2254,31 @@ export function createAccountingContext(deps = {}) {
     },
 
     /**
-     * Moves the federation's policy rate, for every State. Refused while the central bank of no State works: the rate in force is then the catalog's.
+     * Moves the federation's policy rate, for every State, from this day on. Refused outside the capital, and while its central bank does not work.
      * @param {number} rate per year, a fraction
      */
     async setPolicyRate(rate) {
       const { available, reasons } = await policyRateStatus();
       if (!available) throw new Error(`[federal-bank] the policy rate cannot be moved: ${reasons.join(', ')}`);
-      return federalMonetaryPolicy.set('policyRate', rate);
+      return federalMonetaryPolicy.set('policyRate', rate, gameTimePort.currentTurn());
+    },
+
+    /** Whether the capital changed the federation's rates on that day. @param {number} turn */
+    federalRatesChangeOn: (turn) => federalMonetaryPolicy.changesOn(turn),
+
+    /** The hamlet that is played becomes the capital: the federation's rates are decided from it. */
+    async becomeCapital() {
+      await nameCapitalHamlet(requireActiveHamletId());
     },
 
     /**
-     * Moves the federation's reserve ratio, for every State. Refused while the central bank of no State works: the ratio in force is then the catalog's.
+     * Moves the federation's reserve ratio, for every State, from this day on. Refused outside the capital, and while its central bank does not work.
      * @param {number} ratio a share of the deposits
      */
     async setReserveRatio(ratio) {
       const { available, reasons } = await policyRateStatus();
       if (!available) throw new Error(`[federal-bank] the reserve ratio cannot be moved: ${reasons.join(', ')}`);
-      return federalMonetaryPolicy.set('reserveRatio', ratio);
+      return federalMonetaryPolicy.set('reserveRatio', ratio, gameTimePort.currentTurn());
     },
 
     /**
@@ -2379,9 +2395,9 @@ export function createAccountingContext(deps = {}) {
       };
     },
 
-    /** The inhabitants and the prices of a month, on its last day (economyReadings.js). @param {{ year: number, monthIndex: number, parity: number | null }} reading */
+    /** The inhabitants, the prices and the policy rate of a month, on its last day (economyReadings.js). @param {{ year: number, monthIndex: number, parity: number | null }} reading */
     async recordEconomyReading({ year, monthIndex, parity }) {
-      await economyReadings.save({ hamletId: requireActiveHamletId(), year, monthIndex, population: await countInhabitants(), parity });
+      await economyReadings.save({ hamletId: requireActiveHamletId(), year, monthIndex, population: await countInhabitants(), parity, policyRate: (await policyRateStatus()).rate });
     },
 
     /**
@@ -2393,6 +2409,28 @@ export function createAccountingContext(deps = {}) {
       const nowKey = monthKeyOf(gameTimePort.getTimeInfo(gameTimePort.currentTurn()));
       const [fold, readings] = await Promise.all([journalRepository.getLegsFold(), economyReadings.listOf(hamletId)]);
       return { points: productHistoryOf({ products: monthlyProductOf(fold, hamletId), readings, nowKey }), settledMonths: nowKey, neededMonths: MONTHS_BEFORE_FIRST_POINT };
+    },
+
+    /**
+     * The player's other hamlets beside this one, at this one's last settled month: each lives its own days, so what is compared is the same date and not the same moment.
+     * Read from their journals, which stand as they were left (docs/gameplay/HAMLET_CLOCKS.md). A hamlet never played is not there.
+     * @returns {Promise<{ policyRate: number | null, hamlets: Array<{ name: string, turn: number, point: ReturnType<typeof productHistoryOf>[number] | null }> }>} `policyRate`: this hamlet's, that
+     *   month; `turn`: the day the hamlet stands at; `point`: null when it has no figure for that month (not lived yet, or nothing measured)
+     */
+    async getOtherHamletsProduct() {
+      const month = monthKeyOf(gameTimePort.getTimeInfo(gameTimePort.currentTurn())) - 1;
+      const days = await listHamletDays();
+      const others = (await listHamlets()).filter(({ id }) => id !== requireActiveHamletId() && days.has(id));
+      const hamlets = await Promise.all(others.map(async ({ id, name }) => {
+        const turn = days.get(id);
+        const [lines, readings] = await Promise.all([dexieDb.journal.where('hamletId').equals(id).toArray(), economyReadings.listOf(id)]);
+        const fold = new LegsFold();
+        for (const line of lines) fold.add(line);
+        const points = productHistoryOf({ products: monthlyProductOf(fold, id), readings, nowKey: monthKeyOf(gameTimePort.getTimeInfo(turn)) });
+        return { name, turn, point: points.find(({ key }) => key === month) ?? null };
+      }));
+      const own = (await economyReadings.listOf(requireActiveHamletId())).find((reading) => monthKeyOf(reading) === month);
+      return { policyRate: own ? own.policyRate : null, hamlets };
     },
 
     /**
@@ -3096,7 +3134,7 @@ export function createAccountingContext(deps = {}) {
       const turn = getSessionGameTime();
       const from = await fiscalSettingsRepository.get('urbanicompta', flow, good, turn);
       const stored = await fiscalSettingsRepository.set(flow, good, rate);
-      await dexieDb.tradePolicyEvents.add({ turn, authority: 'urbanicompta', flow, good, from, to: stored, cause: 'player' });
+      await dexieDb.tradePolicyEvents.add({ hamletId: requireActiveHamletId(), turn, authority: 'urbanicompta', flow, good, from, to: stored, cause: 'player' });
       return stored;
     },
 
@@ -3176,17 +3214,20 @@ export function createAccountingContext(deps = {}) {
 }
 
 /**
- * Boot: writes what the player can set and the game does not hold yet, from the presets of its difficulty (what is already set is kept): the customs duties, the
- * federation's monetary policy, the rates of every hamlet. It runs once the hamlets exist and BEFORE the game is created: as soon as it is, the clock and the screen
+ * Boot: writes what the player can set and the game does not hold yet, from the presets of its difficulty (what is already set is kept): the capital, the
+ * federation's monetary policy, the customs duties and the rates of every hamlet. It runs once the hamlets exist and BEFORE the game is created: as soon as it is, the clock and the screen
  * read them (the funds the city can spend are counted less its fund for the loans), and a rate that is not there throws. So it builds no accounting context, which
  * the game wires itself.
  * @returns {Promise<void>}
  */
 export async function writeGameSettings() {
-  await new CustomsDutyRepository().ensure(listTradedGoods());
+  await ensureCapitalHamlet();
   await new FederalMonetaryPolicyRepository().ensure();
-  const rates = new HamletFiscalRateRepository();
-  for (const hamlet of await listHamlets()) await rates.ensureRates(hamlet.id);
+  const [customs, rates] = [new CustomsDutyRepository(), new HamletFiscalRateRepository()];
+  for (const hamlet of await listHamlets()) {
+    await customs.ensure(hamlet.id, listTradedGoods());
+    await rates.ensureRates(hamlet.id);
+  }
 }
 
 /** @type {ReturnType<typeof createAccountingContext> | null} */

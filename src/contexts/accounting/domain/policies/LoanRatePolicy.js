@@ -28,10 +28,10 @@ function assertRate(rate, what) {
  * Whether the hamlet's central bank sets its levers (the policy rate, the reserve ratio), and the ones in force. A central bank works when one stands and its posts
  * are all filled (by appointment: a house with fewer residents than posts leaves it closed).
  * @param {object} params
- * @param {number} params.setRate the rate the player set (the hamlet's `policyRate`)
- * @param {number} params.defaultRate the catalog's default, in force while no central bank works
- * @param {number} params.setReserveRatio the reserve ratio the player set (the hamlet's `reserveRatio`)
- * @param {number} params.defaultReserveRatio the catalog's default, in force while no central bank works
+ * @param {number} params.setRate the rate the player set for the federation
+ * @param {number} params.defaultRate in force while no central bank works: the catalog's default, or what the capital decided
+ * @param {number} params.setReserveRatio the reserve ratio the player set for the federation
+ * @param {number} params.defaultReserveRatio in force while no central bank works, as `defaultRate`
  * @param {Array<{ named: number, posts: number }>} params.centralBanks the hamlet's central banks: how many residents are named to how many posts
  * @returns {{ setRate: number, defaultRate: number, setReserveRatio: number, defaultReserveRatio: number, available: boolean, rate: number, reserveRatio: number, reasons: Array<'noCentralBank' | 'notStaffed'> }}
  *   `available`: the player can move the levers; `rate`, `reserveRatio`: the ones in force; `reasons`: why they cannot be moved (empty when they can)

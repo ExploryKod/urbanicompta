@@ -13,6 +13,7 @@ import {
   invokeStartTutorial,
 } from '../../../composition/sessionShell.js';
 import { getOrCreateGameSessionContext } from '../../../composition/createGameSessionContext.js';
+import { isHamletFounded } from '../../../core/persistence/hamlet/hamletClock.js';
 import { writeGameSettings } from '../../../composition/createAccountingContext.js';
 import {
   bindSessionRuntime,
@@ -267,7 +268,9 @@ export async function bootstrapGameSession(assetManager) {
 
   loaderManager.setStep('Mise en place de la ville…');
   const gameSession = getOrCreateGameSessionContext();
-  const game = createGame(gameSession, assetManager, selectedCitySize);
+  // A hamlet the player goes to for the first time begins as a new game does: its first day, its treasure, its founders, its first dépêches.
+  const foundsHamlet = isNewGame || !(await isHamletFounded(activeHamletId));
+  const game = createGame(gameSession, assetManager, selectedCitySize, foundsHamlet);
 
   bindSessionRuntime({ game });
 
@@ -375,12 +378,12 @@ export async function bootstrapGameSession(assetManager) {
     });
   }
 
-  // A new game opens with a prelude at turn 0, before the first day: the founder's story (the tutorial's, when the player chose it), then the
+  // A hamlet that begins opens with a prelude at turn 0, before the first day: the founder's story (the tutorial's, when the player chose it), then the
   // dépêche of the treasure found on the way, which is the city's starting funds. The game's clock and construction were held at boot
   // (bootTreasuryHud); the funds show, and day 1 starts, once the player has read both. (A saved game or the starter city has funds of its
   // own: no prelude.)
-  if (isNewGame) {
-    const announcesGift = bootMode !== 'prefab' && !isEditorMode() && Boolean(sessionApi.intelligence);
+  if (foundsHamlet) {
+    const announcesGift = !isEditorMode() && Boolean(sessionApi.intelligence);
     (async () => {
       await awaitTreasuryReady();
       await game.whenSceneReady();

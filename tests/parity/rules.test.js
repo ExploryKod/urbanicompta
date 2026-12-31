@@ -75,7 +75,7 @@ function seeded(seed) {
     let state = null;
     let harvest = 1;
     const market = new WorldMarket({
-      repository: { get: async () => state, save: async (next) => { state = next; } },
+      repository: { get: async (month) => (state?.monthKey === month ? state.indices : null), latest: async () => state, save: async (next) => { state = next; } },
       goods,
       isCrop: isClimateCrop,
       worldClimateOfYear: async () => ({ harvestFactor: harvest }),
