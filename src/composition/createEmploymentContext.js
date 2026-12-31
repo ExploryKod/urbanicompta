@@ -8,6 +8,8 @@ import { GetCityEmploymentSummary } from '../contexts/employment/application/que
 import { DexieHamletStaffingRepository } from '../contexts/employment/infrastructure/dexie/DexieHamletStaffingRepository.js';
 import { PRIORITY_BOXES, staffedTypes, staffingPlanOf, staffingRuleOf, withStaffingRule } from '../contexts/employment/domain/policies/StaffingPlanPolicy.js';
 import { FOUNDERS_GROUP, founderPlanOf, foundersByPost, foundersCanWork, foundersToShare } from '../contexts/employment/domain/policies/FounderPostPolicy.js';
+import { LEAVE_REASONS, nobodyOnLeave } from '../shared/population/LeaveCatalog.js';
+import { onLeaveByGroup } from '../contexts/employment/domain/policies/OnLeavePolicy.js';
 import { amateurBuilders, freeTimePlanOf } from '../contexts/employment/domain/policies/FreeTimePolicy.js';
 import { foundersHouseOf } from '../shared/population/workforceQueries.js';
 import { depotsAtWork } from '../contexts/employment/domain/policies/SiteWorkforcePolicy.js';
@@ -59,7 +61,7 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
    * The founders' tab of the board; none in a hamlet without their house. Their own posts can hold more founders than there are: an empty one lacks nobody, so
    * the tab has no vacancy, and the founders left without a post are its people out of work. Then come the workplaces that stand and that they can hold (`workplace`), with all the posts these have.
    */
-  const foundersTab = async () => {
+  const foundersTab = async (onLeave) => {
     const buildings = await employmentBuildingRepositoryImpl.listAllSnapshots();
     if (!buildings.some(({ type }) => residentialGroupForType(type) === FOUNDERS_GROUP)) return null;
     const at = foundersAtWork(buildings);
@@ -81,7 +83,8 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
         const seats = workplace ? Math.min(posts[workplace], FOUNDER_POST_SEATS) : FOUNDER_POST_SEATS;
         return { ...rule, workplace, ...(workplace ? { canWork, residents: held[workplace] - at[rule.type] } : {}), buildings: null, workerNeed: seats, open: Math.min(rule.limit ?? seats, seats), workers: at[rule.type] };
       }),
-      figures: { workers, vacancies: null, unemployed: { count: founders - workers, percentage: founders > 0 ? Math.round(((founders - workers) / founders) * 100) : 0 } },
+      // Whoever an illness keeps in bed is at no post and not among those out of work.
+      figures: { workers, vacancies: null, onLeave, unemployed: { count: founders - workers, percentage: founders > 0 ? Math.round(((founders - workers) / founders) * 100) : 0 } },
     };
   };
   // The citizens of the hamlet, as the distribution of the workers needs them: by house, what ails each (an invalid one holds no post), and where each now works.
@@ -110,6 +113,7 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
   const getCityEmploymentSummaryQuery = new GetCityEmploymentSummary(
     employmentBuildingRepositoryImpl,
     staffingPlan,
+    citizens,
   );
   /** The reading of the last worker distribution, kept for the wage settlement and the wages panel (a reading, not a store: the next pass replaces it). */
   let lastLabourMarket = null;
@@ -122,16 +126,19 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
     /**
      * The staffing board of the active hamlet: one tab per social group whose houses staff something (two groups never compete for a worker), plus the
      * shared one when a skill is granted by several, each with its types of workplace that stand in the hamlet: their rule, their posts, who works there.
-     * `figures` are the tab's own share of the hamlet's: its workers, its empty posts, and its people out of work (null for the shared tab: no one group's).
+     * `figures` are the tab's own share of the hamlet's: its workers, its empty posts, its people out of work and those on leave (both null for the shared tab: no one group's).
+     * `onLeave` is the hamlet's, the founders included: the work is the paid one and the other (OnLeavePolicy.js).
      * The founders have a tab of their own (`founders`), last, with their posts instead of buildings.
      * The free activities of the group come after its workplaces (`activity`): their posts are as many as its people who look for a job.
      * No labels here: they are presentation's job.
-     * @returns {Promise<{ boxes: number, tabs: Array<{ id: string, shared: boolean, founders: boolean, figures: { workers: number, vacancies: number | null, unemployed: { count: number, percentage: number } | null }, blocks: Array<{ type: string, priority: number, limit: number | null, buildings: number | null, workerNeed: number, open: number, workers: number }> }> }>}
+     * @returns {Promise<{ boxes: number, onLeave: import('../contexts/employment/domain/policies/OnLeavePolicy.js').OnLeave, tabs: Array<{ id: string, shared: boolean, founders: boolean, figures: { workers: number, vacancies: number | null, unemployed: { count: number, percentage: number } | null, onLeave: import('../contexts/employment/domain/policies/OnLeavePolicy.js').OnLeave | null }, blocks: Array<{ type: string, priority: number, limit: number | null, buildings: number | null, workerNeed: number, open: number, workers: number }> }> }>}
      */
     async getStaffingBoard() {
       const { byType, byGroup } = await getCityEmploymentSummaryQuery.execute();
       const plan = staffingPlan();
-      const houses = (await employmentBuildingRepositoryImpl.listAllSnapshots()).filter(({ freeTime }) => freeTime);
+      const buildings = await employmentBuildingRepositoryImpl.listAllSnapshots();
+      const houses = buildings.filter(({ freeTime }) => freeTime);
+      const onLeave = onLeaveByGroup({ buildings, citizensByHouse: await citizens.byHouse(), statusOf: citizens.statusOf });
       const freeBlocks = (group, seeking) => freeTimePlan().filter((rule) => rule.group === group).map((rule) => ({
         ...rule,
         buildings: null,
@@ -157,11 +164,13 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
               // A post just closed may still have its worker until the plan is applied.
               vacancies: blocks.reduce((sum, block) => sum + Math.max(0, block.open - block.workers), 0),
               unemployed: shared ? null : { count: unemployed, percentage: seeking > 0 ? Math.round((unemployed / seeking) * 100) : 0 },
+              onLeave: shared ? null : onLeave[tabId] ?? nobodyOnLeave(),
             },
           };
         });
-      const founders = await foundersTab();
-      return { boxes: PRIORITY_BOXES, tabs: founders ? [...tabs, founders] : tabs };
+      const founders = await foundersTab(onLeave[FOUNDERS_GROUP]);
+      const onLeaveInAll = Object.fromEntries(Object.keys(LEAVE_REASONS).map((reason) => [reason, Object.values(onLeave).reduce((sum, group) => sum + group[reason], 0)]));
+      return { boxes: PRIORITY_BOXES, onLeave: onLeaveInAll, tabs: founders ? [...tabs, founders] : tabs };
     },
 
     /**

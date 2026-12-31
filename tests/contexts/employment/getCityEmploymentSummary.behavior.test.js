@@ -51,7 +51,7 @@ function workplace(id, { workerNeed, sector, roadCount = 1, worker = 0, type = '
 
 /** The summary of a hamlet under its staffing plan. */
 function summaryOf(buildings, choices = {}) {
-  return computeCityEmploymentSummary(buildings, openPostsInHamlet(buildings, staffingPlanOf(choices)));
+  return computeCityEmploymentSummary(buildings, openPostsInHamlet(buildings, staffingPlanOf(choices)), new Map());
 }
 
 describe('Employment — GetCityEmploymentSummary', () => {
@@ -208,7 +208,7 @@ describe('Employment — GetCityEmploymentSummary', () => {
       expect(summary.byGroup['artisans']).toEqual({
         workerPool: 5,
         assigned: 3,
-        seeking: 5,
+        seeking: 5, invalid: 0,
         unemployed: 2,
         unemployedNoRoad: 0,
         poolByLevel: { 2: 5 },
@@ -216,7 +216,7 @@ describe('Employment — GetCityEmploymentSummary', () => {
       expect(summary.byGroup.merchants).toEqual({
         workerPool: 3,
         assigned: 1,
-        seeking: 3,
+        seeking: 3, invalid: 0,
         unemployed: 2,
         unemployedNoRoad: 0,
         poolByLevel: { 2: 3 },
@@ -224,7 +224,7 @@ describe('Employment — GetCityEmploymentSummary', () => {
       expect(summary.byGroup.scholars).toEqual({
         workerPool: 0,
         assigned: 0,
-        seeking: 0,
+        seeking: 0, invalid: 0,
         unemployed: 0,
         unemployedNoRoad: 0,
         poolByLevel: {},
@@ -255,7 +255,7 @@ describe('Employment — GetCityEmploymentSummary', () => {
       expect(summary.byGroup['artisans']).toEqual({
         workerPool: 5,
         assigned: 0,
-        seeking: 5,
+        seeking: 5, invalid: 0,
         unemployed: 5,
         unemployedNoRoad: 0,
         poolByLevel: { 1: 5 },
@@ -272,8 +272,8 @@ describe('Employment — GetCityEmploymentSummary', () => {
         workplace('farm', { workerNeed: 4, sector: 1, worker: 4, workerSources: { 'red-connected': 4 } }),
       ]);
 
-      expect(summary.byGroup.artisans).toMatchObject({ workerPool: 4, seeking: 7, unemployed: 3, unemployedNoRoad: 3 });
-      expect(summary.byGroup.merchants).toMatchObject({ seeking: 2, unemployed: 2, unemployedNoRoad: 0 });
+      expect(summary.byGroup.artisans).toMatchObject({ workerPool: 4, seeking: 7, invalid: 0, unemployed: 3, unemployedNoRoad: 3 });
+      expect(summary.byGroup.merchants).toMatchObject({ seeking: 2, invalid: 0, unemployed: 2, unemployedNoRoad: 0 });
       // The classes add up to the city.
       expect(summary.unemployed).toBe(5);
       expect(summary.unemployed).toBe(Object.values(summary.byGroup).reduce((sum, stats) => sum + stats.unemployed, 0));
@@ -290,7 +290,7 @@ describe('Employment — GetCityEmploymentSummary', () => {
         house('House-Blue-1-1', 8, 1),
         workplace('Farm-Wheat-2-2', { workerNeed: 3, sector: 1, worker: 1, workerSources: { 'House-Blue-1-1': 1 } }),
       ]);
-      query = new GetCityEmploymentSummary(repo, () => staffingPlanOf({}));
+      query = new GetCityEmploymentSummary(repo, () => staffingPlanOf({}), { byHouse: async () => new Map(), statusOf: () => 'fit' });
     });
 
     test('delegates to repository single read', async () => {

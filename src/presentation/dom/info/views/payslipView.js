@@ -6,7 +6,7 @@ import { confirmModal } from '../../shell/ConfirmModal.js';
 import { helpButton } from '../../shell/HelpButton.js';
 
 /** What the paper is called, by the status of the citizen (accounting wording, hand-written on purpose). Who lives on a fortune is paid by nobody. */
-export const PAPER_LABELS = Object.freeze({ worker: 'Bulletin de paie', unemployed: 'Avis de versement', administrator: 'Bulletin de traitement' });
+export const PAPER_LABELS = Object.freeze({ worker: 'Bulletin de paie', unemployed: 'Avis de versement', invalid: 'Avis de versement', administrator: 'Bulletin de traitement' });
 
 /** The words of what the city pays (accounting wording): a sick worker and an invalid resident are paid on the same line of the journal. */
 const PUBLIC_PAY_LABELS = Object.freeze({

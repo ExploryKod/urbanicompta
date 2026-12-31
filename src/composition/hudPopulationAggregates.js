@@ -9,6 +9,9 @@ import { isActiveHamletRow, requireActiveHamletId } from '../core/persistence/ha
 import { employmentShortfallCauses } from '../contexts/employment/domain/policies/EmploymentShortfallPolicy.js';
 import { computeCityFamishedPopulation, computeCityHungerRisk } from '../contexts/housing/domain/policies/FamishedPopulationPolicy.js';
 import { computeCityEmploymentSummary, openPostsInHamlet } from '../contexts/employment/domain/computeCityEmploymentSummary.js';
+import { invalidsByHouseOf } from '../contexts/employment/domain/policies/OnLeavePolicy.js';
+import { getOrCreateCitizenRegistry } from './citizenRegistry.js';
+import { citizenStatusOf } from './namedPeople.js';
 import { staffingPlanOf } from '../contexts/employment/domain/policies/StaffingPlanPolicy.js';
 import { createHousingBuildingSnapshot } from '../contexts/housing/domain/HousingBuildingSnapshot.js';
 import { createEmploymentBuildingSnapshot } from '../contexts/employment/domain/EmploymentBuildingSnapshot.js';
@@ -223,7 +226,8 @@ export async function getHudPopulationSnapshot() {
   const hamlet = await db.hamlets.get(requireActiveHamletId());
   if (!hamlet) throw new Error(`[hud] hamlet ${requireActiveHamletId()} has no row: its staffing plan cannot be read`);
   // No field: the player changed nothing in this hamlet's plan.
-  const employment = computeCityEmploymentSummary(buildings, openPostsInHamlet(buildings, staffingPlanOf(hamlet.employmentStaffing ?? {})));
+  const employment = computeCityEmploymentSummary(buildings, openPostsInHamlet(buildings, staffingPlanOf(hamlet.employmentStaffing ?? {})),
+    invalidsByHouseOf({ buildings, citizensByHouse: await getOrCreateCitizenRegistry().forHamlet(requireActiveHamletId()), statusOf: citizenStatusOf }));
 
   return {
     totalPop,

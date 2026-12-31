@@ -47,20 +47,28 @@ describe('Employment — the staffing plan is a hamlet\'s own', () => {
     const buildings = [
       at('red', 'House-Red', { pop: 5, level: 1 }),
       at('blue', 'House-Blue', { pop: 4, level: 1 }),
+      // Bad water keeps a founder in bed, another is on a journey: only the first is on leave.
+      at('camp', 'House-Mayor', { pop: 3, level: 1, outbreak: { sick: ['camp-0'] }, expedition: { citizenId: 'camp-1' } }),
       at('farm', 'Farm-Wheat', { workerNeed: 6, worker: 3, sector: 1, workerSources: { red: 3 } }),
       at('market', 'Market-Stall-Red', { workerNeed: 2, worker: 1, sector: 2, workerSources: { blue: 1 } }),
     ];
     const employment = createEmploymentContext({
       employmentBuildingRepository: { listAllSnapshots: async () => buildings },
       staffingRepository: new DexieHamletStaffingRepository(fakeDatabase({ a: { id: 'a' } })),
+      citizens: { byHouse: async () => new Map(Object.entries({ red: ['fit', 'sick', 'fit', 'invalid', 'invalid'], blue: ['invalid', 'fit', 'fit', 'sick'], camp: ['fit', 'fit', 'fit'] })
+        .map(([house, states]) => [house, states.map((status, at) => ({ id: `${house}-${at}`, status, workplaceId: house === 'blue' && at === 0 ? 'market' : null }))])), statusOf: ({ status }) => status, assign: async () => {} },
     });
     useHamletForTests('a');
     await employment.loadStaffingPlan('a');
-    const { tabs } = await employment.getStaffingBoard();
+    const { tabs, onLeave } = await employment.getStaffingBoard();
     const figuresOf = (id) => tabs.find((tab) => tab.id === id).figures;
-    expect(figuresOf('artisans')).toEqual({ workers: 3, vacancies: 3, unemployed: { count: 2, percentage: 40 } });
-    expect(figuresOf('merchants')).toEqual({ workers: 1, vacancies: 1, unemployed: { count: 3, percentage: 75 } });
+    expect(figuresOf('artisans')).toEqual({ workers: 3, vacancies: 3, unemployed: { count: 0, percentage: 0 }, onLeave: { sick: 1, invalid: 2 } });
+    expect(figuresOf('merchants')).toEqual({ workers: 1, vacancies: 1, unemployed: { count: 3, percentage: 75 }, onLeave: { sick: 1, invalid: 1 } });
+    expect(figuresOf('administrators').onLeave).toEqual({ sick: 1, invalid: 0 });
+    // Whoever their health keeps from work, paid or not, the founders included.
+    expect(onLeave).toEqual({ sick: 3, invalid: 3 });
+    // An invalid is not out of work; one who has just become so still has his post until the next distribution.
     const summary = await employment.getCityEmploymentSummary();
-    expect([summary.totalAssigned, summary.lack, summary.unemployed]).toEqual([4, 4, 5]);
+    expect([summary.totalAssigned, summary.lack, summary.unemployed]).toEqual([4, 4, 3]);
   });
 });

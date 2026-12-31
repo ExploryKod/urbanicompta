@@ -27,6 +27,11 @@ function unemployedOf(house, seeking, workersByHouseId) {
   return computeHouseholdEmploymentStatus({ pop: seeking, workers: seeking > workers ? workers + awayFrom(house) : workers }).unemployed;
 }
 
+/** The residents who look for a job and can hold one: an invalid can hold none. */
+const seekersOf = (house, invalidsByHouse) => Math.max(0, residentsSeekingWork(house) - (invalidsByHouse.get(house.id) ?? 0));
+/** The residents a workplace can hire. */
+const hirableOf = (house, invalidsByHouse) => Math.max(0, workerPopFromHouse(house) - (invalidsByHouse.get(house.id) ?? 0));
+
 /** The residents hired in a workplace: its workers, but the founders named to its posts (`appointedFrom`), who are no part of the labour market. */
 const hiredAt = ({ worker, appointedFrom }) => worker - Object.values(appointedFrom).reduce((sum, count) => sum + count, 0);
 
@@ -37,6 +42,7 @@ const hiredAt = ({ worker, appointedFrom }) => worker - Object.values(appointedF
  *
  * @param {ReadonlyArray<import('./EmploymentBuildingSnapshot.js').EmploymentBuildingSnapshot>} buildings
  * @param {Map<string, number>} openPosts the open posts of each workplace (`openPostsInHamlet`, worked out hamlet by hamlet)
+ * @param {ReadonlyMap<string, number>} invalidsByHouse the residents who can hold no post (`invalidsByHouseOf`, OnLeavePolicy.js)
  * @returns {{
  *   byType: Readonly<Record<string, { buildings: number, workerNeed: number, open: number, workers: number }>>,
  *   closedPostsById: Readonly<Record<string, number>>,
@@ -50,10 +56,11 @@ const hiredAt = ({ worker, appointedFrom }) => worker - Object.values(appointedF
  *   understaffedBuildingIds: ReadonlyArray<string>,
  *   bySector: Readonly<Record<number, { workerNeed: number, workers: number, need: number }>>,
  *   bySkill: Readonly<Record<string, { workerNeed: number, workers: number, need: number }>>,
- *   byGroup: Readonly<Record<string, { workerPool: number, assigned: number, seeking: number, unemployed: number, unemployedNoRoad: number, poolByLevel: Readonly<Record<number, number>> }>>,
+ *   byGroup: Readonly<Record<string, { workerPool: number, assigned: number, seeking: number, invalid: number, unemployed: number, unemployedNoRoad: number, poolByLevel: Readonly<Record<number, number>> }>>,
  * }}
  */
-export function computeCityEmploymentSummary(buildings, openPosts) {
+export function computeCityEmploymentSummary(buildings, openPosts, invalidsByHouse) {
+  if (!(invalidsByHouse instanceof Map)) throw new Error('[employment] the invalids of each house are not told: they would be counted among those out of work');
   /** @type {Record<string, { buildings: number, workerNeed: number, open: number, workers: number }>} */
   const byType = {};
   /** @type {Record<string, number>} */
@@ -81,7 +88,7 @@ export function computeCityEmploymentSummary(buildings, openPosts) {
 
   for (const building of buildings) {
     if (isLaborSource(building) && hasRoadAccess(building)) {
-      workerPool += workerPopFromHouse(building);
+      workerPool += hirableOf(building, invalidsByHouse);
     }
 
     if (!isEligibleWorkplace(building)) {
@@ -151,8 +158,8 @@ export function computeCityEmploymentSummary(buildings, openPosts) {
   let unemployedNoRoad = 0;
   for (const building of buildings) {
     if (!isLaborSource(building)) continue;
-    // Only the residents who look for a job can be out of work (the administrators do not, see workforceQueries.js).
-    const seekingHere = residentsSeekingWork(building);
+    // Only the residents who look for a job can be out of work (the administrators do not, see workforceQueries.js; an invalid cannot).
+    const seekingHere = seekersOf(building, invalidsByHouse);
     const unemployedHere = unemployedOf(building, seekingHere, workersByHouseId);
     totalPopulation += building.pop;
     seekingWork += seekingHere;
@@ -162,7 +169,7 @@ export function computeCityEmploymentSummary(buildings, openPosts) {
   // The rate of unemployment is over the residents who look for a job, not the whole population: the administrators would dilute it (the classes' own rates are over their workers).
   const unemploymentPercentage = seekingWork > 0 ? Math.round((unemployed / seekingWork) * 100) : 0;
 
-  const byGroup = computeEmploymentByGroup(buildings, workersByHouseId);
+  const byGroup = computeEmploymentByGroup(buildings, workersByHouseId, invalidsByHouse);
 
   return Object.freeze({
     workerPool,
@@ -203,10 +210,11 @@ export function openPostsInHamlet(buildings, plan) {
  *
  * @param {ReadonlyArray<import('./EmploymentBuildingSnapshot.js').EmploymentBuildingSnapshot>} buildings
  * @param {ReadonlyMap<string, number>} workersByHouseId every house's workers, wherever they work
- * @returns {Readonly<Record<string, { workerPool: number, assigned: number, seeking: number, unemployed: number, unemployedNoRoad: number, poolByLevel: Readonly<Record<number, number>> }>>}
+ * @param {ReadonlyMap<string, number>} invalidsByHouse the residents who can hold no post: in none of these figures but `invalid`
+ * @returns {Readonly<Record<string, { workerPool: number, assigned: number, seeking: number, invalid: number, unemployed: number, unemployedNoRoad: number, poolByLevel: Readonly<Record<number, number>> }>>}
  */
-function computeEmploymentByGroup(buildings, workersByHouseId) {
-  /** @type {Record<string, { workerPool: number, assigned: number, seeking: number, unemployed: number, unemployedNoRoad: number, poolByLevel: Record<number, number> }>} */
+function computeEmploymentByGroup(buildings, workersByHouseId, invalidsByHouse) {
+  /** @type {Record<string, { workerPool: number, assigned: number, seeking: number, invalid: number, unemployed: number, unemployedNoRoad: number, poolByLevel: Record<number, number> }>} */
   const byGroup = {};
 
   for (const group of allSocialGroups()) {
@@ -215,6 +223,7 @@ function computeEmploymentByGroup(buildings, workersByHouseId) {
     let groupWorkerPool = 0;
     let groupAssigned = 0;
     let seeking = 0;
+    let invalid = 0;
     let unemployed = 0;
     let unemployedNoRoad = 0;
     /** @type {Record<number, number>} */
@@ -222,7 +231,8 @@ function computeEmploymentByGroup(buildings, workersByHouseId) {
 
     for (const building of buildings) {
       if (isLaborSource(building) && residentialGroupForType(building.type) === group) {
-        const seekingHere = residentsSeekingWork(building);
+        const seekingHere = seekersOf(building, invalidsByHouse);
+        invalid += invalidsByHouse.get(building.id) ?? 0;
         const unemployedHere = unemployedOf(building, seekingHere, workersByHouseId);
         seeking += seekingHere;
         unemployed += unemployedHere;
@@ -234,7 +244,7 @@ function computeEmploymentByGroup(buildings, workersByHouseId) {
         hasRoadAccess(building) &&
         residentialGroupForType(building.type) === group
       ) {
-        const workers = workerPopFromHouse(building);
+        const workers = hirableOf(building, invalidsByHouse);
         groupWorkerPool += workers;
         poolByLevel[building.level] = (poolByLevel[building.level] ?? 0) + workers;
       }
@@ -248,6 +258,7 @@ function computeEmploymentByGroup(buildings, workersByHouseId) {
       workerPool: groupWorkerPool,
       assigned: groupAssigned,
       seeking,
+      invalid,
       unemployed,
       unemployedNoRoad,
       poolByLevel: Object.freeze(poolByLevel),

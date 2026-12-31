@@ -1,4 +1,5 @@
 import { raw } from './safeHtml.js';
+import { LEAVE_REASONS } from '../../../shared/population/LeaveCatalog.js';
 import { getResidentialGroupLabel } from './ResidentialGroupLabels.js';
 
 /**
@@ -35,6 +36,7 @@ export const LABOUR_SIGNS = Object.freeze({
   employed: { emoji: '👷', name: 'Employés', meaning: 'Les habitants qui ont un travail ; le personnel d’un bâtiment.' },
   vacancies: { emoji: '🙋', name: 'Postes vides', meaning: 'Les postes ouverts que personne n’occupe.' },
   unemployed: { image: '/resources/textures/status/no-work_colored.png', name: 'Sans emploi', meaning: 'Les habitants qui cherchent un travail.' },
+  onLeave: { emoji: '🤒', name: 'En arrêt', meaning: `Ceux qui ne travaillent pas en ce moment, que leur travail soit payé ou non : ${new Intl.ListFormat('fr').format(Object.values(LEAVE_REASONS).map(({ many }) => many.toLowerCase()))}.` },
   unemployedNoSkill: { emoji: '🎓', name: 'Sans la compétence', meaning: 'Sans emploi : des postes sont vides, mais ils demandent une autre compétence.' },
   unemployedNoPosts: { emoji: '🪑', name: 'Sans poste libre', meaning: 'Sans emploi : aucun poste n’est libre pour eux.' },
   unemployedNoRoad: { emoji: '🛣️', name: 'Sans route', meaning: 'Sans emploi : aucune route ne relie leur maison à un travail.' },

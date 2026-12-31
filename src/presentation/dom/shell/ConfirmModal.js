@@ -10,7 +10,7 @@ let modalCount = 0;
  *
  * @param {object} options
  * @param {string} options.title
- * @param {string} options.message
+ * @param {string | null} options.message null: the `content` says it all.
  * @param {Array<string | { label: string, text: string, icon?: HTMLElement }>} [options.items] One entry each, listed under the message with no bullet and aligned left like the
  *   message: a plain line, or a line with a bold `label` above its `text` (a line break in `text` is kept).
  * @param {HTMLElement} [options.content] What the player picks from before answering, under the message.
@@ -41,10 +41,12 @@ export function confirmModal({ title, message, items = [], content: picker = nul
     const content = document.createElement('div');
     content.className = 'news-event-modal-content';
     // The text is laid out by richText.js (paragraphs, bold, `- ` lists, `## ` headings), the same convention as a dépêche, built from text nodes only.
-    const body = document.createElement('div');
-    body.className = 'news-event-modal-body';
-    renderRichText(body, message);
-    content.appendChild(body);
+    if (message !== null) {
+      const body = document.createElement('div');
+      body.className = 'news-event-modal-body';
+      renderRichText(body, message);
+      content.appendChild(body);
+    }
     if (items.length > 0) {
       const list = document.createElement('ul');
       list.className = 'confirm-modal-list';
@@ -113,9 +115,9 @@ export function confirmModal({ title, message, items = [], content: picker = nul
 
 /**
  * A message the player must read before going on (a refusal, a result), in the look of the game's modals: one button, no choice.
- * @param {{ title: string, message: string, items?: Array<string | { label: string, text: string, icon?: HTMLElement }>, closeLabel?: string }} options
+ * @param {{ title: string, message: string, items?: Array<string | { label: string, text: string, icon?: HTMLElement }>, content?: HTMLElement, closeLabel?: string }} options `content`: figures to read, under the message
  * @returns {Promise<void>}
  */
-export async function noticeModal({ title, message, items = [], closeLabel = 'Fermer' }) {
-  await confirmModal({ title, message, items, confirmLabel: closeLabel, cancelLabel: null });
+export async function noticeModal({ title, message, items = [], content = null, closeLabel = 'Fermer' }) {
+  await confirmModal({ title, message, items, content, confirmLabel: closeLabel, cancelLabel: null });
 }

@@ -26,7 +26,7 @@
 
 .work-summary {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
     margin-bottom: 16px;
 }
@@ -60,6 +60,79 @@
     font-size: 18px;
     font-weight: 700;
     color: var(--primary);
+}
+
+.work-summary-note {
+    font-size: 13px;
+    font-weight: 400;
+}
+
+/* A figure that opens its detail: its word is a link, at every width. */
+.work-summary-item--open {
+    flex-wrap: wrap;
+    min-height: 40px;
+    margin: 0;
+    padding: 0;
+    border: none;
+    appearance: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.work-summary-item--open .work-summary-label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    color: var(--primary);
+    font-size: 14px;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.work-summary-item--open:hover:enabled .work-summary-label {
+    text-decoration-thickness: 2px;
+}
+
+.work-summary-item--open:disabled {
+    cursor: default;
+}
+
+.work-summary-item--open:disabled .work-summary-label {
+    text-decoration: none;
+}
+
+/* The kinds of leave: the name, the figure, its "?". */
+.leave-list {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    column-gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.leave-list > li {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+    min-height: 48px;
+}
+
+.leave-list > li + li {
+    border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.leave-list__count {
+    font-size: 18px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
 }
 
 /* The selected group's own figures, under its tab and in the same columns as the hamlet's: one step smaller. */
@@ -295,6 +368,10 @@
 }
 
 @container (min-width: 560px) {
+    .work-summary {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
     .work-summary-label {
         position: static;
         width: auto;

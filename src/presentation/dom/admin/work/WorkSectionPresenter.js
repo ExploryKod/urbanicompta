@@ -1,6 +1,8 @@
 import { getResidentialGroupLabel } from '../../shell/ResidentialGroupLabels.js';
 import { listHamlets, requireActiveHamletId } from '../../../../core/persistence/hamlet/hamletSession.js';
 import { showErrorToast } from '../../shell/ToastNotifier.js';
+import { noticeModal } from '../../shell/ConfirmModal.js';
+import { helpButton } from '../../shell/HelpButton.js';
 import { glossaryButton } from '../../shell/glossary.js';
 import { openAdministratorSection } from '../AdministratorPanel.js';
 import { LABOUR_SIGNS, signElement } from '../../shell/SignCatalog.js';
@@ -10,6 +12,7 @@ import { EXPLORER_POST, FORAGER_POST } from '../../../../shared/population/Found
 import { foundersHouseOf } from '../../../../shared/population/workforceQueries.js';
 import { gatheringSentence } from '../../shell/gatheringWords.js';
 import { explorerWords } from '../../info/presenters/formats/houseMovesFormat.js';
+import { LEAVE_REASONS } from '../../../../shared/population/LeaveCatalog.js';
 import { SITES_TAB, makeBlocksDraggable, renderStaffingBoard } from './staffingBoardView.js';
 
 /** The tab of the skills several groups hold: no social category, so no name in the catalog. */
@@ -31,6 +34,42 @@ function required(id) {
   const node = document.getElementById(id);
   if (!node) throw new Error(`[work] #${id} is missing from game.html`);
   return node;
+}
+
+const countOnLeave = (onLeave) => Object.values(onLeave).reduce((sum, count) => sum + count, 0);
+
+/** Every kind of leave with how many are on it, figures only: what each is stands behind its "?". @param {string} title @param {Record<string, number>} onLeave */
+function openLeaveList(title, onLeave) {
+  const list = document.createElement('ul');
+  list.className = 'leave-list';
+  list.append(...Object.entries(LEAVE_REASONS).map(([reason, { many, help }]) => {
+    const line = document.createElement('li');
+    const name = document.createElement('span');
+    name.textContent = many;
+    const count = document.createElement('span');
+    count.className = 'leave-list__count';
+    count.textContent = String(onLeave[reason]);
+    line.append(name, count, helpButton(help));
+    return line;
+  }));
+  return noticeModal({ title: `${title} : ${countOnLeave(onLeave)}`, message: null, content: list });
+}
+
+/**
+ * Those on leave, whatever the reason, and apart those who can hold no post (LeaveCatalog.js).
+ * @param {string} id the figure's; its button (`${id}-open`) opens the list, but where the figure is no one group's
+ * @param {Record<string, number> | null} onLeave null: no one group's
+ */
+function showOnLeave(id, onLeave) {
+  const node = required(id);
+  required(`${id}-open`).disabled = onLeave === null;
+  node.textContent = onLeave ? String(countOnLeave(onLeave)) : '—';
+  const apart = onLeave ? Object.entries(LEAVE_REASONS).filter(([reason, { keepsPost }]) => !keepsPost && onLeave[reason] > 0) : [];
+  if (apart.length === 0) return;
+  const note = document.createElement('span');
+  note.className = 'work-summary-note';
+  note.textContent = ` dont ${apart.map(([reason, { one, many }]) => `${onLeave[reason]} ${(onLeave[reason] > 1 ? many : one).toLowerCase()}`).join(', ')}`;
+  node.append(note);
 }
 
 /** @param {ReadonlyArray<import('../../../../contexts/construction/domain/policies/SiteWorkPolicy.js').ConstructionSite>} sites in the order they are served */
@@ -68,6 +107,11 @@ export class WorkSectionPresenter {
       item.prepend(signElement(sign));
     }
     required('work-glossary').append(glossaryButton());
+    required('work-on-leave-open').addEventListener('click', () => { void openLeaveList(LABOUR_SIGNS.onLeave.name, this.#board.onLeave); });
+    required('work-group-on-leave-open').addEventListener('click', () => {
+      const { figures } = this.#board.tabs.find((tab) => tab.id === this.#tabId);
+      void openLeaveList(`${LABOUR_SIGNS.onLeave.name} · ${getResidentialGroupLabel(this.#tabId)}`, figures.onLeave);
+    });
     this.#drag = makeBlocksDraggable(required('staffing-board'), {
       onDrop: (type, priority) => this.#move(type, priority),
       onEnd: () => { void this.load(); },
@@ -100,6 +144,7 @@ export class WorkSectionPresenter {
     // What the city pays those who gather, when it shares its treasure.
     const withPay = (tab) => ({ ...tab, blocks: tab.blocks.map((block) => (block.activity === 'forage' ? { ...block, pay: gatheringAid } : block)) });
     this.#board = { ...board, tabs: [...board.tabs.map(withStates).map(withPay), sitesTab(sites)] };
+    showOnLeave('work-on-leave', board.onLeave);
     const { tabs } = this.#board;
     if (!tabs.some((tab) => tab.id === this.#tabId)) this.#tabId = (tabs.find((tab) => tab.blocks.length > 0) ?? tabs[0]).id;
     this.#render();
@@ -145,6 +190,7 @@ export class WorkSectionPresenter {
     required('work-group-lack').textContent = figures.vacancies === null ? '—' : String(figures.vacancies);
     // The shared tab is no one group's: it has no unemployed of its own.
     required('work-group-unemployed').textContent = figures.unemployed ? `${figures.unemployed.count} (${figures.unemployed.percentage} %)` : '—';
+    showOnLeave('work-group-on-leave', figures.onLeave);
   }
 
   /** Puts a block of the tab on screen in another box. */

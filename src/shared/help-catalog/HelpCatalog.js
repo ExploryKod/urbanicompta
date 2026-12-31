@@ -5,6 +5,8 @@ import { DEPARTURE_CAUSES, DISTRESS_SPEEDS } from '../population/DepartureCauseC
 import {
   CITY_MEAL_WORDS, DAYS_A_MEAL_ERASES, DRINK_WORDS, FORAGER_PORTIONS_BY_DIFFICULTY, FORAGING_DAYS_AHEAD, FORAGING_MIN_WORK_PERCENT, HUNGER_STAGES, HUNGER_WINDOW_DAYS, PORTIONS_PER_MEAL, STARVATION_DAYS, WILD_RESERVE_DAYS,
 } from '../population/MealCatalog.js';
+import { HEALTH_MAX } from '../population/CitizenCatalog.js';
+import { HEALTH_SEVERE_BELOW, HEALTH_SICK_BELOW, INVALIDITY_MONTHS } from '../population/HealthFactorCatalog.js';
 import { outbreakOf, RAW_WATER_OUTBREAK } from '../population/OutbreakCatalog.js';
 import { RESOURCE_CATEGORY_PRESENTATION } from '../resource-catalog/ResourceCategoryCatalog.js';
 import { WILD_FOODS } from '../resource-catalog/WildFoodCatalog.js';
@@ -658,6 +660,18 @@ export const HELP = Object.freeze({
     ],
   },
   // The "?" of the hunger of a house and of each of its people (houseResidentsInfoView.js).
+  'leave.sick': {
+    about: 'les malades en arrêt',
+    title: 'Malades',
+    message: `Leur santé, du corps ou de l’esprit, est sous **${HEALTH_SICK_BELOW} sur ${HEALTH_MAX}**, ou une eau non filtrée les cloue au lit (${illness.icon} ${illness.label}).\n\nCeux qui ont un poste **le gardent** et le reprennent une fois guéris.`,
+  },
+
+  'leave.invalid': {
+    about: 'les invalides',
+    title: 'Invalides',
+    message: `Leur santé, du corps ou de l’esprit, est restée sous **${HEALTH_SEVERE_BELOW} sur ${HEALTH_MAX}** pendant **${INVALIDITY_MONTHS} mois** de suite.\n\nIls **ne peuvent tenir aucun poste** et ne comptent pas parmi les sans-emploi. Selon leur catégorie, c’est pour toujours ou jusqu’à leur guérison.`,
+  },
+
   'house.hunger': {
     about: 'la faim',
     title: 'De la petite faim à la famine',

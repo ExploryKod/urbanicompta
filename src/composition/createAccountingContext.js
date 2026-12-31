@@ -2982,17 +2982,16 @@ export function createAccountingContext(deps = {}) {
       if (!house) throw new Error(`[residents] household ${houseId} is not in the hamlet`);
       if (!Number.isInteger(house.pop)) throw new Error(`[residents] household ${houseId} has no residents count`);
       const citizens = await getOrCreateCitizenRegistry().forHouse({ houseId, hamletId: house.hamletId });
-      const residents = residentsOfHouse({ houseId, citizens, seeksWork: houseSeeksWork(house.type), wealthy: house.wealthy === true });
+      // Whether each is invalid now (HealthFactorCatalog.js), read from the citizen and the rule of his category: the sheet says so.
+      const rule = houseInvalidityRule(house.type);
+      const invalidOf = new Map(citizens.map((citizen) => [citizen.id, isInvalid(citizen, rule)]));
+      const residents = residentsOfHouse({ houseId, citizens, seeksWork: houseSeeksWork(house.type), wealthy: house.wealthy === true, isInvalid: ({ id }) => invalidOf.get(id) });
       const typeOf = new Map(rows.map((row) => [row.id, row.type]));
 
       // What each received on the first day of this month, for the one before: net, as their payslip says.
       const now = gameTimePort.getTimeInfo(gameTimePort.currentTurn());
       const paid = (await journalRepository.getJournalEntries())
         .filter((entry) => entry.payslip && entry.accountBuildingId === houseId && entry.year === now.year && entry.month === now.monthIndex + 1);
-
-      // Whether each is invalid now (HealthFactorCatalog.js), read from the citizen and the rule of his category: the sheet says so.
-      const rule = houseInvalidityRule(house.type);
-      const invalidOf = new Map(citizens.map((citizen) => [citizen.id, isInvalid(citizen, rule)]));
 
       return residents.map((resident) => ({
         ...resident,

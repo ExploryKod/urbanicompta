@@ -49,6 +49,7 @@ function shortageOfSkill(skill, level, summary) {
   const clauses = groupsGrantingSkill(skill, level).flatMap(({ group, minTier }) => {
     const label = getResidentialGroupLabel(group);
     const stats = summary.byGroup?.[group];
+    if (stats?.workerPool === 0 && stats.invalid > 0) return [`les ${label} qu'une route relie sont tous invalides : ils ne peuvent tenir aucun poste`];
     if (!stats || !(stats.workerPool > 0)) {
       return [`aucune maison pour les ${label} : il en faut pour pourvoir ce poste`];
     }

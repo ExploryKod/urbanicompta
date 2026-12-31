@@ -2672,13 +2672,17 @@
                                     <span class="work-summary-label">Sans emploi</span>
                                     <span class="work-summary-value" id="work-unemployed">…</span>
                                 </div>
+                                <button type="button" class="work-summary-item work-summary-item--open" data-sign="onLeave" id="work-on-leave-open" aria-haspopup="dialog" disabled>
+                                    <span class="work-summary-label">En arrêt</span>
+                                    <span class="work-summary-value" id="work-on-leave">…</span>
+                                </button>
                             </div>
 
                             <div class="work-group-tabs" id="work-group-tabs" role="tablist" aria-label="Groupes sociaux et chantiers">
                                 <!-- One tab per social group whose houses staff something: WorkSectionPresenter.js -->
                             </div>
 
-                            <!-- The same three figures for the group of the selected tab -->
+                            <!-- The same figures for the group of the selected tab -->
                             <div class="work-summary work-summary--group" id="work-group-summary">
                                 <div class="work-summary-item" data-sign="employed">
                                     <span class="work-summary-label">Employés</span>
@@ -2692,6 +2696,10 @@
                                     <span class="work-summary-label">Sans emploi</span>
                                     <span class="work-summary-value" id="work-group-unemployed">…</span>
                                 </div>
+                                <button type="button" class="work-summary-item work-summary-item--open" data-sign="onLeave" id="work-group-on-leave-open" aria-haspopup="dialog" disabled>
+                                    <span class="work-summary-label">En arrêt</span>
+                                    <span class="work-summary-value" id="work-group-on-leave">…</span>
+                                </button>
                             </div>
 
                             <!-- What to do with the blocks of the tab on screen: WorkSectionPresenter.js -->
