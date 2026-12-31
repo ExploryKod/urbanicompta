@@ -221,6 +221,11 @@ pas au chômage.
 La répartition des travailleurs ne tourne que pour **le hameau affiché** (`isActiveHamletRow`, `DexieEmploymentBuildingRepository`) : un hameau non visité est **gelé** et garde les travailleurs de sa dernière visite. C'est voulu (une scène à la fois).
 
 - Le panneau d'admin « Travail » règle le plan d'embauche **du hameau où l'on est** (rangé sur la ligne du hameau, `employmentStaffing`) ; pour un autre hameau, il faut s'y rendre. Une bannière nomme le hameau.
+- **« En arrêt »** (`OnLeavePolicy.js`) y compte tous ceux qui ne travaillent pas en ce moment, quel que soit le motif et que le travail soit payé ou non (poste, cueillette, chantier, poste de fondateur). Les motifs sont
+  une liste (`LeaveCatalog.js`) faite pour s'allonger : un nouveau type d'arrêt s'y ajoute, et la fenêtre qu'ouvre le mot « En arrêt » les présente tous, avec leur nombre. Aujourd'hui, ce sont les malades, dont ceux qu'une mauvaise eau cloue au
+  lit, et les invalides, qui ne peuvent tenir aucun poste. Ce chiffre recoupe les autres : un malade embauché reste dans « Employés », un malade sans poste dans « Sans emploi ». Un **invalide** n'est dans aucun des deux : il touche une pension et non l'allocation, et
+  n'entre pas dans le taux de chômage (`invalidsByHouseOf`). Sans lui, on voyait des
+  sans-emploi et des postes vides sans savoir pourquoi. Le total du hameau compte aussi les fondateurs, à la différence de « Employés » et « Sans emploi ».
 - La vue « pays » du panneau Emploi additionne tous les hameaux : ceux qui ne sont pas visités y figurent **avec leurs chiffres gelés**, ce qui reste utile à lire. Ne pas la lire comme un état courant.
 
 **Règle :** ne pas créer de compétence accordée par deux catégories. Si un besoin de design l'exige vraiment, décider d'abord comment ses postes sont
