@@ -13,21 +13,21 @@ Urbanicompta peut héberger **plusieurs hameaux** en data (objectif long terme :
 | Sujet | Choix v1 |
 |--------|-----------|
 | Gameplay 3D | **Inchangé** (construction, admin, pause, caméra) |
-| Économie / tick | **Globale** — comme une seule ville |
+| Économie / tick | **Une par hameau**, à sa propre date ([`HAMLET_CLOCKS.md`](HAMLET_CLOCKS.md)) |
 | Bounded contexts | **Inchangés** ou filtre `hamletId` minimal sur Dexie |
 | Voyage | **Carrousel** (FAB bas) + loader — **pas de carte pays** |
 | Persistance | `houses` + `hamletId` ; tuiles dérivées au chargement |
-| HUD pop | Totaux **pays** + chiffres **hameau visible** (couleur locale) |
+| HUD pop | Chiffres du **hameau visible** seulement : pas de total du pays |
 
 ## Principe technique
 
 ```text
 IndexedDB (tous les hameaux)  →  toujours
 city.tiles + scene 3D         →  hameau actif seulement
-Voyage                        →  clear → hydrate → initialize
+Voyage                        →  la page s'ouvre sur l'autre hameau, à sa date
 ```
 
-Pour le moteur métier, **c’est une ville** ; pour Three.js et Dexie, **c’est N sites** adressés par `hamletId`.
+Chaque hameau est une ville à part entière, adressée par `hamletId`.
 
 ## Voyage (joueur)
 
@@ -36,22 +36,11 @@ Pour le moteur métier, **c’est une ville** ; pour Three.js et Dexie, **c’es
 3. Site vierge : arbres / rochers aléatoires une fois ; ensuite construction normale.
 4. Retour : bâtiments retrouvés depuis Dexie.
 
-## HUD population (v1)
-
-À côté de chaque stat **global** (partie entière), afficher la même stat pour le **hameau visible** dans une **autre couleur** :
-
-```text
-[icône] [total pays] [hameau actif]
-```
-
-**Exception — chômage :** deux lignes (pays, puis hameau), car le pourcentage ne tient pas sur une seule ligne côte à côte.
-
 ## Prérequis code
 
 - Hydratation `city.tiles` depuis Dexie au boot et à chaque voyage (**Phase 0** — en place).
 - `hamletId` sur les bâtiments et filtre session (**Phase 1** — en place).
 - Swap scène + carrousel (**Phase 2** — prototype en place).
-- Double affichage pop rail (**Phase 3** — à faire).
 
 ## Hors scope v1
 

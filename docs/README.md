@@ -41,6 +41,7 @@ Chaque document est décrit en une ligne. Un document ajouté, renommé ou suppr
 | [Calendrier des cultures](gameplay/CALENDRIER_DES_CULTURES.md) | Ce qui doit rester concordant entre récoltes, achats et conservation |
 | [Constellation de hameaux](gameplay/multiple_hamlet.md) | Le système à plusieurs hameaux |
 | [Proposition sur les maisons](gameplay/proposal.md) | Une proposition : trois types de maisons sans hiérarchie |
+| [Un calendrier par hameau](gameplay/HAMLET_CLOCKS.md) | Chaque hameau vit ses propres jours : ce qui est à lui, ce qui est commun, le hameau capital, la comparaison |
 | [Les employés](features/EMPLOYEES_FEATURE.md) | Les données d'emploi d'un bâtiment (en anglais) |
 | [Le moulin à vent](features/WINDMILL_FEATURE.md) | La collecte des restes de récolte en décembre (en anglais) |
 

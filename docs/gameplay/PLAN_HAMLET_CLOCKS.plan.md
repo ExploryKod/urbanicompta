@@ -1,6 +1,7 @@
 # Plan : un calendrier par hameau
 
-**Statut :** rien n'est codé. Les décisions du §5 sont à prendre par le joueur-concepteur avant de commencer.
+**Statut :** codé le 31 décembre 2026, sauf l'ouverture des hameaux (D4, pas encore décidée) ; pas encore joué. Ce qui est fait et pourquoi : `HAMLET_CLOCKS.md`.
+Le §2 décrit l'état d'avant.
 
 ## 1. Le but
 
@@ -22,7 +23,7 @@ mode développement). Les coûts s'additionnent. Avec un calendrier par hameau, 
 
 ## 3. Les trois règles
 
-1. **Une horloge par hameau, une seule copie de chacune.** La date est celle du hameau où l'on est. Elle est écrite sur la ligne du hameau, et nulle part ailleurs.
+1. **Une horloge par hameau, une seule copie de chacune.** La date est celle du hameau où l'on est. Elle est écrite dans sa table (`hamletClocks`), et nulle part ailleurs.
 2. **Un monde commun et daté.** Le climat et les prix mondiaux d'un mois sont les mêmes pour tous. Le premier hameau arrivé à un mois les tire, les suivants les relisent.
 3. **Le passé ne se réécrit jamais.** Un hameau peut lire ce qui a eu lieu à une date, jamais le changer pour un hameau qui l'a déjà vécue.
 
@@ -31,7 +32,7 @@ mode développement). Les coûts s'additionnent. Avec un calendrier par hameau, 
 ### 4.1 L'horloge
 
 - `readGameClock` et `writeGameClock` prennent un hameau. La ligne `clock` de `gameSettings` disparaît, sans repli : un hameau sans date lève une erreur.
-- `travelToHamlet` charge la date du hameau d'arrivée **avant** de lire quoi que ce soit d'autre, puis rafraîchit l'affichage de la date.
+- `travelToHamlet` ouvre la page du hameau d'arrivée : rien de l'ancien ne reste en mémoire.
 - Un hameau neuf commence au tour 0. Il lui faut donc les mêmes premiers pas qu'une partie neuve : argent de départ, fondateurs, dépêches guidées.
 - La ville de départ (`urbanicompta-tour-107`) donne sa date à son hameau (`importPrefab.js`).
 - `daysPerMonth` et la difficulté restent communs à la partie : sans cela, deux mois de même nom ne se compareraient pas.
@@ -55,8 +56,6 @@ Ces points ne gênent pas tant qu'il n'y a qu'une date. Avec plusieurs, ce sont 
 - **Les lignes de tour** (`gameplay_<tour>`, table `game`) ont le tour pour seule clé : deux hameaux au même tour s'écraseraient. La clé doit nommer le hameau.
 - **Les relations commerciales** (`cityRelations`, `relationEvents`), les **limites de volume**, l'**histoire des douanes** (`tradePolicyEvents`) et les **droits de douane** ne nomment pas leur
   hameau. Un hameau en retard lirait des événements de son futur (voir D2).
-- **Les salaires envoyés au serveur** (`readSettings`, `rustGameInputs.js`) : la lecture de `wageRates` ne filtre pas le hameau. Le dernier taux écrit par un autre hameau s'appliquerait.
-  À corriger en premier : cela ne dépend pas de l’horloge.
 - **Le don d'une ville** (`benefactorGift`, une fois par partie et dans les premières années) : une fois par hameau, puisque chacun a ses premières années.
 - **Les totaux « pays »** (population, chômage, solde) additionneraient des dates différentes (voir D3).
 
@@ -72,9 +71,9 @@ Ces points ne gênent pas tant qu'il n'y a qu'une date. Avec plusieurs, ce sont 
 
 | | Question | Recommandation |
 |---|---|---|
-| **D1** | Qui peut changer le taux directeur, commun à tous ? | **Le hameau le plus avancé seulement.** Les autres relisent l'histoire. Sinon, un hameau en retard changerait un taux que les autres ont déjà vécu |
-| **D2** | Les relations avec les villes partenaires et les douanes sont-elles propres à chaque hameau ? | **Oui.** Chaque hameau est un État, et une relation dépend de ce qu'il a fait à ses propres dates |
-| **D3** | Que deviennent les totaux du pays ? | **Les retirer** de l'affichage courant et ne montrer que le hameau visible. Une somme de dates différentes ne veut rien dire |
+| **D1** | Qui peut changer le taux directeur, commun à tous ? | **Décidé le 31 décembre 2026 : le hameau capital**, que le joueur désigne et dont il peut changer (§5.2) |
+| **D2** | Les relations avec les villes partenaires et les douanes sont-elles propres à chaque hameau ? | **Décidé le 31 décembre 2026 : oui.** Chaque hameau est un État, et une relation dépend de ce qu'il a fait à ses propres dates |
+| **D3** | Que deviennent les totaux du pays ? | **Décidé le 31 décembre 2026 : les totaux sont par hameau**, il n'y en a plus du pays. Une somme de dates différentes ne veut rien dire |
 | **D4** | Quand un hameau s'ouvre-t-il, hors code de triche ? | **Piste retenue, pas encore décidée** : des objectifs à atteindre (§5.1) |
 
 ### 5.1 La piste pour D4 : des objectifs à atteindre
@@ -96,6 +95,17 @@ Points à tenir quand ce sera décidé :
 - **Un hameau ouvert le reste.** Le PIB, l'IDH et les trois niveaux peuvent redescendre : ils ouvrent, ils ne referment pas.
 - **Ne pas compter deux fois la même chose.** Le niveau d'Économie demande déjà un PIB par habitant, et le prestige compte déjà les habitants, l'alimentation et la santé.
 - **Un achat fait sortir l'argent du hameau qui paie, à sa date.** Le nouveau hameau commence avec son propre trésor : lui envoyer cet argent serait un échange entre deux dates (§8).
+
+### 5.2 Le hameau capital (D1, décidé)
+
+Le joueur désigne un hameau **capital** : le taux directeur et les réserves obligatoires ne se changent que depuis lui. Le joueur peut en désigner un autre. Au début, c'est le hameau de départ.
+
+Le hameau capital peut être en retard sur les autres. Pour que cela reste clair :
+
+- **Chaque décision est datée** du jour du hameau capital, et gardée dans l'ordre où le joueur les a prises.
+- **Un hameau suit la dernière décision prise** parmi celles datées de son jour ou d'avant. Une décision du nouveau capital l'emporte donc sur celles de l'ancien, même datées de plus tard.
+- **Ce qui est vécu reste vécu.** Un hameau en avance applique la décision à partir de son prochain jour joué ; ses mois passés ne sont pas recalculés.
+- Conséquence : à la même date, deux hameaux ont pu connaître des taux différents. La comparaison doit pouvoir le dire.
 
 ## 6. L'ordre du travail
 

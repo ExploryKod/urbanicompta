@@ -15,5 +15,6 @@ nominal et en parité de pouvoir d'achat (PPA), et le tableau des mêmes chiffre
 ## Entre villes
 
 - Votre ville avec ses chiffres du jour, et les villes qui commercent (`TRADE_CATALOG`), de la plus riche à la moins riche en PPA. Vexlor, qui ne commerce pas, n'a pas de chiffres connus.
-- Chaque ville déclare son PIB par habitant en PPA (`productPerInhabitant`) ; son PIB nominal est ce chiffre multiplié par le niveau de ses prix (`cityProductOf`, `DEVELOPMENT_CLASSES`).
+- Les autres hameaux du joueur, à la même date que le sien : de vrais chiffres, lus dans leur journal (`HAMLET_CLOCKS.md`). Sans chiffre pour ce mois, pas de barre.
+- Chaque ville du catalogue déclare son PIB par habitant en PPA (`productPerInhabitant`) ; son PIB nominal est ce chiffre multiplié par le niveau de ses prix (`cityProductOf`, `DEVELOPMENT_CLASSES`).
   Premières valeurs, à régler en jouant ; elles ne bougent pas dans le temps.

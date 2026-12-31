@@ -124,7 +124,8 @@ the city. Whether a city can live is read from what enters and leaves it (`Exter
 Every resident eats a meal a day (`HouseMealPolicy`): what the house gathered first, then the market's baskets. A plain tree gives a wild food in every season (`WildFoodCatalog`, guarded by its test): a map may have neither water nor bushes. Hunger has degrees, read from the meals missed over the last 10 days (`HUNGER_STAGES`: slight hunger, hunger, great hunger, famine), and each is stable: it slows everybody's work, down to nothing but gathering in a famine; a paid worker misses days in proportion (`handsLost`, `employees.weakened`) and keeps the wage, unlike the sick (`absentSources`). It never kills outside the founders' house: people leave, by groups of 6 as they
 come (`HouseMovesCatalog`, `DepartureCauseCatalog`). Whoever has no paid job gathers or builds, in the order the player sets per social category (`FreeTimePolicy`). The causes of departure counted in days (no job, no income in the household, hunger, thirst, illness) add up and
 hurry each other (`DeparturePacePolicy`; the difficulty sets the patience). Every house has raw water by itself, which can make people ill (`OutbreakCatalog`) and holds no house back (no level asks for water); it only lacks in the summer of a disastrous year (`pondsDryIn`, `ClimateCatalog`). A tank filters it and never runs dry. Contributions and unemployment benefits exist only
-while a founder collects the taxes **and** somebody earns a wage. Gathering is free, or paid by the Treasury when the player shares it (`gatheringAid`, `GatheringAidCatalog.js`): paid, it counts as a job and an income for the house, with no benefit besides. A city is called stable only once a harvest is in and feeds it until the next one (`stabilityOf`). The founders build the tents and every workplace of level 0 (yard, tank, granary, market, farms, woodcutter, sawmill, firewood splitter), with no maximum: a founder holds one post, so who collects the taxes builds nothing. As long as somebody is put to build for nothing those sites are free; once nobody is, the construction company takes them over by itself, bills them and hires (`companyMayWork`). The granary has 6 posts from the start and each worker present opens a sixth of its room (`roomByStaff`, `stockRoomOf`; it keeps what it holds when one leaves). Doc: `docs/gameplay/FIRST_STAGES.md`. The city pays a share of every rent, the **housing aid** (`housingAidRate`, 100 % at first, `SettleHouseRents`): the house owes the rest only, and an empty Treasury makes the city
+while a founder collects the taxes **and** somebody earns a wage. Gathering is free, or paid by the Treasury when the player shares it (`gatheringAid`, `GatheringAidCatalog.js`): paid, it counts as a job and an income for the house, with no benefit besides. A city is called stable only once a harvest is in and feeds it until the next one (`stabilityOf`). The founders build the tents and every workplace of level 0 (yard, tank, granary, market, farms, woodcutter, sawmill, firewood splitter), with no maximum: a founder holds one post, so who collects the taxes builds nothing. They may also hold the free posts of those workplaces, unpaid (`FounderPostPolicy.js`): named in `appointedFrom` (and `founders` in a crew), never hired, after the residents, closed until the player opens them, and left as soon as a founder does not eat or drink enough (then whoever has no post gathers); a building's staff counts them, its payroll and the labour market never do.
+As long as somebody is put to build for nothing those sites are free; once nobody is, the construction company takes them over by itself, bills them and hires (`companyMayWork`). The granary has 6 posts from the start and each worker present opens a sixth of its room (`roomByStaff`, `stockRoomOf`; it keeps what it holds when one leaves). Doc: `docs/gameplay/FIRST_STAGES.md`. The city pays a share of every rent, the **housing aid** (`housingAidRate`, 100 % at first, `SettleHouseRents`): the house owes the rest only, and an empty Treasury makes the city
 the debtor, never the house. Design and reasons: `docs/gameplay/PLAN_SETTLERS.plan.md`.
 
 ## Nobody comes to a city nobody knows, and who leaves takes the money along
@@ -191,9 +192,9 @@ copy of the list, never a prefix match): there is no "money direction". The city
 balance into a row, never update a second store alongside the journal. Monthly charges are idempotent per hamlet and per month
 (business key `type:hamletId:year:month`): a second charge for the same key is refused, not silently recomputed.
 
-## One clock: the turn
+## One clock per hamlet: the turn
 
-The turn is the game clock (`game.time`), saved once per turn in `gameSettings`/`clock`. Nothing stores a copy of it:
+The turn is the clock of the hamlet that is played (`game.time`), saved once per turn in `hamletClocks` (`hamletClock.js`). Nothing stores a copy of it:
 the accounting reads it live (`getSessionGameTime`, which throws when no game runs), and the treasury snapshot takes
 its turn from that clock.
 
@@ -205,6 +206,10 @@ For each full year and each account, the year closes into one *à-nouveaux* écr
 balance-sheet accounts' balances (capital, fixed assets, depreciation, stock, debts, receivables, loans, cash) against the carried
 result (12), balanced, which the fold, the grand livre and the balance sheet read like any other écriture. A year's per-type totals
 (the sub-totals the yearly summary shows), what moved its cash by account (what the city's ledger reads), what each month produced (`product`, the history of the GDP) and what each building
+Each hamlet lives its own days and moves on only while it is played, so whatever a hamlet lived through names it (`hamletId`), and nothing adds up several hamlets: they do not stand at the same
+date. Going to another hamlet opens the page on it; one that has no clock begins as a new game does. The climate and the world's prices are common and dated: the first hamlet to reach a month draws
+it, the others read it again, in JS and on the server (`ahead`). Doc: `docs/gameplay/HAMLET_CLOCKS.md`.
+
 cost are kept in the line's `closing`, a read-only digest of the year dropped, never a leg. (The allocation of the result,
 110/119 and dividends, is not written: the dividends are already écritures of the year closed.) Loan écritures are kept whole, since a loan's schedule runs past the purge; deposit écritures too, since a house's savings at a bank
 are read from them pair by pair (house, bank) and the à-nouveaux has no counterparty. A purge changes neither
@@ -239,8 +244,8 @@ computed (the shares it holds over all the shares), never set: capital put in la
 and lost by the city. The policy is global to the hamlet (one for all the companies); an aid to one company is a one-off contribution (`InjectCompanyAid`), made from the company's card in "Bâtiments et ville". There too, per company, the **monthly aid** (`SettleOperatingAid`, `operating_aid.rs`): a share of what its sales leave unpaid of its running costs, under a cap, paid before its wages, lost when the Treasury is empty. Doc: `docs/gameplay/CITY_BUILDINGS.md`. Whether a company is funded is read from the journal. A company already in a starter prefab carries its capital lines in the prefab's journal. An account below
 nothing shows on the balance sheet as an overdraft (519), a debt.
 
-Each hamlet is a State of one federation with one currency (`docs/gameplay/PLAN_BANK_MONEY.md`): the policy rate and the reserve ratio are the federation's, one
-setting for all (`FederalMonetaryPolicyRepository`, never on a hamlet), moved while the central bank of some State works; each State's central bank refinances its
+Each hamlet is a State of one federation with one currency (`docs/gameplay/PLAN_BANK_MONEY.md`): the policy rate and the reserve ratio are the federation's, decided only
+from the **capital** the player names (`capitalHamlet.js`) while its central bank works; each decision is dated and kept (`FederalMonetaryPolicyRepository`), and a hamlet follows the last one taken among those dated of its day or before; each State's central bank refinances its
 own State's bank only. A State's central bank is an institution, its books under the State (`centralBankAccountOf`), never a building's; it holds no money of its
 own (what it is paid comes back to it, 1678; what it pays credits the Treasury's account, 1674), and once a month its Treasury's account is centralised to the
 State's money (`BankRefinancing.centraliseTreasury`, from balances). A bank's customers' money (their 512) is its sight deposits (1651), its own money its reserves at
@@ -253,7 +258,7 @@ the Treasury below nothing, with the reason `treasury_insufficient`, after the i
 what it means: the player is told (`insufficient_funds` on screen), a company waits for its whole founding capital (`FundNewCompanies`, all or nothing), and in the month's
 settlement the State leaves the payment unpaid and its other side unwritten (`SettleProducerCharges` writes the State's line of a flow first, `stateFirst`), which is
 announced once a month (`state-unpaid`). A payment that must be made (a liquidation's guarantees) stops with a sentence the player reads. The starter city's opening
-capital is the founder's treasure (the State's dotation, 1021, money its own central bank created). A later gift is a partner city's: once per game and only in the game's first `firstYears` years, when the city has no
+capital is the founder's treasure (the State's dotation, 1021, money its own central bank created). A later gift is a partner city's: once per hamlet and only in its first `firstYears` years, when the city has no
 money left and a benefactor of `BenefactorGiftCatalog` (in order of priority) is a commercial partner, that city offers `amount` € and the player accepts or refuses
 (`BenefactorGift`, a dépêche) — a last resort: only when the city can no longer borrow (`cityBorrowing`: no bank, lending frozen, no reserves or collateral, or a default; there is no debt ceiling: the State's credit rating, `SovereignRatingPolicy`, derived from the journal and never stored, AAA to CCC and D, BBB for a new city, sets the price, the term and who lends, `docs/gameplay/PLAN_SOVEREIGN_RATING.plan.md`); accepted, it is a `benefactor_gift` écriture (M57 1025), foreign money that the central bank converts against its foreign reserves
 (`centraliseExternal`), never a founding endowment. The central bank is the one place money is created: when the bank lacks cash for a withdrawal, or for a loan that leaves it the reserve the
@@ -285,8 +290,8 @@ household has no balance sheet (it is not an entity of the plan comptable). Regr
 Every balance (the city's, a hamlet's, a year's flows) is read from one derivation of the journal's legs, in memory,
 never stored: a single fold of the journal into the totals of each compte per account, per year and per month, kept up to date
 by folding only the new écritures (the journal is append-only) and rebuilt on load and after a purge. `GetTreasurySnapshot`
-with `{ hamletId }` (null = the whole city) reads it. Nothing computes a second balance from the journal, and no view
-compares two balances. The city balance equals the sum of the hamlets' balances by construction. The fold never runs
+reads it. The journal in memory is the one of the hamlet that is played, and of it alone: a balance is a hamlet's, there is none of the country. Nothing computes a second balance from the journal,
+and no view compares two balances. The fold never runs
 inside a turn's hot path. A view that waits for the journal shows "…", never a stale or a zero figure.
 
 ## Two notions in the city ledger, two rows
