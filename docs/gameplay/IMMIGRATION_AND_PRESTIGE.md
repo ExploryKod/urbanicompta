@@ -26,7 +26,9 @@ régler en jouant.
 - **Un groupe = 2 repas = 2 jours.** Il va dans une ville, y convainc un groupe qui **réserve** une maison, puis passe à la ville suivante ou rentre. Avec 2 repas il cherche un groupe, avec 4 deux,
   avec 6 trois (le maximum), et jamais plus que les places libres. Le groupe arrive 3 jours après avoir réservé.
 - Son salaire est le même quel que soit le nombre de groupes : un long voyage coûte moins cher au Trésor.
-- Pendant le voyage il ne mange pas chez lui, ne tient aucun poste, et sa maison n'est pas comptée sans emploi. Un seul voyage à la fois par maison.
+- **Il n'est qu'à un endroit, et sa place l'attend.** Pendant le voyage il ne mange pas chez lui et ne tient aucun autre poste que celui d'explorateur, que personne ne reprend ; il compte toujours parmi les
+  habitants de sa maison, donc aucun groupe ne peut s'installer à sa place, et la fiche le dit (« 6/6 hab., dont 1 en voyage »). Cela vaut pour tout citoyen qui part pour revenir : celui que la SCI envoie chercher
+  des locataires quitte aussitôt ce qu'il faisait. Sa maison n'est pas comptée sans emploi. Un seul voyage à la fois par maison.
 - La paie va à son foyer, sans impôt ni cotisation. Elle est écrite au départ : une ligne de l'État (`exploration_pay`), une ligne du foyer (`household_exploration_pay`).
 
 ## Ce que la nature donne
