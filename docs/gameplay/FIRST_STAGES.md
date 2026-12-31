@@ -167,18 +167,19 @@ tombent malades mais n'en meurent pas. L'eau filtrée arrête tout.
 | `first-trade` | Une première ville voisine se met à commercer (voir ci-dessous) ; la dépêche liste ce qui peut se vendre et s’acheter | Commerce, Douanes, Prix, Marché |
 | `trade-opens` | D’autres villes s’y mettent plus tard | Commerce |
 | `city-gains` | Ville stable, et un mois où elle a reçu plus qu'elle n'a dépensé | Économie, Salaires, Patrimoine |
+| `first-statistics` | L'économie se mesure pour la première fois (`MINIMUM_MEASURED_MONTHS`, le premier jour de juin) : le PIB, la dette, et où lire l'IDH. Une ville qui a déjà plus de comptes, comme celle de départ, ne la reçoit pas | Économie |
 | `first-bank` | Une banque est debout | Banque centrale |
 | `treasury-melting` | Moins de 4 mois de trésor au rythme du dernier mois (une fois par an) | Finances, Services, Commerce |
 | `idle-hands` | 30 % de sans-emploi ou plus, une fois le marché bâti (une fois par an) | Services |
 
   La petite faim (90 % de la forme) n'empêche pas la ville d'être stable : c'est un choix du joueur. La stabilité se juge le premier jour d'un mois. La réserve compte les maisons, les marchés et les greniers, et ne nourrit que
   ceux que la cueillette ne nourrit pas. Avant, une chaîne qui avait ses bras suffisait : la ville était dite stable des mois avant sa première récolte, et la famine suivait, puisque l'embauche passe avant la cueillette.
-- **Les écrans s'ouvrent peu à peu** (`openScreens.js`) : au début, seuls Rapport, Travail et Archives sont là. Un écran s'ouvre le jour où une dépêche le nomme, par une ligne `> finances : Ce qui entre, ce qui sort`.
+- **Les écrans s'ouvrent peu à peu** (`openScreens.js`) : au début, seuls Rapport, Travail et Archives s'ouvrent. Les autres boutons sont grisés : le joueur voit ce qui viendra, et un appui lui dit qu'une dépêche préviendra. Un écran s'ouvre le jour où une dépêche le nomme, par une ligne `> finances : Ce qui entre, ce qui sort`.
   Il n'y a donc pas de liste de stades à tenir à côté des textes. Rien n'est gardé en plus : ce qui est ouvert se lit dans les dépêches de la partie. Tout est ouvert dans la ville de départ, dans l'éditeur, et pour
   qui coupe l'accompagnement.
 - **Les groupes de dépêches** (`NewsCategoryCatalog.js`) : Accompagnement, Alertes, Vie de la ville, Villes voisines, chacun avec son icône dans le coin de la dépêche. Le joueur les coupe un par un (Paramètres,
   « Notifications en jeu », réglage de l'appareil). Une dépêche coupée est écrite quand même et va droit aux archives, sauf celle qui attend une réponse (un don). Le tutoriel ne se coupe pas.
-- **Les cercles d'alerte** (`AlertCircles.js`, règles dans `AlertBoard.js`) : ce que la ville a à dire sans interrompre. Un cercle par sorte, avec son nombre ; il bondit une seule fois, en arrivant ou quand son
+- **Les cercles d'alerte** (`AlertCircles.js`, règles dans `AlertBoard.js`) : ce que la ville a à dire sans interrompre, en haut au milieu, sous les besoins et les niveaux de la ville. Un cercle par sorte, avec son nombre ; il bondit une seule fois, en arrivant ou quand son
   nombre grandit. Un **problème** (sans route, sans travailleurs, stock plein, loyers dus…, `buildingProblems.js`, `reminderCatalog.js`) garde son anneau plein et reste jusqu'à ce qu'il soit résolu. Un **événement**
   (`CityEventCatalog.js` : arrivées, départs, chantier fini, bâtiment perdu, faillite…) vide son anneau en une minute, sauf en pause, puis se retrouve dans les Archives, onglet Événements (table `cityEvents`). Une
   dépêche qui revient chaque mois est un cercle elle aussi. Les événements ordinaires se coupent dans les Paramètres. Un toast ne répond plus qu'au geste du joueur ou à une erreur. La faim et le Trésor vide n'ont pas

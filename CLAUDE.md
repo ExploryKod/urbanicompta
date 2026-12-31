@@ -204,7 +204,7 @@ act: it replaces the écritures of the years it drops with the year-end entry of
 For each full year and each account, the year closes into one *à-nouveaux* écriture (journal `AN`, the `year_closing` line): the
 balance-sheet accounts' balances (capital, fixed assets, depreciation, stock, debts, receivables, loans, cash) against the carried
 result (12), balanced, which the fold, the grand livre and the balance sheet read like any other écriture. A year's per-type totals
-(the sub-totals the yearly summary shows), what moved its cash by account (what the city's ledger reads) and what each building
+(the sub-totals the yearly summary shows), what moved its cash by account (what the city's ledger reads), what each month produced (`product`, the history of the GDP) and what each building
 cost are kept in the line's `closing`, a read-only digest of the year dropped, never a leg. (The allocation of the result,
 110/119 and dividends, is not written: the dividends are already écritures of the year closed.) Loan écritures are kept whole, since a loan's schedule runs past the purge; deposit écritures too, since a house's savings at a bank
 are read from them pair by pair (house, bank) and the à-nouveaux has no counterparty. A purge changes neither
@@ -370,7 +370,7 @@ text draws the real buttons to press, icon and name copied from the page (`src/p
 
 Every dépêche has a category, and each category a group (`NEWS_GROUPS`, `NewsCategoryCatalog.js`: guidance, alert, city, partners, tutorial), shown by its icon in the corner; the player turns a group off in the settings: its dépêches
 are still written and go straight to the archives. A written dépêche is never erased (it would be written again): the archives hide it. In a line `> work : Qui fait quoi` the icon is a button that goes there. In a guided game a screen
-stays put away until a dépêche names it (`openScreens.js`, derived from the dépêches written, never stored): a new section of the administrator panel needs its key in `PATH_BUTTONS` and a dépêche that names it. Doc: `docs/gameplay/FIRST_STAGES.md`.
+stays greyed (never hidden) until a dépêche names it (`openScreens.js`, derived from the dépêches written, never stored): a new section of the administrator panel needs its key in `PATH_BUTTONS` and a dépêche that names it. Doc: `docs/gameplay/FIRST_STAGES.md`.
 
 ## What a player types, or another player sends, is text and never markup (XSS)
 
