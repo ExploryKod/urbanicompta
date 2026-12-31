@@ -16,6 +16,8 @@ Vaut pour l'entrepôt, le grenier et l'entrepôt commercial. La règle est écri
 - **La prévision** (`QuoteHubTransfer.js`) montre avant de confirmer ce que chacun paie ou gagne, et le prix de revente avec et sans l'achat. Elle est aux prix du jour : l'envoi dure plusieurs jours, et un prix peut changer avec le mois.
 - Un **accord d'import** partage la ligne et le plafond de son bien. Il cède sa place de lui-même quand un bien rangé la demande : il n'a rien coûté.
 - Un import respecte le plafond et le mode « Refuser ».
+- Le joueur peut aussi garder des carrés de l'entrepôt pour une **source** (producteurs, autre entrepôt, importation) ou en fermer : [Les stocks en carrés](../../../../docs/gameplay/STOCK_SQUARES.md). Un bien n'entre que si
+  les deux règles le permettent.
 
 ## Pourquoi
 

@@ -121,7 +121,8 @@ the city. Whether a city can live is read from what enters and leaves it (`Exter
 
 ## Settlers live on what they find, then on their work
 
-Every resident eats a meal a day (`HouseMealPolicy`): what the house gathered first, then the market's baskets. A plain tree gives a wild food in every season (`WildFoodCatalog`, guarded by its test): a map may have neither water nor bushes. Hunger has degrees, read from the meals missed over the last 10 days (`HUNGER_STAGES`: slight hunger, hunger, great hunger, famine), and each is stable: it slows everybody's work, down to nothing but gathering in a famine; a paid worker misses days in proportion (`handsLost`, `employees.weakened`) and keeps the wage, unlike the sick (`absentSources`). It never kills outside the founders' house: people leave, by groups of 6 as they
+Every resident eats a meal a day (`HouseMealPolicy`): what the house gathered first, then the market's baskets. What a gatherer brings back in a day depends on the difficulty (`FORAGER_PORTIONS_BY_DIFFICULTY`, read strictly). What the houses gather beyond the day's meals goes to the granary's common reserve while somebody works there
+(`WildReservePolicy.js`, `wildReserve` on one granary's row: neither bought nor sold, no écriture, no good of the granary); it fills the explorers' bags, then feeds whoever finds nothing at home. A plain tree gives a wild food in every season (`WildFoodCatalog`, guarded by its test): a map may have neither water nor bushes. Hunger has degrees, read from the meals missed over the last 10 days (`HUNGER_STAGES`: slight hunger, hunger, great hunger, famine), and each is stable: it slows everybody's work, down to nothing but gathering in a famine; a paid worker misses days in proportion (`handsLost`, `employees.weakened`) and keeps the wage, unlike the sick (`absentSources`). It never kills outside the founders' house: people leave, by groups of 6 as they
 come (`HouseMovesCatalog`, `DepartureCauseCatalog`). Whoever has no paid job gathers or builds, in the order the player sets per social category (`FreeTimePolicy`). The causes of departure counted in days (no job, no income in the household, hunger, thirst, illness) add up and
 hurry each other (`DeparturePacePolicy`; the difficulty sets the patience). Every house has raw water by itself, which can make people ill (`OutbreakCatalog`) and holds no house back (no level asks for water); it only lacks in the summer of a disastrous year (`pondsDryIn`, `ClimateCatalog`). A tank filters it and never runs dry. Contributions and unemployment benefits exist only
 while a founder collects the taxes **and** somebody earns a wage. Gathering is free, or paid by the Treasury when the player shares it (`gatheringAid`, `GatheringAidCatalog.js`): paid, it counts as a job and an income for the house, with no benefit besides. A city is called stable only once a harvest is in and feeds it until the next one (`stabilityOf`). The founders build the tents and every workplace of level 0 (yard, tank, granary, market, farms, woodcutter, sawmill, firewood splitter), with no maximum: a founder holds one post, so who collects the taxes builds nothing. They may also hold the free posts of those workplaces, unpaid (`FounderPostPolicy.js`): named in `appointedFrom` (and `founders` in a crew), never hired, after the residents, closed until the player opens them, and left as soon as a founder does not eat or drink enough (then whoever has no post gathers); a building's staff counts them, its payroll and the labour market never do.
@@ -157,6 +158,13 @@ shares its costs among the tenants by it; the founders pay themselves no rent, a
 Every line that pays a household (`PAYSLIP_TYPES`), and every wage a company owes (`od_payable_wage`), carries a `payslip`: the citizens it is for and the share of each, written with the line (`PayslipPolicy.js`, `payslips.rs`) and never worked out
 again afterwards. The shares add up to the line to the centime; the legs stay the only value. A citizen's payslip reads those lines (`PayslipReadingPolicy`, the lines dated in a month are the pay of the month before), and the running month is an estimate
 made by the computation of the settlement, never written. A wage paid late goes to those it was owed to and withholds its contribution and its income tax. Doc: `docs/gameplay/PAYSLIPS.md`.
+
+## A stock is squares, and a square may be kept for one source
+
+A workplace buys its raw materials ahead (`reserveMonths` on a recipe's input, `materialStock.js`; 601, and 31/6031 for what is left) and stops when the room for what it makes is full (`outputRoom`; never on a field). Every
+stock a building is brought (hub, market, materials, house) is a zone with its possible sources, read from the catalog (`stockZonesOf`, `src/shared/stock-squares/`): the player keeps a **number of squares** for a source or closes some
+(`stockPlaces` on the row, the others open), and whatever fills a stock asks its room **for its source** (`StockRoomPolicy.js`; server: `stock_places.rs`). Nothing held is thrown away: the rule is for what comes in. A house's gathered food
+and its market baskets share one pantry of a month. Doc: `docs/gameplay/STOCK_SQUARES.md`.
 
 ## Prices follow the climate, supply and demand, and the world
 
@@ -198,6 +206,10 @@ The turn is the clock of the hamlet that is played (`game.time`), saved once per
 the accounting reads it live (`getSessionGameTime`, which throws when no game runs), and the treasury snapshot takes
 its turn from that clock.
 
+Each hamlet lives its own days and moves on only while it is played, so whatever a hamlet lived through names it (`hamletId`), and nothing adds up several hamlets: they do not stand at the same
+date. Going to another hamlet opens the page on it; one that has no clock begins as a new game does. The climate and the world's prices are common and dated: the first hamlet to reach a month draws
+it, the others read it again, in JS and on the server (`ahead`). Doc: `docs/gameplay/HAMLET_CLOCKS.md`.
+
 ## Purge closes a year, it never changes the treasury
 
 A purge (keeping the last N full years) never moves the balance. The purge is a performance device, not an accounting
@@ -206,10 +218,6 @@ For each full year and each account, the year closes into one *à-nouveaux* écr
 balance-sheet accounts' balances (capital, fixed assets, depreciation, stock, debts, receivables, loans, cash) against the carried
 result (12), balanced, which the fold, the grand livre and the balance sheet read like any other écriture. A year's per-type totals
 (the sub-totals the yearly summary shows), what moved its cash by account (what the city's ledger reads), what each month produced (`product`, the history of the GDP) and what each building
-Each hamlet lives its own days and moves on only while it is played, so whatever a hamlet lived through names it (`hamletId`), and nothing adds up several hamlets: they do not stand at the same
-date. Going to another hamlet opens the page on it; one that has no clock begins as a new game does. The climate and the world's prices are common and dated: the first hamlet to reach a month draws
-it, the others read it again, in JS and on the server (`ahead`). Doc: `docs/gameplay/HAMLET_CLOCKS.md`.
-
 cost are kept in the line's `closing`, a read-only digest of the year dropped, never a leg. (The allocation of the result,
 110/119 and dividends, is not written: the dividends are already écritures of the year closed.) Loan écritures are kept whole, since a loan's schedule runs past the purge; deposit écritures too, since a house's savings at a bank
 are read from them pair by pair (house, bank) and the à-nouveaux has no counterparty. A purge changes neither

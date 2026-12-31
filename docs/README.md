@@ -39,9 +39,10 @@ Chaque document est décrit en une ligne. Un document ajouté, renommé ou suppr
 | [Manuel du joueur](gameplay/game_vision.md) | Les règles, la boucle de jeu, les bâtiments et l'économie |
 | [Catalogue des bâtiments](gameplay/buildings.md) | Notes de jeu sur les bâtiments et les assets |
 | [Calendrier des cultures](gameplay/CALENDRIER_DES_CULTURES.md) | Ce qui doit rester concordant entre récoltes, achats et conservation |
+| [Les stocks en carrés](gameplay/STOCK_SQUARES.md) | Les matières et les produits d'une industrie, les carrés réservés à une source, la réserve d'une maison |
 | [Constellation de hameaux](gameplay/multiple_hamlet.md) | Le système à plusieurs hameaux |
-| [Proposition sur les maisons](gameplay/proposal.md) | Une proposition : trois types de maisons sans hiérarchie |
 | [Un calendrier par hameau](gameplay/HAMLET_CLOCKS.md) | Chaque hameau vit ses propres jours : ce qui est à lui, ce qui est commun, le hameau capital, la comparaison |
+| [Proposition sur les maisons](gameplay/proposal.md) | Une proposition : trois types de maisons sans hiérarchie |
 | [Les employés](features/EMPLOYEES_FEATURE.md) | Les données d'emploi d'un bâtiment (en anglais) |
 | [Le moulin à vent](features/WINDMILL_FEATURE.md) | La collecte des restes de récolte en décembre (en anglais) |
 
@@ -51,6 +52,7 @@ L'état vient de l'en-tête du document ou de ce que décrivent les [règles du 
 
 | Plan | Sujet | État |
 |---|---|---|
+| [Plan d'amélioration](gameplay/PLAN_IMPROVEMENTS.plan.md) | Les améliorations à venir, une par section ; le PIB et la production non payée, les métiers des fondateurs, les cartes par difficulté | liste ouverte, les n° 2 et 4 codées |
 | [Chantiers, fondateurs et terre](gameplay/PLAN_CONSTRUCTION_SITES.md) | Construire avec des ouvriers et des biens, partir sans maison | rien de construit |
 | [Relations commerciales](gameplay/PLAN_TRADE_RELATIONS.md) | Personnalités, satisfaction, contrats, embargos | en partie |
 | [La monnaie et les banques](gameplay/PLAN_BANK_MONEY.md) | États, banque centrale fédérale, dépôts | construit |

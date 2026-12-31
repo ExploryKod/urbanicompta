@@ -28,6 +28,11 @@ C'est le réglage à aller corriger avant la fin du premier mois.
 
 Chiffres non éprouvés en jeu à ces niveaux.
 
+## Ce que rapporte un cueilleur
+
+2 repas par jour en Facile, 1,5 en Moyen, 1 en Difficile et en Extrême (`FORAGER_PORTIONS_BY_DIFFICULTY`), pour les fondateurs comme pour les habitants. Effets sur le début de partie :
+[FIRST_STAGES.md](FIRST_STAGES.md).
+
 ## Durées des prêts
 
 Les durées sont en mois (`LoanDurationCatalog`), les mêmes pour tous les prêteurs : **trésorerie** (1, 3, 6 mois) pour renflouer et rembourser vite, **investissement**

@@ -13,8 +13,8 @@ d'abord, et les fondateurs ne savaient bâtir que des tentes et un dépôt.
 | Stade | Ce qui se passe | Ce qui pousse au suivant |
 |---|---|---|
 | 1. Le campement | On chasse, on cueille, on boit l'eau des mares. Personne n'a de salaire. | L'eau brute rend malade |
-| 2. Le travail d'avance | Les fondateurs bâtissent le dépôt, la citerne, puis les tentes | Personne ne connaît le hameau : il faut un explorateur |
-| 3. Les premiers salaires | Dépôt et citerne paient, presque entièrement avec le trésor | Le trésor ne se remplit pas, et il reste moins de cueilleurs |
+| 2. Le travail d'avance | Les fondateurs bâtissent le grenier et y gardent leur surplus, puis la citerne et les premières tentes ; ils y travaillent eux-mêmes, sans salaire | Personne ne connaît le hameau : il faut un explorateur, dont la réserve remplit le sac |
+| 3. Les premiers salaires | Les habitants prennent les postes des fondateurs, payés presque entièrement avec le trésor | Le trésor ne se remplit pas, et il reste moins de cueilleurs |
 | 4. La première chaîne | Champ, marché, puis les commerçants : le marché achète directement aux champs | La récolte ne tient pas jusqu'à la suivante |
 | 5. La réserve | Le grenier garde la récolte et fournit le marché toute l'année | Les ventes font vivre des entreprises |
 | 6. Les cotisations | Un percepteur et des salariés : les allocations deviennent possibles | La ville peut réduire ses aides |
@@ -26,6 +26,49 @@ nombre maximum : c'est leur temps qui limite. Un fondateur tient un seul poste, 
 
 Le relais est automatique : dès que plus personne n'est affecté à bâtir gratuitement, l'entreprise vient sur ces chantiers et le dépôt embauche ([CONSTRUCTION_SITES.md](CONSTRUCTION_SITES.md)). Le joueur le règle donc par
 l'ordre des priorités de l'écran Travail, sans choisir chantier par chantier.
+
+## Les fondateurs tiennent les métiers de la tente (`founderWorkplaces.js`, `FounderPostPolicy.js`)
+
+Un fondateur peut prendre un poste libre dans tout ce qu'il sait bâtir : ce sont exactement les lieux de travail des habitants d'une tente. Construit le 2026-12-31, JS et serveur Rust.
+
+- **Pourquoi** : une citerne ou un grenier restait vide tant qu'aucun habitant n'était venu, alors que les fondateurs l'avaient bâti.
+- **Sans salaire, tant qu'il mange et boit assez.** Au degré « Faim », ou dès que la soif pèse sur le travail, les fondateurs quittent ces postes, et tous ceux qui n'ont rien d'autre à faire cueillent, même au-delà du nombre
+  réglé par le joueur. La petite faim les ralentit (90 %) sans les arrêter : c'est un choix du joueur, pas une erreur.
+- **L'habitant passe d'abord** : la distribution embauche les habitants, puis place les fondateurs dans ce qui reste. Dès qu'un habitant du métier arrive, le fondateur rend le poste. Lui attend un salaire : sans emploi ni revenu
+  il part, un fondateur non.
+- **Fermés au départ** (`FOUNDER_WORK`, limite 0) : rien ne change sans le joueur, les dépêches lui disent quand les ouvrir. Il peut ouvrir aux fondateurs un poste qu'il ferme aux habitants : les deux réglages sont à part.
+- **Leur maison doit être reliée à une route**, comme celle de tout le monde.
+- **Nommés, jamais embauchés** (`appointedFrom`, et `founders` dans une équipe du dépôt) : ni paie, ni bulletin, ni cotisation. Seuls les percepteurs et les nommés à la banque centrale sont payés (`foundersInOffice`).
+- **Le poste reste vacant sur le marché du travail**, et la compétence reste à la seule catégorie de la tente : les chiffres du chômage et les salaires n'en sont pas faussés.
+- **Au dépôt de chantier**, ils comptent aussi pour l'entretien des bâtiments (`YARD_UPKEEP`) : c'est du travail fait dans la ville, donc de l'argent qui n'en sort pas.
+- **Le revers** : une entreprise tenue par des fondateurs n'a pas de salaires à payer. Le jour où des habitants les remplacent, ses charges montent d'un coup.
+
+## La réserve commune de cueillette (`WildReservePolicy.js`)
+
+La nourriture sauvage se perd en 2 à 4 jours dans une maison. Au grenier, elle se garde **quatre fois plus longtemps**.
+
+- **Qui la remplit** : chaque maison garde les repas du jour, porte le reste au grenier tant que quelqu'un y travaille et qu'il y a de la place, puis cueille pour ses deux jours d'avance. Sans personne au grenier, plus rien
+  n'entre, mais ce qui y est reste et se mange.
+- **À qui elle sert** : d'abord aux sacs des explorateurs, puis à qui ne trouve rien chez lui, pas même un panier du marché. Un sac ne passe pas avant une maison dont quelqu'un a faim.
+- **Commune à toutes les maisons** qui cueillent. Il y en a une par hameau, sur la ligne d'un de ses greniers, et elle est perdue si ce grenier est démoli.
+- **Ni achetée ni vendue** : aucune écriture, aucun bien du grenier. Les récoltes passent d'abord : elle ne prend que les places qu'elles laissent.
+- **Huit jours de repas au plus** pour toute la ville (`WILD_RESERVE_DAYS`) : elle aide à démarrer et à passer un creux, elle ne remplace pas les champs.
+
+## Ce que rapporte un cueilleur dépend de la difficulté (`FORAGER_PORTIONS_BY_DIFFICULTY`)
+
+Un seul chiffre par partie, le même pour les fondateurs et les habitants. Il est lu sans valeur de secours. Pour six fondateurs, quand la nature autour a de quoi :
+
+| Cueilleurs sur six | Facile (2 repas) | Moyen (1,5 repas) | Difficile et Extrême (1 repas) |
+|---|---|---|---|
+| 6 | 6 repas de reste | 3 de reste | rien de reste |
+| 5 | 4 de reste | 1,5 de reste | petite faim |
+| 4 | 2 de reste | rien de reste | faim |
+| 3 | rien de reste | petite faim | faim |
+
+- **Extrême ne descend pas sous 1 repas** : un cueilleur ne se nourrirait plus lui-même, et la partie serait perdue d'avance.
+- **En Difficile**, un seul fondateur peut quitter la cueillette. Le grenier attend donc les récoltes, et le premier bâtiment utile est la citerne. Une maison d'habitants où deux personnes travaillent a faim tant qu'aucun marché
+  ne la nourrit : les champs y sont urgents.
+- **Pas encore vérifié** : que les cartes actuelles aient assez de nourriture sauvage pour un surplus en toute saison.
 
 ## L'embauche partagée (`WorkerAllocationPolicy.js`)
 
@@ -108,7 +151,7 @@ Cueillir nourrit la maison mais ne rapporte rien : on n'y vend rien. Certains le
 
 La faim se lit sur les **repas manqués pendant les 10 derniers jours**, personne par personne. Elle a des degrés, et chacun est stable : une maison reste au degré que ses repas permettent.
 
-| Degré | Repas manqués sur 10 | Forme au travail | Compte parmi ceux qui ne mangent pas assez | Fondateurs qui cueillent, pour six |
+| Degré | Repas manqués sur 10 | Forme au travail | Compte parmi ceux qui ne mangent pas assez | Fondateurs qui cueillent, pour six (en Moyen) |
 |---|---|---|---|---|
 | 🟢 Bien nourri | 0 à 1 | 100 % | non | 4 |
 | 🟡 Petite faim | 2 à 4 | 90 % | non | 3 |
@@ -120,7 +163,7 @@ La faim se lit sur les **repas manqués pendant les 10 derniers jours**, personn
 - **Le choix du joueur** : avec trois cueilleurs au lieu de quatre, trois fondateurs travaillent au lieu de deux, à 90 % de leur forme. Descendre plus bas ne rapporte presque rien. La petite faim est donc un choix, la famine une erreur.
 - **La cueillette garde au moins 75 %** de sa force, même en famine : c'est ce qui permet d'en sortir. Quatre cueilleurs relèvent un campement affamé.
 - **Partir ou mourir** se compte à part (`hunger`), en jours sans repas ; un repas en efface deux. Qui mange au moins un repas sur trois n'y arrive jamais.
-- **Le sac de l'explorateur** se remplit aussi avec quatre cueilleurs : un repas par jour lui est laissé, pris sur la table de la maison, tant que personne ne mange trop peu. Avant, quatre cueilleurs rapportaient
+- **Le sac de l'explorateur** se remplit d'abord dans la réserve commune. Ce qui y manque se remplit aussi avec quatre cueilleurs : un repas par jour lui est laissé, pris sur la table de la maison, tant que personne ne mange trop peu. Avant, quatre cueilleurs rapportaient
   juste assez pour six, et le sac restait vide.
 - **Disette et pénurie** (`HungerCauseCatalog.js`) disent pourquoi on a faim (pas d'argent, rien à acheter), le degré dit à quel point. Les deux s'affichent ensemble.
 - **Tout le monde est concerné**, avec ou sans salaire. Le travail non payé (cueillir, bâtir) et l'impôt des fondateurs sont réduits du pourcentage du degré. Aux postes payés, on compte des personnes
@@ -130,7 +173,7 @@ La faim se lit sur les **repas manqués pendant les 10 derniers jours**, personn
 - **Le risque** : un marché ou un grenier dont les employés sont en famine s'arrête, et la famine s'aggrave. On en sort par la cueillette, qui garde 75 %, et par les départs.
 - **Exception** : les fondateurs nommés à la banque centrale y restent, comme pour la maladie.
 
-Vérifié par calcul sur les deux cartes, sur deux ans, quel que soit le mois de départ, avec des mois de 5, 10 et 30 jours : quatre cueilleurs nourrissent les six fondateurs en toute saison.
+Vérifié par calcul sur les deux cartes, sur deux ans, quel que soit le mois de départ, avec des mois de 5, 10 et 30 jours : en Moyen, quatre cueilleurs nourrissent les six fondateurs en toute saison.
 
 ## L'eau (`MealCatalog.js`, `HouseMealPolicy.js`)
 
