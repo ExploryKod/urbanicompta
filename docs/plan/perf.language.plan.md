@@ -1,8 +1,45 @@
 # Plan : la performance par un serveur de simulation en Rust
 
-Statut : **P0, P1 et P3 faites, P2 commencée** (la comptabilité : journal, pli, clôtures, purge) (mis à jour le 2026-12-19). Quatre décisions de conception sont **tranchées** (2026-12-17, §10) : un noyau, deux hébergements ;
-hors-ligne conservé ; catalogues écrits en JS et exportés en JSON ; virgule fixe. Les points marqués **À trancher** attendent une décision du joueur-concepteur, au moment de la phase
+Statut : **P0, P1 et P3 faites, P2 commencée** (la comptabilité : journal, pli, clôtures, purge) (mis à jour le 2026-12-19). **Rust seul calcule le jeu depuis la décision du 2026-12-31** (ci-dessous). Restent des décisions du 2026-12-17 (§10) : catalogues écrits en JS et exportés en JSON ; virgule fixe. Les points marqués **À trancher** attendent une décision du joueur-concepteur, au moment de la phase
 concernée. Rust est installé (`rustc` et `cargo` 1.100.1, cible `wasm32-unknown-unknown`, `clippy`, `rustfmt`, `rust-analyzer`) ; pour qu'un shell le voie : `source "$HOME/.cargo/env"`.
+
+## Décision du 2026-12-31 : Rust est le serveur, le JS est l'écran
+
+Elle remplace les trois modes au choix, le hors-ligne en WASM (P7) et les décisions 1, 2 et 7 du §10.
+
+- **Rust calcule le jeu**, sur le serveur, et dans le programme local de l'application de bureau. Le mode sans serveur disparaît.
+- **JS et Three.js affichent** : la scène, les écrans, les gestes du joueur, les catalogues (écrits en JS, exportés en JSON).
+- **Pourquoi** : une règle ne s'écrit plus deux fois ; le serveur devient le seul à tenir la partie, ce que demandent un jeu à plusieurs et un classement ; le joueur-concepteur apprend Rust en continuant le jeu.
+
+### Étape A : retirer la simulation JS
+
+**Prévue, rien n'est commencé.** Elle part quand le joueur-concepteur s'absente et le dit : la première tâche occupe la machine plusieurs minutes.
+
+Un jour est déjà calculé en entier par Rust. L'ordre :
+
+1. **Une dernière comparaison longue**, tant que le JS peut encore servir de témoin : les achats de matières et les postes des fondateurs ont changé les comptes.
+   - Exporter les catalogues, puis enregistrer côté JS : `prefabSupplyDay` (`PREFAB_DAY_OUT`), `prefabMonth` (`PREFAB_MONTH_OUT`), `prefabPrices` (`PREFAB_PRICES_OUT`), `prefabMonths` (`PREFAB_MONTHS_OUT`, une fois
+     normalement et une fois avec `PREFAB_MONTHS_SCENARIO=trade`).
+   - Rejouer côté Rust : `prefab_day`, `prefab_month`, `prefab_prices`, `prefab_months` (`cargo test -- --ignored`).
+   - **Un écart se corrige avant d'aller plus loin** : on ne retire pas le JS sur une comparaison qui échoue.
+2. **Garder des témoins** : quelques résultats enregistrés, relus par les tests Rust, à la place de la comparaison avec le JS.
+3. **Retirer** le choix du mode (`simulationMode.js`, l'interrupteur), le jour calculé en JS, puis les commandes que plus rien n'appelle et `tests/parity/`. À trier une par une : ce que les gestes, les prévisions et
+   les écrans utilisent encore reste jusqu'à l'étape B. L'éditeur de cartes n'utilise pas le serveur : vérifier ce qu'il lui faut.
+4. **Les règles du projet** (`CLAUDE.md`) : une règle du jour s'écrit en Rust seulement.
+
+**Terminée quand** : la suite Jest, ESLint, le build et les tests Rust passent, et qu'une partie se joue du premier jour à un changement de mois, en ligne et dans l'application de bureau.
+
+### Étape B : le serveur tient la partie
+
+**Prévue après l'étape A.**
+
+Aujourd'hui la partie vit dans le navigateur, et elle est renvoyée **en entier** au serveur dès que le joueur change quelque chose et à chaque début de mois. C'est la limite pour grandir, bien plus que la vitesse de calcul.
+
+1. **Les gestes** (construire, régler un taux, réserver un carré) deviennent des commandes envoyées au serveur, qui les vérifie et répond par ce qui change.
+2. **Les écrans** demandent leurs chiffres au serveur (§5.3), sans refaire le calcul.
+3. **Ce qui reste du mois en JS** passe en Rust : capital des nouvelles entreprises, échéances des emprunts, salaire minimum de janvier, purge, usure, dépêches.
+4. **La base du navigateur** n'est plus qu'une copie pour l'affichage, puis disparaît si rien ne la demande. Les sauvegardes restent dans SQLite sur le serveur.
+5. **Mesurer** ce que coûte un hameau (mémoire, millisecondes par jour) avant de parler d'un nombre de joueurs (§9).
 
 ## À lire en premier : où l'on en est et ce qu'il reste à faire (2026-12-20)
 
@@ -27,7 +64,7 @@ par « go » ; rester simple.
 demandé ; l'origine d'une connexion n'est pas vérifiée (à faire avant les comptes).
 Avant de choisir entre affichage et serveur, mesurer un jour de jeu actuel dans le navigateur (simulation, base, scène, HUD) : les mesures du §1.1 peuvent être périmées.
 
-**Trois modes au choix (demande du joueur, 2026-12-20)** : JS (le jeu actuel), WASM (hors-ligne) et serveur Rust. Le choix se fait dans les **paramètres globaux**, avant
+**Trois modes au choix (demande du joueur, 2026-12-20 ; remplacé le 2026-12-31, voir la décision en tête)** : JS (le jeu actuel), WASM (hors-ligne) et serveur Rust. Le choix se fait dans les **paramètres globaux**, avant
 une partie, jamais dans les paramètres d'une partie en cours. Il faut pour cela **une seule interface** entre le jeu et la simulation (commandes et diffs), le JS en étant la
 première implémentation. Tant que le JS reste, une règle corrigée ou modifiée s'écrit deux fois (JS et Rust, tenus par la parité) ; un chiffre de catalogue, une seule
 (`pnpm catalog:export`). Supprimer un jour la simulation JS reste **ouvert** : cela remplace le « le JS de simulation est retiré » de P5 (§6).
@@ -407,7 +444,7 @@ Une règle : **chaque phase se termine par un test de parité** (§7) et par une
 | P4 | **Coque serveur** : tokio, protocole, persistance, cadence des tours par hameau | avant la bascule, pour mesurer le coût réel d'un hameau-jour |
 | P5 | **Bascule du client** (commandes et diffs) ; le JS de simulation reste un mode au choix, son retrait est ouvert (tête du document) | comparer les modes en direct |
 | P6 | **Ordonnancement multi-hameaux** : un travail par hameau, pool de threads ; **chaque hameau garde sa simulation complète** (l'agrégation L7 du plan gameplay est écartée pour fidélité économique) | le coût de N hameaux se répartit |
-| P7 | **WASM hors-ligne** (option) : le même noyau dans un Web Worker, tableaux typés partagés | garde le solo sans serveur |
+| P7 | *Abandonné le 2026-12-31.* **WASM hors-ligne** (option) : le même noyau dans un Web Worker, tableaux typés partagés | garde le solo sans serveur |
 
 Le reste du dépôt (≈ 36 000 lignes de `contexts/`, dont 14 341 en comptabilité, 9 203 en `supply`, 2 842 en géographie, 2 108 en `gameplay`, 1 186 en `intelligence`,
 1 171 en construction, 776 en parcelles, 412 en `world-layout`) ne passe pas entier en Rust : **la géographie, la construction, les parcelles et la présentation**
@@ -484,7 +521,7 @@ n'est plus ralentie par un tour ; (4) un coût d'hébergement chiffré à partir
 
 ## 10. Décisions à prendre (joueur-concepteur)
 
-**Tranchées le 2026-12-17 :**
+**Tranchées le 2026-12-17** (1 et 2 remplacées le 2026-12-31, voir la décision en tête) **:**
 
 1. **Le serveur** : un seul noyau, deux hébergements (WASM chez le joueur, serveur pour le multijoueur) ; le serveur n'est pas obligatoire (§1.3).
 2. **Le hors-ligne est conservé** : la phase P7 (noyau en WASM dans un Web Worker) fait partie du plan.
@@ -495,7 +532,7 @@ n'est plus ralentie par un tour ; (4) un coût d'hébergement chiffré à partir
 
 5. **SQLite ou PostgreSQL** pour la persistance côté serveur (SQLite pour commencer, PostgreSQL seulement si plusieurs hameaux partagent une base) : à P4.
 6. **ECS existant** (`hecs`) ou tableaux écrits à la main (tableaux simples d'abord ; le noyau doit rester lisible) : à P2.
-7. **Vues dérivées** : requêtes au serveur, ou noyau WASM de lecture dans le client (le noyau WASM, puisque le hors-ligne est conservé : un seul code de lecture) : avant P5.
+7. *Tranchée le 2026-12-31 : requêtes au serveur.* **Vues dérivées** : requêtes au serveur, ou noyau WASM de lecture dans le client (le noyau WASM, puisque le hors-ligne est conservé : un seul code de lecture) : avant P5.
 8. **Arrêt possible après P2** : accepter de s'arrêter au pilote si le banc ne montre pas de gain (oui : c'est la sortie sans regret du plan).
 
 ## 11. Règles du projet à respecter pendant le travail
