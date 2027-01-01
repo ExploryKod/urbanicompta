@@ -2173,19 +2173,18 @@
         "categoriesTaken": [],
         "takenByCategory": {}
       },
-      "lastWaterMonth": 22,
       "lastWaterConsumption": {
         "month": 22,
-        "demand": 24,
-        "taken": 24,
+        "demand": 6,
+        "taken": 6,
         "totalUnfed": 0,
-        "ahead": 0,
         "categoriesTaken": [
           "water"
         ],
         "takenByCategory": {
-          "water": 24
-        }
+          "water": 15
+        },
+        "takenByCircuit": {}
       },
       "lastEnergyMonth": 22,
       "lastEnergyConsumption": {
@@ -3361,7 +3360,6 @@
           12
         ]
       ],
-      "lastWaterProductionMonth": 22,
       "unmetDemand": 24,
       "salesToDistributor": [],
       "salesToHub": [],
@@ -3499,19 +3497,18 @@
         "categoriesTaken": [],
         "takenByCategory": {}
       },
-      "lastWaterMonth": 22,
       "lastWaterConsumption": {
         "month": 22,
-        "demand": 48,
-        "taken": 48,
+        "demand": 12,
+        "taken": 12,
         "totalUnfed": 0,
-        "ahead": 0,
         "categoriesTaken": [
           "water"
         ],
         "takenByCategory": {
-          "water": 48
-        }
+          "water": 29
+        },
+        "takenByCircuit": {}
       },
       "lastEnergyMonth": 22,
       "lastEnergyConsumption": {
@@ -3954,19 +3951,18 @@
         "categoriesTaken": [],
         "takenByCategory": {}
       },
-      "lastWaterMonth": 22,
       "lastWaterConsumption": {
         "month": 22,
-        "demand": 48,
-        "taken": 48,
+        "demand": 12,
+        "taken": 12,
         "totalUnfed": 0,
-        "ahead": 0,
         "categoriesTaken": [
           "water"
         ],
         "takenByCategory": {
-          "water": 48
-        }
+          "water": 29
+        },
+        "takenByCircuit": {}
       },
       "lastEnergyMonth": 22,
       "lastEnergyConsumption": {
@@ -4695,15 +4691,14 @@
         "categoriesTaken": [],
         "takenByCategory": {}
       },
-      "lastWaterMonth": 22,
       "lastWaterConsumption": {
         "month": 22,
-        "demand": 24,
+        "demand": 6,
         "taken": 0,
-        "totalUnfed": 24,
-        "ahead": 0,
+        "totalUnfed": 6,
         "categoriesTaken": [],
-        "takenByCategory": {}
+        "takenByCategory": {},
+        "takenByCircuit": {}
       },
       "lastEnergyMonth": 22,
       "lastEnergyConsumption": {
@@ -5141,19 +5136,18 @@
         "categoriesTaken": [],
         "takenByCategory": {}
       },
-      "lastWaterMonth": 22,
       "lastWaterConsumption": {
         "month": 22,
-        "demand": 48,
-        "taken": 48,
+        "demand": 12,
+        "taken": 12,
         "totalUnfed": 0,
-        "ahead": 0,
         "categoriesTaken": [
           "water"
         ],
         "takenByCategory": {
-          "water": 48
-        }
+          "water": 29
+        },
+        "takenByCircuit": {}
       },
       "lastEnergyMonth": 22,
       "lastEnergyConsumption": {
@@ -5427,19 +5421,18 @@
         "categoriesTaken": [],
         "takenByCategory": {}
       },
-      "lastWaterMonth": 22,
       "lastWaterConsumption": {
         "month": 22,
-        "demand": 48,
-        "taken": 48,
+        "demand": 12,
+        "taken": 12,
         "totalUnfed": 0,
-        "ahead": 0,
         "categoriesTaken": [
           "water"
         ],
         "takenByCategory": {
-          "water": 48
-        }
+          "water": 29
+        },
+        "takenByCircuit": {}
       },
       "lastEnergyMonth": 22,
       "lastEnergyConsumption": {
@@ -5903,19 +5896,18 @@
         "categoriesTaken": [],
         "takenByCategory": {}
       },
-      "lastWaterMonth": 22,
       "lastWaterConsumption": {
         "month": 22,
-        "demand": 48,
-        "taken": 48,
+        "demand": 12,
+        "taken": 12,
         "totalUnfed": 0,
-        "ahead": 0,
         "categoriesTaken": [
           "water"
         ],
         "takenByCategory": {
-          "water": 48
-        }
+          "water": 29
+        },
+        "takenByCircuit": {}
       },
       "lastEnergyMonth": 22,
       "lastEnergyConsumption": {
@@ -6811,6 +6803,7 @@
         "convergence": 0.4905051242080236,
         "sensitivity": 1.4331556028952348
       },
+      "trade": null,
       "houseId": "2cb16220-1c03-44cc-812e-a06f5c176d48",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "2030a157-3c86-4a47-9154-35517df1a236",
@@ -6827,6 +6820,7 @@
         "convergence": 0.2903484329959741,
         "sensitivity": 0.7758084920820879
       },
+      "trade": null,
       "houseId": "2cb16220-1c03-44cc-812e-a06f5c176d48",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -6843,6 +6837,7 @@
         "convergence": 0.1071698384159186,
         "sensitivity": 1.3599453169700855
       },
+      "trade": null,
       "houseId": "2cb16220-1c03-44cc-812e-a06f5c176d48",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -6859,6 +6854,7 @@
         "convergence": 0.34157849334714335,
         "sensitivity": 1.3432508901288447
       },
+      "trade": null,
       "houseId": "2cb16220-1c03-44cc-812e-a06f5c176d48",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "6e6f263a-81dc-4217-a081-93195a939f05",
@@ -6875,6 +6871,7 @@
         "convergence": 0.1719745407534925,
         "sensitivity": 0.950893090119746
       },
+      "trade": null,
       "houseId": "2cb16220-1c03-44cc-812e-a06f5c176d48",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -6891,6 +6888,7 @@
         "convergence": 0.4346457842752337,
         "sensitivity": 1.3576305580541859
       },
+      "trade": null,
       "houseId": "2cb16220-1c03-44cc-812e-a06f5c176d48",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "52e11a7f-9f6f-40f7-9cd4-4946c3f2d475",
@@ -6907,6 +6905,7 @@
         "convergence": 0.3719007323265381,
         "sensitivity": 1.1030309560961236
       },
+      "trade": null,
       "houseId": "2cb16220-1c03-44cc-812e-a06f5c176d48",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -6923,6 +6922,7 @@
         "convergence": 0.2560431076387979,
         "sensitivity": 0.8605420495832994
       },
+      "trade": null,
       "houseId": "2cb16220-1c03-44cc-812e-a06f5c176d48",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -6939,6 +6939,7 @@
         "convergence": 0.4761232282254434,
         "sensitivity": 1.0663646485111236
       },
+      "trade": null,
       "houseId": "2cb16220-1c03-44cc-812e-a06f5c176d48",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "2e5b02f1-c266-47e4-b404-8a39ab52c18d",
@@ -6955,6 +6956,7 @@
         "convergence": 0.28653022884448576,
         "sensitivity": 0.6021321212127185
       },
+      "trade": null,
       "houseId": "2cb16220-1c03-44cc-812e-a06f5c176d48",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -6971,6 +6973,7 @@
         "convergence": 0.31838599550767066,
         "sensitivity": 0.8140858264870254
       },
+      "trade": null,
       "houseId": "2cb16220-1c03-44cc-812e-a06f5c176d48",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -6987,6 +6990,7 @@
         "convergence": 0.2877032171812698,
         "sensitivity": 1.2158576515763402
       },
+      "trade": null,
       "houseId": "2cb16220-1c03-44cc-812e-a06f5c176d48",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -7003,6 +7007,7 @@
         "convergence": 0.16410632119230883,
         "sensitivity": 0.7700814545618057
       },
+      "trade": null,
       "houseId": "4b7424ba-d5b3-457b-90bf-ffe800df176d",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "9a973967-fa0b-4c00-9853-d9352c206c8d",
@@ -7019,6 +7024,7 @@
         "convergence": 0.10993794410636691,
         "sensitivity": 1.2356756193961793
       },
+      "trade": null,
       "houseId": "4b7424ba-d5b3-457b-90bf-ffe800df176d",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "ab5ec386-380c-4a68-851b-3187697f707f",
@@ -7035,6 +7041,7 @@
         "convergence": 0.4914968493803269,
         "sensitivity": 0.5340530561384279
       },
+      "trade": null,
       "houseId": "4b7424ba-d5b3-457b-90bf-ffe800df176d",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "9a973967-fa0b-4c00-9853-d9352c206c8d",
@@ -7051,6 +7058,7 @@
         "convergence": 0.10304354494645383,
         "sensitivity": 1.3166587878027178
       },
+      "trade": null,
       "houseId": "4b7424ba-d5b3-457b-90bf-ffe800df176d",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "0af2f636-6910-4cd7-8f1a-15079df6b8a1",
@@ -7067,6 +7075,7 @@
         "convergence": 0.3632501936011102,
         "sensitivity": 1.2260580683982014
       },
+      "trade": null,
       "houseId": "4b7424ba-d5b3-457b-90bf-ffe800df176d",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -7083,6 +7092,7 @@
         "convergence": 0.29887844624854254,
         "sensitivity": 1.4898379355318059
       },
+      "trade": null,
       "houseId": "4b7424ba-d5b3-457b-90bf-ffe800df176d",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "0af2f636-6910-4cd7-8f1a-15079df6b8a1",
@@ -7099,6 +7109,7 @@
         "convergence": 0.3852497806741334,
         "sensitivity": 1.320784742642302
       },
+      "trade": null,
       "houseId": "4b7424ba-d5b3-457b-90bf-ffe800df176d",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "0c1a674e-5ac3-426b-8480-d011c3b46792",
@@ -7115,6 +7126,7 @@
         "convergence": 0.27756840682313777,
         "sensitivity": 1.0314208035774675
       },
+      "trade": null,
       "houseId": "4b7424ba-d5b3-457b-90bf-ffe800df176d",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -7131,6 +7143,7 @@
         "convergence": 0.23701626140686552,
         "sensitivity": 1.4567319845011342
       },
+      "trade": null,
       "houseId": "4b7424ba-d5b3-457b-90bf-ffe800df176d",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "0c1a674e-5ac3-426b-8480-d011c3b46792",
@@ -7147,6 +7160,7 @@
         "convergence": 0.3776160540746163,
         "sensitivity": 1.3756616402157975
       },
+      "trade": null,
       "houseId": "4b7424ba-d5b3-457b-90bf-ffe800df176d",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -7163,6 +7177,7 @@
         "convergence": 0.23524703641532901,
         "sensitivity": 1.2655905504632594
       },
+      "trade": null,
       "houseId": "4b7424ba-d5b3-457b-90bf-ffe800df176d",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "ab5ec386-380c-4a68-851b-3187697f707f",
@@ -7179,6 +7194,7 @@
         "convergence": 0.29916780500201434,
         "sensitivity": 1.1371858877684202
       },
+      "trade": null,
       "houseId": "4b7424ba-d5b3-457b-90bf-ffe800df176d",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "ab5ec386-380c-4a68-851b-3187697f707f",
@@ -7195,6 +7211,7 @@
         "convergence": 0.15810655215498418,
         "sensitivity": 0.652173830765242
       },
+      "trade": null,
       "houseId": "60c28a45-10cd-42a6-9a5a-5978b811d2e1",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "ccbdbad4-4d97-44bf-9dea-c6b4ce925d41",
@@ -7211,6 +7228,7 @@
         "convergence": 0.47612834226847767,
         "sensitivity": 1.4436744034412932
       },
+      "trade": null,
       "houseId": "60c28a45-10cd-42a6-9a5a-5978b811d2e1",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "379be3e3-acae-4a97-914e-62646b4ac608",
@@ -7227,6 +7245,7 @@
         "convergence": 0.4812482672315457,
         "sensitivity": 1.0159220942554033
       },
+      "trade": null,
       "houseId": "60c28a45-10cd-42a6-9a5a-5978b811d2e1",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "379be3e3-acae-4a97-914e-62646b4ac608",
@@ -7243,6 +7262,7 @@
         "convergence": 0.3464769572212283,
         "sensitivity": 0.6799667050198885
       },
+      "trade": null,
       "houseId": "60c28a45-10cd-42a6-9a5a-5978b811d2e1",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "379be3e3-acae-4a97-914e-62646b4ac608",
@@ -7259,6 +7279,7 @@
         "convergence": 0.35703047497517526,
         "sensitivity": 0.5288301461062804
       },
+      "trade": null,
       "houseId": "60c28a45-10cd-42a6-9a5a-5978b811d2e1",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "aa4385de-5121-4412-9bf7-ddfeade791e9",
@@ -7275,6 +7296,7 @@
         "convergence": 0.16679314074417206,
         "sensitivity": 1.1686514787976652
       },
+      "trade": null,
       "houseId": "60c28a45-10cd-42a6-9a5a-5978b811d2e1",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "9e120d40-0e2f-4f1e-8f9a-58bc164b4cd5",
@@ -7291,6 +7313,7 @@
         "convergence": 0.36864169105574074,
         "sensitivity": 1.2794994799224684
       },
+      "trade": null,
       "houseId": "60c28a45-10cd-42a6-9a5a-5978b811d2e1",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "9e120d40-0e2f-4f1e-8f9a-58bc164b4cd5",
@@ -7307,6 +7330,7 @@
         "convergence": 0.11520374936462163,
         "sensitivity": 0.730522284277578
       },
+      "trade": null,
       "houseId": "60c28a45-10cd-42a6-9a5a-5978b811d2e1",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -7323,6 +7347,7 @@
         "convergence": 0.3037753025035653,
         "sensitivity": 1.043806718957499
       },
+      "trade": null,
       "houseId": "60c28a45-10cd-42a6-9a5a-5978b811d2e1",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -7339,6 +7364,7 @@
         "convergence": 0.42746462324580936,
         "sensitivity": 1.0463914327741246
       },
+      "trade": null,
       "houseId": "60c28a45-10cd-42a6-9a5a-5978b811d2e1",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -7355,6 +7381,7 @@
         "convergence": 0.31200398016173303,
         "sensitivity": 1.240785356890449
       },
+      "trade": null,
       "houseId": "60c28a45-10cd-42a6-9a5a-5978b811d2e1",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -7371,6 +7398,7 @@
         "convergence": 0.16183917261292186,
         "sensitivity": 0.8499012715878339
       },
+      "trade": null,
       "houseId": "60c28a45-10cd-42a6-9a5a-5978b811d2e1",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -7387,6 +7415,7 @@
         "convergence": 0.2727470696729163,
         "sensitivity": 1.1795046995196645
       },
+      "trade": null,
       "houseId": "9551cf7d-6669-4829-bde8-01d3d0456777",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "810be22f-5b2c-4087-a0f8-fe55bd849d9a",
@@ -7403,6 +7432,7 @@
         "convergence": 0.12567815142413652,
         "sensitivity": 0.8035356641377207
       },
+      "trade": null,
       "houseId": "9551cf7d-6669-4829-bde8-01d3d0456777",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -7419,6 +7449,7 @@
         "convergence": 0.33433047996454246,
         "sensitivity": 1.230929984478176
       },
+      "trade": null,
       "houseId": "9551cf7d-6669-4829-bde8-01d3d0456777",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "a3f6b1b2-a108-4489-8d83-65619d408211",
@@ -7435,6 +7466,7 @@
         "convergence": 0.37399339464791836,
         "sensitivity": 1.0171515572137833
       },
+      "trade": null,
       "houseId": "9551cf7d-6669-4829-bde8-01d3d0456777",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -7451,6 +7483,7 @@
         "convergence": 0.36924276011458323,
         "sensitivity": 0.9647455652723153
       },
+      "trade": null,
       "houseId": "9551cf7d-6669-4829-bde8-01d3d0456777",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -7467,6 +7500,7 @@
         "convergence": 0.10333917595430941,
         "sensitivity": 1.1063946175772705
       },
+      "trade": null,
       "houseId": "9551cf7d-6669-4829-bde8-01d3d0456777",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -7483,6 +7517,7 @@
         "convergence": 0.31307234682968665,
         "sensitivity": 1.1332943901692225
       },
+      "trade": null,
       "houseId": "bf89cd9d-90c5-4019-8fce-7e02d72867d8",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "7a675d36-279d-40ed-8a76-45742bbdf8be",
@@ -7499,6 +7534,7 @@
         "convergence": 0.3108082047323423,
         "sensitivity": 0.7599124023349428
       },
+      "trade": null,
       "houseId": "bf89cd9d-90c5-4019-8fce-7e02d72867d8",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -7515,6 +7551,7 @@
         "convergence": 0.31395216540369036,
         "sensitivity": 0.935509759242506
       },
+      "trade": null,
       "houseId": "bf89cd9d-90c5-4019-8fce-7e02d72867d8",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "5b6d0f8e-ec32-4826-8a43-8c5a40c8f86b",
@@ -7531,6 +7568,7 @@
         "convergence": 0.1634860986539232,
         "sensitivity": 1.094497652247357
       },
+      "trade": null,
       "houseId": "bf89cd9d-90c5-4019-8fce-7e02d72867d8",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "7a675d36-279d-40ed-8a76-45742bbdf8be",
@@ -7547,6 +7585,7 @@
         "convergence": 0.13341090544150133,
         "sensitivity": 1.1152602892083558
       },
+      "trade": null,
       "houseId": "bf89cd9d-90c5-4019-8fce-7e02d72867d8",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "7a675d36-279d-40ed-8a76-45742bbdf8be",
@@ -7563,6 +7602,7 @@
         "convergence": 0.1834686410740962,
         "sensitivity": 1.3603283952157255
       },
+      "trade": null,
       "houseId": "bf89cd9d-90c5-4019-8fce-7e02d72867d8",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "7a675d36-279d-40ed-8a76-45742bbdf8be",
@@ -7579,6 +7619,7 @@
         "convergence": 0.44631141577680367,
         "sensitivity": 1.1959460489341724
       },
+      "trade": null,
       "houseId": "bf89cd9d-90c5-4019-8fce-7e02d72867d8",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "9101dc05-005a-40a8-b1b0-068907e24961",
@@ -7595,6 +7636,7 @@
         "convergence": 0.2257775722396362,
         "sensitivity": 1.399218035100787
       },
+      "trade": null,
       "houseId": "bf89cd9d-90c5-4019-8fce-7e02d72867d8",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "9101dc05-005a-40a8-b1b0-068907e24961",
@@ -7611,6 +7653,7 @@
         "convergence": 0.22582297138219767,
         "sensitivity": 0.6888601055195472
       },
+      "trade": null,
       "houseId": "bf89cd9d-90c5-4019-8fce-7e02d72867d8",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "9101dc05-005a-40a8-b1b0-068907e24961",
@@ -7627,6 +7670,7 @@
         "convergence": 0.14028444465796086,
         "sensitivity": 1.4657292510612545
       },
+      "trade": null,
       "houseId": "bf89cd9d-90c5-4019-8fce-7e02d72867d8",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "9101dc05-005a-40a8-b1b0-068907e24961",
@@ -7643,6 +7687,7 @@
         "convergence": 0.19306817271740098,
         "sensitivity": 0.7623639569364968
       },
+      "trade": null,
       "houseId": "bf89cd9d-90c5-4019-8fce-7e02d72867d8",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "5b6d0f8e-ec32-4826-8a43-8c5a40c8f86b",
@@ -7659,6 +7704,7 @@
         "convergence": 0.36842546014613176,
         "sensitivity": 0.6752532803404684
       },
+      "trade": null,
       "houseId": "bf89cd9d-90c5-4019-8fce-7e02d72867d8",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": "5b6d0f8e-ec32-4826-8a43-8c5a40c8f86b",
@@ -7675,6 +7721,7 @@
         "convergence": 0.17292421627875998,
         "sensitivity": 1.159349383535773
       },
+      "trade": "hydraulique",
       "houseId": "d811803e-7b5a-4e62-8b71-9cc118b25fd6",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -7691,6 +7738,7 @@
         "convergence": 0.3154544495687633,
         "sensitivity": 0.9988728262517831
       },
+      "trade": "fermier",
       "houseId": "d811803e-7b5a-4e62-8b71-9cc118b25fd6",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -7707,6 +7755,7 @@
         "convergence": 0.107970325894158,
         "sensitivity": 0.6310993841267822
       },
+      "trade": "vente-alimentaire",
       "houseId": "d811803e-7b5a-4e62-8b71-9cc118b25fd6",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -7723,6 +7772,7 @@
         "convergence": 0.19408272493153766,
         "sensitivity": 0.5114714164413927
       },
+      "trade": "construction-simple",
       "houseId": "d811803e-7b5a-4e62-8b71-9cc118b25fd6",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -7739,6 +7789,7 @@
         "convergence": 0.30228371966258605,
         "sensitivity": 0.5687665332827224
       },
+      "trade": "boisillage",
       "houseId": "d811803e-7b5a-4e62-8b71-9cc118b25fd6",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -7755,6 +7806,7 @@
         "convergence": 0.31095818378866796,
         "sensitivity": 0.5533481584711857
       },
+      "trade": "bucheronnage",
       "houseId": "d811803e-7b5a-4e62-8b71-9cc118b25fd6",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -7771,6 +7823,7 @@
         "convergence": 0.42824196554241023,
         "sensitivity": 1.0377683446307764
       },
+      "trade": null,
       "houseId": "eca7d0ba-6c5c-4b36-8d58-be13a5b6c1c4",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -7787,6 +7840,7 @@
         "convergence": 0.1982272026052947,
         "sensitivity": 0.943568941486951
       },
+      "trade": null,
       "houseId": "eca7d0ba-6c5c-4b36-8d58-be13a5b6c1c4",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -7803,6 +7857,7 @@
         "convergence": 0.4543182352970171,
         "sensitivity": 0.6778945639149483
       },
+      "trade": null,
       "houseId": "eca7d0ba-6c5c-4b36-8d58-be13a5b6c1c4",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -7819,6 +7874,7 @@
         "convergence": 0.4373681717104343,
         "sensitivity": 1.4876064807977274
       },
+      "trade": null,
       "houseId": "eca7d0ba-6c5c-4b36-8d58-be13a5b6c1c4",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -7835,6 +7891,7 @@
         "convergence": 0.4342788788784314,
         "sensitivity": 1.3188440266755754
       },
+      "trade": null,
       "houseId": "eca7d0ba-6c5c-4b36-8d58-be13a5b6c1c4",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -7851,6 +7908,7 @@
         "convergence": 0.4598890880759414,
         "sensitivity": 1.0094515320356714
       },
+      "trade": null,
       "houseId": "eca7d0ba-6c5c-4b36-8d58-be13a5b6c1c4",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -7867,6 +7925,7 @@
         "convergence": 0.2727157646092112,
         "sensitivity": 1.3924319507772005
       },
+      "trade": null,
       "houseId": "eca7d0ba-6c5c-4b36-8d58-be13a5b6c1c4",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -7883,6 +7942,7 @@
         "convergence": 0.20197265006059537,
         "sensitivity": 0.6102496482641736
       },
+      "trade": null,
       "houseId": "eca7d0ba-6c5c-4b36-8d58-be13a5b6c1c4",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -7899,6 +7959,7 @@
         "convergence": 0.15852436171973316,
         "sensitivity": 0.7120891488519145
       },
+      "trade": null,
       "houseId": "eca7d0ba-6c5c-4b36-8d58-be13a5b6c1c4",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -7915,6 +7976,7 @@
         "convergence": 0.21243584342167568,
         "sensitivity": 0.968580171657038
       },
+      "trade": null,
       "houseId": "eca7d0ba-6c5c-4b36-8d58-be13a5b6c1c4",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -7931,6 +7993,7 @@
         "convergence": 0.19933104747614389,
         "sensitivity": 0.6289173872752484
       },
+      "trade": null,
       "houseId": "eca7d0ba-6c5c-4b36-8d58-be13a5b6c1c4",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,
@@ -7947,6 +8010,7 @@
         "convergence": 0.4511036188668849,
         "sensitivity": 1.1009309948655583
       },
+      "trade": null,
       "houseId": "eca7d0ba-6c5c-4b36-8d58-be13a5b6c1c4",
       "hamletId": "3b383d94-a2c4-4912-b359-967fde804409",
       "workplaceId": null,

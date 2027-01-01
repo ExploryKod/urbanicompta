@@ -23,6 +23,9 @@ export const WILD_FOODS = Object.freeze({
   fish: Object.freeze({ gatheredIn: Object.freeze(['spring', 'summer', 'autumn']), growsIn: Object.freeze(['spring', 'summer']), perMonth: 2, perishes: false, keepsDays: 2, renewalVerb: 'Se reproduit' }),
 });
 
+/** Whether a piece of nature leaves the map: all it held that does not grow back is gone. A felled tree takes its game with it. @param {Record<string, number>} stocks */
+export const isSpent = (stocks) => Object.entries(stocks).every(([kind, held]) => Object.hasOwn(WILD_FOODS, kind) || !(held > 0));
+
 /** @param {string} kind a kind of deposit @returns {(typeof WILD_FOODS)[string] | null} null when the deposit is not renewable */
 export function wildFoodOf(kind) {
   return Object.hasOwn(WILD_FOODS, kind) ? WILD_FOODS[kind] : null;

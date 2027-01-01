@@ -13,6 +13,21 @@ Codé le 2026-12-31, pas encore joué ni réglé. Mêmes règles dans le navigat
   marchandises et des produits finis. Une liquidation vend les deux.
 - **Les commerces d'une maison** achètent toujours au moment de l'usage : ils n'ont pas de réserve.
 
+### La fiche dit où en est la production
+
+Le **Résumé** d'un lieu de travail montre sa recette (ce qu'il prend → ce qu'il donne), son avancée et le prochain jour où il donne, ou ce qui l'arrête : la route, le personnel, la ressource à portée, la place, une matière.
+
+| Rythme | Exemples | Ce que dit la barre |
+|---|---|---|
+| Une production par mois | scierie, mine, élevage | les jours du mois passés |
+| Un peu chaque jour | citerne | les jours du mois passés ; chaque jour donne sa part, selon qui travaille ce jour-là |
+| Une chaîne d'étapes | ateliers | les jours passés sur toute la chaîne |
+| Une récolte par an | champs | l'année qui avance, puis les journées de travail données pendant le mois de récolte |
+
+- Les quantités sont celles du personnel **présent**. S'il en manque, la fiche dit aussi ce que ferait l'équipe complète.
+- Une récolte est annoncée pour une **année ordinaire** : la fiche ne dévoile pas le climat de l'année.
+- Rien n'est enregistré : tout se lit du bâtiment et du catalogue, avec les mêmes formules que la production (`ProductionProgressPolicy.js`, `DescribeProduction.js`).
+
 ### Chaque carré peut être réservé à une source
 
 Par défaut un carré est **ouvert** : il prend de toute source. Le joueur peut le garder pour une seule, ou le **fermer**.
@@ -24,6 +39,7 @@ Par défaut un carré est **ouvert** : il prend de toute source. Le joueur peut 
 | Matières d'une industrie | grenier ou entrepôt, et producteurs quand la recette le permet |
 | Réserve de nourriture d'une maison | cueillette, marché |
 | Autres besoins d'une maison | marché : ouvert ou fermé |
+| Eau filtrée d'une maison | la citerne seule : douze carrés à regarder, rien à réserver ni à fermer |
 
 - **Rien n'est jeté** : ce qu'un carré contient y reste jusqu'à son usage ou sa vente. La règle porte sur ce qui entre.
 - Une source remplit d'abord ses carrés, puis les carrés ouverts. Les ordres de stockage d'un entrepôt (plafond, priorité) restent valables en plus.

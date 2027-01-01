@@ -13,10 +13,11 @@ import { getFoundingCamp } from '../../../../shared/gameplay/foundingCamp.js';
 import { reserveStory } from '../../../../shared/gameplay/reserveStory.js';
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
 import { FIREWOOD_MAKER, FIRST_CHAIN, FIRST_TANK, TIMBER_CHAIN } from '../../../../shared/construction-catalog/ConstructionSiteCatalog.js';
-import { gatherersFor, gatherersForSurplus } from '../../../../shared/population/GatheringPolicy.js';
+import { FOUNDER_TRADES } from '../../../../shared/population/FounderTradeCatalog.js';
+import { gatherersFor } from '../../../../shared/population/GatheringPolicy.js';
 import { SKILL_CATALOG } from '../../../../shared/population/skillCatalog.js';
 import { lowestHouseTierForWorkers } from '../../../../shared/population/workforceQueries.js';
-import { FORAGING_MIN_WORK_PERCENT, HUNGER_STAGES, HUNGER_WINDOW_DAYS, STARVATION_DAYS } from '../../../../shared/population/MealCatalog.js';
+import { FORAGING_MIN_WORK_PERCENT, HUNGER_STAGES, HUNGER_WINDOW_DAYS, PEOPLE_WARMED_BY_A_WOOD_GATHERER, STARVATION_DAYS, WOOD_GATHERING_WORDS } from '../../../../shared/population/MealCatalog.js';
 import { BUILDER_POST, FOUNDER_POSTS, FORAGER_POST, TAX_COLLECTOR_POST } from '../../../../shared/population/FounderPostCatalog.js';
 import { EXPEDITION_MAX_GROUPS, EXPEDITION_MEALS_PER_GROUP, EXPEDITION_PAY, EXPLORER_WORDS, WEALTHY_HOME_LEVEL } from '../../../../shared/population/ImmigrationCatalog.js';
 import { DEPARTURE_CAUSES } from '../../../../shared/population/DepartureCauseCatalog.js';
@@ -206,71 +207,53 @@ function exchangeLists(cities) {
  */
 const MILESTONE_DRAFTS = {
   // Avant le tour où la ville reçoit son argent de départ : le trésor trouvé en chemin (`amountLabel` : « 500 € ») et le campement des fondateurs, déjà debout, puis les premières
-  // actions, dans l'ordre. Le nombre de fondateurs et leurs postes viennent des catalogues, et `foragerPortions` (ce que rapporte un cueilleur à cette difficulté) dit combien doivent cueillir.
+  // actions. Plusieurs façons de commencer marchent : le texte les donne, sans en imposer une. Le nombre de fondateurs, leurs postes et leurs métiers viennent des catalogues, et `foragerPortions` (ce que
+  // rapporte un cueilleur à cette difficulté) dit combien doivent cueillir.
   'starting-fortune': ({ amountLabel, foragerPortions }) => {
     const { founders } = getFoundingCamp();
     const forager = FOUNDER_POSTS[FORAGER_POST];
     const builder = FOUNDER_POSTS[BUILDER_POST];
     const nameOf = (type) => getBuildingDefinition(type).displayName;
-    // Where everybody has to gather, nothing is left over for a granary: the water comes first.
+    // Where everybody has to gather, one of them leaves it all the same: nothing would ever be built.
     const everybodyGathers = gatherersFor(founders, foragerPortions) >= founders;
     const gatherers = everybodyGathers ? founders - 1 : gatherersFor(founders, foragerPortions);
-    const first = everybodyGathers
-      ? `« **${nameOf(FIRST_TANK)}** » d’abord : son eau **filtrée** évite les maladies. « ${nameOf(FIRST_CHAIN.granary)} » viendra avec les champs, car la cueillette ne laisse rien à garder.`
-      : `« **${nameOf(FIRST_CHAIN.granary)}** » d’abord : il garde le **surplus** de la cueillette, dont vivra l’explorateur. Puis « **${nameOf(FIRST_TANK)}** », pour une eau **filtrée**.`;
     return told('guidance', {
       title: 'Vous décidez de rester',
       body: [
         `Vos **${founders} fondateurs** ont dressé leur campement. Le trésor trouvé en chemin, **${amountLabel}**, est tout l’argent de la ville.`,
         `## 1. Partager le travail\nTous cherchent à manger. Gardez au moins **${gatherers} cueilleurs**${everybodyGathers ? ', au prix d’une petite faim' : ''}, et mettez ${founders - gatherers > 1 ? 'les autres' : 'le dernier'} à bâtir.\n- ${forager.emoji} **${forager.plural}**\n- ${builder.emoji} **${builder.plural}**\n> work : Décider qui fait quoi`,
-        `## 2. Bâtir juste le nécessaire\n${first}\n\nEnsuite seulement, la **maison** de ceux qui y travailleront. Un bâtiment de trop vide le trésor.`,
-        '## 3. Garder vos habitants\nLa fiche d’une maison dit ce qu’elle attend :\n- 👁️ **Résumé** : ce qui va, ce qui manque\n- 👥 **Habitants** : ce qui les ferait partir\n- 🌱 **Évolution** : ce qui la fait grandir',
+        `## 2. À chacun son métier\nChaque fondateur a **un métier**. Lui seul peut tenir, sans salaire, le poste qui le demande :\n${FOUNDER_TRADES.map((trade) => `- ${SKILL_CATALOG[trade].emoji} **${SKILL_CATALOG[trade].label}**`).join('\n')}`,
+        `## 3. Choisir votre départ\n- 🏕️ **L’économie d’abord** : « ${nameOf(FIRST_TANK)} », « ${nameOf(FIRST_CHAIN.field)} » et « ${nameOf(FIRST_CHAIN.market)} », tenus par vos fondateurs. Les habitants arrivent plus tard, avec des réserves.\n- ${EXPLORER_WORDS.emoji} **Les habitants d’abord** : une maison libre et un **explorateur**. La ville grandit vite, mais il faut vite nourrir et payer tout ce monde.\n\nUn bâtiment de trop vide le trésor.`,
+        '## 4. Garder vos habitants\nLa fiche d’une maison dit ce qu’elle attend :\n- 👁️ **Résumé** : ce qui va, ce qui manque\n- 👥 **Habitants** : ce qui les ferait partir\n- 🌱 **Évolution** : ce qui la fait grandir',
         '## Votre premier but\nUne **ville stable** : une récolte rentrée, de quoi manger jusqu’à la suivante, et personne qui parte.',
       ],
       teaser: 'Vous avez fait votre choix…',
     });
   },
-  // The first workplaces a founder can hold for nothing while nobody of the trade lives here (cityStages.js): the granary, which keeps what is gathered beyond the meals of the day, and the tank.
-  'granary-stands': ({ granaryType, founders, foragerPortions }) => {
-    const gatherers = gatherersForSurplus(founders, foragerPortions);
+  // The first workplaces stand while nobody of their trade lives here (cityStages.js): the granary waits for its people, no founder has its trade; the tank can be held by the founder who has it.
+  'granary-stands': ({ granaryType }) => {
+    const { displayName, employment } = getBuildingDefinition(granaryType);
     return told('guidance', {
-      title: `« ${getBuildingDefinition(granaryType).displayName} » attend quelqu’un`,
+      title: `« ${displayName} » attend quelqu’un`,
       body: [
-        'Aucun habitant ne sait encore le tenir. Un **fondateur** le peut, **sans salaire**, tant que tous mangent et boivent assez.',
-        '## La réserve commune\nVos cueilleurs y portent ce qui dépasse les repas du jour. Elle remplit le sac de l’**explorateur**, puis nourrit ceux qui manquent de tout.',
-        gatherers < founders
-          ? `Pour avoir un surplus, il faut **${gatherers} cueilleurs** sur vos ${founders} fondateurs.`
-          : `Ici, la cueillette de vos ${founders} fondateurs ne laisse **aucun surplus** s’ils ne cueillent pas tous : ce bâtiment servira surtout aux récoltes.`,
-        '> work : Ouvrir ce poste à un fondateur',
+        `Ce métier, « **${SKILL_CATALOG[employment.requiredSkill].label}** », aucun de vos fondateurs ne l’a. Il viendra avec les habitants d’une maison « **${houseNameOfGroup('merchants')}** ».`,
+        '## La réserve commune\nUne fois quelqu’un au travail, vos cueilleurs y portent ce qui dépasse les repas du jour. Elle remplit le sac de l’**explorateur**, puis nourrit ceux qui manquent de tout.',
       ],
       teaser: 'Des étagères vides…',
     });
   },
-  'tank-stands': ({ tankType }) => told('guidance', {
-    title: `« ${getBuildingDefinition(tankType).displayName} » attend quelqu’un`,
-    body: [
-      'Son eau est **filtrée** : elle évite les maladies que donnent les mares. Mais personne n’y travaille.',
-      'Un **fondateur** peut tenir ce poste, **sans salaire**, tant que tous mangent et boivent assez. Un habitant du métier prendra sa place.',
-      '> work : Ouvrir ce poste à un fondateur',
-    ],
-    teaser: 'L’eau ne coule pas encore…',
-  }),
-  // The common reserve can fill the bag of an explorer who looks for as many groups as he can.
-  'reserve-for-explorer': ({ meals, tankStands, tankType, freeHomes }) => told('guidance', {
-    title: 'De quoi envoyer un explorateur',
-    body: [
-      `La réserve commune garde **${meals} repas** : assez pour un voyage à la recherche de **${EXPEDITION_MAX_GROUPS} groupes**.`,
-      ...(tankStands && freeHomes
-        ? []
-        : [`## Avant le départ\n${[
-          ...(tankStands ? [] : [`- 💧 Bâtir « **${getBuildingDefinition(tankType).displayName}** »`]),
-          ...(freeHomes ? [] : [`- 🏠 Avoir une **maison libre** : « **${houseNameOfGroup('scholars')}** » ou « **${houseNameOfGroup('merchants')}** », dont les métiers serviront d’abord`]),
-        ].join('\n')}`]),
-      'Pendant qu’il voyage, il ne cueille pas : gardez assez de cueilleurs.',
-      '> work : Choisir l’explorateur',
-    ],
-    teaser: 'Le sac est prêt…',
-  }),
+  'tank-stands': ({ tankType }) => {
+    const { displayName, employment } = getBuildingDefinition(tankType);
+    return told('guidance', {
+      title: `« ${displayName} » attend quelqu’un`,
+      body: [
+        'Son eau est **filtrée** : elle évite les maladies que donnent les mares. Mais personne n’y travaille.',
+        `Un seul de vos fondateurs a ce métier, « **${SKILL_CATALOG[employment.requiredSkill].label}** ». Il peut tenir un des **${employment.workerNeed} postes**, **sans salaire**, tant que tous mangent et boivent assez : moins d’eau, mais assez pour commencer.`,
+        '> work : Ouvrir ce poste à un fondateur',
+      ],
+      teaser: 'L’eau ne coule pas encore…',
+    });
+  },
   // The first residents who can hold a post a founder holds: they take it, and they want a wage.
   'residents-take-over': ({ workplaces }) => told('guidance', {
     title: 'Ils prennent la relève',
@@ -454,13 +437,29 @@ const MILESTONE_DRAFTS = {
     ],
     teaser: 'Une première paie change de main…',
   }),
+  'cold-illness': ({ illness, houses, people, makerStands }) => {
+    const { icon, label, days, workPercent, deathChancePercent } = outbreakOf(illness);
+    const { displayName } = getBuildingDefinition(FIREWOOD_MAKER);
+    return {
+      ...told('alert', {
+        title: `${label} : ${people} malade${people > 1 ? 's' : ''}`,
+        body: [
+          `${icon} Il fait froid et le **feu manque** dans ${houses > 1 ? `**${houses} maisons**` : '**une maison**'}. ${workPercent === 0 ? `Les malades restent au lit **${days} jours**.` : `Les malades travaillent moins bien pendant **${days} jours**.`}`,
+          deathChancePercent > 0 ? 'Les plus faibles peuvent en **mourir**. Vos fondateurs, eux, s’en remettent.' : 'Plus le froid dure, plus la maladie est **grave**.',
+          `## Que faire ?\n- ${WOOD_GATHERING_WORDS.emoji} **${WOOD_GATHERING_WORDS.label}** : chacun en chauffe ${PEOPLE_WARMED_BY_A_WOOD_GATHERER}\n- 🌲 **${displayName}** : ${makerStands ? 'il est debout, mais ne sert pas ces habitants' : 'à bâtir près des arbres, il chauffe bien plus de monde'}\n\n> administrator > work`,
+        ],
+        teaser: 'On tousse dans les maisons…',
+      }),
+      quietAfterFirst: true,
+    };
+  },
   'raw-water-illness': ({ illness, houses, people, tankType, tankStands }) => {
     const { icon, label, days } = outbreakOf(illness);
     return {
       ...told('alert', {
         title: `${label} : ${people} malade${people > 1 ? 's' : ''}`,
         body: [
-          `${icon} L’**eau des mares** n’est pas filtrée. Dans ${houses > 1 ? `**${houses} maisons**` : '**une maison**'}, des habitants sont au lit pour **${days} jours** : ils ne travaillent plus et ne cueillent plus.`,
+          `${icon} L’**eau des mares** n’est pas filtrée. La **bouillir** sur un feu de bûches écarte presque tout le risque. Dans ${houses > 1 ? `**${houses} maisons**` : '**une maison**'}, des habitants sont au lit pour **${days} jours** : ils ne travaillent plus et ne cueillent plus.`,
           'Ils guérissent presque toujours, mais les plus faibles peuvent en **mourir**. Vos fondateurs, eux, s’en remettent.',
           tankStands
             ? `## Que faire ?\n« **${getBuildingDefinition(tankType).displayName}** » est debout, mais ne sert pas ces habitants : il lui faut des **travailleurs**, et que la maison soit **à sa portée**.`
@@ -583,10 +582,10 @@ const MILESTONE_DRAFTS = {
     const { displayName, employment } = getBuildingDefinition(FIREWOOD_MAKER);
     const { emoji, label } = SKILL_CATALOG[employment.requiredSkill];
     return told('guidance', {
-      title: 'De vrais murs, mais pas de feu',
+      title: 'Pas de feu sans bûches',
       body: [
-        'On ne chauffe pas une tente. Une **vraie maison**, si : ses habitants brûlent des **bûches** en automne et en hiver.',
-        `Un bâtiment « **${displayName}** » les fend, près des arbres. Il embauche des habitants qui savent le **${label.toLowerCase()}** (${emoji}).`,
+        'Chaque maison, **tente** comprise, allume un feu : il **bout l’eau** toute l’année, et il **chauffe** en automne et en hiver. Sans lui, l’eau et le froid rendent malade.',
+        `## Deux façons d’en avoir\n- ${WOOD_GATHERING_WORDS.emoji} **${WOOD_GATHERING_WORDS.label}** : à la main, de quoi chauffer ${PEOPLE_WARMED_BY_A_WOOD_GATHERER} habitants\n- 🌲 **${displayName}** : près des arbres, il en fournit bien plus. Il demande le **${label.toLowerCase()}** (${emoji}), qu’un de vos fondateurs connaît`,
         `« **${getBuildingDefinition(FIRST_CHAIN.market).displayName}** » les lui achète **toute l’année** et les garde **à l’abri** : dehors, elles pourrissent avant l’hiver.`,
       ],
       teaser: 'Une cheminée attend son premier feu…',
@@ -729,6 +728,7 @@ const MILESTONE_DRAFTS = {
       `## Que faire ?\nNommez un ${EXPLORER_WORDS.emoji} **${EXPLORER_WORDS.label.toLowerCase()}** parmi vos fondateurs. Il ira parler du hameau dans les villes voisines.\n${WAY_TO_WORK}`,
       `## Ce qu’il lui faut\n- 🏠 une **maison libre** à proposer\n- 🍖 **${EXPEDITION_MEALS_PER_GROUP} repas** par ville : son sac se remplit de ce que sa maison a en trop, une fois tout le monde nourri\n- 🪙 **${EXPEDITION_PAY} €**, payés par la ville`,
       `## C’est vous qui décidez\nDans la **maison des fondateurs**, choisissez le nombre de villes qu’il visitera (**${EXPEDITION_MAX_GROUPS}** au plus, ${EXPEDITION_MEALS_PER_GROUP} jours chacune). Un message vous prévient quand son sac est plein : il part **à votre ordre**.`,
+      '## Ce que cela vous coûte\nUn fondateur de moins au travail. Part celui dont le **métier** manque le moins à la ville. Sa place dans la maison l’attend, et un message vous prévient de son retour.',
       'Dès qu’il a convaincu un groupe, la maison réservée l’indique sur sa fiche.',
     ].join('\n\n'),
     teaser: 'Les maisons neuves restent silencieuses…',

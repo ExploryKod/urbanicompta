@@ -27,6 +27,17 @@ export function houseIsOutsideHealth(houseType) {
 }
 
 /**
+ * Whether a house pays for the services it is given: the catalog's `paysServices` fact of its social category (omitted means it does). The founders do not: the city pays the whole price
+ * of theirs, as it would a subsidy of 100 %, so whoever gives the service is paid all the same.
+ * @param {string} houseType
+ * @returns {boolean}
+ */
+export function housePaysServices(houseType) {
+  const group = getBuildingDefinition(houseType)?.residentialGroup;
+  return !group || SOCIAL_CATEGORY[group]?.paysServices !== false;
+}
+
+/**
  * The founders' house among the buildings of a hamlet; null where they do not live.
  * @template {{ type: string }} Row
  * @param {ReadonlyArray<Row>} rows

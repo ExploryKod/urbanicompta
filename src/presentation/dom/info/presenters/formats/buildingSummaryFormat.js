@@ -9,6 +9,7 @@ import { MEAL_LABELS } from '../../../../../shared/population/MealCatalog.js';
 import { BUILDING_INFO_TAB_IDS } from '../../buildingInfoTabCatalog.js';
 import { formatMessagesModel } from './messagesInfoFormat.js';
 import { formatProblemsModel } from './problemsInfoFormat.js';
+import { formatProductionBlocks } from './productionFormat.js';
 import { formatSolidityModel } from './solidityFormat.js';
 
 /** The problems said on the summary itself; the others are one press away. */
@@ -61,7 +62,7 @@ export function summaryVerdict({ problems, moreProblems, messages }) {
  * @param {import('../../buildingInfoTypes.js').BuildingInfoViewModel} vm
  * @param {{ tabId: string, stocks: ReadonlyArray<{ title: string, total: number, capacity: number | null }>, missing: ReadonlyArray<{ category: string, icon: string, label: string }> } | null} stock
  *   what the building holds (null: it holds nothing), and the goods it should sell and has none of
- * @returns {{ verdict: string, problems: ReadonlyArray<object>, moreProblems: number, messages: number, cards: ReadonlyArray<SummaryCard>, missing: ReadonlyArray<object> }}
+ * @returns {{ verdict: string, problems: ReadonlyArray<object>, moreProblems: number, messages: number, production: ReadonlyArray<import('./productionFormat.js').ProductionBlock>, cards: ReadonlyArray<SummaryCard>, missing: ReadonlyArray<object> }}
  */
 export function formatBuildingSummaryModel(vm, stock) {
   const problems = formatProblemsModel(vm).groups.flatMap((group) => group.lines).filter((line) => line.kind === 'problem');
@@ -75,5 +76,5 @@ export function formatBuildingSummaryModel(vm, stock) {
       : null,
   ].filter((card) => card !== null);
   const said = { problems: problems.slice(0, SHOWN_PROBLEMS), moreProblems: Math.max(0, problems.length - SHOWN_PROBLEMS), messages };
-  return { ...said, verdict: summaryVerdict(said), cards, missing: stock?.missing ?? [] };
+  return { ...said, verdict: summaryVerdict(said), production: formatProductionBlocks(vm), cards, missing: stock?.missing ?? [] };
 }

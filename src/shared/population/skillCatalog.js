@@ -23,6 +23,8 @@
 export const SKILL_CATALOG = Object.freeze({
   fermier: Object.freeze({ label: 'Fermier', emoji: '🌾' }),
   'construction-simple': Object.freeze({ label: 'Bâtisseur-artisan', emoji: '🔨' }),
+  bucheronnage: Object.freeze({ label: 'Bûcheron', emoji: '🪓' }),
+  boisillage: Object.freeze({ label: 'Boisilleur', emoji: '🔥' }),
   'travail-du-bois': Object.freeze({ label: 'Travail du bois', emoji: '🪚' }),
   btp: Object.freeze({ label: 'Bâtisseur du BTP', emoji: '👷' }),
   artisanat: Object.freeze({ label: 'Artisanat', emoji: '🏺' }),
@@ -31,7 +33,7 @@ export const SKILL_CATALOG = Object.freeze({
   'energie-nucleaire': Object.freeze({ label: 'Énergie nucléaire', emoji: '☢️' }),
   manutention: Object.freeze({ label: 'Manutention', emoji: '📦' }),
   telecoms: Object.freeze({ label: 'Télécommunications', emoji: '📡' }),
-  'vente-alimentaire': Object.freeze({ label: 'Vente alimentaire', emoji: '🏪' }),
+  'vente-alimentaire': Object.freeze({ label: 'Vente', emoji: '🏪' }),
   negoce: Object.freeze({ label: 'Négoce', emoji: '🤝' }),
   finance: Object.freeze({ label: 'Finance', emoji: '🏦' }),
   assurance: Object.freeze({ label: 'Assurance', emoji: '🛡️' }),

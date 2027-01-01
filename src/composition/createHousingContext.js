@@ -1,3 +1,4 @@
+import { FOUNDER_TRADES } from '../shared/population/FounderTradeCatalog.js';
 import { DexieHousingBuildingRepository } from '../contexts/housing/infrastructure/dexie/DexieHousingBuildingRepository.js';
 import { WelcomeHouseGroups } from '../contexts/housing/application/commands/growth/WelcomeHouseGroups.js';
 import { SendExplorers } from '../contexts/housing/application/commands/growth/SendExplorers.js';
@@ -100,6 +101,7 @@ export function createHousingContext({ housingBuildingRepository } = {}) {
      *   countPartners: () => Promise<number>,
      *   isFit: (citizen: object, houseType: string) => boolean,
      *   explorersByHouse: () => Promise<Map<string, number>>,
+     *   tradesAtWork: () => Promise<{ has: (trade: string) => boolean }>,
      *   packProvisions: (params: { houseId: string, turn: number, meals: number }) => Promise<{ meals: number, fields: object, reserve: object | null } | null>,
      *   takeFromReserve: (reserve: object) => Promise<void>,
      *   payExplorer: (params: { turn: number, houseId: string, cityId: string }) => Promise<boolean>,
@@ -158,9 +160,10 @@ export function createHousingContext({ housingBuildingRepository } = {}) {
     /** A day of the illnesses the raw water gives. @param {{ turn: number, daysPerMonth: number, deathsEnabled: boolean }} params */
     runOutbreaks: (params) => runOutbreaks.execute(params),
 
-    /** People move in all at once (the founders of a new game), without waiting for a group. @param {{ houseId: string, count: number, turn: number }} params */
-    async settleResidents({ houseId, count, turn }) {
-      return housingBuildingRepositoryImpl.saveArrivals(houseId, { pop: count, livedInSince: turn });
+    /** The founders of a new game move in all at once, each with the trade he came with (FounderTradeCatalog.js). @param {{ houseId: string, count: number, turn: number }} params */
+    async settleFounders({ houseId, count, turn }) {
+      if (count !== FOUNDER_TRADES.length) throw new Error(`[founders] ${count} founders for ${FOUNDER_TRADES.length} trades`);
+      return housingBuildingRepositoryImpl.saveArrivals(houseId, { pop: count, livedInSince: turn }, { trades: FOUNDER_TRADES });
     },
 
     /** The moves of a day: the groups that lost patience leave with their money, those who had booked arrive, the explorers go and come. @param {{ turn: number }} params */
@@ -177,7 +180,7 @@ export function createHousingContext({ housingBuildingRepository } = {}) {
       if ((await welcomeHouseGroups.populationOverrideCheck()) !== null) return;
       await new SendExplorers({
         repository: housingBuildingRepositoryImpl, citizensByHouse,
-        isFit: ports.isFit, explorersByHouse: ports.explorersByHouse, packProvisions: ports.packProvisions, takeFromReserve: ports.takeFromReserve, pay: ports.payExplorer,
+        isFit: ports.isFit, tradesAtWork: ports.tradesAtWork, explorersByHouse: ports.explorersByHouse, packProvisions: ports.packProvisions, takeFromReserve: ports.takeFromReserve, pay: ports.payExplorer,
       }).execute({ turn });
     },
 
@@ -185,7 +188,7 @@ export function createHousingContext({ housingBuildingRepository } = {}) {
     async searchTenants({ turn, houseId }) {
       const ports = requireMovePorts();
       return new SearchTenants({
-        repository: housingBuildingRepositoryImpl, citizensByHouse, isFit: ports.isFit, packProvisions: ports.packProvisions, takeFromReserve: ports.takeFromReserve, pay: ports.payTenantSearch,
+        repository: housingBuildingRepositoryImpl, citizensByHouse, isFit: ports.isFit, tradesAtWork: ports.tradesAtWork, packProvisions: ports.packProvisions, takeFromReserve: ports.takeFromReserve, pay: ports.payTenantSearch,
       }).execute({ turn, houseId });
     },
 
@@ -202,7 +205,7 @@ export function createHousingContext({ housingBuildingRepository } = {}) {
     /** How known and attractive the hamlet is, who is about to come and who waits for a house (DescribePrestige.js). @param {{ turn: number }} params */
     async describePrestige({ turn }) {
       const ports = requireMovePorts();
-      return describePrestige.execute({ turn, partners: await ports.countPartners(), ready: await ports.explorersByHouse() });
+      return describePrestige.execute({ turn, partners: await ports.countPartners(), ready: await ports.explorersByHouse(), isFit: ports.isFit, atWork: await ports.tradesAtWork() });
     },
 
     /** @param {{ monthKey: number, turn: number, signals: Record<string, Map<string, number>>, paid: ReadonlySet<string> }} params `paid`: the houses money came into that month */

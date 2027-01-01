@@ -1,10 +1,12 @@
 import { CITIZEN_ARRIVAL, HEALTH_MIN, HEALTH_MAX } from '../population/CitizenCatalog.js';
 import { drawCitizenFirstName } from '../population/CitizenNameCatalog.js';
+import { FOUNDER_TRADES } from '../population/FounderTradeCatalog.js';
 
 /**
  * An inhabitant, an actor of the game.
  *
- * - Identity, for life: `id` (uuid), `firstName`, `arrivalTurn`, `constitution`. No function here changes them.
+ * - Identity, for life: `id` (uuid), `firstName`, `arrivalTurn`, `constitution`, and `trade`, the skill a founder came with (FOUNDER_TRADES, one each), null for everybody else: the skills of the
+ *   others are their house's. No function here changes them.
  * - State: `houseId` (a citizen may one day move house), `workplaceId` (where he works, or null when he has no job: the employment names it, see DistributeCityWorkers.js),
  *   `health` and `mentalHealth` (two scores, of the body and of the mind), and what a very low one has made of him: `severeMonths`, the months in a row either score has been
  *   under the severe threshold, and `invalid`, set for good when his category's invalidity is permanent (see InvalidityPolicy.js). Only `withHealth`, `withMentalHealth`,
@@ -17,7 +19,7 @@ import { drawCitizenFirstName } from '../population/CitizenNameCatalog.js';
  * @typedef {{ convergence: number, sensitivity: number }} Constitution
  * @typedef {Readonly<{
  *   id: string, firstName: string, arrivalTurn: number, constitution: Readonly<Constitution>,
- *   houseId: string, hamletId: string, workplaceId: string | null, health: number, mentalHealth: number, severeMonths: number, invalid: boolean,
+ *   trade: string | null, houseId: string, hamletId: string, workplaceId: string | null, health: number, mentalHealth: number, severeMonths: number, invalid: boolean,
  * }>} Citizen
  */
 
@@ -33,11 +35,12 @@ function assertInRange(name, value, min, max) {
  * @returns {Citizen}
  */
 export function createCitizen(row) {
-  const { id, firstName, arrivalTurn, constitution, houseId, hamletId, workplaceId, health, mentalHealth, severeMonths, invalid } = row ?? {};
+  const { id, firstName, arrivalTurn, constitution, trade, houseId, hamletId, workplaceId, health, mentalHealth, severeMonths, invalid } = row ?? {};
   if (typeof id !== 'string' || !UUID.test(id)) throw new Error(`[citizen] the id must be a uuid, got ${id}`);
   const who = `citizen ${id}`;
   if (typeof firstName !== 'string' || firstName === '') throw new Error(`[citizen] ${who} has no first name`);
   if (!Number.isInteger(arrivalTurn) || arrivalTurn < 0) throw new Error(`[citizen] ${who} has no arrival turn, got ${arrivalTurn}`);
+  if (trade !== null && !FOUNDER_TRADES.includes(trade)) throw new Error(`[citizen] ${who} holds no trade (null) or one of the founders', got ${trade}`);
   if (typeof houseId !== 'string' || houseId === '') throw new Error(`[citizen] ${who} has no house`);
   if (typeof hamletId !== 'string' || hamletId === '') throw new Error(`[citizen] ${who} has no hamlet`);
   if (workplaceId !== null && (typeof workplaceId !== 'string' || workplaceId === '')) throw new Error(`[citizen] ${who} works nowhere (null) or at a workplace, got ${workplaceId}`);
@@ -53,6 +56,7 @@ export function createCitizen(row) {
     firstName,
     arrivalTurn,
     constitution: Object.freeze({ convergence, sensitivity }),
+    trade,
     houseId,
     hamletId,
     workplaceId,
@@ -71,10 +75,10 @@ function draw(range, random) {
 
 /**
  * A citizen arriving in a house at `turn`: its identity and its starting health are drawn once, from the catalog's ranges.
- * @param {{ houseId: string, hamletId: string, turn: number, random: () => number, newId: () => string }} params
+ * @param {{ trade: string | null, houseId: string, hamletId: string, turn: number, random: () => number, newId: () => string }} params
  * @returns {Citizen}
  */
-export function drawArrivingCitizen({ houseId, hamletId, turn, random, newId }) {
+export function drawArrivingCitizen({ trade, houseId, hamletId, turn, random, newId }) {
   return createCitizen({
     id: newId(),
     firstName: drawCitizenFirstName(random),
@@ -83,6 +87,7 @@ export function drawArrivingCitizen({ houseId, hamletId, turn, random, newId }) 
       convergence: draw(CITIZEN_ARRIVAL.constitution.convergence, random),
       sensitivity: draw(CITIZEN_ARRIVAL.constitution.sensitivity, random),
     },
+    trade,
     houseId,
     hamletId,
     workplaceId: null,

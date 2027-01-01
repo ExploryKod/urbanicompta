@@ -143,7 +143,8 @@ describe('the explorer', () => {
   const start = { a: { id: 'a', type: 'House-Mayor', pop: 6 }, b: { id: 'b', type: 'House-Red', pop: 0 } };
   const send = (town, turn, { food = 9, money = true } = {}) => new SendExplorers({
     repository: town,
-    citizensByHouse: async () => new Map([['a', [{ id: 'sick', workplaceId: null }, { id: 'fit', workplaceId: null }]]]),
+    citizensByHouse: async () => new Map([['a', [{ id: 'sick', workplaceId: null, trade: 'bucheronnage' }, { id: 'fit', workplaceId: null, trade: 'fermier' }]]]),
+    tradesAtWork: async () => new Map(),
     isFit: ({ id }) => id === 'fit',
     explorersByHouse: async () => new Map([['a', town.houses.get('a').expedition ? 0 : 1]]),
     packProvisions: async ({ meals }) => (food > 0 ? { meals: Math.min(food, meals), fields: { mealTable: 'packed' } } : null),
@@ -169,7 +170,9 @@ describe('the explorer', () => {
     expect(town.houses.get('b').booking).toMatchObject({ by: 'explorer', count: HOUSE_GROUP, due: 10 + EXPEDITION_REACH_DAYS + ARRIVAL_DELAY_DAYS });
     expect(town.houses.get('a').expedition.found).toBe(1);
     await send(town, 10 + EXPEDITION_MEALS_PER_GROUP);
-    // Home again, and no place left to offer.
+    // Home again: the day is his, and the next one there is no place left to offer.
+    expect(town.houses.get('a')).toMatchObject({ expedition: null, expeditionWait: null, explorerBack: { turn: 10 + EXPEDITION_MEALS_PER_GROUP, citizenId: 'fit', groups: 1, found: 1 } });
+    await send(town, 11 + EXPEDITION_MEALS_PER_GROUP);
     expect(town.houses.get('a')).toMatchObject({ expedition: null, expeditionWait: 'home' });
   });
 

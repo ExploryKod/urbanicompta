@@ -1,14 +1,12 @@
-import { isTent } from '../../../../shared/building-identity/houseLevel.js';
 import { listQuantityConsumerNeeds, monthlyAmountOf } from '../../../../shared/building-catalog/resourceRoleQueries.js';
 import { CITY_NEEDS } from '../../../../shared/population/CityNeedCatalog.js';
-import { foodCoverOf, heatCoverOf, waterCoverOf } from '../../../../shared/population/CityNeedPolicy.js';
+import { drinkersOf, foodCoverOf, heatCoverOf, waterCoverOf } from '../../../../shared/population/CityNeedPolicy.js';
 import { awayFrom } from '../../../../shared/population/ExpeditionPolicy.js';
-import { freshPortions, portionsIn } from '../../../../shared/population/HouseMealPolicy.js';
+import { burnOfDay, burnPerLog, drinkPerUnit, freshPortions, portionsIn, warmedBy } from '../../../../shared/population/HouseMealPolicy.js';
 import { mealsInReserve } from '../../../../shared/population/WildReservePolicy.js';
 import { PORTIONS_PER_MEAL } from '../../../../shared/population/MealCatalog.js';
-import { aheadOf, monthlyDemandOf, usedUpOf } from '../../../../shared/population/MonthlyNeedPolicy.js';
 import { residentsCountOf } from '../../../../shared/population/residentsCount.js';
-import { MONTHS_PER_YEAR } from '../../../../shared/time/TimeCalendar.js';
+import { MONTHS_PER_YEAR, seasonIdOfMonth } from '../../../../shared/time/TimeCalendar.js';
 import { hasResourceRole } from '../../domain/policies/ResourceRolePolicy.js';
 
 const sum = (values) => values.reduce((total, value) => total + value, 0);
@@ -38,9 +36,7 @@ export class DescribeCityNeeds {
     const month = {
       daysPerMonth,
       monthIndex: (monthNumber - 1) % MONTHS_PER_YEAR,
-      // A house is given its water and its wood for a whole month at once: the part of it that is for the days to come.
       left: (daysPerMonth - dayInMonth) / daysPerMonth,
-      servedTo: (house, outcomeField) => (house[outcomeField]?.month === monthNumber ? house[outcomeField] : null),
     };
     return { food: foodOf(rows, holding, daysPerMonth), water: waterOf(holding, month), heat: heatOf(holding, month) };
   }
@@ -67,30 +63,36 @@ function foodOf(rows, holding, daysPerMonth) {
   };
 }
 
-/** The filtered water of the houses and of the tanks. A house that was not given its whole month drinks something else: what it got is no reserve. */
-function waterOf(holding, { daysPerMonth, left, servedTo }) {
-  const { categories, amount, outcomeField } = houseNeedOf(CITY_NEEDS.water);
+/** The filtered water of the houses, what is left of the cubic metre each has opened included, and of the tanks. */
+function waterOf(holding, { daysPerMonth }) {
+  const { categories, amount } = houseNeedOf(CITY_NEEDS.water);
   const houses = holding('consumer', categories).filter(isInhabited);
   const people = sum(houses.map(peopleOf));
-  const served = sum(houses.map((house) => servedTo(house, outcomeField)).map((outcome) => (outcome?.totalUnfed === 0 ? outcome.taken : 0)));
-  return waterCoverOf({ houses, people, held: unitsIn([...houses, ...holding('distributor', categories)], categories) + served * left, perDay: (people * amount) / daysPerMonth });
+  const opened = sum(houses.map(({ mealTable }) => (mealTable ? mealTable.tap : 0))) / drinkPerUnit({ amount, daysPerMonth });
+  return waterCoverOf({ houses, people, held: unitsIn([...houses, ...holding('distributor', categories)], categories) + opened, perDay: (people * amount) / daysPerMonth });
 }
 
-/** What there is to burn in the houses, the markets and the warehouses, where the wood cut all year waits for the cold, against what the months to come ask for. */
-function heatOf(holding, { daysPerMonth, left, servedTo, monthIndex }) {
+/**
+ * What there is to burn in the houses, the markets and the warehouses, where the wood cut all year waits for the cold, against what the months to come ask for. Out of the cold season only those without
+ * filtered water light a fire.
+ */
+function heatOf(holding, { daysPerMonth, left, monthIndex }) {
   const need = houseNeedOf(CITY_NEEDS.heat);
-  const { categories, outcomeField } = need;
-  const houses = holding('consumer', categories).filter((house) => isInhabited(house) && !isTent(house));
-  const residents = sum(houses.map(residentsCountOf));
-  const amountIn = (month) => monthlyAmountOf(need, month % MONTHS_PER_YEAR);
-  const homes = houses.map((house) => {
-    const outcome = servedTo(house, outcomeField);
-    return { people: peopleOf(house), demand: monthlyDemandOf(residentsCountOf(house), amountIn(monthIndex)), held: unitsIn([house], categories), served: outcome === null ? 0 : usedUpOf(outcome) };
+  const { categories } = need;
+  const houses = holding('consumer', categories).filter(isInhabited);
+  const people = sum(houses.map(peopleOf));
+  const tables = houses.map(({ mealTable }) => mealTable).filter(Boolean);
+  const boilers = people - sum(tables.map((table) => drinkersOf(table).clean));
+  const months = Array.from({ length: MONTHS_PER_YEAR + 1 }, (_, ahead) => {
+    const amount = monthlyAmountOf(need, (monthIndex + ahead) % MONTHS_PER_YEAR);
+    const heats = amount > need.boiling;
+    return { asked: Math.max(0, heats ? people : boilers) * amount, heats };
   });
-  const opened = sum(houses.map((house) => aheadOf(house[outcomeField], `${outcomeField} of ${house.instanceId}`)));
-  const inHouses = unitsIn(houses, categories) + opened + sum(homes.map(({ served }) => served)) * left;
+  const { perPerson } = burnOfDay(need, seasonIdOfMonth(monthIndex));
+  const inHouses = unitsIn(houses, categories) + sum(tables.map(({ fire }) => fire.hearth)) / burnPerLog(daysPerMonth);
   const inMarkets = unitsIn(holding('distributor', categories), categories);
   const inHubs = unitsIn(holding('hub', categories), categories);
+  const ofLastDay = (key) => sum(tables.map(({ fire }) => fire[key]));
   return {
     categories,
     amountBySeason: need.amountBySeason,
@@ -98,9 +100,11 @@ function heatOf(holding, { daysPerMonth, left, servedTo, monthIndex }) {
     inMarkets,
     inHubs,
     ...heatCoverOf({
-      homes,
+      people,
+      warmed: tables.length === 0 ? null : sum(tables.map(({ fire }) => warmedBy(fire, perPerson))),
       held: inHouses + inMarkets + inHubs,
-      monthlyNeeds: Array.from({ length: MONTHS_PER_YEAR + 1 }, (_, ahead) => residents * amountIn(monthIndex + ahead)),
+      gathered: ofLastDay('asked') > 0 ? ofLastDay('brought') / ofLastDay('asked') : 0,
+      months,
       daysPerMonth,
       daysLeft: Math.round(left * daysPerMonth),
     }),

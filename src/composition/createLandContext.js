@@ -1,6 +1,7 @@
 import { RunMonthlyLandPurchases } from '../contexts/supply/application/commands/RunMonthlyLandPurchases.js';
 import { RunMonthlyForestGrowth } from '../contexts/supply/application/commands/RunMonthlyForestGrowth.js';
 import { RunMonthlyWildFoodGrowth } from '../contexts/supply/application/commands/RunMonthlyWildFoodGrowth.js';
+import { usedPerMonthOf } from '../contexts/supply/domain/policies/LandPurchasePolicy.js';
 import { propRecordSpec } from '../shared/editor-catalog/naturePropCatalog.js';
 import { getResourceRoles } from '../contexts/supply/domain/policies/ResourceRolePolicy.js';
 import { getBuildingDefinition } from '../shared/building-catalog/index.js';
@@ -33,9 +34,9 @@ export function createLandContext({ supply, accounting, construction }) {
         .filter((row) => getBuildingDefinition(row.type)?.landPurchase)
         .map((row) => {
           const { landPurchase, displayName } = getBuildingDefinition(row.type);
-          const source = getResourceRoles(row.type).find((entry) => entry.role === 'producer' && entry.source?.resource === landPurchase.resource)?.source;
-          if (!source) throw new Error(`[land] "${row.type}" buys land for "${landPurchase.resource}" but declares no producer source of it: its range is unknown`);
-          return { id: row.id, type: row.type, x: row.x, y: row.y, name: displayName, landPurchase, resource: landPurchase.resource, range: source.range };
+          const entry = getResourceRoles(row.type).find((one) => one.role === 'producer' && one.source?.resource === landPurchase.resource);
+          if (!entry) throw new Error(`[land] "${row.type}" buys land for "${landPurchase.resource}" but declares no producer source of it: its range is unknown`);
+          return { id: row.id, type: row.type, x: row.x, y: row.y, name: displayName, landPurchase, resource: landPurchase.resource, usedPerMonth: usedPerMonthOf(entry), range: entry.source.range };
         });
     },
     listNaturalResources: () => supply.supplyBuildingRepository.listNaturalResources(),

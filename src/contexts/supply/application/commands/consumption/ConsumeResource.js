@@ -68,9 +68,10 @@ export class ConsumeResource {
       return { consumed: false, reason: 'building_not_found' };
     }
 
-    if (getRoleEntry(building.type, 'consumer', { category, consumption: 'quantity' })?.mealByMeal === true) {
-      return { consumed: false, reason: 'eaten_meal_by_meal' };
-    }
+    const daily = getRoleEntry(building.type, 'consumer', { category, consumption: 'quantity' });
+    if (daily?.mealByMeal === true) return { consumed: false, reason: 'eaten_meal_by_meal' };
+    if (daily?.drunkDaily === true) return { consumed: false, reason: 'drunk_daily' };
+    if (daily?.burntDaily === true) return { consumed: false, reason: 'burnt_daily' };
 
     const schedule = getScheduleForRole(building.type, 'consumer', category, 'quantity');
     if (!matchesSchedule(schedule, period)) {

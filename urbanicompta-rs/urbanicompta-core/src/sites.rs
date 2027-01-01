@@ -384,11 +384,9 @@ impl<M: Market> Materials<'_, '_, M> {
 
     /// Takes units of a good off a piece of the map, which leaves with the last of what does not grow back.
     fn gather(&mut self, id: &str, good: &str, units: i64) -> Result<(), PriceError> {
-        let grows_back = self.figures.catalog.figure("wildFoods", "WILD_FOODS")?;
         let piece = self.world.buildings.get_mut(id).expect("a piece planned from the world");
         *piece.stocks.entry(good.to_owned()).or_default() -= units;
-        // A felled tree takes its game with it.
-        if piece.stocks.iter().all(|(kind, held)| *held <= 0 || !grows_back[kind].is_null()) {
+        if self.figures.catalog.is_spent(&piece.stocks)? {
             self.world.buildings.remove(id);
         }
         Ok(())

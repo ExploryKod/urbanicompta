@@ -6,27 +6,30 @@ import { foodCoverOf, heatCoverOf, waterCoverOf } from '../../../../src/shared/p
 
 const { categories } = listQuantityConsumerNeeds().find((need) => need.mealByMeal);
 const burnt = listQuantityConsumerNeeds().find((need) => need.amountBySeason);
-/** The heating in August, for the houses given. */
-const heatOf = (homes, inHubs) => ({
+/** The fire in August, or in winter when `cold`. */
+const heatOf = (inHubs, { cold = false, warmed = 0 } = {}) => ({
   categories: burnt.categories, amountBySeason: burnt.amountBySeason, inHouses: 0, inMarkets: 0, inHubs,
-  ...heatCoverOf({ homes, held: inHubs, monthlyNeeds: homes.length === 0 ? Array(13).fill(0) : [0, 10, 10, 10, 20, 20, 20, 0, 0, 0, 0, 0, 0], daysPerMonth: 5, daysLeft: 2 }),
+  ...heatCoverOf({
+    people: 72, warmed, held: inHubs, gathered: 0, daysPerMonth: 5, daysLeft: 2,
+    months: [0, 10, 10, 10, 20, 20, 20, 0, 0, 0, 0, 0, 0].slice(cold ? 4 : 0).map((asked) => ({ asked, heats: asked > 0 })),
+  }),
 });
 const needs = {
   food: { categories, gathering: { foragers: 0, idle: 0 }, ...foodCoverOf({ houses: [], people: 72, inHouses: 330.5, inMarkets: 30, inHubs: 210, atProducers: 8640, gathered: 0 }) },
-  water: waterCoverOf({ people: 72, held: 0, perDay: 9, houses: [{ mealTable: { hunger: { a: 0, b: 0 }, drank: { clean: 0, raw: 0, juice: 0 } } }] }),
-  heat: heatOf([], 0),
+  water: waterCoverOf({ people: 72, held: 0, perDay: 9, houses: [{ mealTable: { hunger: { a: 0, b: 0 }, drank: { clean: 0, boiled: 0, raw: 0, juice: 0 } } }] }),
+  heat: heatOf(0, { cold: true, warmed: 60 }),
 };
 
-test('each need says its reserve and who goes without; one nobody has yet is not judged', () => {
+test('each need says its reserve and who goes without', () => {
   const [food, water, heat] = needGauges(needs).children;
   expect(food.textContent).toContain('réserve de 7 jours');
   expect(water.textContent).toContain('2 habitants sur 72 n’ont pas assez bu hier.');
-  expect(heat.querySelector('.need-gauge__bar')).toBeNull();
-  expect(needsMetOf(needs)).toEqual({ met: 1, asked: 2 });
+  expect(heat.textContent).toContain('12 habitants sur 72 n’ont pas eu assez de feu hier.');
+  expect(needsMetOf(needs)).toEqual({ met: 1, asked: 3 });
 });
 
 test('in summer the heating shows what is put aside for the cold, and is not judged', () => {
-  const summer = { ...needs, heat: heatOf([{ people: 72, demand: 0, held: 0, served: 0 }], 45) };
+  const summer = { ...needs, heat: heatOf(45) };
   const heat = needGauges(summer).lastChild;
   expect(heat.textContent).toContain('50 % du prochain froid');
   expect(heat.textContent).toContain('45 bûches, sur 90');

@@ -3,6 +3,7 @@ import { getSharedEventBus } from '../../../../composition/sharedEventBus.js';
 import { explorerStage, mealsForGroups } from '../../../../shared/population/ExpeditionPolicy.js';
 import { EXPEDITION_MAX_GROUPS, EXPEDITION_PAY, EXPLORER_WORDS } from '../../../../shared/population/ImmigrationCatalog.js';
 import { EXPLORER_POST, FORAGER_POST, FOUNDER_POSTS } from '../../../../shared/population/FounderPostCatalog.js';
+import { skillNameInSentence } from '../../../../shared/population/skillCatalog.js';
 import { buildingName } from '../../shell/CatalogVocabulary.js';
 import { gatheringSentence, wildFoodKeeps } from '../../shell/gatheringWords.js';
 import { renderRichText } from '../../shell/richText.js';
@@ -65,10 +66,11 @@ function goalChoice({ id, bag }, act, desk) {
 }
 
 function explorerCard(explorer, { turn, homeId, gathering }, act, desk) {
-  const { id, type, atHome } = explorer;
+  const { id, type, atHome, traveller } = explorer;
   const stage = explorerStage(explorer);
   const card = el('article', 'explorer-card');
-  card.append(el('h4', 'explorer-card__name', `${EXPLORER_WORDS.emoji} ${buildingName(type)}`), el('p', `explorer-card__state is-${stage}`, `${explorerWords(explorer, turn)}.`));
+  card.append(el('h4', 'explorer-card__name', `${EXPLORER_WORDS.emoji} ${[buildingName(type), ...(traveller ? [traveller.trade ? `${traveller.firstName}, ${skillNameInSentence(traveller.trade)}` : traveller.firstName] : [])].join(' · ')}`),
+    el('p', `explorer-card__state is-${stage}`, `${explorerWords(explorer, turn)}.`));
   const others = stage === 'away' ? atHome : atHome - 1;
   if (others > 0) card.append(el('p', 'explorer-card__note', `${plural(others, 'autre')} dans cette maison : un seul voyage à la fois.`));
   if (stage === 'away') return card;

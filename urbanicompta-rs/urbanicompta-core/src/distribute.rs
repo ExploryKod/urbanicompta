@@ -208,14 +208,17 @@ pub fn distribute(
     let initial = source_stock.clone();
     let available: i64 = categories.iter().map(|category| amount_of(&source_stock, category)).sum();
 
+    let first = categories.first().copied().ok_or_else(|| error(format!("\"{}\" distributes no good", source.kind)))?;
+    let is_service = catalog.figure("resourceCategories", "RESOURCE_CATEGORY_PRESENTATION")?[first]["kind"] == "service";
     let mut takers = Vec::new();
     for id in consumer_ids {
         let Some(consumer) = world.buildings.get(id) else { continue };
         if needs_road(catalog, consumer)? {
             continue;
         }
-        let first = categories.first().copied().ok_or_else(|| error(format!("\"{}\" distributes no good", source.kind)))?;
-        takers.push(Taker { id: id.to_owned(), cap: deficit(catalog, consumer, first, calendar)?, funds: households.funds_of(id)? });
+        // A service the city pays for is never short of money (the founders').
+        let funds = if is_service && !catalog.pays_services(&consumer.kind)? { i64::MAX } else { households.funds_of(id)? };
+        takers.push(Taker { id: id.to_owned(), cap: deficit(catalog, consumer, first, calendar)?, funds });
     }
     let shares = fair_shares(&takers.iter().map(|taker| taker.cap).collect::<Vec<_>>(), available);
 
@@ -431,6 +434,14 @@ pub fn consume(
     // The founders eat theirs a meal a day (`founders.rs`).
     if need.is_some_and(|need| need["mealByMeal"] == true) {
         return Ok(Some("eaten_meal_by_meal"));
+    }
+    // So is the filtered water, drunk every day.
+    if need.is_some_and(|need| need["drunkDaily"] == true) {
+        return Ok(Some("drunk_daily"));
+    }
+    // So is the firewood, burnt every day.
+    if need.is_some_and(|need| need["burntDaily"] == true) {
+        return Ok(Some("burnt_daily"));
     }
     let schedule = need.map_or(&Value::Null, |need| &need["schedule"]);
     if !matches(schedule, calendar)? {

@@ -6,7 +6,6 @@ import { HubServing } from '../../../src/contexts/supply/application/services/Hu
 import { ProducerSales } from '../../../src/contexts/supply/application/services/ProducerSales.js';
 import { askOfHub, directPurchaseCap } from '../../../src/contexts/supply/domain/policies/StallStockPolicy.js';
 import { circuitsOf, drawFromLots } from '../../../src/contexts/supply/domain/policies/HubLotsPolicy.js';
-import { ConsumeResource } from '../../../src/contexts/supply/application/commands/consumption/ConsumeResource.js';
 import { createEmptyStocks } from '../../../src/shared/building-catalog/resourceRoleQueries.js';
 import { referencePriceBook } from '../../helpers/referencePriceBook.js';
 import { repositoryOver } from '../../parity/turnCycle.js';
@@ -72,22 +71,11 @@ describe('the short circuit', () => {
     expect(circuitsOf(takes)).toEqual({ direct: 2, hub: 2, import: 2 });
   });
 
-  test('firewood reaches a real house with no warehouse, bought before the cold, and says where it comes from once burnt; a tent takes none', async () => {
+  test('firewood reaches the market with no warehouse, bought before the cold', async () => {
     rows.delete('farm');
     rows.set('splitter', building('splitter', 'Lumberjack', { stocks: { ...createEmptyStocks(), firewood: 10 } }));
     // In August nobody heats: the market buys for the winter all the same.
     const [{ transfers: [sale] }] = await buy();
     expect(sale).toMatchObject({ category: 'firewood', amount: 10, circuits: { direct: 10 } });
-
-    const burn = async (level) => {
-      const winter = { ...august, monthIndex: 11, turn: 104, month: 'december', season: 'winter' };
-      Object.assign(rows.get('house'), { level, stocks: { ...createEmptyStocks(), firewood: 4, heat: 4 }, lots: { firewood: { splitter: 4 } }, lastHeatConsumption: null, lastHeatConsumptionMonth: null });
-      await new ConsumeResource(repositoryOver(rows)).execute({ buildingId: 'house', period: winter, category: 'firewood' });
-      return rows.get('house');
-    };
-    const { lastHeatConsumption, lots } = await burn(1);
-    expect(lastHeatConsumption).toMatchObject({ taken: 2, takenByCircuit: { firewood: { direct: 2 } } });
-    expect(lots.firewood).toEqual({ splitter: 2 });
-    expect((await burn(0)).lastHeatConsumption).toMatchObject({ demand: 0, taken: 0 });
   });
 });

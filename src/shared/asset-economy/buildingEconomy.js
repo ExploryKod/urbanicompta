@@ -1,4 +1,5 @@
 import { KENNEY_BUILDING_CATALOG_ENTRIES } from '../building-catalog/kenneyCityKitRegistry.generated.js';
+import { WOOD_PER_LOG, WOOD_RESOURCE } from '../resource-catalog/ResourceCategoryCatalog.js';
 import { INSURANCE_COMPANIES } from './insuranceCompanies.js';
 
 /**
@@ -93,8 +94,10 @@ const CITIZEN_MONTHLY_GOODS_NEED = 0.25;
 /** What a citizen burns to keep warm, and the goods that can supply it (firewood today; coal, oil... later). */
 const HEAT_GOODS = ['firewood'];
 const HEAT_TOTAL_KEY = 'heat';
+/** Units a citizen burns a month to boil the water he drinks: all there is to burn in spring and in summer, and the fire that heats does it at the same time. */
+const CITIZEN_MONTHLY_BOILING_NEED = 0.1;
 /** Units a citizen burns a month, by season: nobody heats in spring nor in summer, and autumn asks less than winter. */
-const CITIZEN_HEAT_BY_SEASON = Object.freeze({ spring: 0, summer: 0, autumn: 0.15, winter: 0.25 });
+const CITIZEN_HEAT_BY_SEASON = Object.freeze({ spring: CITIZEN_MONTHLY_BOILING_NEED, summer: CITIZEN_MONTHLY_BOILING_NEED, autumn: 0.15, winter: 0.25 });
 /** The same spread over the year, whose seasons all last as long. */
 const CITIZEN_MONTHLY_HEAT_NEED = Object.values(CITIZEN_HEAT_BY_SEASON).reduce((sum, amount) => sum + amount, 0) / Object.keys(CITIZEN_HEAT_BY_SEASON).length;
 /** Heat one market stall can hold at once. */
@@ -209,16 +212,16 @@ const lumberjack = ({ displayName, good, clients, clientsOnly = false, requiredS
   construction: { price: 45, category: 'industry' },
   employment: { sector: 3, workerNeed: 2, requiredSkill, pollution },
   // When the trees in its range run short, it buys plots the owner's house put up for sale for a forest (`use`, see LandUseCatalog.js), to plant its own.
-  // `resource` is what the trees give; it buys when fewer than `buysBelowSources` of them still hold some within its range, and up to `tilesPerPurchase` tiles a month.
-  // First values, to tune by playing.
-  landPurchase: { use: 'forest', resource: 'wood', buysBelowSources: 2, tilesPerPurchase: 4 },
+  // `resource` is what the trees give; it buys when what they hold within its range, with what its own plots give once grown, makes less than `buysBelowMonths` months of its work: a plant takes
+  // a year to become a tree, so it has to begin a year ahead. Up to `tilesPerPurchase` tiles a month. First values, to tune by playing.
+  landPurchase: { use: 'forest', resource: 'wood', buysBelowMonths: 12, tilesPerPurchase: 4 },
   resourceRoles: [{
     role: 'producer',
     categories: [good],
     schedule: { unit: 'always' },
     amount: 10,
     outputRoom: 10 * OUTPUT_ROOM_MONTHS,
-    source: { resource: 'wood', range: 6, consume: 1 },
+    source: { resource: WOOD_RESOURCE, range: 6, perUnit: WOOD_PER_LOG },
     clients,
     ...(clientsOnly ? { clientsOnly: true } : {}),
     periodLock: { field: 'lastProductionMonth', unit: 'month' },
@@ -375,8 +378,8 @@ const HOUSE_GOODS_CONSUMER = {
 };
 
 /**
- * Water as a real need, not a coverage flag: a quantity of cubic metres per inhabitant per month, same shape as the diet or the goods
- * (ConsumeResource drains it, the water tank's own producer role refills it from the groundwater of the land). The tank's
+ * Water as a real need, not a coverage flag: a quantity of cubic metres per inhabitant per month, same shape as the diet: the house keeps
+ * a month of it and drinks some every day (FeedHouses.js), the water tank's own producer role refills it from the groundwater of the land. The tank's
  * capacity is a flat figure standing for its reservoir: it is not yet derived from its staffing, and the groundwater is not yet
  * a depleting reserve of the map (a later step), so one tank leaves part of the city dry when it serves more than its reservoir.
  */
@@ -389,8 +392,8 @@ const WATER_CONSUMER = {
   categories: ['water'],
   amount: CITIZEN_MONTHLY_WATER_NEED,
   stockTarget: { periods: 1 },
-  schedule: { unit: 'always' },
-  periodLock: { field: 'lastWaterMonth', unit: 'month' },
+  // Drunk every day out of the house's own stock, not once a month: a part of the need covered counts, and so does a tank that opens in the middle of a month.
+  drunkDaily: true,
   outcomeField: 'lastWaterConsumption',
 };
 
@@ -456,19 +459,18 @@ const serviceConsumer = (category) => ({
 });
 
 /**
- * A third need, parallel to the others: what a citizen burns to keep warm. Firewood serves it today; any other
- * good added to `HEAT_GOODS` serves it too — a citizen is warm as soon as ANY of them covers the need.
+ * A third need, parallel to the others, under a tent as in a house: what a citizen burns to keep warm and to boil his water, a fire for both. Every day out of the house's own stock
+ * (FeedHouses.js), after what its people gathered by hand.
  */
 const HOUSE_HEAT_CONSUMER = {
   role: 'consumer',
   categories: [...HEAT_GOODS],
-  needsWalls: true,
   totalKey: HEAT_TOTAL_KEY,
   amount: CITIZEN_MONTHLY_HEAT_NEED,
   amountBySeason: CITIZEN_HEAT_BY_SEASON,
+  boiling: CITIZEN_MONTHLY_BOILING_NEED,
   stockTarget: { periods: 1 },
-  schedule: { unit: 'always' },
-  periodLock: { field: 'lastHeatConsumptionMonth', unit: 'month' },
+  burntDaily: true,
   outcomeField: 'lastHeatConsumption',
 };
 
@@ -903,17 +905,19 @@ export const BUILDING_ECONOMY = {
   // Raw-material producer (2026-09-23): the first building whose output comes from
   // the map itself. `source` is the whole mechanism — it works only while `range`
   // tiles around it hold a natural resource of that kind (trees are 'wood', see
-  // natureEconomy.js), each month's production fells `consume` of them, and the
-  // same range gates its placement. Retune or reuse it for any natural resource.
+  // natureEconomy.js), each unit made takes `perUnit` of what they hold, a tree
+  // with none left leaves the map, and the same range gates its placement.
+  // Retune or reuse it for any natural resource.
   //
   // Two trades, two goods out of the same trees (docs/gameplay/TENTS_AND_HOUSES.md). Same mesh and footprint (see buildingAssets.js / buildingFootprint.js).
-  // The people of a tent can hold both: no real house rises without the planks of the one, nor is warm without the logs of the other.
+  // Each is a skill of its own, as the sawmill's: a founder holds one trade, and nobody fells and saws at once. The people of a tent have the three: no real house rises without the planks
+  // of the one, nor is warm without the logs of the other.
   // 'Lumberjack' splits firewood for the markets alone (their heat distributor, HEAT_GOODS), which sell it on to the houses: they buy it from him all year long for the winter, and the
   // warehouse keeps what they have no room for.
   'Lumberjack': lumberjack({
     displayName: 'Boisilleur',
     good: 'firewood',
-    requiredSkill: 'travail-du-bois',
+    requiredSkill: 'boisillage',
     clients: ['Market-Stall-Red'],
     clientsOnly: true,
     pollution: 1,
@@ -922,7 +926,7 @@ export const BUILDING_ECONOMY = {
   'Lumberjack-Industry': lumberjack({
     displayName: 'Bûcheron',
     good: 'wood',
-    requiredSkill: 'travail-du-bois',
+    requiredSkill: 'bucheronnage',
     clients: ['Sawmill', 'House-Blue'],
     pollution: 2,
   }),
@@ -946,7 +950,7 @@ export const BUILDING_ECONOMY = {
 
   // The mine: draws stone, iron and gold out of the rocks around it, each a producer entry of its own (a producer may have several outputs). What a rock holds is
   // declared with its piece (naturePropCatalog.js); the mine takes `amount` a month of each from the stocks of the rocks in range, and a rock left with nothing
-  // goes (see ProduceResource `source.draw`). Sold to a warehouse; the merchants export all three, the artisans set the gold into their pots and plates.
+  // goes (see ProduceResource `source`). Sold to a warehouse; the merchants export all three, the artisans set the gold into their pots and plates.
   'Mine': {
     displayName: 'Mine',
     placementNotice: true,
@@ -962,7 +966,7 @@ export const BUILDING_ECONOMY = {
       schedule: { unit: 'always' },
       amount,
       outputRoom: amount * OUTPUT_ROOM_MONTHS,
-      source: { resource, range: 6, draw: true },
+      source: { resource, range: 6, perUnit: 1 },
       clients,
       // No `field`: the lock is kept per good (a dedicated field would hold only one of the three)
       periodLock: { unit: 'month' },
@@ -1205,8 +1209,9 @@ export const BUILDING_ECONOMY = {
         role: 'producer',
         categories: ['water'],
         schedule: { unit: 'always' },
+        // Filtered day after day, by who is there that day: with one worker out of two, half the water.
         amount: WATER_TANK_M3_PER_MONTH,
-        periodLock: { field: 'lastWaterProductionMonth', unit: 'month' },
+        everyDay: true,
         // Never reaches a hub: its own 'distributor' role below hands it straight to the houses.
         deliversTo: 'house',
       },

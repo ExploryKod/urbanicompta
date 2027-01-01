@@ -1,5 +1,5 @@
 import { hasResourceRole, getLinkCapacityForRole } from './ResourceRolePolicy.js';
-import { isWithinRange, findNaturalSourcesInRange } from './ResourceRangePolicy.js';
+import { isWithinRange, findNaturalSourcesInRange, unitsInSources } from './ResourceRangePolicy.js';
 import { rankHubsByPriority } from './HubPriorityPolicy.js';
 import { isRoadNeedMet, getNaturalSources } from '../../../../shared/building-catalog/resourceRoleQueries.js';
 
@@ -43,7 +43,7 @@ export function rankRequirementCandidates(pos, candidates, requirement) {
 export function canPlaceBuildingAt({ x, y, buildingType, naturalCandidates }) {
   // A producer with several sources (a mine: stone, iron, gold) is placed where it can draw on at least one of them
   const sources = getNaturalSources(buildingType);
-  if (sources.length > 0 && sources.every((source) => findNaturalSourcesInRange({ x, y }, naturalCandidates, source).length === 0)) {
+  if (sources.length > 0 && sources.every((source) => unitsInSources(findNaturalSourcesInRange({ x, y }, naturalCandidates, source), source) < 1)) {
     return { ok: false, reason: 'natural_resource_missing' };
   }
   return { ok: true };

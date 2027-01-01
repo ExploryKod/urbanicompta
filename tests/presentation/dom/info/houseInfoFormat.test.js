@@ -18,9 +18,9 @@ describe('formatHouseResourcesModel — needs first, goods in detail', () => {
     const model = formatHouseResourcesModel({ buildingType: 'House-Red', lastConsumption: null });
     expect(model.needs.map((need) => need.kind)).toEqual(['food', 'goods', 'heat', 'light', 'services']);
     expect(model.needs[0].kind).toBe('food');
-    // Under a tent, the comfort of a house is no need.
+    // Under a tent, the comfort of a house is no need; a fire is.
     const tent = formatHouseResourcesModel({ buildingType: 'House-Red', houseLevel: 0, lastConsumption: null });
-    expect(tent.needs.map((need) => need.kind)).toEqual(['food', 'services']);
+    expect(tent.needs.map((need) => need.kind)).toEqual(['food', 'heat', 'services']);
   });
 
   test('a fully fed house reads 8/8, met', () => {

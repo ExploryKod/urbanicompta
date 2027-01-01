@@ -7,7 +7,7 @@
  *
  * @param {{ houseId: string, citizens: ReadonlyArray<{ id: string, firstName: string, health: number, mentalHealth: number, workplaceId: string | null }>, seeksWork: boolean, wealthy: boolean, isInvalid: (citizen: object) => boolean }} params
  *   seeksWork: whether the residents of this household's category look for a job (the administrators' do not)
- * @returns {Array<{ id: string, houseId: string, firstName: string, status: 'away' | 'worker' | 'administrator' | 'wealthy' | 'invalid' | 'unemployed', workplaceId: string | null }>}
+ * @returns {Array<{ id: string, houseId: string, firstName: string, status: 'away' | 'worker' | 'administrator' | 'wealthy' | 'invalid' | 'unemployed', workplaceId: string | null, trade: string | null }>} `trade`: the one a founder came with
  */
 export function residentsOfHouse({ houseId, citizens, seeksWork, wealthy, isInvalid, travellerId }) {
   if (!houseId) throw new Error('[residents] a household needs its id');
@@ -27,6 +27,7 @@ export function residentsOfHouse({ houseId, citizens, seeksWork, wealthy, isInva
       // An explorer on his journey still lives there: he keeps his place, and is neither at his post nor out of work.
       status: citizen.id === travellerId ? 'away' : !seeksWork ? 'administrator' : citizen.workplaceId !== null ? 'worker' : wealthy ? 'wealthy' : isInvalid(citizen) ? 'invalid' : 'unemployed',
       workplaceId: citizen.workplaceId,
+      trade: citizen.trade,
     };
   });
 }

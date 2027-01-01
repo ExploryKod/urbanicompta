@@ -14,7 +14,7 @@ régler en jouant.
 
 ## L'explorateur
 
-- C'est un **poste des fondateurs** (`FounderPostCatalog.js`, un seul au départ) et une **activité libre** des citoyens sans emploi, dans chaque catégorie sociale (`FreeActivityCatalog.js`, aucun tant que le joueur
+- C'est un **poste des fondateurs** (`FounderPostCatalog.js`, une place, fermée tant que le joueur ne la demande pas) et une **activité libre** des citoyens sans emploi, dans chaque catégorie sociale (`FreeActivityCatalog.js`, aucun tant que le joueur
   n'en demande pas).
 - **C'est le joueur qui décide de son départ**, depuis le premier onglet de la maison des fondateurs (`explorersPanel.js`), qui liste chaque explorateur du hameau. Il choisit d'avance pour combien de villes il se
   prépare (1 à 3, donc 2, 4 ou 6 repas), et un message le prévient quand le sac est plein. Il l'envoie, ou augmente le nombre de villes et attend encore. Pourquoi : quand il partait tout seul dès 2 repas,
@@ -27,8 +27,12 @@ régler en jouant.
   avec 6 trois (le maximum), et jamais plus que les places libres. Le groupe arrive 3 jours après avoir réservé.
 - Son salaire est le même quel que soit le nombre de groupes : un long voyage coûte moins cher au Trésor.
 - **Il n'est qu'à un endroit, et sa place l'attend.** Pendant le voyage il ne mange pas chez lui et ne tient aucun autre poste que celui d'explorateur, que personne ne reprend ; il compte toujours parmi les
-  habitants de sa maison, donc aucun groupe ne peut s'installer à sa place, et la fiche le dit (« 6/6 hab., dont 1 en voyage »). Cela vaut pour tout citoyen qui part pour revenir : celui que la SCI envoie chercher
+  habitants de sa maison, donc aucun groupe ne peut s'installer à sa place. La fiche dit « 5/6 présents, 1 en voyage », et la carte ne montre plus son personnage jusqu'à son retour. Cela vaut pour tout citoyen qui part pour revenir : celui que la SCI envoie chercher
   des locataires quitte aussitôt ce qu'il faisait. Sa maison n'est pas comptée sans emploi. Un seul voyage à la fois par maison.
+- **Chez les fondateurs, part celui dont le métier manque le moins** (`founderTrades.js`, `TravellerPolicy.js`) : d'abord qui n'a aucun poste, puis le dernier de la liste des métiers, le bûcheron avant l'hydraulique. Le
+  panneau le nomme avant le départ. Envoyer un fondateur, c'est donc renoncer à ce qu'il faisait.
+- **Son rôle finit avec son voyage.** Le jour du retour (`explorerBack`), une alerte le dit au joueur avec ce qu'il a trouvé, et la place d'explorateur se referme. Il reprend son ancien poste s'il est libre, sinon il cueille
+  et chasse. Un nombre d'explorateurs que le joueur a laissé sans limite chez les habitants reste ouvert.
 - La paie va à son foyer, sans impôt ni cotisation. Elle est écrite au départ : une ligne de l'État (`exploration_pay`), une ligne du foyer (`household_exploration_pay`).
 
 ## Ce que la nature donne

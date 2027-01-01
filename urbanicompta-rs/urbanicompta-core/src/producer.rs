@@ -238,6 +238,8 @@ pub struct ServiceFlow {
     pub units: u32,
     /// Before the subsidy and the VAT, in euros.
     pub unit_price: f64,
+    /// Whether the house pays it: the city pays the whole price of what the founders are given.
+    pub house_pays: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -882,7 +884,8 @@ pub fn settle_producer_charges(
             table.get(&flow.service).copied().ok_or_else(|| LedgerError::Catalog { what: format!("{what} for {}", flow.service) })
         };
         let gross = to_centimes(f64::from(flow.units) * flow.unit_price);
-        let subsidy = scale(gross, &[percent_of(&month.subsidies, "subsidy")? / 100.0]);
+        let percent = percent_of(&month.subsidies, "subsidy")?;
+        let subsidy = scale(gross, &[if flow.house_pays { percent } else { 100.0 } / 100.0]);
         let ht = gross - subsidy;
         let vat = scale(ht, &[percent_of(&month.vat_rates, "VAT rate")? / 100.0]);
         bills.push(Bill { flow, ttc: ht + vat, ht, vat, subsidy });

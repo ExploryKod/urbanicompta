@@ -8,6 +8,7 @@ import { openAdministratorSection } from '../AdministratorPanel.js';
 import { LABOUR_SIGNS, signElement } from '../../shell/SignCatalog.js';
 import { sitePercent } from '../../../../contexts/construction/application/queries/ReadConstructionSite.js';
 import { SITE_PRIORITY_BOXES } from '../../../../shared/construction-catalog/ConstructionSiteCatalog.js';
+import { GATHERING_ACTIVITIES } from '../../../../shared/accounting-catalog/GatheringAidCatalog.js';
 import { EXPLORER_POST, FORAGER_POST } from '../../../../shared/population/FounderPostCatalog.js';
 import { foundersHouseOf } from '../../../../shared/population/workforceQueries.js';
 import { gatheringSentence } from '../../shell/gatheringWords.js';
@@ -22,7 +23,7 @@ const SITES_TAB_LABEL = 'Chantiers';
 const SITES_HINT = 'Chaque jour, la priorité 1 reçoit ses bâtisseurs d’abord ; dans une même priorité, le plus ancien passe avant.';
 
 const WORKPLACE_HINT = 'Un bâtiment dont vous fermez des postes produit moins, mais libère des bras pour les autres. Bâtir en amateur est libre et sans salaire ; cueillir aussi, sauf si la ville partage son trésor.';
-const FOUNDERS_HINT = 'La priorité 1 est servie d’abord, et les postes d’une même priorité se partagent les fondateurs. Dans un bâtiment, ils prennent les postes libres sans salaire, tant qu’ils mangent et boivent assez.';
+const FOUNDERS_HINT = 'La priorité 1 est servie d’abord. Chaque fondateur a un métier : lui seul peut tenir le poste libre d’un bâtiment qui le demande, sans salaire, tant qu’ils mangent et boivent assez. Qui n’a pas de poste cueille et chasse.';
 
 /**
  * Quick changes (posts opened one by one) are applied once, this long after the last (milliseconds): the workers are shared out again each time, and a server
@@ -142,7 +143,7 @@ export class WorkSectionPresenter {
 
     const withStates = (tab) => (tab.founders ? { ...tab, blocks: tab.blocks.map((block) => (block.workers > 0 && states[block.type] ? { ...block, state: states[block.type] } : block)) } : tab);
     // What the city pays those who gather, when it shares its treasure.
-    const withPay = (tab) => ({ ...tab, blocks: tab.blocks.map((block) => (block.activity === 'forage' ? { ...block, pay: gatheringAid } : block)) });
+    const withPay = (tab) => ({ ...tab, blocks: tab.blocks.map((block) => (GATHERING_ACTIVITIES.includes(block.activity) ? { ...block, pay: gatheringAid } : block)) });
     this.#board = { ...board, tabs: [...board.tabs.map(withStates).map(withPay), sitesTab(sites)] };
     showOnLeave('work-on-leave', board.onLeave);
     const { tabs } = this.#board;

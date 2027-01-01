@@ -187,6 +187,12 @@ pub struct Closing<'a> {
     pub days_per_month: i64,
 }
 
+/// Whether a house pays for the services it was given; one that is gone is billed nothing anyway (`producer.rs`).
+fn pays_services(catalog: &PriceCatalog, world: &World, house: &str) -> Result<bool, String> {
+    let Some(house) = world.buildings.get(house) else { return Ok(true) };
+    catalog.pays_services(&house.kind).map_err(|error| format!("{error:?}"))
+}
+
 fn ledger(error: LedgerError) -> String {
     format!("{error:?}")
 }
@@ -333,7 +339,7 @@ pub fn play_month(
         households: pay.households,
         owner: pay.owner,
         pairs: goods_pairs(&catalog, deliveries, delivered.year, delivered.month_index)?,
-        services: service_flows(&catalog, deliveries, delivered.year, delivered.month_index, |building, service| prices.service(building, service))?,
+        services: service_flows(&catalog, deliveries, delivered.year, delivered.month_index, |house| pays_services(&catalog, world, house), |building, service| prices.service(building, service))?,
         subsidies: settings.subsidies.clone(),
         vat_rates: settings.vat_rates.clone(),
         house_sales: Vec::new(),

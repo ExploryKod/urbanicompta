@@ -83,6 +83,12 @@ async function enrichBuildingInfoViewModel(groupId, vm, housing, construction) {
     }
   }
 
+  // What a workplace makes and how far it is (the Résumé tab); a house says it in its Entreprises tab.
+  const isWorkplace = groupId !== BUILDING_INFO_GROUPS.nature && groupId !== BUILDING_INFO_GROUPS.house;
+  if (isWorkplace && vm.uniqueId && getResourceRoles(vm.buildingType).some((entry) => entry.role === 'producer')) {
+    extra.production = await vm.supply.describeProduction(vm.uniqueId);
+  }
+
   if (groupId === BUILDING_INFO_GROUPS.farm) {
     const budget = await vm.accounting.getTreasurySnapshot();
     if (budget?.turn !== undefined) {
@@ -260,8 +266,11 @@ async function showSiblings(buildingRow, ctx) {
       if (stepping) return;
       stepping = true;
       const { type, x, y, ...row } = alike[(index + direction + alike.length) % alike.length];
-      void presentBuildingInfoSelection({ userData: { id: type, instanceId: instanceIdFromHouseRow(row), x, y } }, ctx, { keptTab: activeBuildingInfoTab() })
+      const instanceId = instanceIdFromHouseRow(row);
+      void presentBuildingInfoSelection({ userData: { id: type, instanceId, x, y } }, ctx, { keptTab: activeBuildingInfoTab() })
         .finally(() => { stepping = false; });
+      // The map goes along: closed, the sheet leaves the player in front of the building he was reading.
+      ctx.scene.lookAtBuilding(instanceId);
     },
   });
 }

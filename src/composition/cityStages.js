@@ -4,17 +4,16 @@
  */
 import { isTent } from '../shared/building-identity/houseLevel.js';
 import { skillsAskedBy } from '../shared/building-catalog/siteCrewQueries.js';
-import { FIRST_CHAIN, FIRST_TANK, FIRST_WORKPLACES } from '../shared/construction-catalog/ConstructionSiteCatalog.js';
+import { COLD_RISKS, WATER_RISKS } from '../shared/population/OutbreakCatalog.js';
+import { FIREWOOD_MAKER, FIRST_CHAIN, FIRST_TANK, FIRST_WORKPLACES } from '../shared/construction-catalog/ConstructionSiteCatalog.js';
 import { formatEuro } from '../contexts/accounting/presentation/formatMoney.js';
-import { SUGGESTED_GATHERING_AID } from '../shared/accounting-catalog/GatheringAidCatalog.js';
+import { gatherersIn, SUGGESTED_GATHERING_AID } from '../shared/accounting-catalog/GatheringAidCatalog.js';
 import { monthOf } from '../shared/resource-catalog/CropCalendarPolicy.js';
 import { MONTHS_PER_YEAR } from '../shared/time/TimeCalendar.js';
 import { harvestEntryOf } from '../shared/building-catalog/openPosts.js';
 import { DEPARTURE_CAUSES, drivesPeopleAway } from '../shared/population/DepartureCauseCatalog.js';
 import { hungerStagesOf, longestHunger } from '../shared/population/HouseMealPolicy.js';
 import { groupGrantsSkill, houseIsOutsideHealth } from '../shared/population/workforceQueries.js';
-import { EXPEDITION_MAX_GROUPS, EXPEDITION_MEALS_PER_GROUP } from '../shared/population/ImmigrationCatalog.js';
-import { mealsInReserve } from '../shared/population/WildReservePolicy.js';
 
 const worksFor = (houseType) => (type) => skillsAskedBy(type).some((skill) => groupGrantsSkill(houseType, skill));
 
@@ -112,23 +111,18 @@ function readGoals({ houses, rows, time, tradeOpening, month }) {
 }
 
 /**
- * What the founders do in the workplaces before the residents (FounderPostPolicy.js): the granary and the tank nobody can hold yet but them, a reserve that can feed an explorer, and the first residents
- * who take a post from them.
+ * The first workplaces before the residents (FounderPostPolicy.js): the granary, which waits for the people of its trade, the tank the founder of the trade can hold, and the first residents who take a
+ * post from them.
  */
-function readFoundersWork({ houses, rows, founders, foragerPortions, founderWorkplaces }) {
+function readFoundersWork({ houses, rows, founderWorkplaces }) {
   const told = [];
-  const settlers = houses.filter(({ type }) => !houseIsOutsideHealth(type));
-  const inhabited = settlers.filter(({ pop }) => pop > 0);
+  const inhabited = houses.filter(({ type, pop }) => !houseIsOutsideHealth(type) && pop > 0);
   const waits = (type) => {
     const standing = rows.filter((row) => row.type === type);
     return standing.length > 0 && standing.every(({ employees }) => employees.worker === 0) && !inhabited.some((home) => worksFor(home.type)(type));
   };
-  if (waits(FIRST_CHAIN.granary)) told.push({ milestoneId: 'granary-stands', params: { granaryType: FIRST_CHAIN.granary, founders, foragerPortions } });
+  if (waits(FIRST_CHAIN.granary)) told.push({ milestoneId: 'granary-stands', params: { granaryType: FIRST_CHAIN.granary } });
   if (waits(FIRST_TANK)) told.push({ milestoneId: 'tank-stands', params: { tankType: FIRST_TANK } });
-  const meals = Math.floor(mealsInReserve(rows));
-  if (meals >= EXPEDITION_MAX_GROUPS * EXPEDITION_MEALS_PER_GROUP && inhabited.length === 0) {
-    told.push({ milestoneId: 'reserve-for-explorer', params: { meals, tankType: FIRST_TANK, tankStands: rows.some(({ type }) => type === FIRST_TANK), freeHomes: settlers.length > 0 } });
-  }
   const taken = founderWorkplaces.filter((type) => rows.some((row) => row.type === type) && inhabited.some((home) => worksFor(home.type)(type)));
   if (taken.length > 0) told.push({ milestoneId: 'residents-take-over', params: { workplaces: taken } });
   return told;
@@ -146,19 +140,22 @@ function readFoundersWork({ houses, rows, founders, foragerPortions, founderWork
  * @param {object | null} city.month the figures of the month just closed (readGoals), null on the other days
  * @param {{ aid: number, treasury: number, homes: { count: number, cost: number } }} city.gathering what the city pays those who gather, in euros a month for each, what its Treasury holds, and what the real
  *   houses in the place of its tents would take out of it
- * @param {number} city.founders how many founders live there
- * @param {number} city.foragerPortions what a gatherer brings back in a day at this difficulty (`foragerPortionsOf`)
  * @param {ReadonlyArray<string>} city.founderWorkplaces the types of workplace the player opened to the founders
  * @returns {Array<{ milestoneId: string, occurrence?: string | number, params?: object }>}
  */
-export function readCityStages({ houses, rows, time, tutorial, taxesCollected, tradeOpening, month, gathering, founders, foragerPortions, founderWorkplaces }) {
-  const told = [...readGoals({ houses, rows, time, tradeOpening, month }), ...readFoundersWork({ houses, rows, founders, foragerPortions, founderWorkplaces })];
+export function readCityStages({ houses, rows, time, tutorial, taxesCollected, tradeOpening, month, gathering, founderWorkplaces }) {
+  const told = [...readGoals({ houses, rows, time, tradeOpening, month }), ...readFoundersWork({ houses, rows, founderWorkplaces })];
   const stands = (type) => rows.some((row) => row.type === type);
   const ill = houses.filter(({ outbreak }) => outbreak?.since === time);
-  if (ill.length > 0) {
-    const people = ill.reduce((sum, { outbreak }) => sum + outbreak.sick.length, 0);
-    told.push({ milestoneId: 'raw-water-illness', occurrence: time, params: { illness: ill[0].outbreak.illness, houses: ill.length, people, tankType: FIRST_TANK, tankStands: stands(FIRST_TANK) } });
-  }
+  const caught = (milestoneId, illnesses, params) => {
+    const homes = ill.filter(({ outbreak }) => illnesses.includes(outbreak.illness));
+    if (homes.length === 0) return;
+    // The worst of those caught today gives its name to the news.
+    const illness = illnesses.findLast((one) => homes.some(({ outbreak }) => outbreak.illness === one));
+    told.push({ milestoneId, occurrence: time, params: { illness, houses: homes.length, people: homes.reduce((sum, { outbreak }) => sum + outbreak.sick.length, 0), ...params } });
+  };
+  caught('raw-water-illness', WATER_RISKS.map(({ illness }) => illness), { tankType: FIRST_TANK, tankStands: stands(FIRST_TANK) });
+  caught('cold-illness', COLD_RISKS.map(({ illness }) => illness), { makerStands: stands(FIREWOOD_MAKER) });
 
   // The rest speaks to a city that begins: a city without a tent has gone past it.
   const settlers = houses.filter(({ type }) => !houseIsOutsideHealth(type));
@@ -172,7 +169,7 @@ export function readCityStages({ houses, rows, time, tutorial, taxesCollected, t
   const earners = earnersOf(rows);
   const homes = settlers.filter(({ pop }) => pop > 0);
   // People who gather for nothing begin to complain: the city may share its treasure with them.
-  const gatherers = homes.reduce((sum, { freeTime }) => sum + (freeTime?.forage ?? 0), 0);
+  const gatherers = homes.reduce((sum, home) => sum + gatherersIn(home), 0);
   if (gathering.aid === 0 && gatherers > 0 && homes.some(({ id, departures }) => !earners.has(id) && complains({ departures }))) {
     const cost = gatherers * SUGGESTED_GATHERING_AID;
     const { treasury, homes: toBuild } = gathering;

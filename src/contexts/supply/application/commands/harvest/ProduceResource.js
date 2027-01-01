@@ -1,4 +1,4 @@
-import { isOperational, staffedAmountOf, staffingShare } from '../../../domain/policies/OperationalGatePolicy.js';
+import { dailyShareOf, inputTakenAt, isOperational, madeByStaff, staffingShare } from '../../../domain/policies/OperationalGatePolicy.js';
 import { BASIS_POINTS, roundQuotient, toBasisPoints } from '../../../../../shared/money/fixedPoint.js';
 import {
   addCategoryAmount,
@@ -8,7 +8,8 @@ import {
 import { matchesSchedule } from '../../../domain/policies/ResourceSchedulePolicy.js';
 import { isLockedForPeriod, buildLockUpdate } from '../../../domain/policies/PeriodLockPolicy.js';
 import { getResourceRoles, hasResourceRole, sellerStockShape, stockShapeFor } from '../../../domain/policies/ResourceRolePolicy.js';
-import { findNaturalSourcesInRange } from '../../../domain/policies/ResourceRangePolicy.js';
+import { findNaturalSourcesInRange, unitsInSources } from '../../../domain/policies/ResourceRangePolicy.js';
+import { isSpent } from '../../../../../shared/resource-catalog/WildFoodCatalog.js';
 import { getDaysPerMonth } from '../../../../../config/events.js';
 import { getBuildingDefinition } from '../../../../../shared/building-catalog/buildingCatalog.js';
 import { firstHarvestYearOf } from '../../../../../shared/building-catalog/openPosts.js';
@@ -74,12 +75,11 @@ const isOwnInput = (input) => !input.from || input.from.reserveMonths > 0;
  *   - `requiresOpenDeal: true` — the entry makes a deal for a trade, so it runs only while the trade context says one
  *     is open for its good (`dealGate.isOpen(category)`): no city to deal with, nothing made. A gate that was never
  *     given throws, it never lets the entry through.
- *   - `source: { resource, range, consume | draw }` — makes the entry a RAW-MATERIAL
- *     producer: it works only while enough natural resources of that kind lie
- *     within `range` tiles, and each production uses `consume` of them up
- *     (the nearest ones, removed from the game). With `draw: true` the entry
- *     instead takes its `amount` out of the stocks of the sources in range (a
- *     rock holds stone, iron, gold), and a source left with nothing is removed.
+ *   - `source: { resource, range, perUnit }` — makes the entry a RAW-MATERIAL
+ *     producer: it takes `perUnit` of the resource for each unit it makes out of
+ *     the stocks of the sources within `range` tiles (a tree holds wood, a rock
+ *     stone, iron, gold), the nearest first, and makes no more than they hold. A
+ *     source left with nothing that does not grow back is removed.
  *     No natural resource is named here. The player's "no resource" warning is not stored: it is derived
  *     from the same rule (see listNoResourceBuildingIds in createSupplyContext).
  * An entry with a `totalKey` writes through the full set of categories
@@ -132,21 +132,17 @@ export class ProduceResource {
   }
 
 
-  /**
-   * Takes `amount` of `resource` from the nearest sources, one after the other, out of what each of them holds (their record's stocks). A source that holds
-   * nothing at all any more (every deposit of the piece spent) is used up: it leaves the game, as a tree does.
-   */
+  /** Takes `amount` of `resource` from the nearest sources, one after the other, out of what each of them holds (their record's stocks). One that is spent leaves the game (`isSpent`). */
   async #drawFromSources(sources, resource, amount) {
     let left = amount;
     for (const source of sources) {
       if (left <= 0) break;
-      const held = source.stocks?.[resource] ?? 0;
+      const held = source.stocks[resource];
       const taken = Math.min(held, left);
-      if (taken <= 0) continue;
       left -= taken;
       const stocks = { ...source.stocks, [resource]: held - taken };
       await this.supplyBuildingRepository.updateBuildingFields(source.id, { stocks });
-      if (Object.values(stocks).every((value) => !(value > 0))) {
+      if (isSpent(stocks)) {
         await this.removeBuilding?.({ instanceId: source.id });
       }
     }
@@ -419,14 +415,13 @@ export class ProduceResource {
 
       // A raw-material producer needs its natural resource in range.
       let sources = [];
-      const sourceNeed = entry.source ? (entry.source.consume ?? 1) : 0;
       if (entry.source) {
         sources = findNaturalSourcesInRange(
           building,
           await this.supplyBuildingRepository.listNaturalResources(),
           entry.source
         );
-        if (sources.length < sourceNeed) {
+        if (unitsInSources(sources, entry.source) < 1) {
           firstFailure ??= 'no_resource';
           continue;
         }
@@ -512,6 +507,11 @@ export class ProduceResource {
         if (entry.scale === 'population') multiplier = pop;
       }
       let amount = (entry.amount ?? 0) * multiplier;
+      if (entry.everyDay) {
+        const daysPerMonth = getDaysPerMonth();
+        if (!Number.isInteger(period.turn)) throw new Error(`[supply] ${building.type} makes a share of its month each day, and the day is not told`);
+        amount = dailyShareOf(amount, { day: period.turn % daysPerMonth, daysPerMonth });
+      }
       // What the entry declares can move its yield (`yieldFactor`, e.g. the climate of the year for a crop, docs/gameplay/PLAN_CRISES.md).
       if (entry.yieldFactor) {
         const factor = this.yieldFactors[entry.yieldFactor];
@@ -523,14 +523,10 @@ export class ProduceResource {
       // The share also scales a transformation's inputs, below, so a half-staffed workshop burns half of what it would.
       const staffed = entry.requiresOperational === false ? 1 : staffingShare({ worker: building.worker, workerNeed: building.workerNeed });
       if (handsShare) amount = Math.max(1, roundQuotient([amount, handsShare[0]], [handsShare[1]]));
-      else if (staffed < 1 && amount > 0) amount = Math.max(1, staffedAmountOf(amount, { worker: building.worker, workerNeed: building.workerNeed }));
+      else if (staffed < 1) amount = madeByStaff(amount, { worker: building.worker, workerNeed: building.workerNeed });
 
-      // A source that is drawn from gives what it holds, no more: the mine takes the month's amount, or what the rocks in range have left of it.
-      const drawing = entry.source?.draw === true;
-      if (drawing) {
-        const available = sources.reduce((sum, source) => sum + (source.stocks?.[entry.source.resource] ?? 0), 0);
-        amount = Math.min(amount, available);
-      }
+      // The sources give what they hold, no more: the month's amount, or what the trees or the rocks in range have left.
+      if (entry.source) amount = Math.min(amount, unitsInSources(sources, entry.source));
 
       // A reservoir cannot overflow: a building that declares a stock ceiling (a tank, a power plant), or the room it has for what it makes (`outputRoom`), makes only what fits
       // under it, and burns only the share of its inputs that makes. Full, it makes nothing and takes nothing.
@@ -559,7 +555,7 @@ export class ProduceResource {
       // produces nothing AND stays unlocked for the period, so it runs as
       // soon as it is supplied. The same `multiplier` scales the recipe, so
       // its ratio holds whatever scales the output.
-      const inputNeed = (input) => (share < 1 ? Math.max(1, Math.ceil((input.amount ?? 0) * multiplier * share)) : (input.amount ?? 0) * multiplier);
+      const inputNeed = (input) => inputTakenAt((input.amount ?? 0) * multiplier, share);
       const inputs = (entry.inputs ?? []).filter((input) => !input.when || matchesSchedule(input.when, period));
       const plan = await this.#planInputs(building, inputs, inputNeed, period?.turn ?? 0);
       if (plan.missing !== (building.activityShortfall?.[category] === true)) {
@@ -572,14 +568,7 @@ export class ProduceResource {
         continue;
       }
 
-      // Raw material: draw from the nearest sources what the entry takes (a mine), or use up the nearest ones whole (a lumberjack's trees).
-      if (drawing) {
-        await this.#drawFromSources(sources, entry.source.resource, amount);
-      } else {
-        for (const used of sources.slice(0, sourceNeed)) {
-          await this.removeBuilding?.({ instanceId: used.id });
-        }
-      }
+      if (entry.source) await this.#drawFromSources(sources, entry.source.resource, amount * entry.source.perUnit);
 
       // Each write is merged back into the whole row: a write scoped to one
       // aggregate returns only that aggregate's fields, and a building that

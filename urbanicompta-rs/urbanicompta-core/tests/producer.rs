@@ -147,6 +147,7 @@ fn month_of(value: &Value) -> Month {
                 label: owned(flow, "label"),
                 units: count(&flow["units"]),
                 unit_price: number(&flow["unitPrice"]),
+                house_pays: flow["housePays"].as_bool().expect("whether the house pays"),
             })
             .collect(),
         subsidies: table("subsidies"),

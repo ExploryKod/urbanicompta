@@ -76,6 +76,7 @@ import { raw } from './safeHtml.js';
 import { LABOUR_SIGNS } from './SignCatalog.js';
 import { wildFoodOf } from '../../../shared/resource-catalog/WildFoodCatalog.js';
 import { goodLabel, wildFoodCalendar } from './CatalogVocabulary.js';
+import { isEditorMode } from '../../../shared/gameplay/gameMode.js';
 import { installExplainOnClick } from './explainOnClick.js';
 import {
     HUD_CITY_RESOURCE_PRODUCTS,
@@ -219,10 +220,13 @@ const railHud = { totals: null, famished: null, hungerRisk: null, hungerStages: 
 
 /**
  * In the map editor there is no hamlet yet: the "nature" tab shows what the map being built holds (set by EditorMapResources), in place of
- * the figures read from the hamlet's records. Null outside the editor.
+ * the figures read from the hamlet's records.
  * @type {Record<string, number> | null}
  */
 let editorMapNature = null;
+
+/** The editor's toolbar starts on every page, a game's too, where its pieces count as full: its figures are read while editing only. */
+const natureOfEditedMap = () => (isEditorMode() ? editorMapNature : null);
 
 /**
  * @param {Record<string, number>} totals what the map holds, per good (every good of the nature tab present)
@@ -326,9 +330,10 @@ function drawWildFoodRow(row, kind, left, most, season) {
 
 function drawRailResources() {
     const payload = railHud.resources;
-    if (!payload && !editorMapNature) return;
+    const edited = natureOfEditedMap();
+    if (!payload && !edited) return;
     const city = payload?.city;
-    const nature = editorMapNature ?? payload.nature;
+    const nature = edited ?? payload.nature;
     for (const product of HUD_CITY_RESOURCE_PRODUCTS) {
         const nodes = popResourceCityNodes[product];
         if (!nodes) continue;
@@ -339,7 +344,7 @@ function drawRailResources() {
         if (!nodes) continue;
         setHudCount(nodes.value, nature?.[product] ?? 0);
         // (the map editor has no season and nothing taken yet: the count is all there is to say)
-        if (!editorMapNature && wildFoodOf(product)) drawWildFoodRow(nodes.row, product, nature[product], payload.natureCapacity[product], payload.season);
+        if (!edited && wildFoodOf(product)) drawWildFoodRow(nodes.row, product, nature[product], payload.natureCapacity[product], payload.season);
     }
 }
 

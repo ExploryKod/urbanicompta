@@ -41,6 +41,7 @@ fn citizen_of(value: &Value) -> Citizen {
         convergence: exact(&value["convergence"]),
         sensitivity: exact(&value["sensitivity"]),
         workplace_id: optional_text(value, "workplaceId").map(str::to_owned),
+        trade: optional_text(value, "trade").map(str::to_owned),
         health: exact(&value["health"]),
         mental_health: exact(&value["mentalHealth"]),
         severe_months: whole(&value["severeMonths"]),
@@ -177,7 +178,7 @@ fn the_town_does_what_the_js_does() {
 
         let mut draws: VecDeque<f64> = list(&step["draws"]).iter().map(exact).collect();
         let plague = run_outbreaks(&catalog, &mut world, &mut citizens, month_key, 5, true, &mut || draws.pop_front().expect("drawn too"));
-        assert_eq!(plague, Ok(whole(&expected["plague"])), "{at}: the dead of the raw water");
+        assert_eq!(serde_json::json!(plague.expect("a day of the illnesses")), expected["plague"], "{at}: the dead of the water and of the cold");
         let pace = Pace {
             days_per_month: 5,
             patience: whole(&step["pace"]["patience"]),

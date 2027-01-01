@@ -29,7 +29,7 @@ export async function guideHousing({ houses, time, monthStarts, announce, desk, 
   if (!monthStarts || lived.length === 0) return;
 
   const standing = new Set((await listRows()).map(({ type }) => type));
-  if (tents.length < lived.length && !standing.has(FIREWOOD_MAKER)) await announce({ milestoneId: 'homes-without-firewood' });
+  if (!standing.has(FIREWOOD_MAKER)) await announce({ milestoneId: 'homes-without-firewood' });
   if (tents.length === 0) return;
   if (Object.values(TIMBER_CHAIN).some((type) => !standing.has(type))) await announce({ milestoneId: 'tents-without-planks' });
   const yards = new Set(skillsToBuild(HOUSE_SITE_KIND).flatMap(siteCompanyTypes));

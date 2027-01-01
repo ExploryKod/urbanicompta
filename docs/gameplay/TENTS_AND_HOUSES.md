@@ -28,13 +28,14 @@ Une vraie maison demande **6 planches et 2 pierres** (`SITE_KINDS.house.goods`) 
   « bois de chauffage » (`firewood`), que seules les maisons brûlent. Avant, un seul bien servait à tout : l'hiver et les chantiers se disputaient la même bûche sans que le joueur puisse le voir.
 - **La scierie** (`Sawmill`) tire deux planches d'un tronc : 10 troncs, 20 planches par mois, soit trois maisons. Un bûcheron suffit à la nourrir. Elle a deux clients : les
   chantiers, et l'atelier de meubles, qui prend 10 planches pour 10 meubles et les lui achète sur place ou à l'entrepôt. Rien n'est réservé aux chantiers : si les meubles prennent tout, il faut une seconde scierie.
-- **La chaîne existe dès la tente.** Bûcheron, scierie et boisilleur sont des lieux de travail de niveau 0, que les fondateurs peuvent bâtir. Leur métier, le « travail du bois » (`travail-du-bois`), est connu des artisans dès la
-  tente. S'il fallait une maison de niveau 1 pour l'apprendre, il faudrait des planches pour savoir faire des planches.
+- **La chaîne existe dès la tente.** Bûcheron, scierie et boisilleur sont des lieux de travail de niveau 0, que les fondateurs peuvent bâtir. Leurs trois métiers, Bûcheron (`bucheronnage`), Boisilleur
+  (`boisillage`) et Travail du bois pour la scierie (`travail-du-bois`), sont connus des artisans dès la tente ; les fondateurs n'ont que les deux premiers. S'il fallait une maison de niveau 1 pour l'apprendre, il faudrait des planches pour savoir faire des planches.
 - **Sans entrepôt.** La scierie achète ses troncs au bûcheron, et le chantier ses planches à la scierie, au vendeur le plus proche, entrepôt compris (`buysFromProducers` sur l'entrée d'une recette,
   `HubServing.listSellers`). L'entrepôt demande une maison de niveau 1 : l'exiger bloquerait la première. C'est aussi moins cher, comme le circuit court de la nourriture. Le bûcheron garde ses priorités de clients.
 - **Le prix d'une planche** part de celui du bûcheron tant qu'aucun entrepôt ne vend de troncs, puis de celui de l'entrepôt (`PriceBook`). Une ville sans scierie peut aussi attendre : on vit longtemps sous la tente.
-- **Le confort attend les murs.** Sous une tente, on mange et on boit ; les objets, le chauffage et l'éclairage sont des besoins de vraie maison (`needsWalls` sur le besoin, `hasNeed` dans `houseLevel.js`, `demand_of` côté
-  serveur). Une tente n'en achète donc pas et sa fiche ne les montre pas. Le boisilleur devient utile à la première vraie maison : le tutoriel l'ouvre avec la scierie, et la dépêche `homes-without-firewood` le rappelle.
+- **Le confort attend les murs.** Sous une tente, on mange, on boit et on fait du feu ; les objets et l'éclairage sont des besoins de vraie maison (`needsWalls` sur le besoin, `hasNeed` dans `houseLevel.js`, `demand_of` côté
+  serveur). Une tente n'en achète donc pas et sa fiche ne les montre pas. Le boisilleur sert dès le premier jour ([FIRST_STAGES.md](FIRST_STAGES.md), « Le feu ») : le tutoriel l'ouvre avec la citerne, et la dépêche
+  `homes-without-firewood` le rappelle.
 
 | Qui paie | Propriétaire | Le risque |
 |---|---|---|

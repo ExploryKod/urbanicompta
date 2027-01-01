@@ -105,9 +105,9 @@ impl<'c> Grounds<'c> {
                 continue;
             }
             *grounds.lived.entry(text(&catalog.definition(kind)?["residentialGroup"], "social group of a house")?).or_default() += 1;
-            // Under a tent people only eat; the comfort of a house (goods, heat, light) is a need of those who have one.
+            // The comfort of a house (what it wears out, its light) is no need of those who live under a tent.
             for entry in entries(catalog, kind, "consumer")? {
-                if !(entry["consumption"].is_null() || entry["consumption"] == "quantity") || (entry["mealByMeal"] != true && building.level == TENT_LEVEL) {
+                if !(entry["consumption"].is_null() || entry["consumption"] == "quantity") || (entry["needsWalls"] == true && building.level == TENT_LEVEL) {
                     continue;
                 }
                 let wanted = goods(entry);

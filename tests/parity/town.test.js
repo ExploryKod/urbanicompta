@@ -10,6 +10,9 @@ import { SendExplorers } from '../../src/contexts/housing/application/commands/g
 import { FeedHouses } from '../../src/contexts/supply/application/commands/FeedHouses.js';
 import { founderPlanOf, foundersAway, foundersByPost } from '../../src/contexts/employment/domain/policies/FounderPostPolicy.js';
 import { EXPLORER_POST, founderWorkPost } from '../../src/shared/population/FounderPostCatalog.js';
+import { FOUNDER_TRADES } from '../../src/shared/population/FounderTradeCatalog.js';
+import { foundersAtWorkplaces } from '../../src/shared/population/founderTrades.js';
+import { FOUNDER_WORKPLACES } from '../../src/shared/population/founderWorkplaces.js';
 import { keepsWildFood } from '../../src/shared/population/WildReservePolicy.js';
 import { bagOf } from '../../src/shared/population/ExpeditionPolicy.js';
 import { EXPEDITION_MAX_GROUPS, EXPEDITION_PAY, PRESTIGE_LEVELS, WEALTHY_HOME_LEVEL } from '../../src/shared/population/ImmigrationCatalog.js';
@@ -90,6 +93,7 @@ const harnessRow = (row) => ({
   invalidCount: row.invalidCount,
   booking: row.booking,
   expedition: row.expedition,
+  explorerBack: row.explorerBack,
   expeditionWait: row.expeditionWait,
   explorerBag: row.explorerBag,
   applicants: row.applicants,
@@ -115,6 +119,7 @@ const harnessCitizen = (citizen) => ({
   convergence: String(citizen.constitution.convergence),
   sensitivity: String(citizen.constitution.sensitivity),
   workplaceId: citizen.workplaceId,
+  trade: citizen.trade,
   health: String(citizen.health),
   mentalHealth: String(citizen.mentalHealth),
   severeMonths: citizen.severeMonths,
@@ -161,7 +166,7 @@ async function drawnCities() {
         }),
       }));
       citizens[rows.at(-1).id] = Array.from({ length: pop }, (_, index) => harnessCitizen({
-        id: uuid(`4000${String(n).padStart(4, '0')}`, index), arrivalTurn: 0, constitution: { convergence: 1, sensitivity: 1 }, workplaceId: draw.chance(jobs + 0.05) ? 'work' : null,
+        id: uuid(`4000${String(n).padStart(4, '0')}`, index), arrivalTurn: 0, constitution: { convergence: 1, sensitivity: 1 }, workplaceId: draw.chance(jobs + 0.05) ? 'work' : null, trade: null,
         health: 100 * health + draw.next(), mentalHealth: 80, severeMonths: 0, invalid: invalidDraw.chance(0.15),
       }));
     }
@@ -197,7 +202,7 @@ async function drawnCities() {
 
 (file ? describe : describe.skip)('the town of the month', () => {
   test('writes what drawn months do', async () => {
-    const draw = seeded(47);
+    const draw = seeded(48);
     const citizenDraw = seeded(23);
     const deathDraw = seeded(53);
     const hungerDraw = seeded(71);
@@ -242,7 +247,8 @@ async function drawnCities() {
     // The founders are there from the start, nobody joins them; so is a group in most of the houses.
     const housing = new DexieHousingBuildingRepository({ citizens: registry });
     for (const row of (await rows()).filter(({ type }) => buildingCatalog[type].residentialGroup)) {
-      if (row.type === 'House-Mayor' || draw.chance(0.7)) await housing.saveArrivals(row.instanceId, { pop: 6, livedInSince: 0 });
+      if (row.type === 'House-Mayor') await housing.saveArrivals(row.instanceId, { pop: 6, livedInSince: 0 }, { trades: FOUNDER_TRADES });
+      else if (draw.chance(0.7)) await housing.saveArrivals(row.instanceId, { pop: 6, livedInSince: 0 });
     }
     // A house of invalids for life: nobody there could hold a post, and nobody leaves for want of one.
     const invalidHouse = (await rows()).findLast(({ type, pop }) => type === 'House-Red' && pop > 0);
@@ -264,7 +270,7 @@ async function drawnCities() {
       return citizen.health < HEALTH_SICK_BELOW || citizen.mentalHealth < HEALTH_SICK_BELOW ? 'sick' : 'fit';
     };
     const employment = new DexieEmploymentBuildingRepository();
-    const founderPlan = founderPlanOf(Object.fromEntries(['WaterTank', 'BuildersYard', 'Windmill-001'].map((type) => [founderWorkPost(type), { limit: 2 }])));
+    const founderPlan = founderPlanOf({ ...Object.fromEntries(FOUNDER_WORKPLACES.map((type) => [founderWorkPost(type), { limit: 2 }])), [EXPLORER_POST]: { limit: 1 } });
     // What the State has that day, and the journeys it paid.
     let cash = 0;
     let journeys = [];
@@ -277,6 +283,7 @@ async function drawnCities() {
         const founders = foundersByPost(snapshots, founderPlan)[EXPLORER_POST] - foundersAway(snapshots);
         return new Map((await rows()).map((row) => [row.instanceId, row.type === 'House-Mayor' ? founders : row.freeTime?.explore ?? 0]));
       },
+      tradesAtWork: async () => foundersAtWorkplaces(await employment.listAllSnapshots()),
       packProvisions: async ({ houseId, turn, meals }) => FeedHouses.provisionsOf({ rows: await rows(), houseId, turn, daysPerMonth: 5, meals }),
       takeFromReserve: async ({ id, fields }) => { await db.houses.update(id, fields); },
       pay: async ({ houseId, cityId }) => {
@@ -316,7 +323,7 @@ async function drawnCities() {
     const departures = new RunDepartures(housing, citizensByHouse);
     const wealthyWatch = new WatchWealthyHouses(housing, citizensByHouse);
 
-    const seen = { unable: 0, volunteers: 0, atRest: 0, fromReserve: 0, weakened: 0, renown: 0, explorer: 0, journeys: 0, home: 0, food: 0, order: 0, money: 0, up: 0, down: 0, arrived: 0, impatient: 0, jobless: 0, hungry: 0, noIncome: 0, thirsty: 0, bedridden: 0, plague: 0, hastened: 0, foraging: 0, building: 0, health: 0, suicides: 0, departed: 0, disappointed: 0, richWorkers: 0, invalid: 0, absent: 0, appointed: 0, builders: 0, btp: 0 };
+    const seen = { unable: 0, volunteers: 0, atRest: 0, fromReserve: 0, weakened: 0, renown: 0, explorer: 0, journeys: 0, returned: 0, home: 0, food: 0, order: 0, money: 0, up: 0, down: 0, arrived: 0, impatient: 0, jobless: 0, hungry: 0, noIncome: 0, thirsty: 0, bedridden: 0, plague: 0, hastened: 0, foraging: 0, building: 0, health: 0, suicides: 0, departed: 0, disappointed: 0, richWorkers: 0, invalid: 0, absent: 0, appointed: 0, builders: 0, btp: 0 };
     const steps = [];
     for (month = 0; month < MONTHS; month += 1) {
       const monthIndex = month % 12;
@@ -340,8 +347,10 @@ async function drawnCities() {
           if (draw.chance(0.6)) patch.explorerBag = { ...bagOf(row), groups: 1 + draw.below(EXPEDITION_MAX_GROUPS), ordered: draw.chance(0.8) };
           const without = (Object.values(row.mealTable?.hunger ?? {})[0] ?? 0) + 1;
           const thirst = draw.chance(0.97) && deprived.get(row.instanceId) === 'thirst' ? (row.mealTable?.thirst ?? 0) + 1 : 0;
-          const drank = { clean: 0, raw: draw.chance(0.9) ? 600 : 0, juice: 0 };
-          patch.mealTable = { thirst, drank, fresh: {}, reserve: draw.chance(0.7) ? { wheat: 700 } : {}, onTheWay: {}, brought: {}, eaten: {}, lastEaten: {}, missed: { someone: 0, ...Object.fromEntries((residents[row.instanceId] ?? []).map(({ id }) => [id, hungerDraw.chance(0.6) ? 0 : 2 ** hungerDraw.below(11) - 1])) }, hunger: { someone: draw.chance(0.9) && deprived.get(row.instanceId) === 'hunger' ? without : 0 } };
+          const boils = month % 3 === 0;
+          const unfiltered = draw.chance(0.9) ? 600 : 0;
+          const drank = { clean: 0, boiled: boils ? unfiltered : 0, raw: boils ? 0 : unfiltered, juice: 0 };
+          patch.mealTable = { thirst, tap: 0, drank, fire: { hearth: 0, onTheWay: 0, brought: 0, asked: 0, burnt: 0, cold: month % 5 === 0 ? month % 13 : 0 }, fresh: {}, reserve: draw.chance(0.7) ? { wheat: 700 } : {}, onTheWay: {}, brought: {}, eaten: {}, lastEaten: {}, missed: { someone: 0, ...Object.fromEntries((residents[row.instanceId] ?? []).map(({ id }) => [id, hungerDraw.chance(0.6) ? 0 : 2 ** hungerDraw.below(11) - 1])) }, hunger: { someone: draw.chance(0.9) && deprived.get(row.instanceId) === 'hunger' ? without : 0 } };
           // The founders themselves do not eat enough some days: they leave the workplaces.
           if (row.type === 'House-Mayor' && reserveDraw.chance(0.3)) patch.mealTable.missed.someone = 1023;
           patch.servedFlags = Object.fromEntries(SERVICES.filter(served).map((service) => [service, Math.max(1, monthNumber - (draw.chance(0.8) ? 0 : draw.below(4)))]));
@@ -421,6 +430,7 @@ async function drawnCities() {
       seen.down += changes.filter((change) => change.targetLevel < change.previousLevel).length;
       seen.arrived += arrived;
       seen.journeys += journeys.length;
+      seen.returned += after.filter((row) => row.type === 'House-Mayor' && row.explorerBack?.turn === month).length;
       for (const by of ['renown', 'explorer']) seen[by] += after.filter((row) => row.booking?.by === by && row.booking.since === month).length;
       for (const wait of ['home', 'food', 'order', 'money']) seen[wait] += after.filter((row) => row.expeditionWait === wait).length;
       seen.impatient += impatient.departed;
@@ -428,7 +438,7 @@ async function drawnCities() {
       seen.foraging += after.filter((row) => row.freeTime?.forage > 0).length;
       seen.building += after.filter((row) => row.freeTime?.build > 0).length;
       seen.bedridden += after.filter((row) => row.outbreak).length;
-      seen.plague += plague.deaths;
+      seen.plague += Object.values(plague.deaths).reduce((sum, count) => sum + count, 0);
       seen.hastened += after.flatMap((row) => Object.values(row.departures ?? {})).filter(({ extra }) => extra > 0).length;
       seen.health += judged.deaths;
       seen.suicides += judged.suicides;

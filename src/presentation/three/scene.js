@@ -811,13 +811,13 @@ export function createScene(_gameStore, assetManager, deps) {
         // Who moved in or out: a month's departures are known after the day was drawn, so the day before counts too.
         const recent = (move) => move && move.turn >= lastSceneUpdateTime - 1;
         const movers = houses.flatMap((home) => {
-            const { movedIn, movedOut, expedition } = byHouse.get(home.id).house;
+            const { movedIn, movedOut, expedition, explorerBack } = byHouse.get(home.id).house;
             return [
                 ...(recent(movedIn) ? [{ id: `in:${home.id}:${movedIn.turn}`, home, count: movedIn.count, arriving: true, explorer: false }] : []),
                 ...(recent(movedOut) ? [{ id: `out:${home.id}:${movedOut.turn}`, home, count: movedOut.count, arriving: false, explorer: false }] : []),
-                // An explorer is seen on the day he leaves, then on the eve of his return
-                ...(expedition && expedition.left >= lastSceneUpdateTime - 1 ? [{ id: `explores:${home.id}:${expedition.left}`, home, count: 1, arriving: false, explorer: true }] : []),
-                ...(expedition && expedition.back <= lastSceneUpdateTime + 1 ? [{ id: `returns:${home.id}:${expedition.back}`, home, count: 1, arriving: true, explorer: true }] : []),
+                // An explorer is seen on the day he leaves, and no longer: a short journey lasts two days. Then on the day he is home
+                ...(expedition?.left >= lastSceneUpdateTime ? [{ id: `explores:${home.id}:${expedition.left}`, home, count: 1, arriving: false, explorer: true }] : []),
+                ...(!expedition && recent(explorerBack) ? [{ id: `returns:${home.id}:${explorerBack.turn}`, home, count: 1, arriving: true, explorer: true }] : []),
             ];
         });
         await taskPeopleController.sync(city, await construction.listVisibleTasks({ houses }), movers);

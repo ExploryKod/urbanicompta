@@ -1,3 +1,5 @@
+import { foundersAtWorkplaces } from '../shared/population/founderTrades.js';
+import { gatherersIn } from '../shared/accounting-catalog/GatheringAidCatalog.js';
 import { getOrCreateGameSessionContext } from './createGameSessionContext.js';
 import { roundToCentime } from '../shared/money/roundToCentime.js';
 import { getQuantityConsumerEntries, salesNatureOf } from '../shared/building-catalog/resourceRoleQueries.js';
@@ -419,7 +421,7 @@ export function createAccountingContext(deps = {}) {
     const rows = (await dexieDb.houses.toArray()).filter(isActiveHamletRow);
     if (!rows.some((row) => resolveBuildingKind(row.type) === BUILDING_KIND_HOUSE && row.pop >= 1 && houseHoldsSkill(row.type, houseLevelOf(row), taxSkill))) return 0;
     if (foundersByPost(staffOf(rows), await founderPlan())[TAX_COLLECTOR_POST] < 1) return 0;
-    return workPercentOf(foundersHouseOf(rows)?.mealTable);
+    return workPercentOf(foundersHouseOf(rows));
   };
 
   const levied = (rate, percent) => (rate * percent) / 100;
@@ -566,7 +568,7 @@ export function createAccountingContext(deps = {}) {
           // `salaried`: the residents the city pays a stipend (the founders in a public office).
           // `invalid`: those of them who are invalid (judged monthly, `invalidCount`): they hold no post and draw a pension, not the unemployment benefit.
           // `gatherers`: those who gather of their free time, whom the city may pay for it (GatheringAidCatalog.js); nobody before the first distribution of the workers.
-          return { id: row.id, pop: seeking, gatherers: seeking > 0 ? (row.freeTime?.forage ?? 0) : 0, salaried: houseSeeksWork(row.type) ? 0 : paid, invalid: seeking > 0 ? (row.invalidCount ?? 0) : 0 };
+          return { id: row.id, pop: seeking, gatherers: seeking > 0 ? gatherersIn(row) : 0, salaried: houseSeeksWork(row.type) ? 0 : paid, invalid: seeking > 0 ? (row.invalidCount ?? 0) : 0 };
         });
     },
     getPublicPay: async () => {
@@ -1807,7 +1809,7 @@ export function createAccountingContext(deps = {}) {
      */
     async getGatheringAid() {
       const { gatheringAid: aid } = await hamletFiscalRates.getSalarySettings();
-      const gatherers = (await dexieDb.houses.toArray()).filter(isActiveHamletRow).reduce((sum, { freeTime }) => sum + (freeTime?.forage ?? 0), 0);
+      const gatherers = (await dexieDb.houses.toArray()).filter(isActiveHamletRow).reduce((sum, row) => sum + gatherersIn(row), 0);
       const treasury = (await stateCashOf(requireActiveHamletId())) / 100;
       const board = await accountingApi.getCityAidBoard();
       return { aid, gatherers, treasury, monthsLeftAt: (euros, kept) => monthsLeftSharing({ board, treasury: treasury - kept, monthly: euros * gatherers }) };
@@ -2988,6 +2990,7 @@ export function createAccountingContext(deps = {}) {
       const invalidOf = new Map(citizens.map((citizen) => [citizen.id, isInvalid(citizen, rule)]));
       const residents = residentsOfHouse({ houseId, citizens, seeksWork: houseSeeksWork(house.type), wealthy: house.wealthy === true, isInvalid: ({ id }) => invalidOf.get(id), travellerId: travellerOf(house) });
       const typeOf = new Map(rows.map((row) => [row.id, row.type]));
+      const atWorkplaces = foundersAtWorkplaces(rows.filter(({ employees }) => employees?.appointedFrom).map(({ id, type, employees }) => ({ id, type, appointedFrom: employees.appointedFrom })));
 
       // What each received on the first day of this month, for the one before: net, as their payslip says.
       const now = gameTimePort.getTimeInfo(gameTimePort.currentTurn());
@@ -2997,6 +3000,8 @@ export function createAccountingContext(deps = {}) {
       return residents.map((resident) => ({
         ...resident,
         workplaceType: resident.workplaceId ? requireWorkplaceType(typeOf, resident) : null,
+        // The post a founder holds for nothing (FounderPostPolicy.js): he works there and is not employed.
+        unpaidAt: atWorkplaces.get(resident.trade)?.type ?? null,
         invalid: invalidOf.get(resident.id),
         netPaid: (payslipViewOf(paid, resident.id)?.net ?? 0) / 100,
       }));

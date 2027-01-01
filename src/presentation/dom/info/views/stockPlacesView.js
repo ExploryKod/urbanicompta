@@ -14,6 +14,31 @@ const el = (tag, className, text) => {
   return node;
 };
 
+/** What rises from the floor of a square, and its good. @param {NonNullable<ReturnType<typeof contentsOf>[number]>} content */
+function contentElements({ fill, color, icon }) {
+  const level = el('span', 'stock-square__level');
+  level.style.height = `${fill * 100}%`;
+  level.style.background = color;
+  return [level, el('span', 'stock-square__icon', icon)];
+}
+
+/**
+ * The squares of a stock nobody may keep nor close, only to be looked at.
+ * @param {{ zone: import('../presenters/formats/stockPlacesFormat.js').PlacesZone, label: string }} params `label`: what they show, for a screen reader
+ * @returns {HTMLElement}
+ */
+export function stockSquaresShown({ zone, label }) {
+  const grid = el('div', 'stock-squares__grid');
+  grid.setAttribute('role', 'img');
+  grid.setAttribute('aria-label', label);
+  grid.append(...contentsOf(zone, squaresOf(zone)).map((content) => {
+    const square = el('span', 'stock-square is-shown');
+    if (content) square.append(...contentElements(content));
+    return square;
+  }));
+  return grid;
+}
+
 /**
  * @param {object} params
  * @param {import('../presenters/formats/stockPlacesFormat.js').PlacesZone} params.zone its `places` follow what the player does
@@ -68,12 +93,7 @@ export function stockPlacesElement({ zone, save, spread = null }) {
       const content = contents[at];
       button.className = `stock-square stock-square--${state}`;
       button.replaceChildren();
-      if (content) {
-        const level = el('span', 'stock-square__level');
-        level.style.height = `${content.fill * 100}%`;
-        level.style.background = content.color;
-        button.append(level, el('span', 'stock-square__icon', content.icon));
-      }
+      if (content) button.append(...contentElements(content));
       const words = `${stateLabel(zone, state)}${content ? ` · ${content.label}` : ''}`;
       button.title = words;
       button.setAttribute('aria-label', `Carré ${at + 1} : ${words}`);

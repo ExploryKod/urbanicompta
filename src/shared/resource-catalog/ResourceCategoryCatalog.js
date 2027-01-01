@@ -23,6 +23,10 @@
  * `climateSensitivity` — a crop's share of the climate's swing (src/shared/climate): 1 yields the whole swing of the year, 0.5 half of it; a good without it is no crop.
  * `transportWeight` — an imported good's weight/volume factor in the transport charge (see TradeCatalog `transport`).
  */
+/** What a tree of the map holds of wood (naturePropCatalog.js), and what a trunk or a log takes of it, whoever cuts it, a workplace or a gatherer: a tree of 100 makes ten of them. */
+export const WOOD_RESOURCE = 'wood';
+export const WOOD_PER_LOG = 10;
+
 const BASKET = Object.freeze({ one: 'panier', many: 'paniers' });
 const unitOf = (one, many) => Object.freeze({ one, many });
 export const RESOURCE_CATEGORY_PRESENTATION = Object.freeze({

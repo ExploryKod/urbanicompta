@@ -11,6 +11,7 @@ export const CITY_EVENTS = Object.freeze({
   departure: Object.freeze({ label: 'Départs', icon: '/icons/user-minus.svg', tone: 'warning', quiet: false }),
   booking: Object.freeze({ label: 'Maison réservée', icon: '/icons/map-pin-house.svg', tone: 'info', quiet: true }),
   explorerReady: Object.freeze({ label: 'Explorateur prêt', icon: '/icons/compass.svg', tone: 'info', quiet: true }),
+  explorerBack: Object.freeze({ label: 'Explorateur de retour', icon: '/icons/compass.svg', tone: 'good', quiet: false }),
   siteDelivered: Object.freeze({ label: 'Chantier terminé', icon: '/icons/construction.svg', tone: 'good', quiet: true }),
   collapse: Object.freeze({ label: 'Bâtiment perdu', icon: '/icons/house-crack-ground.svg', tone: 'urgent', quiet: false }),
   bankruptcy: Object.freeze({ label: 'Faillite', icon: '/icons/octagon-x.svg', tone: 'urgent', quiet: false }),

@@ -81,6 +81,7 @@ import { levelOfRow } from '../../../shared/building-identity/houseLevel.js';
  * @property {object} accounting
  * @property {object} construction
  * @property {number} [currentYear]
+ * @property {ReadonlyArray<import('../../../contexts/supply/domain/policies/ProductionProgressPolicy.js').ProductionProgress>} [production] A workplace that makes something — how far it is with each (supply.describeProduction).
  * @property {number} [currentTurn] House group only — the day it is, for those who are about to come.
  * @property {ReadonlyArray<import('../../../contexts/housing/infrastructure/dexie/DexieHouseHistoryRepository.js').HouseMove>} [houseMoves] House group only — who came and who left, the latest first.
  * @property {object} [housingDesk] House group only — who owns its walls, its works and its loan (housingDesk.js).

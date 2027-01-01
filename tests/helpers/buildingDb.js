@@ -10,7 +10,7 @@ import { inTestHamlet } from './testHamlet.js';
  */
 export async function seedResidents(houseId, hamletId, count) {
   if (!(count > 0)) return;
-  const arrivals = Array.from({ length: count }, () => drawArrivingCitizen({ houseId, hamletId, turn: 0, random: Math.random, newId: () => crypto.randomUUID() }));
+  const arrivals = Array.from({ length: count }, () => drawArrivingCitizen({ houseId, hamletId, trade: null, turn: 0, random: Math.random, newId: () => crypto.randomUUID() }));
   await db.citizens.bulkAdd(arrivals.map((citizen) => ({ ...citizen })));
 }
 

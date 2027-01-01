@@ -1,6 +1,7 @@
 import { getDaysPerMonth } from '../../../config/events.js';
 import { getTotalKeyForCategory, shelfLifeMonthsAt, typesHoldingRole } from '../../../shared/building-catalog/resourceRoleQueries.js';
 import { CITY_NEEDS } from '../../../shared/population/CityNeedCatalog.js';
+import { DRINK_WORDS } from '../../../shared/population/MealCatalog.js';
 import { getShelfLifeMonths } from '../../../shared/resource-catalog/ResourceCategoryCatalog.js';
 import { turnsPerYear } from '../../../shared/time/TimeCalendar.js';
 import { goodIcon, goodLabel, goodUnit, namesOfBuildings, seasonalNeedText } from './CatalogVocabulary.js';
@@ -28,10 +29,14 @@ const SENTENCES = Object.freeze({
   water(need) {
     if (!need.measured) return 'Mesurée dès le premier jour joué.';
     const thirst = need.uncovered > 0 ? lacking(need, need.uncovered, 'n’a pas assez bu hier', 'n’ont pas assez bu hier') : null;
-    const raw = need.raw > 0 ? `${inhabitants(need.raw)} ${need.raw >= 2 ? 'boivent' : 'boit'} de l’eau brute, qui peut rendre malade.` : null;
-    return [thirst, raw].filter(Boolean).join(' ') || 'Tout le monde boit de l’eau filtrée.';
+    // Who drinks what, and who drinks nothing: the figures add up to the people.
+    const drunk = [...Object.entries(need.drinkers).filter(([, people]) => people > 0).map(([drink, people]) => `${DRINK_WORDS[drink].emoji} ${DRINK_WORDS[drink].label} : ${count(people)}`)].join(' · ');
+    return [thirst, drunk && `${drunk}.`].filter(Boolean).join(' ');
   },
-  heat: (need) => (need.uncovered > 0 ? lacking(need, need.uncovered, 'n’a pas de quoi se chauffer', 'n’ont pas de quoi se chauffer') : 'Tout le monde est chauffé.'),
+  heat(need) {
+    if (!need.measured) return 'Mesuré dès le premier jour joué.';
+    return need.uncovered > 0 ? lacking(need, need.uncovered, 'n’a pas eu assez de feu hier', 'n’ont pas eu assez de feu hier') : 'Tout le monde est chauffé.';
+  },
 });
 
 /** Why the gathering will not bring as much any more; null when all goes well, or when there are no gatherers and the city does without. */
@@ -99,7 +104,7 @@ function reserveForTheCold({ held, coldNeed, categories }) {
   return [
     el('strong', 'need-gauge__reserve', share),
     barOf(asked, [['covered', Math.min(asked, kept)]], `${goodLabel('heat')} : ${share} en réserve`),
-    el('p', 'need-gauge__sentence', `Pas de chauffage en cette saison. En réserve : ${count(kept)} ${goodUnit(unit, kept)}, sur ${count(asked)} pour passer le prochain froid.`),
+    el('p', 'need-gauge__sentence', `En cette saison, le feu ne sert qu’à bouillir l’eau. En réserve : ${count(kept)} ${goodUnit(unit, kept)}, sur ${count(asked)} pour passer le prochain froid.`),
   ];
 }
 
@@ -113,12 +118,6 @@ function needGauge(id, need) {
   const head = el('p', 'need-gauge__head');
   head.append(sign, name);
   box.append(head);
-  if (need.people === 0) {
-    // Nobody heats a tent.
-    box.classList.add('need-gauge--later');
-    box.append(el('p', 'need-gauge__sentence', 'Compte à partir de la première vraie maison.'));
-    return box;
-  }
   if (need.heating === false) {
     const [share, bar, words] = reserveForTheCold(need);
     head.append(share);

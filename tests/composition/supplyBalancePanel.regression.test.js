@@ -42,7 +42,7 @@ test('the supply panel is drawn on the starter city and on a founders\' camp fed
     const home = (await db.houses.toArray()).find(({ pop }) => pop > 0);
     await db.houses.clear();
     const hunger = Object.fromEntries(Array.from({ length: home.pop }, (_, at) => [`founder-${at}`, 0]));
-    const mealTable = { fresh: {}, reserve: {}, onTheWay: {}, brought: { game: 600 }, eaten: { game: 100 * home.pop }, lastEaten: {}, drank: { clean: 0, raw: 600, juice: 0 }, thirst: 0, missed: hunger, hunger };
+    const mealTable = { fresh: {}, reserve: {}, onTheWay: {}, brought: { game: 600 }, eaten: { game: 100 * home.pop }, lastEaten: {}, drank: { clean: 0, boiled: 0, raw: 600, juice: 0 }, thirst: 0, tap: 0, fire: { hearth: 0, onTheWay: 0, brought: 0, asked: 0, burnt: 0, cold: 0 }, missed: hunger, hunger };
     await db.houses.put({ ...home, type: buildingType, stocks: { food: 0 }, mealTable });
     await renderSupplyBalance();
     expect(balance.textContent).toContain('Cueillette et chasse, au rythme actuel');
@@ -55,8 +55,10 @@ test('the supply panel is drawn on the starter city and on a founders\' camp fed
     await renderSupplyBalance();
     // What the founders do without can wait.
     const chips = [...balance.querySelectorAll('.bal-chip--missing')].map(({ textContent }) => textContent);
-    expect(chips.length).toBeGreaterThan(0);
-    for (const chip of chips) expect(chip).toBe('Il manque 1 bâtiment (pas encore nécessaire)');
+    // Their fire cannot.
+    expect(chips.filter((chip) => chip === 'Il manque 1 bâtiment')).toHaveLength(1);
+    expect(chips.length).toBeGreaterThan(1);
+    for (const chip of chips) expect(chip).toMatch(/^Il manque 1 bâtiment( \(pas encore nécessaire\))?$/);
     const [food] = await supply.describeSupplyBalance();
     expect(food).toMatchObject({ totalKey: 'food', producers: 0, working: 0, capacity: 0, gathered: food.demand, buildingsMissing: 0, missingWithoutGathering: 1 });
 

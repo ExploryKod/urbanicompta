@@ -14,7 +14,7 @@ function model(residents) {
     buildingType: 'House-Blue',
     leaving: null,
     accounting: { getHouseResidents: async () => residents },
-    meals: { table: { fresh: { game: [600, 0, 0, 0] }, reserve: { wheat: 600 }, onTheWay: {}, brought: { game: 440 }, eaten: {}, lastEaten: {}, drank: { clean: 0, raw: 300, juice: 0 }, thirst: 0, missed: { [residents[0].id]: 0b111110, [residents[1].id]: 0 }, hunger: { [residents[0].id]: 4, [residents[1].id]: 0 } }, foragers: 1, inReach: { game: 12 } },
+    meals: { table: { fresh: { game: [600, 0, 0, 0] }, reserve: { wheat: 600 }, onTheWay: {}, brought: { game: 440 }, eaten: {}, lastEaten: {}, drank: { clean: 0, boiled: 0, raw: 300, juice: 0 }, thirst: 0, missed: { [residents[0].id]: 0b111110, [residents[1].id]: 0 }, hunger: { [residents[0].id]: 4, [residents[1].id]: 0 } }, foragers: 1, inReach: { game: 12 }, filteredWater: { good: 'water', units: 2.5, days: 1 }, fire: { good: 'firewood', units: 0, days: 0, heats: false, warmed: 0, cold: 0, gatherers: 0 }, outbreak: null },
     health: {
       average: 60,
       mentalAverage: 65,

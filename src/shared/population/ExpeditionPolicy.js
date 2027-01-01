@@ -64,6 +64,12 @@ export function afterCity(trip, convinced) {
   return { ...seen, cityId: EXPLORER_DESTINATIONS[next], reaches: trip.reaches + EXPEDITION_MEALS_PER_GROUP };
 }
 
+/**
+ * What a house keeps of its last explorer once he is home: `house.explorerBack`. `turn`: the day he came back. Nobody prepares the next journey that day.
+ * @param {Expedition} trip @param {number} turn
+ */
+export const comeHome = ({ citizenId, cityId, groups, found, placeId }, turn) => ({ turn, citizenId, cityId, groups, found, ...(placeId ? { placeId } : {}) });
+
 /** The citizen of a house who is on a journey; null when everyone is home. @param {{ expedition?: { citizenId: string } | null }} house */
 export const travellerOf = (house) => house.expedition?.citizenId ?? null;
 

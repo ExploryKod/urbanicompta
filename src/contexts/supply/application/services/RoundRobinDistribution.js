@@ -26,7 +26,7 @@ export function fairShares(caps, available) {
  * Round-robin hand-out of one source's units to its consumers. Each pass, every consumer may take 1 unit per category the
  * source still holds, up to its cap (what it still needs).
  *
- * `money` makes the consumers pay: `fundsOf(consumerId)` is what the consumer can spend now, and `priceOf(category)` the
+ * `money` makes the consumers pay: `fundsOf(consumer)` is what the consumer can spend now, and `priceOf(category)` the
  * price of the next unit of that good (its n-th: the units of a stock are sold oldest first, a stale one costs less, see FreshnessPricePolicy.js). A unit is taken only when the consumer can pay it, so a consumer may get fewer units than it needs
  * (the rest is unpaid). Without `money` nothing is charged: a hub supplies a distributor, it does not pay for it.
  *
@@ -45,7 +45,7 @@ export function fairShares(caps, available) {
  * @param {(stock: object, category: string, amount: number) => object} params.addCategory
  * @param {(stock: object, category: string) => number} params.getAmount
  * @param {(consumer: object) => number} [params.getCap] Units the consumer can still take (default: no limit)
- * @param {{ fundsOf: (consumerId: string) => Promise<number>, priceOf: (category: string, nth: number) => number } | null} [params.money] `nth` counts the units of that good already handed out in this pass
+ * @param {{ fundsOf: (consumer: object) => Promise<number>, priceOf: (category: string, nth: number) => number } | null} [params.money] `nth` counts the units of that good already handed out in this pass
  * @returns {Promise<{
  *   transfers: Array<{ consumerId: string, category: string, amount: number, unitPrice?: number }>, one per unit, with the price it was paid when the consumers pay
  *   sourceStock: object,
@@ -76,7 +76,7 @@ export async function distributeRoundRobin({
       consumerId,
       stock: createStock(consumer.stocks),
       cap: Number.isNaN(cap) ? 0 : Math.max(0, cap),
-      funds: money ? await money.fundsOf(consumerId) : Infinity,
+      funds: money ? await money.fundsOf(consumer) : Infinity,
     });
   }
 

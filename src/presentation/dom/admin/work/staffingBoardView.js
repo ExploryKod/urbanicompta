@@ -1,5 +1,6 @@
 import { freeActivityOf } from '../../../../shared/population/FreeActivityCatalog.js';
 import { FOUNDER_POSTS } from '../../../../shared/population/FounderPostCatalog.js';
+import { skillNameInSentence } from '../../../../shared/population/skillCatalog.js';
 import { SITE_WAITS } from '../../../../shared/construction-catalog/ConstructionSiteCatalog.js';
 import { formatEuro } from '../../../../contexts/accounting/presentation/formatMoney.js';
 import { buildingIconHtml, buildingName } from '../../shell/CatalogVocabulary.js';
@@ -18,6 +19,7 @@ import { html, raw } from '../../shell/safeHtml.js';
  * @typedef {{ type: string, priority: number, buildingType: string, percent: number, builders: number, waiting: string | null }} SiteBlock `type`: the id of the site
  * @typedef {{ type: string, priority: number, limit: number | null, buildings: number | null, workerNeed: number, open: number, workers: number, state?: string, pay?: number, workplace?: string | null, canWork?: boolean, residents?: number }} StaffingBlock `state`: how the work of a founders' post goes, when somebody holds it;
  *   `workplace`: the type of building a founders' post is in, null for one of their own; `canWork`: whether they eat and drink enough to hold it; `residents`: the residents who hold posts there;
+ *   `trade`: the one a founder needs there, and `holder` who has it, null once he is dead;
  *   `pay`: what the city pays each of those who gather, in euros a month (0: nothing)
  */
 
@@ -60,11 +62,17 @@ function siteState({ waiting, builders }) {
   return label;
 }
 
-/** What a founders' post in a workplace says of itself: why nobody is there, or who holds the others. */
-function foundersAtWorkplace({ canWork, open, workers, residents }) {
-  if (!canWork && open > 0) return 'Ils ont faim ou soif : partis cueillir';
+/** What a founders' post in a workplace says of itself: who has its trade and what keeps him from it, or who holds the others. */
+function foundersAtWorkplace({ canWork, open, workers, residents, trade, holder }) {
   if (residents > 0) return `${residents} habitant${plural(residents)} y travaille${residents > 1 ? 'nt' : ''}`;
-  return workers > 0 ? 'Laisse sa place à un habitant du métier' : 'Personne n’y travaille';
+  const skill = skillNameInSentence(trade);
+  if (!holder) return `Plus aucun fondateur n’a ce métier : ${skill}`;
+  const who = `${holder.firstName}, ${skill}`;
+  if (holder.away) return `${who} : en voyage`;
+  if (holder.ill) return `${who} : au lit`;
+  if (workers > 0) return `${who} : laisse sa place à un habitant du métier`;
+  if (holder.worksAt) return `${who} : déjà à ${buildingName(holder.worksAt)}`;
+  return !canWork && open > 0 ? 'Ils ont faim ou soif : partis cueillir' : `Pour ${who}`;
 }
 
 /** What a block says of itself: a founders' post, a construction site, or the buildings of a type. */

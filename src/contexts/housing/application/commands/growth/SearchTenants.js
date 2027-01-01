@@ -1,8 +1,8 @@
 import { bagOf, firstCityOf, groupsToFind, mealsForGroups, startExpedition } from '../../../../../shared/population/ExpeditionPolicy.js';
-import { bedriddenOf } from '../../../../../shared/population/OutbreakCatalog.js';
 import { compareIds } from '../../../../../shared/ordering/compareIds.js';
 import { houseIsOutsideHealth } from '../../../../../shared/population/workforceQueries.js';
 import { isOnOffer } from '../../../domain/policies/HouseCallPolicy.js';
+import { travellerFrom } from '../../../domain/policies/TravellerPolicy.js';
 
 /** Why nobody leaves to look for tenants. */
 export const SEARCH_REFUSALS = Object.freeze({
@@ -18,7 +18,7 @@ export const SEARCH_REFUSALS = Object.freeze({
  * bag first.
  */
 export class SearchTenants {
-  /** @param {Pick<import('./SendExplorers.js').SendExplorers['deps'], 'repository' | 'citizensByHouse' | 'isFit' | 'packProvisions' | 'takeFromReserve' | 'pay'>} deps */
+  /** @param {Pick<import('./SendExplorers.js').SendExplorers['deps'], 'repository' | 'citizensByHouse' | 'isFit' | 'tradesAtWork' | 'packProvisions' | 'takeFromReserve' | 'pay'>} deps */
   constructor(deps) {
     this.deps = deps;
   }
@@ -31,10 +31,10 @@ export class SearchTenants {
     if (!place) throw new Error(`[tenants] there is no house ${houseId}`);
     if (!isOnOffer(place, turn) || houses.some(({ expedition }) => expedition?.placeId === houseId && groupsToFind(expedition) > 0)) return refused('place');
     const residents = await this.deps.citizensByHouse();
+    const atWork = await this.deps.tradesAtWork();
     const ready = houses.flatMap((home) => {
       if (home.expedition || home.wealthy) return [];
-      const people = residents.get(home.id) ?? [];
-      const citizen = people.find((one) => one.workplaceId === null && !bedriddenOf(home).includes(one.id) && this.deps.isFit(one, home.type));
+      const citizen = travellerFrom(home, residents.get(home.id) ?? [], { isFit: this.deps.isFit, atWork });
       return citizen ? [{ home, citizen }] : [];
     });
     if (ready.length === 0) return refused('person');

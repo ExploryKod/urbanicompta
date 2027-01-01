@@ -45,7 +45,7 @@ fn error(message: String) -> PriceError {
     PriceError::new(message)
 }
 
-/// Each producer short of sources buys the nearest plots for sale for its use. Returns the buyers that bought.
+/// Each producer that has less ahead than it wants buys the nearest plots for sale for its use. Returns the buyers that bought.
 pub fn buy_land(
     catalog: &PriceCatalog,
     world: &World,
@@ -62,17 +62,24 @@ pub fn buy_land(
         let text = |field: &str| purchase[field].as_str().ok_or_else(|| error(format!("the landPurchase of \"{}\" declares no {field}", buyer.kind)));
         let whole = |field: &str| purchase[field].as_u64().ok_or_else(|| error(format!("the landPurchase of \"{}\" declares no {field}", buyer.kind)));
         let (resource, use_id) = (text("resource")?, text("use")?);
-        let source = entries(catalog, &buyer.kind, "producer")?.into_iter().find(|entry| entry["source"]["resource"] == resource);
-        let source = source.ok_or_else(|| error(format!("\"{}\" buys land for \"{resource}\" but declares no source of it", buyer.kind)))?;
-        let range = range_of(&source["source"]["range"])?;
-        let mut sources = 0;
+        let entry = entries(catalog, &buyer.kind, "producer")?.into_iter().find(|entry| entry["source"]["resource"] == resource);
+        let entry = entry.ok_or_else(|| error(format!("\"{}\" buys land for \"{resource}\" but declares no source of it", buyer.kind)))?;
+        let range = range_of(&entry["source"]["range"])?;
+        let used_per_month = entry["amount"]
+            .as_i64()
+            .zip(entry["source"]["perUnit"].as_i64())
+            .map(|(amount, per_unit)| amount * per_unit)
+            .ok_or_else(|| error(format!("\"{}\" does not say how much \"{resource}\" it takes", buyer.kind)))?;
+        // What the trees of its range hold, and what a grown one gives on each of its own plots, whatever stands there today.
+        let own: Vec<(i64, i64)> = plots.iter().filter(|plot| plot.owner.as_ref() == Some(&id) && plot.use_id == use_id).map(|plot| (plot.x, plot.y)).collect();
+        let yields = catalog.land_use(use_id)?["crop"]["stages"]["tree"]["yields"].as_i64().ok_or_else(|| error(format!("a grown tree of \"{use_id}\" declares no yields")))?;
+        let mut ahead = own.len() as i64 * yields;
         for candidate in world.buildings.values() {
-            if catalog.holds_deposit(&candidate.kind, resource)? && amount_of(&candidate.stocks, resource) > 0 && distance(buyer, candidate) <= range
-            {
-                sources += 1;
+            if catalog.holds_deposit(&candidate.kind, resource)? && distance(buyer, candidate) <= range && !own.contains(&(candidate.x, candidate.y)) {
+                ahead += amount_of(&candidate.stocks, resource).max(0);
             }
         }
-        if sources >= whole("buysBelowSources")? {
+        if ahead >= whole("buysBelowMonths")? as i64 * used_per_month {
             continue;
         }
         let away = |plot: &Plot| (plot.x - buyer.x).abs() + (plot.y - buyer.y).abs();

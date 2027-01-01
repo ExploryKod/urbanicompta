@@ -365,12 +365,11 @@ impl<M: Suppliers> Harvest<'_, M> {
     /// The natural sources of a resource in range, nearest first.
     fn sources(&self, source: &Value, resource: &str) -> Result<Vec<String>, PriceError> {
         let reach = range(&source["range"])?;
-        let draw = source["draw"] == true;
         let building = self.building();
         let mut found: Vec<(i64, i64, i64, &String)> = Vec::new();
         for (id, candidate) in &self.world.buildings {
             if self.catalog.holds_deposit(&candidate.kind, resource)?
-                && (!draw || amount_of(&candidate.stocks, resource) > 0)
+                && amount_of(&candidate.stocks, resource) > 0
                 && distance(building, candidate) <= reach
             {
                 found.push((distance(building, candidate), candidate.y, candidate.x, id));
@@ -380,8 +379,15 @@ impl<M: Suppliers> Harvest<'_, M> {
         Ok(found.into_iter().map(|(.., id)| id.clone()).collect())
     }
 
-    /// Takes `amount` from the nearest sources; a source with nothing left leaves the game.
-    fn draw_from(&mut self, sources: &[String], resource: &str, amount: i64) {
+    /// How many units can still be made of these sources, each taking `perUnit` of the resource.
+    fn units_in(&self, sources: &[String], source: &Value) -> Result<i64, PriceError> {
+        let resource = good(&source["resource"])?;
+        let held: i64 = sources.iter().map(|id| amount_of(&self.world.buildings[id].stocks, resource)).sum();
+        Ok(held / whole(&source["perUnit"], "what a unit takes of its source")?)
+    }
+
+    /// Takes `amount` from the nearest sources; one that is spent leaves the game.
+    fn draw_from(&mut self, sources: &[String], resource: &str, amount: i64) -> Result<(), PriceError> {
         let mut left = amount;
         for id in sources {
             if left <= 0 {
@@ -390,15 +396,13 @@ impl<M: Suppliers> Harvest<'_, M> {
             let source = self.world.buildings.get_mut(id).expect("a source found in the world");
             let held = amount_of(&source.stocks, resource);
             let taken = held.min(left);
-            if taken <= 0 {
-                continue;
-            }
             left -= taken;
             source.stocks.insert(resource.to_owned(), held - taken);
-            if source.stocks.values().all(|value| *value <= 0) {
+            if self.catalog.is_spent(&source.stocks)? {
                 self.world.buildings.remove(id);
             }
         }
+        Ok(())
     }
 
     /// The first year the field gives a harvest, told the first day it is seen: it must have grown before.
@@ -434,7 +438,6 @@ impl<M: Suppliers> Harvest<'_, M> {
         entry: &Value,
         category: &str,
         sources: &[String],
-        source_need: usize,
         conditions: &Conditions,
     ) -> Result<(), PriceError> {
         let field = entry["gatheredOverMonth"] == true;
@@ -473,6 +476,11 @@ impl<M: Suppliers> Harvest<'_, M> {
             return Err(error("an entry that scales with inhabitants is not ported".to_owned()));
         }
         let mut amount = whole(&entry["amount"], "what a producer makes")?;
+        if entry["everyDay"] == true {
+            // Whole units, whose days add up to the month's (`dailyShareOf`).
+            let (day, days) = (self.calendar.turn.rem_euclid(self.calendar.days_per_month), self.calendar.days_per_month);
+            amount = amount * (day + 1) / days - amount * day / days;
+        }
         if let Some(name) = entry["yieldFactor"].as_str() {
             let factor = conditions
                 .yield_factors
@@ -492,11 +500,8 @@ impl<M: Suppliers> Harvest<'_, M> {
             amount = round_quotient(i128::from(amount) * i128::from(days), i128::from(all)).max(1);
         }
         let source = &entry["source"];
-        let drawing = source["draw"] == true;
-        if drawing {
-            let resource = good(&source["resource"])?;
-            let available = sources.iter().map(|id| amount_of(&self.world.buildings[id].stocks, resource)).sum();
-            amount = amount.min(available);
+        if !source.is_null() {
+            amount = amount.min(self.units_in(sources, source)?);
         }
 
         // A reservoir, or the room a workplace has for what it makes, cannot overflow: it makes only what fits, and burns only that share of its inputs.
@@ -543,14 +548,7 @@ impl<M: Suppliers> Harvest<'_, M> {
             return Ok(());
         };
         if !source.is_null() {
-            let resource = good(&source["resource"])?;
-            if drawing {
-                self.draw_from(sources, resource, amount);
-            } else {
-                for used in sources.iter().take(source_need) {
-                    self.world.buildings.remove(used);
-                }
-            }
+            self.draw_from(sources, good(&source["resource"])?, amount * whole(&source["perUnit"], "what a unit takes of its source")?)?;
         }
         self.take_inputs(plan)?;
         for produced in entry["categories"].as_array().into_iter().flatten() {
@@ -595,17 +593,15 @@ pub fn produce(
         }
         let source = &entry["source"];
         let mut sources = Vec::new();
-        let mut source_need = 0;
         if !source.is_null() {
-            source_need = if source["consume"].is_null() { 1 } else { whole(&source["consume"], "what a source gives up")? as usize };
             sources = harvest.sources(source, good(&source["resource"])?)?;
-            if sources.len() < source_need {
+            if harvest.units_in(&sources, source)? < 1 {
                 continue;
             }
         }
         match entry["cycle"].as_array() {
             Some(steps) => harvest.advance_cycle(entry, steps, category)?,
-            None => harvest.plain_entry(entry, category, &sources, source_need, conditions)?,
+            None => harvest.plain_entry(entry, category, &sources, conditions)?,
         }
     }
     Ok(harvest.purchases)

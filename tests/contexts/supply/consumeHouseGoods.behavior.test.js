@@ -44,20 +44,13 @@ describe('the goods a house uses up', () => {
     for (const month of [0, 1, 2]) expect(await consume(dark, month, 'candle')).toMatchObject({ taken: 0, totalUnfed: 1 });
   });
 
-  test('wood is burnt in winter, less in autumn, and not at all in spring nor in summer', async () => {
-    const repository = new Repository({ pop: 20, stocks: { firewood: 60, heat: 60 } });
-    const taken = [];
-    for (let month = 0; month < 12; month += 1) taken.push((await consume(repository, month, 'firewood')).taken);
-    expect(taken).toEqual([5, 5, 0, 0, 0, 0, 0, 0, 3, 3, 3, 5]);
-    expect(await consume(new Repository({ pop: 6, stocks: {} }), 6, 'firewood')).toMatchObject({ demand: 0, totalUnfed: 0 });
-  });
-
   test('a short stock is told, an empty house uses nothing', async () => {
     expect(await consume(new Repository({ pop: POP, stocks: { pot: 1, goods: 1 } }), 1)).toMatchObject({ taken: 1, totalUnfed: need - 1 });
     expect(await consume(new Repository({ pop: 0, stocks: { pot: 1, goods: 1 } }), 1)).toMatchObject({ consumed: false, reason: 'no_population' });
   });
 
-  test('the food is left to the daily meal', async () => {
+  test('the food is left to the daily meal, the firewood to the daily fire', async () => {
     expect(await consume(new Repository({ pop: POP, stocks: { wheat: 9, food: 9 } }), 1, 'wheat')).toMatchObject({ consumed: false, reason: 'eaten_meal_by_meal' });
+    expect(await consume(new Repository({ pop: POP, stocks: { firewood: 9, heat: 9 } }), 1, 'firewood')).toMatchObject({ consumed: false, reason: 'burnt_daily' });
   });
 });

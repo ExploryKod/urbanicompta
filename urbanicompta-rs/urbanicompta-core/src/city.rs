@@ -24,6 +24,10 @@ pub fn citizens_from_export(export: &Value) -> Result<Citizens, String> {
             convergence: figure(&row["constitution"]["convergence"], "convergence")?,
             sensitivity: figure(&row["constitution"]["sensitivity"], "sensitivity")?,
             workplace_id: if row["workplaceId"].is_null() { None } else { Some(text("workplaceId")?.to_owned()) },
+            trade: match row.get("trade").ok_or_else(|| wrong("trade"))? {
+                Value::Null => None,
+                _ => Some(text("trade")?.to_owned()),
+            },
             health: figure(&row["health"], "health")?,
             mental_health: figure(&row["mentalHealth"], "mentalHealth")?,
             severe_months: whole("severeMonths")?,

@@ -119,7 +119,7 @@ export function createTaskPeopleController({ citizenManager, addToScene, getGrou
   /** The way out of a house: the free tile by its door. */
   const doorOf = (home) => findOpenGroundPath({ from: home, isGoal: (x, y) => isBeside(home, x, y) && canWalk(x, y), isWalkable: (x, y) => canWalk(x, y) || isInside(home, x, y) })?.at(-1) ?? null;
 
-  /** @param {{ id: string, home: object, count: number, arriving: boolean, explorer: boolean }} group an explorer lives in the house whichever way he walks: it counts him away by itself */
+  /** @param {{ id: string, home: object, count: number, arriving: boolean, explorer: boolean }} group one who leaves is no longer counted by his house; one who arrives is, and stands by it once he is there */
   async function showMovers({ id: groupId, home, count, arriving, explorer }) {
     if (shownMovers.has(groupId)) return;
     shownMovers.add(groupId);
@@ -133,7 +133,7 @@ export function createTaskPeopleController({ citizenManager, addToScene, getGrou
       const citizen = await citizenManager.createCitizenInstance('citizen');
       if (!citizen) return;
       const person = {
-        citizen, task: null, homeId: arriving && !explorer ? home.id : null, home, path, step: 0, bound: 'home', wait: 0, role: 'idle', delay: at * TASK_PEOPLE.moversApartSeconds,
+        citizen, task: null, homeId: arriving ? home.id : null, leavesWith: explorer && !arriving ? groupId : null, home, path, step: 0, bound: 'home', wait: 0, role: 'idle', delay: at * TASK_PEOPLE.moversApartSeconds,
         day: undefined, loads: [], load: null, carried: null,
       };
       if (explorer && !arriving) hold(person, PROVISIONS_LOOK);
@@ -150,6 +150,8 @@ export function createTaskPeopleController({ citizenManager, addToScene, getGrou
    */
   async function sync(city, tasks, movers) {
     currentCity = city;
+    // An explorer still on the map when his day is over is out of sight all the same: he is gone.
+    for (const [id, { leavesWith }] of [...people]) if (leavesWith && !movers.some((group) => group.id === leavesWith)) leave(id);
     for (const group of movers) await showMovers(group);
     const shown = tasks.slice(0, TASK_PEOPLE.maxVisible);
     await readyLoads(shown);

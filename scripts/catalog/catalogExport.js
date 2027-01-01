@@ -50,6 +50,7 @@ import * as development from '../../src/shared/population/DevelopmentCatalog.js'
 import * as housingFinance from '../../src/shared/accounting-catalog/HousingFinanceCatalog.js';
 import * as constructionSites from '../../src/shared/construction-catalog/ConstructionSiteCatalog.js';
 import * as founderPosts from '../../src/shared/population/FounderPostCatalog.js';
+import * as founderTrades from '../../src/shared/population/FounderTradeCatalog.js';
 import * as meals from '../../src/shared/population/MealCatalog.js';
 import * as healthFactors from '../../src/shared/population/HealthFactorCatalog.js';
 import * as hungerCauses from '../../src/shared/population/HungerCauseCatalog.js';
@@ -126,7 +127,7 @@ export const CATALOG_MODULES = Object.freeze({
   openPosts,
   buildings, bank, benefactorGift, companyAid, depreciation, externalLenders, fiscalRates, labourMarket, objectives, payables, producerCharges, treasury,
   employmentSectors, disasters, worldCities, demographics, insurance, legalForms, pcgJournal, sicknessCover, socialFunds, stateArrears, climate, hamlets, landUses, citizens,
-  citizenStatuses, departureCauses, outbreaks, householdIncome, houseMoves, immigration, development, constructionSites, housingFinance, founderPosts, meals, wildFoods, healthFactors, hungerCauses, skills, socialCategories, collectionRefusals, resourceCategories, scarcity, valueChain,
+  citizenStatuses, departureCauses, outbreaks, householdIncome, houseMoves, immigration, development, constructionSites, housingFinance, founderPosts, founderTrades, meals, wildFoods, healthFactors, hungerCauses, skills, socialCategories, collectionRefusals, resourceCategories, scarcity, valueChain,
   vatCategories, solidity, terrain, trade, yearClosing,
 });
 

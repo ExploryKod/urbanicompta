@@ -20,8 +20,11 @@ import { buildingMaintenanceCost } from '../contexts/accounting/domain/policies/
 import { companyMayWork, isSiteFinished, needsOfSite, tradesOnSite } from '../contexts/construction/domain/policies/SiteWorkPolicy.js';
 import { getSessionGameTime } from './sessionRuntime.js';
 import { getDaysPerMonth } from '../config/events.js';
-import { awayFrom } from '../shared/population/ExpeditionPolicy.js';
-import { BUILDER_POST, EXPLORER_POST, FORAGER_POST, FOUNDER_POST_SEATS, workplaceOfPost } from '../shared/population/FounderPostCatalog.js';
+import { foundersAtWorkplaces, tradeAskedBy } from '../shared/population/founderTrades.js';
+import { freeActivityTypeOf, WOOD_ACTIVITY } from '../shared/population/FreeActivityCatalog.js';
+import { awayFrom, travellerOf } from '../shared/population/ExpeditionPolicy.js';
+import { bedriddenOf } from '../shared/population/OutbreakCatalog.js';
+import { BUILDER_POST, EXPLORER_POST, FORAGER_POST, FOUNDER_POSTS, FOUNDER_POST_SEATS, WOOD_GATHERER_POST, workplaceOfPost } from '../shared/population/FounderPostCatalog.js';
 import { getEmploymentSectorName } from '../contexts/employment/domain/catalogs/EmploymentSectorCatalog.js';
 import {
   allPriorityTabs,
@@ -71,6 +74,14 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
       held[type] = (held[type] ?? 0) + worker;
     }
     const canWork = foundersCanWork(buildings);
+    const camp = buildings.find(({ type }) => residentialGroupForType(type) === FOUNDERS_GROUP);
+    const founderNames = (await citizens.byHouse()).get(camp.id) ?? [];
+    const atWork = foundersAtWorkplaces(buildings);
+    /** Who has a trade, and what keeps him from a workplace: he may be dead (null), on a journey, ill, or at another one. */
+    const holderOf = (trade) => {
+      const founder = founderNames.find((one) => one.trade === trade);
+      return { trade, holder: founder ? { firstName: founder.firstName, away: travellerOf(camp) === founder.id, ill: bedriddenOf(camp).includes(founder.id), worksAt: atWork.get(trade)?.type ?? null } : null };
+    };
     const plan = founderPlan().filter(({ type }) => workplaceOfPost(type) === null || posts[workplaceOfPost(type)] > 0);
     const founders = foundersToShare(buildings) + plan.reduce((sum, { type }) => sum + (workplaceOfPost(type) ? at[type] : 0), 0);
     const workers = Object.values(at).reduce((sum, count) => sum + count, 0);
@@ -80,8 +91,9 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
       founders: true,
       blocks: plan.map((rule) => {
         const workplace = workplaceOfPost(rule.type);
-        const seats = workplace ? Math.min(posts[workplace], FOUNDER_POST_SEATS) : FOUNDER_POST_SEATS;
-        return { ...rule, workplace, ...(workplace ? { canWork, residents: held[workplace] - at[rule.type] } : {}), buildings: null, workerNeed: seats, open: Math.min(rule.limit ?? seats, seats), workers: at[rule.type] };
+        // One founder has the trade a workplace asks for, and holds one post.
+        const seats = workplace ? 1 : FOUNDER_POSTS[rule.type].seats ?? FOUNDER_POST_SEATS;
+        return { ...rule, workplace, ...(workplace ? { canWork, residents: held[workplace] - at[rule.type], ...holderOf(tradeAskedBy(workplace)) } : {}), buildings: null, workerNeed: seats, open: Math.min(rule.limit ?? seats, seats), workers: at[rule.type] };
       }),
       // Whoever an illness keeps in bed is at no post and not among those out of work.
       figures: { workers, vacancies: null, onLeave, unemployed: { count: founders - workers, percentage: founders > 0 ? Math.round(((founders - workers) / founders) * 100) : 0 } },
@@ -209,7 +221,7 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
      */
     async listSiteWorkforce({ rows }) {
       const at = foundersAtWork(await employmentBuildingRepositoryImpl.listAllSnapshots());
-      return { amateurs: amateurBuilders({ founders: at[BUILDER_POST], foundersTable: foundersHouseOf(rows)?.mealTable ?? null, rows }), depots: depotsAtWork(rows) };
+      return { amateurs: amateurBuilders({ founders: at[BUILDER_POST], camp: foundersHouseOf(rows) ?? null, rows }), depots: depotsAtWork(rows) };
     },
 
     /** The people of each house who build for nothing, the founders first. @param {ReadonlyArray<object>} rows the hamlet's buildings */
@@ -224,11 +236,21 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
      * @param {ReadonlyArray<object>} rows the hamlet's buildings
      * @returns {Promise<Map<string, number>>} by house
      */
-    async foragersByHouse(rows) {
-      const foragers = new Map(rows.filter(({ freeTime }) => freeTime?.forage > 0).map(({ instanceId, freeTime }) => [instanceId, freeTime.forage]));
+    foragersByHouse(rows) {
+      return this.atFreeActivity(rows, 'forage', FORAGER_POST);
+    },
+
+    /** The same for those who gather wood. @param {ReadonlyArray<object>} rows the hamlet's buildings @returns {Promise<Map<string, number>>} by house */
+    woodGatherersByHouse(rows) {
+      return this.atFreeActivity(rows, WOOD_ACTIVITY, WOOD_GATHERER_POST);
+    },
+
+    /** The people of each house at a free activity, the founders at the post that is the same one. @param {ReadonlyArray<object>} rows @param {string} activity @param {string} post */
+    async atFreeActivity(rows, activity, post) {
+      const people = new Map(rows.filter(({ freeTime }) => freeTime?.[activity] > 0).map(({ instanceId, freeTime }) => [instanceId, freeTime[activity]]));
       const camp = foundersHouseOf(rows);
-      if (camp) foragers.set(camp.instanceId, (await this.getFoundersByPost())[FORAGER_POST]);
-      return foragers;
+      if (camp) people.set(camp.instanceId, (await this.getFoundersByPost())[post]);
+      return people;
     },
 
     /**
@@ -241,6 +263,26 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
       const camp = foundersHouseOf(rows);
       if (camp) ready.set(camp.instanceId, (await this.getFoundersByPost())[EXPLORER_POST] - awayFrom(camp));
       return ready;
+    },
+
+    /** The founders who hold a post in a workplace, by trade. @returns {Promise<Map<string, { id: string, type: string }>>} */
+    async listFoundersAtWork() {
+      return foundersAtWorkplaces(await employmentBuildingRepositoryImpl.listAllSnapshots());
+    },
+
+    /**
+     * Explorers are home: each leaves the post he had for that journey, and everybody is shared out again. An open number of explorers (null) is the player's wish to send whoever is free: it stays.
+     * @param {ReadonlyArray<string>} houseTypes the type of each one's house
+     */
+    async closeExplorerPosts(houseTypes) {
+      for (const houseType of houseTypes) {
+        const group = residentialGroupForType(houseType);
+        const type = group === FOUNDERS_GROUP ? EXPLORER_POST : freeActivityTypeOf('explore', group);
+        const { limit } = [...founderPlan(), ...freeTimePlan()].find((rule) => rule.type === type);
+        if (group === FOUNDERS_GROUP) this.changeStaffingRule(type, { limit: 0 });
+        else if (limit !== null) this.changeStaffingRule(type, { limit: Math.max(0, limit - 1) });
+      }
+      await this.applyStaffingPlan();
     },
 
     /** Every construction company by each tile of its footprint (keyed "x,y"), with the level that says how it looks. */

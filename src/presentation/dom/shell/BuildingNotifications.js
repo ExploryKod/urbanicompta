@@ -31,7 +31,7 @@ import { getFoundingCamp } from '../../../shared/gameplay/foundingCamp.js';
 import { chainGapAdvice, chainGapText } from '../../../shared/gameplay/reminderCatalog.js';
 import { chainGapsOf, typesInCity } from '../../../shared/building-catalog/chainGapQueries.js';
 import { showFlashToast } from './flashToast.js';
-import { originOf } from '../info/presenters/formats/houseMovesFormat.js';
+import { cityName, originOf } from '../info/presenters/formats/houseMovesFormat.js';
 import { formatEuro } from '../../../contexts/accounting/presentation/formatMoney.js';
 
 /**
@@ -392,6 +392,12 @@ export function populationArrivalText({ count }) {
 export function placeBookedText({ count, houseType, cityId }) {
   const { emoji, words } = originOf({ by: 'explorer', cityId });
   return `${emoji} ${count} habitants, ${words}, réservent une maison « ${buildingName(houseType)} »`;
+}
+
+/** An explorer is home, and back at work. @param {{ firstName: string, cityId: string, groups: number, found: number }} journey */
+export function explorerBackText({ firstName, cityId, groups, found }) {
+  const result = found === 0 ? 'personne ne l’a suivi' : `${found} groupe${found > 1 ? 's' : ''} sur ${groups} convaincu${found > 1 ? 's' : ''}`;
+  return `${firstName} est de retour de ${cityName(cityId)} : ${result}. Il reprend son travail`;
 }
 
 /** The bag of an explorer is full: he waits for the player's order. @param {{ count: number }} ready how many of them */

@@ -196,6 +196,11 @@ impl PriceCatalog {
         if category.is_null() { Err(missing(format_args!("the social category \"{group}\""))) } else { Ok(Some(category)) }
     }
 
+    /// Whether a house pays for the services it is given (`housePaysServices`): the founders do not, the city pays the whole price of theirs.
+    pub fn pays_services(&self, building_type: &str) -> Result<bool, PriceError> {
+        Ok(self.category_of(building_type)?.is_none_or(|category| category["paysServices"] != false))
+    }
+
     pub fn health_figure(&self, name: &str) -> Result<f64, PriceError> {
         number(&self.health[name], format_args!("the health figure {name}"))
     }
@@ -326,6 +331,12 @@ impl PriceCatalog {
         let definition = self.definition(building_type)?;
         Ok(definition["naturalResource"] == resource
             || definition["deposits"].as_array().is_some_and(|kinds| kinds.iter().any(|kind| kind == resource)))
+    }
+
+    /// Whether a piece of nature leaves the map: all it held that does not grow back is gone (`isSpent`). A felled tree takes its game with it.
+    pub fn is_spent(&self, stocks: &BTreeMap<String, i64>) -> Result<bool, PriceError> {
+        let grows_back = self.figure("wildFoods", "WILD_FOODS")?;
+        Ok(stocks.iter().all(|(kind, held)| *held <= 0 || !grows_back[kind].is_null()))
     }
 
     /// The categories filed under one aggregate, over the whole catalog.

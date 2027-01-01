@@ -22,7 +22,8 @@ import { postsNowOf } from '../../../../shared/building-catalog/openPosts.js';
 import { FOUNDER_WORKPLACES } from '../../../../shared/population/founderWorkplaces.js';
 import { founderWorkPost } from '../../../../shared/population/FounderPostCatalog.js';
 import { handsLost, strengthOf, workPercentOf } from '../../../../shared/population/HouseMealPolicy.js';
-import { awayFrom } from '../../../../shared/population/ExpeditionPolicy.js';
+import { awayFrom, travellerOf } from '../../../../shared/population/ExpeditionPolicy.js';
+import { bedriddenOf } from '../../../../shared/population/OutbreakCatalog.js';
 import { wouldWorkAs } from '../../../../shared/population/workforceQueries.js';
 import { compareIds } from '../../../../shared/ordering/compareIds.js';
 
@@ -184,8 +185,12 @@ export class DistributeCityWorkers {
     const freePostsOf = (crew) => crew.need - headcount(sourcesByCrew.get(crew.id));
     const seats = {};
     for (const crew of founderCrews) seats[crew.type] = (seats[crew.type] ?? 0) + freePostsOf(crew);
+    // Each holds the posts of his trade only, and is there to hold them.
+    const trades = camp
+      ? (citizensByHouse.get(camp.id) ?? []).filter(({ id, trade }) => trade !== null && id !== travellerOf(camp) && !bedriddenOf(camp).includes(id)).map(({ trade }) => trade)
+      : [];
     const staffed = [...houses, ...appointedWorkplaces.map((workplace) => ({ ...workplace, appointedFrom: appointedFromById.get(workplace.id) }))];
-    const foundersAt = shareFounders({ founders: foundersToShare(staffed), plan: founderPlan, away: foundersAway(staffed), canWork: foundersCanWork(staffed), seats });
+    const foundersAt = shareFounders({ founders: foundersToShare(staffed), plan: founderPlan, away: foundersAway(staffed), canWork: foundersCanWork(staffed), seats, trades });
     /** @type {Map<string, number>} the founders of each crew */
     const foundersByCrew = new Map(crews.map(({ id }) => [id, 0]));
     for (const crew of founderCrews) {
@@ -222,11 +227,11 @@ export class DistributeCityWorkers {
           absent[houseId] = (absent[houseId] ?? 0) + 1;
           absentByCrew.set(crewId, absent);
         } else if (workplaceId !== null) {
-          lostByCrew.set(crewId, (lostByCrew.get(crewId) ?? 0) + 100 - strengthOf(building.mealTable, citizen.id));
+          lostByCrew.set(crewId, (lostByCrew.get(crewId) ?? 0) + 100 - strengthOf(building, citizen.id));
         }
       }
     }
-    for (const [crewId, founders] of foundersByCrew) if (founders > 0) lostByCrew.set(crewId, (lostByCrew.get(crewId) ?? 0) + founders * (100 - workPercentOf(camp.mealTable)));
+    for (const [crewId, founders] of foundersByCrew) if (founders > 0) lostByCrew.set(crewId, (lostByCrew.get(crewId) ?? 0) + founders * (100 - workPercentOf(camp)));
     await this.citizens.assign(workplaceChanges);
     // The hungry keep their post and their wage, but some days they are not there: each crew at its own pace, so that the whole city does not stop on the same day.
     const weakenedByCrew = new Map(crews.map(({ id }, rank) => [id, handsLost({ lost: lostByCrew.get(id) ?? 0, day: turn + rank })]));

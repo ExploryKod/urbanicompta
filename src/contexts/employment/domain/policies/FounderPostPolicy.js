@@ -1,4 +1,5 @@
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
+import { tradeAskedBy } from '../../../../shared/population/founderTrades.js';
 import { EXPLORER_POST, FORAGER_POST, FOUNDER_POSTS, FOUNDER_WORK, founderWorkPost, TAX_COLLECTOR_POST, workplaceOfPost } from '../../../../shared/population/FounderPostCatalog.js';
 import { FOUNDER_WORKPLACES } from '../../../../shared/population/founderWorkplaces.js';
 import { eatsAndDrinksEnough } from '../../../../shared/population/HouseMealPolicy.js';
@@ -10,8 +11,8 @@ import { isAppointedWorkplace } from './WorkplaceSkillRequirementPolicy.js';
  * Who does what among the founders of a hamlet: derived from how many they are and from the player's plan, never stored. The server has the same rule
  * (urbanicompta-rs/urbanicompta-core/src/founders.rs). How well each works depends on what he ate: HouseMealPolicy.js.
  *
- * Those who hold a post in a workplace are named there by the worker distribution (`appointedFrom`, DistributeCityWorkers.js), once the residents of the trade have been hired: they are paid nothing. As
- * soon as one of the founders does not eat enough, or they are thirsty, they leave these posts, and whoever has nothing else to do gathers.
+ * Those who hold a post in a workplace are named there by the worker distribution (`appointedFrom`, DistributeCityWorkers.js), once the residents of the trade have been hired: they are paid nothing. Only
+ * the founder of the trade can (FounderTradeCatalog.js). As soon as one of the founders does not eat enough, or they are thirsty, they leave these posts. Whoever has nothing else to do gathers.
  */
 
 /** The founders' social category (its house is the founders' camp). */
@@ -23,7 +24,11 @@ export const FOUNDERS_GROUP = 'administrators';
  */
 export function founderPlanOf(choices) {
   const posts = [...Object.entries(FOUNDER_POSTS), ...FOUNDER_WORKPLACES.map((type) => [founderWorkPost(type), FOUNDER_WORK])];
-  return posts.map(([type, { priority, limit }]) => ({ type, priority, limit, ...choices[type] }));
+  return posts.map(([type, { priority, limit, seats = null }]) => {
+    const rule = { type, priority, limit, ...choices[type] };
+    // All its posts open: as many as it has.
+    return { ...rule, limit: rule.limit ?? seats };
+  });
 }
 
 const isFoundersHouse = ({ type }) => getBuildingDefinition(type)?.residentialGroup === FOUNDERS_GROUP;
@@ -59,6 +64,9 @@ export function foundersInOffice(buildings, plan) {
   return namedIn(buildings.filter(({ type }) => isAppointedWorkplace(type))) + foundersByPost(buildings, plan)[TAX_COLLECTOR_POST];
 }
 
+/** Nobody left to hold a post in a workplace. */
+const NO_TRADE = Object.freeze([]);
+
 const namedIn = (buildings) => buildings.flatMap(({ appointedFrom }) => Object.values(appointedFrom)).reduce((sum, count) => sum + count, 0);
 
 /**
@@ -68,7 +76,7 @@ const namedIn = (buildings) => buildings.flatMap(({ appointedFrom }) => Object.v
  * @returns {Record<string, number>}
  */
 export function foundersByPost(buildings, plan) {
-  const at = shareFounders({ founders: foundersToShare(buildings), plan, away: foundersAway(buildings), canWork: foundersCanWork(buildings), seats: {} });
+  const at = shareFounders({ founders: foundersToShare(buildings), plan, away: foundersAway(buildings), canWork: foundersCanWork(buildings), seats: {}, trades: NO_TRADE });
   for (const { type } of plan) {
     const workplace = workplaceOfPost(type);
     if (workplace) at[type] = namedIn(buildings.filter((building) => building.type === workplace));
@@ -83,30 +91,43 @@ export function foundersByPost(buildings, plan) {
  * @param {number} hamlet.founders how many there are to share out
  * @param {ReadonlyArray<import('./StaffingPlanPolicy.js').StaffingRule>} hamlet.plan
  * @param {number} hamlet.away how many are on an explorer's journey (`foundersAway`): they hold that post until they are back
- * @param {boolean} hamlet.canWork whether they eat and drink enough to hold a post in a workplace; when they do not, those without a post gather
+ * @param {boolean} hamlet.canWork whether they eat and drink enough to hold a post in a workplace
  * @param {Record<string, number>} hamlet.seats the free posts of each type of workplace; none for a type that is not there
- * @returns {Record<string, number>} the founders at each post
+ * @param {ReadonlyArray<string>} hamlet.trades the trades of those who are there and well: each holds one post at most, the busiest of his workplaces in a box (the field whose harvest it is)
+ * @returns {Record<string, number>} the founders at each post; those the plan leaves without one gather
  */
-export function shareFounders({ founders, plan, away, canWork, seats }) {
+export function shareFounders({ founders, plan, away, canWork, seats, trades }) {
   if (!Number.isInteger(away)) throw new Error(`[founders] how many founders are on a journey is not told, got ${away}`);
   if (typeof canWork !== 'boolean') throw new Error('[founders] whether the founders eat and drink enough to work is not told');
-  const roomAt = ({ type, limit }) => {
-    const workplace = workplaceOfPost(type);
-    return Math.min(limit ?? Infinity, workplace ? (canWork ? seats[workplace] ?? 0 : 0) : Infinity);
-  };
+  if (!Array.isArray(trades)) throw new Error('[founders] the trades of the founders who are there are not told');
+  const idle = new Set(trades);
   const at = Object.fromEntries(plan.map(({ type }) => [type, type === EXPLORER_POST ? away : 0]));
   let left = Math.max(0, founders - away);
+  const seatsAt = (type) => seats[workplaceOfPost(type)] ?? 0;
+  const takesOne = ({ type, limit }) => {
+    if (limit !== null && at[type] >= limit) return false;
+    const workplace = workplaceOfPost(type);
+    return !workplace || (canWork && at[type] < seatsAt(type) && idle.has(tradeAskedBy(workplace)));
+  };
   for (const box of [...new Set(plan.map((rule) => rule.priority))].sort((a, b) => a - b)) {
     let open = plan.filter((rule) => rule.priority === box);
     while (left > 0 && open.length > 0) {
-      open = open.filter((rule) => at[rule.type] < roomAt(rule));
-      for (const { type } of open) {
+      open = open.filter(takesOne);
+      for (const rule of open) {
         if (left === 0) break;
+        const { type } = rule;
+        const workplace = workplaceOfPost(type);
+        if (workplace) {
+          const trade = tradeAskedBy(workplace);
+          const busier = open.some((other) => workplaceOfPost(other.type) && tradeAskedBy(workplaceOfPost(other.type)) === trade && seatsAt(other.type) > seatsAt(type));
+          // His founder went to another of his workplaces, or is about to.
+          if (busier || !idle.delete(trade)) continue;
+        }
         at[type] += 1;
         left -= 1;
       }
     }
   }
-  if (!canWork) at[FORAGER_POST] += left;
+  at[FORAGER_POST] += left;
   return at;
 }

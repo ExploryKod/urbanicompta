@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use serde_json::Value;
 
 use crate::depots::{Crew, CrewFacts, DepotStaff, SiteDemand, depot_plans, skills_asked_by};
-use crate::founders::{Sharing, founders_away, founders_can_work, is_camp, post_of, share_founders};
+use crate::founders::{Seats, Sharing, founders_away, founders_can_work, is_camp, post_of, share_founders};
 use crate::housing::TENT_LEVEL;
 use crate::links::road_met;
 use crate::meals::{HungerFigures, hands_lost, work_percent};
@@ -421,20 +421,26 @@ pub fn distribute_workers(
         if is_camp(catalog, house)? {
             founders += house.inhabitants - house.bedridden().len() as i64;
             if connected[index] && camp.is_none() {
-                camp = Some((id.clone(), 100 - work_percent(catalog, house.meal_table.as_ref())?));
+                // Each holds the posts of his trade only, and is there to hold them.
+                let there = citizens.get(id).into_iter().flatten().filter(|citizen| !is_away(house, citizen) && !house.bedridden().contains(&citizen.id));
+                let trades: BTreeSet<String> = there.filter_map(|citizen| citizen.trade.clone()).collect();
+                camp = Some((id.clone(), 100 - work_percent(catalog, Some(house))?, trades));
             }
         }
     }
     founders -= named.values().flat_map(BTreeMap::values).sum::<i64>();
-    if let Some((camp, too_weak)) = &camp {
+    if let Some((camp, too_weak, trades)) = &camp {
         let work = post_of(catalog, "FOUNDER_WORK_PREFIX")?;
-        let mut seats: BTreeMap<String, i64> = BTreeMap::new();
+        let mut seats: BTreeMap<String, Seats> = BTreeMap::new();
         for (crew, workplace) in market.iter().enumerate() {
             let post = format!("{work}{}", workplace.kind);
             let trade = &catalog.definition(&workplace.kind)?["employment"]["requiredSkill"];
-            if trade.as_str() == workplace.skill.as_deref() && founder_plan.iter().any(|rule| rule.kind == post) {
+            if let Some(trade) = trade.as_str()
+                && workplace.skill.as_deref() == Some(trade)
+                && founder_plan.iter().any(|rule| rule.kind == post)
+            {
                 let free = workplace.need - drawn[crew].values().sum::<i64>();
-                *seats.entry(post.clone()).or_default() += free;
+                seats.entry(post.clone()).or_insert_with(|| Seats { free: 0, trade: trade.to_owned() }).free += free;
                 can_be_named.push((crew, post, free));
             }
         }
@@ -447,6 +453,7 @@ pub fn distribute_workers(
             away: founders_away(catalog, world)?,
             can_work: founders_can_work(catalog, world)?,
             seats: &seats,
+            trades,
         });
         for (crew, post, free) in can_be_named {
             let waiting = at.get_mut(post.as_str()).expect("a post of the plan");
@@ -542,7 +549,7 @@ pub fn distribute_workers(
                 if sick(&residents[index]) {
                     *absent[crew].entry(house_id.clone()).or_default() += 1;
                 } else {
-                    lost[crew] += 100 - hunger.strength(house.meal_table.as_ref(), &residents[index].id)?;
+                    lost[crew] += 100 - hunger.strength(house, &residents[index].id)?;
                 }
                 residents[index].workplace_id = Some(market[crew].id.clone());
             }

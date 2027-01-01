@@ -83,6 +83,7 @@ export function bootGameContexts() {
     countPartners: () => trade.countPartners(),
     isFit: (citizen, houseType) => employment.isFit(citizen, houseType),
     explorersByHouse: async () => employment.explorersByHouse(await construction.listAllBuildingRows()),
+    tradesAtWork: () => employment.listFoundersAtWork(),
     packProvisions: (params) => supply.packExplorerProvisions(params),
     takeFromReserve: (reserve) => supply.takeFromReserve(reserve),
     payExplorer: (params) => accounting.payExplorer(params),

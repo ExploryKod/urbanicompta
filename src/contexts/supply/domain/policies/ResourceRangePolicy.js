@@ -54,6 +54,12 @@ export function findBuildingsWithRoleInRange(origin, buildings, { role, category
   });
 }
 
+/** What some sources hold of a resource, added up. @param {ReadonlyArray<{ stocks: Record<string, number> }>} sources @param {string} resource */
+export const heldInSources = (sources, resource) => sources.reduce((sum, { stocks }) => sum + stocks[resource], 0);
+
+/** How many units a producer can still make of these sources: each takes `perUnit` of the resource (a log, a tenth of a tree). @param {ReadonlyArray<object>} sources @param {{ resource: string, perUnit: number }} source */
+export const unitsInSources = (sources, { resource, perUnit }) => Math.floor(heldInSources(sources, resource) / perUnit);
+
 /**
  * The natural sources of one resource kind within Manhattan range of a
  * building, nearest first (stable tie-break, so which one gets used up is
@@ -61,11 +67,11 @@ export function findBuildingsWithRoleInRange(origin, buildings, { role, category
  *
  * @param {{ x?: number, y?: number }} origin
  * @param {Array<{ id: string, type: string, x?: number, y?: number }>} candidates Any placed buildings; the ones that are not this natural resource are ignored.
- * @param {{ resource: string, range: number, draw?: boolean }} source The producer's `source` catalog fact. A source that is drawn from (`draw`)
- *   must still hold some of the resource: a rock of which the iron is spent is no source of iron, whatever stone it keeps.
- * @returns {Array<{ id: string, type: string, x: number, y: number, stocks?: Record<string, number> }>}
+ * @param {{ resource: string, range: number }} source The producer's `source` catalog fact. A source must still hold some of the resource: a rock of which the iron
+ *   is spent is no source of iron, whatever stone it keeps.
+ * @returns {Array<{ id: string, type: string, x: number, y: number, stocks: Record<string, number> }>}
  */
-export function findNaturalSourcesInRange(origin, candidates, { resource, range, draw = false }) {
+export function findNaturalSourcesInRange(origin, candidates, { resource, range }) {
   if (origin?.x == null || origin?.y == null) return [];
   return candidates
     .filter(
@@ -73,7 +79,7 @@ export function findNaturalSourcesInRange(origin, candidates, { resource, range,
         c.x != null &&
         c.y != null &&
         depositKindsOf(c.type).includes(resource) &&
-        (!draw || (c.stocks?.[resource] ?? 0) > 0) &&
+        c.stocks[resource] > 0 &&
         isWithinRange(origin, c, range)
     )
     .sort(

@@ -136,6 +136,8 @@
  *   whatever it is offered. See ResourceRolePolicy.computeConsumerDeficit.
  * @property {boolean} [needsWalls] On a 'consumer' role of a house: the need waits for walls, a tent does not have it (`hasNeed`, houseLevel.js).
  * @property {boolean} [mealByMeal] On a 'consumer' role: its stock is eaten a meal a day (FeedHouses.js), so the once-a-period consumption leaves it alone.
+ * @property {boolean} [drunkDaily] On a 'consumer' role of a house: the same for its filtered water, drunk every day out of its stock.
+ * @property {boolean} [burntDaily] On a 'consumer' role of a house: the same for its firewood. `boiling`: what a person burns a month to boil his water only; a season that burns more (`amountBySeason`) heats.
  * @property {string} [totalKey] Which stock field aggregates this role's
  *   categories (e.g. 'food' for wheat/carrot/cabbage/fruit/game). Required
  *   when `categories` has more than one entry — a role with 0 or 1 category
@@ -164,6 +166,7 @@
  *   lock field name (when one is used at all) is declared — see
  *   contexts/supply/domain/policies/PeriodLockPolicy.js, which knows
  *   nothing about "producer", "consumer", or any resource/service name.
+ * @property {boolean} [everyDay] On a 'producer' entry with no `periodLock`: its `amount` is the month's, made a day's share at a time (dailyShareOf in OperationalGatePolicy.js), by who works there that day.
  * @property {number} [shelfLifeFactor] On a 'hub' entry: how many times longer the goods it holds keep than their own
  *   shelf life (ResourceCategoryCatalog.js), because the place is built to keep them (a granary, a warehouse). Omitted
  *   means 1. A good whose shelf life is infinite never goes bad, whatever the factor.

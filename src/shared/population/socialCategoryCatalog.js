@@ -129,7 +129,7 @@ export const SOCIAL_CATEGORY = Object.freeze({
         maxPopulation: TIER_MAX_POPULATION[0],
         rentalValue: TIER_RENTAL_VALUE[0],
         requirements: Object.freeze([]),
-        skills: Object.freeze({ fermier: 1, 'construction-simple': 1, 'travail-du-bois': 1 }),
+        skills: Object.freeze({ fermier: 1, 'construction-simple': 1, bucheronnage: 1, boisillage: 1, 'travail-du-bois': 1 }),
       }),
       1: Object.freeze({
         maxPopulation: TIER_MAX_POPULATION[1],
@@ -320,6 +320,8 @@ export const SOCIAL_CATEGORY = Object.freeze({
     // They stand outside health altogether: they fall neither ill nor invalid and neither die of poor health nor take their own lives, and no health figure counts them (see
     // workforceQueries.js `houseIsOutsideHealth`). Their house cannot be demolished and holds the owner of every building, so it must never empty.
     outsideHealth: true,
+    // They pay for no service (water, energy, the doctor...): the city pays all of theirs to whoever gives it. They are the only ones, and most of them have no pay.
+    paysServices: false,
     tiers: Object.freeze({
       1: Object.freeze({
         maxPopulation: ADMINISTRATORS_MAX,

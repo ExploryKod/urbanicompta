@@ -1,5 +1,5 @@
 import { SITE_GATHERING_RANGE } from '../../../../shared/construction-catalog/ConstructionSiteCatalog.js';
-import { WILD_FOODS } from '../../../../shared/resource-catalog/WildFoodCatalog.js';
+import { isSpent } from '../../../../shared/resource-catalog/WildFoodCatalog.js';
 import { depositKindsOf } from '../../../../shared/building-catalog/depositQueries.js';
 import { compareIds } from '../../../../shared/ordering/compareIds.js';
 import { isWithinRange, manhattanDistance } from '../../domain/policies/ResourceRangePolicy.js';
@@ -103,11 +103,10 @@ export class SiteMaterials {
     return draws;
   }
 
-  /** A piece leaves the map once all it held that does not grow back is gone: a felled tree takes its game with it. */
   async #gather(piece, good, units) {
     const stocks = { ...piece.stocks, [good]: piece.stocks[good] - units };
     await this.deps.buildings.updateBuildingFields(piece.id, { stocks });
-    if (Object.entries(stocks).every(([kind, held]) => kind in WILD_FOODS || !(held > 0))) await this.deps.removeBuilding({ instanceId: piece.id });
+    if (isSpent(stocks)) await this.deps.removeBuilding({ instanceId: piece.id });
   }
 
   async #buy(site, { hub, units, unitPrice }, good, buyerId) {

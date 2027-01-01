@@ -511,16 +511,16 @@ function createMetricCardElement(card, { onSelect, scope } = {}) {
  * {icon, label, met, valueText, ariaLabel}.
  * @param {HTMLElement} container
  * @param {ReadonlyArray<{ kind: string, icon: string, label: string, met: boolean, valueText: string, ariaLabel: string }>} cards
- * @param {{ onSelect?: (card: object, element: HTMLElement, grid: HTMLElement) => void }} [options] Makes each card pickable.
+ * @param {{ onSelect?: (card: object, element: HTMLElement, grid: HTMLElement) => void, canSelect?: (card: object) => boolean }} [options] Makes the cards pickable: each of them, or those `canSelect` keeps.
  */
-export function appendMetricCards(container, cards, { onSelect } = {}) {
+export function appendMetricCards(container, cards, { onSelect, canSelect = () => true } = {}) {
   if (!cards?.length) return null;
 
   const grid = document.createElement('div');
   grid.className = 'building-info-metrics';
 
   for (const card of cards) {
-    grid.appendChild(createMetricCardElement(card, { onSelect, scope: grid }));
+    grid.appendChild(createMetricCardElement(card, { onSelect: canSelect(card) ? onSelect : undefined, scope: grid }));
   }
 
   container.appendChild(grid);

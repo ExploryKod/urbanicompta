@@ -59,8 +59,8 @@ export const THIRST_STAGES = Object.freeze([
 export const STARVATION_DAYS = 30;
 
 /**
- * What people drink: the water a tank filters, enough for the whole house; without it, raw water, which every house has by itself (no hand to spare, no distance) and which can make it ill
- * (OutbreakCatalog.js). Raw water only lacks when the ponds are dry (`pondsDryIn`, ClimateCatalog.js): what is left then is the tank, which draws from the ground, and the juice of the food.
+ * What people drink: the water a tank filters first; without it, raw water, which every house has by itself (no hand to spare, no distance), boiled as far as its fire goes. Raw water often makes
+ * people ill, boiled water rarely, filtered water never (OutbreakCatalog.js). Raw water only lacks when the ponds are dry (`pondsDryIn`, ClimateCatalog.js): what is left then is the tank, which draws from the ground, and the juice of the food.
  * Days without enough to drink weigh on the work (THIRST_STAGES), and never kill.
  *
  * What a meal of a food gives to drink, in percent of a day's need: what the catalogs of the goods and of the wild foods say (`juicePercent`), for those that give any.
@@ -78,6 +78,20 @@ export const DAYS_A_MEAL_ERASES = 2;
 /** The days without enough to drink that a day of drinking makes up for. */
 export const DAYS_A_DRINK_ERASES = 3;
 
+/**
+ * The fire of a house: the same logs heat it and boil its water (what a person burns is on the house's need, `amountBySeason` and `boiling`, buildingEconomy.js). In autumn and in winter it burns for
+ * everybody; the rest of the year only for those who have no filtered water. What a log holds is counted in hundredths of a person's log a day, whole numbers, so that both sides find the same figures.
+ *
+ * Whoever gathers wood by hand fells wild trees around the house, and brings back what this many people burn that day, whatever the season: enough to begin with, never for a city.
+ */
+export const PEOPLE_WARMED_BY_A_WOOD_GATHERER = 2;
+
+/** The activity as the player reads it, among the founders' posts and the citizens' free activities. */
+export const WOOD_GATHERING_WORDS = Object.freeze({ label: 'Corvée de bois', plural: 'Ramasseurs de bois', emoji: RESOURCE_CATEGORY_PRESENTATION.firewood.emoji });
+
+/** The days in the cold that a day with enough fire makes up for. They are forgotten once the cold season is over. */
+export const DAYS_A_FIRE_ERASES = 2;
+
 /** The dépêche of a founder about to die comes when he has this many days left. */
 export const STARVATION_ALERT_DAYS_LEFT = Object.freeze([15, 10, 5, 1]);
 
@@ -94,7 +108,8 @@ export const CITY_MEAL_WORDS = Object.freeze({
 /** What a house drank on the last day, as the player reads it. */
 export const DRINK_WORDS = Object.freeze({
   clean: Object.freeze({ emoji: '🚰', label: 'Eau filtrée' }),
-  raw: Object.freeze({ emoji: '💧', label: 'Eau brute, peut rendre malade' }),
+  boiled: Object.freeze({ emoji: '♨️', label: 'Eau bouillie' }),
+  raw: Object.freeze({ emoji: '💧', label: 'Eau brute' }),
   juice: Object.freeze({ emoji: '🍎', label: 'Jus des fruits et légumes' }),
 });
 
@@ -111,6 +126,10 @@ export const MEAL_LABELS = Object.freeze({
   weakenedWorkers: 'Absents (faim ou soif)',
   days: 'Sans manger',
   drink: 'Boisson',
+  filteredWater: 'Eau filtrée en réserve',
+  fire: 'Bois en réserve',
+  woodGatherers: 'Ramassent du bois',
+  cold: 'Sans assez de feu',
   thirst: 'Sans boire',
   nothingToDrink: 'Rien à boire',
 });

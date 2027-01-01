@@ -63,18 +63,19 @@ export class DexieCitizenRegistry {
   /**
    * Bring the citizens of a house to its new population: the latest arrivals leave first, newcomers are drawn at this turn.
    * Must run inside the transaction that writes the house row (it throws outside one).
-   * @param {{ houseId: string, hamletId: string, pop: number }} params
+   * @param {{ houseId: string, hamletId: string, pop: number, trades?: ReadonlyArray<string> }} params `trades`: what the founders of a new game each know how to do, one per newcomer; settlers have none of their own
    * @returns {Promise<void>}
    */
-  async setHousePopulation({ houseId, hamletId, pop }) {
+  async setHousePopulation({ houseId, hamletId, pop, trades }) {
     const transaction = Dexie.currentTransaction;
     if (!transaction) throw new Error(`[citizens] house ${houseId}: its population must be written in the transaction of its row`);
     const current = (await db.citizens.where('houseId').equals(houseId).toArray()).map(createCitizen);
     const { arrivals, leaving } = planHousePopulation({ citizens: current, targetPop: pop });
+    if (trades && trades.length !== arrivals) throw new Error(`[citizens] house ${houseId}: ${arrivals} newcomers for ${trades.length} trades`);
     if (arrivals === 0 && leaving.length === 0) return;
     const turn = this.currentTurn();
-    const arriving = Array.from({ length: arrivals }, () =>
-      drawArrivingCitizen({ houseId, hamletId, turn, random: this.random, newId: this.newId }));
+    const arriving = Array.from({ length: arrivals }, (_, index) =>
+      drawArrivingCitizen({ trade: trades ? trades[index] : null, houseId, hamletId, turn, random: this.random, newId: this.newId }));
     if (leaving.length > 0) await db.citizens.bulkDelete(leaving.map((citizen) => citizen.id));
     if (arriving.length > 0) await db.citizens.bulkAdd(arriving.map((citizen) => ({ ...citizen })));
     this.#dropOnCommit(transaction, hamletId);

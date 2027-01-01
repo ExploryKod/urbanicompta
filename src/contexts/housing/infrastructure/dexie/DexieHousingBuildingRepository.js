@@ -49,8 +49,9 @@ export class DexieHousingBuildingRepository {
    * the latest arrivals leave), so the row and the citizens never disagree on disk.
    * @param {string} instanceId
    * @param {Record<string, unknown>} updates
+   * @param {{ trades?: ReadonlyArray<string> }} [newcomers] the trades of those who arrive, when they have some of their own
    */
-  async #putFields(instanceId, updates) {
+  async #putFields(instanceId, updates, { trades } = {}) {
     await db.transaction('rw', db.houses, db.citizens, async () => {
       const row = await db.houses.get(instanceId);
       if (!row) throw new Error(`[housing] house ${instanceId} is not in the database: ${Object.keys(updates).join(', ')} cannot be written`);
@@ -63,7 +64,7 @@ export class DexieHousingBuildingRepository {
       }
 
       if (updates.pop !== undefined) {
-        await this.citizens.setHousePopulation({ houseId: instanceId, hamletId: row.hamletId, pop: updates.pop });
+        await this.citizens.setHousePopulation({ houseId: instanceId, hamletId: row.hamletId, pop: updates.pop, trades });
       }
       await db.houses.put(canonicalizeHouseRecord(next));
     });
@@ -122,9 +123,9 @@ export class DexieHousingBuildingRepository {
     return this.findResidentialHouses();
   }
 
-  /** Persist a house's population, the groups that move in (WelcomeHouseGroups.js) and its explorer (SendExplorers.js). @param {string} instanceId @param {Record<string, unknown>} fields */
-  async saveArrivals(instanceId, fields) {
-    await this.#putFields(instanceId, fields);
+  /** Persist a house's population, the groups that move in (WelcomeHouseGroups.js) and its explorer (SendExplorers.js). @param {string} instanceId @param {Record<string, unknown>} fields @param {{ trades?: ReadonlyArray<string> }} [newcomers] */
+  async saveArrivals(instanceId, fields, newcomers) {
+    await this.#putFields(instanceId, fields, newcomers);
   }
 
   /**

@@ -3,14 +3,14 @@ import { findNaturalSourcesInRange } from '../../domain/policies/ResourceRangePo
 
 /**
  * The producers that run short of natural sources buy land to plant their own: each month, a producer whose catalog declares a `landPurchase` and whose range holds
- * fewer sources than it wants buys the nearest plots the city put up for sale for its use (see LandPurchasePolicy). The price is the one the city set for
+ * less than it wants ahead buys the nearest plots the city put up for sale for its use (see LandPurchasePolicy). The price is the one the city set for
  * that use; it comes out of the producer's cash and into the Treasury (the books refuse it when the producer cannot pay, and then it buys nothing).
  * The plots it buys become its own: they are saved with its id, and the map is told.
  */
 export class RunMonthlyLandPurchases {
   /**
    * @param {object} deps
-   * @param {() => Promise<Array<{ id: string, type: string, x: number, y: number, name: string, landPurchase: object, resource: string, range: number }>>} deps.listBuyers
+   * @param {() => Promise<Array<{ id: string, type: string, x: number, y: number, name: string, landPurchase: object, resource: string, usedPerMonth: number, range: number }>>} deps.listBuyers
    *   the producers that can buy land, with what they gather and how far they reach
    * @param {() => Promise<Array<{ id: string, type: string, x: number, y: number, stocks?: object }>>} deps.listNaturalResources
    * @param {() => Promise<Array<{ x: number, y: number, use: string, owner: string | null }>>} deps.listPlots
@@ -27,10 +27,10 @@ export class RunMonthlyLandPurchases {
   async execute({ time, label }) {
     let changed = false;
     for (const buyer of await this.deps.listBuyers()) {
-      const sources = findNaturalSourcesInRange(buyer, await this.deps.listNaturalResources(), { resource: buyer.resource, range: buyer.range, draw: true });
+      const sources = findNaturalSourcesInRange(buyer, await this.deps.listNaturalResources(), { resource: buyer.resource, range: buyer.range });
       // The plots are read again for each buyer: what one bought is no longer for sale to the next.
       const plots = await this.deps.listPlots();
-      const wanted = plotsToBuy({ buyer, sourcesInRange: sources.length, plots, landPurchase: buyer.landPurchase, range: buyer.range });
+      const wanted = plotsToBuy({ buyer, sources, plots, landPurchase: buyer.landPurchase, usedPerMonth: buyer.usedPerMonth, range: buyer.range });
       if (wanted.length === 0) continue;
       const pricePerTile = await this.deps.priceOf(buyer.landPurchase.use);
       const sale = await this.deps.sellLand({ buyerId: buyer.id, tileCount: wanted.length, pricePerTile, turn: time, label: `${buyer.name} - ${label}` });

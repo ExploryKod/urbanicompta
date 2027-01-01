@@ -2,11 +2,13 @@ import { buildingName, goodIcon } from '../../shell/CatalogVocabulary.js';
 import { DRINK_WORDS, HUNGER_STAGES, MEAL_LABELS, PORTIONS_PER_MEAL, STARVATION_DAYS } from '../../../../shared/population/MealCatalog.js';
 import { freshPortions, workPercentOf, hungerByStage, hungerStageOf, hungerWords, missedMealsOf, portionsIn } from '../../../../shared/population/HouseMealPolicy.js';
 import { EXPLORER_WORDS } from '../../../../shared/population/ImmigrationCatalog.js';
-import { outbreakOf } from '../../../../shared/population/OutbreakCatalog.js';
+import { bedriddenOf, outbreakOf } from '../../../../shared/population/OutbreakCatalog.js';
+import { getSkillDisplay } from '../../../../shared/population/skillCatalog.js';
 import { formatEuro } from '../../../../contexts/accounting/presentation/formatMoney.js';
 import { HEALTH_LABELS, HEALTH_SICK_BELOW } from '../../../../shared/population/HealthFactorCatalog.js';
 import { HEALTH_MAX } from '../../../../shared/population/CitizenCatalog.js';
 import { helpButton } from '../../shell/HelpButton.js';
+import { filteredWaterText } from '../presenters/formats/houseInfoFormat.js';
 import { showErrorToast } from '../../shell/ToastNotifier.js';
 import { renderHealthHistogram } from './healthHistogramView.js';
 import { openPayslips, PAPER_LABELS } from './payslipView.js';
@@ -52,11 +54,11 @@ function hungerOfHouse(table) {
   return HUNGER_STAGES.filter(({ id }) => counts[id] > 0).map(({ id, emoji, label }) => `${emoji} ${counts[id]} ${label.toLowerCase()}`).join(' · ') || '—';
 }
 
-/** What an illness of the house says of someone it keeps in bed, null when he is up. */
+/** What an illness of the house says of someone who has it, null when he is well. */
 function illnessOf(resident, { outbreak }) {
   if (!outbreak?.sick.includes(resident.id)) return null;
   const { icon, label } = outbreakOf(outbreak.illness);
-  return `${icon} ${label}, au lit`;
+  return bedriddenOf({ outbreak }).includes(resident.id) ? `${icon} ${label}, au lit` : `${icon} ${label}, travaille à ${outbreak.workPercent} %`;
 }
 
 /** What the house drank on the last day, and since when it has not had enough. */
@@ -67,7 +69,7 @@ function drinkOf(table) {
 }
 
 /** The food of a house: what it keeps, who gathers, what they last brought back and what nature still holds around. */
-function foodFactsOf({ table, foragers, inReach }, people) {
+function foodFactsOf({ table, outbreak, foragers, inReach, filteredWater, fire }, people) {
   const meals = (portions) => Math.floor(portions / PORTIONS_PER_MEAL);
   const fresh = table ? meals(portionsIn(freshPortions(table.fresh))) : 0;
   const reserve = table ? meals(portionsIn(table.reserve)) : 0;
@@ -79,9 +81,13 @@ function foodFactsOf({ table, foragers, inReach }, people) {
     { label: MEAL_LABELS.foragers, value: String(foragers) },
     { label: MEAL_LABELS.lastBrought, value: `${(portionsIn(table?.brought ?? {}) / PORTIONS_PER_MEAL).toLocaleString('fr-FR')} repas` },
     { label: MEAL_LABELS.drink, value: drinkOf(table) },
+    { label: MEAL_LABELS.filteredWater, value: filteredWaterText(filteredWater) },
+    { label: MEAL_LABELS.fire, value: filteredWaterText(fire) },
+    { label: MEAL_LABELS.woodGatherers, value: String(fire.gatherers) },
+    ...(fire.cold > 0 ? [{ label: MEAL_LABELS.cold, value: count(fire.cold, 'jour') }] : []),
     { label: MEAL_LABELS.hunger, value: hungerOfHouse(table), help: 'house.hunger' },
     ...(table?.thirst > 0 ? [{ label: MEAL_LABELS.thirst, value: count(table.thirst, 'jour') }] : []),
-    { label: MEAL_LABELS.work, value: `${workPercentOf(table)} %` },
+    { label: MEAL_LABELS.work, value: `${workPercentOf({ mealTable: table, outbreak })} %` },
     { label: MEAL_LABELS.inReach, value: wild || MEAL_LABELS.nothingInReach },
   ];
 }
@@ -120,9 +126,20 @@ function factsOf(resident, meals, outside) {
   ];
 }
 
-/** Where a citizen works, or what he is when he works for no one: short, for a small card. */
+/** Where a citizen works, or what he is when he works for no one: short, for a small card. A founder is told by his trade (FounderTradeCatalog.js). */
 function placeOf(resident) {
+  if (resident.trade && resident.status === 'administrator') {
+    const { emoji, label } = getSkillDisplay(resident.trade);
+    return `${emoji} ${label}`;
+  }
   return resident.status === 'worker' ? buildingName(resident.workplaceType) : STATUS_LABELS[resident.status];
+}
+
+/** The same in full, for his sheet: a founder's trade, and the post he holds for nothing. */
+function placeInFull(resident) {
+  const { status, trade, unpaidAt } = resident;
+  if (status === 'worker') return `Travaille à ${buildingName(resident.workplaceType)}`;
+  return [STATUS_LABELS[status], ...(trade ? [getSkillDisplay(trade).label] : []), ...(unpaidAt ? [`${buildingName(unpaidAt)}, sans salaire`] : [])].join(' · ');
 }
 
 /** A row of label and value, for the facts of a sheet, with its "?" when it has one (`help`: an entry of the help catalog). */
@@ -202,7 +219,7 @@ function residentSheet(resident, model, environments) {
   else health.append(renderHealthHistogram(environments.body, 0, HEALTH_LABELS.environment), renderHealthHistogram(environments.mind, 0, HEALTH_LABELS.mentalEnvironment));
   sheet.append(
     element('h4', 'house-resident-card__name', resident.firstName),
-    element('p', 'house-resident-card__place', resident.status === 'worker' ? `Travaille à ${buildingName(resident.workplaceType)}` : STATUS_LABELS[resident.status]),
+    element('p', 'house-resident-card__place', placeInFull(resident)),
     facts,
     ...payslipButton(resident, model),
     health,

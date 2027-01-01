@@ -7,7 +7,7 @@ import { SettleProducerCharges, namedPeopleIn } from '../helpers/settleProducerC
 import { entryLegsOf, isEcriture, cashChangeOfLegs } from '../../src/contexts/accounting/domain/policies/EntryLegsPolicy.js';
 import { accountKeyOf } from '../../src/contexts/accounting/domain/policies/AccountKeyPolicy.js';
 import { isLucrativeBuilding } from '../../src/contexts/accounting/domain/policies/ProducerChargePolicy.js';
-import { houseEnterpriseOf, houseEnterprises } from '../../src/shared/population/workforceQueries.js';
+import { houseEnterpriseOf, houseEnterprises, housePaysServices } from '../../src/shared/population/workforceQueries.js';
 import { legalFormOf } from '../../src/shared/accounting-catalog/LegalFormCatalog.js';
 import { getBuildingDefinition } from '../../src/shared/building-catalog/buildingCatalog.js';
 import { buildingNameOf, companiesOf } from '../../src/shared/building-catalog/buildingCompanies.js';
@@ -229,7 +229,7 @@ const BUSINESS = (type) => houseEnterprises(type).enterprises.find((enterprise) 
         }),
         households, houseOwners, owner: owner ? { id: owner.id, businessAccount: `entreprise:${rental.id}`, rentMargin: legalFormOf(rental.id).regime.rentMargin } : null,
         pairs: pairs.map((pair) => ({ ...pair, label: getResourceCategoryPresentation(pair.good).label })),
-        services: serviceFlows.map((flow) => ({ ...flow, label: getResourceCategoryPresentation(flow.service).label, unitPrice: unitPrices[`${flow.buildingId}|${flow.service}`] })),
+        services: serviceFlows.map((flow) => ({ ...flow, label: getResourceCategoryPresentation(flow.service).label, unitPrice: unitPrices[`${flow.buildingId}|${flow.service}`], housePays: housePaysServices(town.find((row) => row.id === flow.houseId).type) })),
         subsidies, vatRates, houseSales, bankInterest, spoilage, bands, corporateTaxRate, houseSubsidyRate, publicPay,
         borrowed, householdYears, companyYears, cutOffs, stateUnpaid: settlement.stateUnpaid, neglected: settlement.neglected,
         lineCount: lines.length,

@@ -31,19 +31,29 @@ export function foodCoverOf({ houses, ...food }) {
 }
 
 /**
- * The water, in cubic metres of filtered water. Covered: those who drank enough on the last day, whatever they drank; `raw`: those of them who had raw water, which can make them ill.
- * `measured` is false until a first day was lived: nobody has drunk yet.
- * @param {{ people: number, held: number, perDay: number, houses: ReadonlyArray<{ mealTable?: { hunger: object, drank: { clean: number, raw: number, juice: number } } | null }> }} water
+ * How many people of a house had each drink on the last day, the best first: whoever shares two of them is counted with the worse one. They add up with the `thirsty`, who had not enough of any.
+ * @param {{ hunger: object, drank: { clean: number, boiled: number, raw: number, juice: number } }} table
+ * @returns {{ needed: number, clean: number, boiled: number, raw: number, juice: number, thirsty: number }}
+ */
+export function drinkersOf({ hunger, drank }) {
+  const needed = Object.keys(hunger).length;
+  const upTo = (...drinks) => Math.min(needed, Math.floor(drinks.reduce((sum, drink) => sum + drank[drink], 0) / 100));
+  const [clean, boiled, raw, all] = [upTo('clean'), upTo('clean', 'boiled'), upTo('clean', 'boiled', 'raw'), upTo('clean', 'boiled', 'raw', 'juice')];
+  return { needed, clean, boiled: boiled - clean, raw: raw - boiled, juice: all - raw, thirsty: needed - all };
+}
+
+/**
+ * The water, in cubic metres of filtered water. Covered: those who drank enough on the last day, whatever they drank (`drinkers`: how many had each drink). `measured` is false until a first day was
+ * lived: nobody has drunk yet.
+ * @param {{ people: number, held: number, perDay: number, houses: ReadonlyArray<{ mealTable?: { hunger: object, drank: { clean: number, boiled: number, raw: number, juice: number } } | null }> }} water
  */
 export function waterCoverOf({ people, held, perDay, houses }) {
-  const drinks = houses.filter(({ mealTable }) => mealTable).map(({ mealTable: { hunger, drank } }) => {
-    const needed = Object.keys(hunger).length;
-    return { needed, thirsty: Math.max(0, needed - Math.floor((drank.clean + drank.raw + drank.juice) / 100)), raw: Math.ceil(drank.raw / 100) };
-  });
-  const sum = (key) => drinks.reduce((total, one) => total + one[key], 0);
+  const tables = houses.filter(({ mealTable }) => mealTable).map(({ mealTable }) => drinkersOf(mealTable));
+  const sum = (key) => tables.reduce((total, one) => total + one[key], 0);
+  const drinkers = Object.fromEntries(['clean', 'boiled', 'raw', 'juice'].map((drink) => [drink, sum(drink)]));
   const thirsty = Math.min(people, sum('thirsty'));
   const cover = needCoverOf({ people, covered: people - thirsty, held, perDay, renewed: 0 });
-  return { ...cover, raw: Math.min(cover.covered, sum('raw')), measured: sum('needed') > 0 };
+  return { ...cover, drinkers, raw: Math.min(cover.covered, drinkers.raw), measured: sum('needed') > 0 };
 }
 
 /** The whole days a stock lasts when each month asks for its own amount: what is left of the first month, then the next ones, to the end of those given. */
@@ -61,27 +71,24 @@ function daysHeldFor({ held, monthlyNeeds, daysPerMonth, daysLeft }) {
   return days;
 }
 
-/** What the next cold season asks for in all: the first months in a row that ask for something. @param {ReadonlyArray<number>} monthlyNeeds */
-function nextColdNeed(monthlyNeeds) {
-  const from = monthlyNeeds.findIndex((need) => need > 0);
-  if (from === -1) return 0;
-  const months = monthlyNeeds.slice(from);
-  const end = months.findIndex((need) => need === 0);
-  return months.slice(0, end === -1 ? months.length : end).reduce((sum, need) => sum + need, 0);
+/** What the next cold season asks for in all: the first months in a row that heat. @param {ReadonlyArray<{ asked: number, heats: boolean }>} months */
+function nextColdNeed(months) {
+  const coming = months.slice(Math.max(0, months.findIndex(({ heats }) => heats)));
+  const end = coming.findIndex(({ heats }) => !heats);
+  return coming.slice(0, end === -1 ? coming.length : end).reduce((sum, { asked }) => sum + asked, 0);
 }
 
 /**
- * The heating, in units of what is burnt. Covered: the people of the houses that were served this month, or that hold what the month takes. In a season without heating (`heating` false)
- * nobody lacks anything: what counts is what is put aside (`held`) for the cold to come (`coldNeed`).
- * @param {{ homes: ReadonlyArray<{ people: number, demand: number, held: number, served: number }>, held: number, monthlyNeeds: ReadonlyArray<number>, daysPerMonth: number, daysLeft: number }} heat
- *   `demand`: this month's; `served`: what the house was given for this month; the homes are those with walls (nobody heats a tent). `monthlyNeeds`: what they all ask for this month, then each of the
- *   twelve next ones; `daysLeft`: in this month
+ * The fire of the houses, tents included, in logs. In the cold season (`heating`) the covered are those whose fire was lit enough on the last day (`warmed`). The rest of the year the fire only boils the
+ * water, and nobody is cold: what counts is what is put aside (`held`) for the cold to come (`coldNeed`). `measured` is false until a first day was lived.
+ * @param {{ people: number, warmed: number | null, held: number, gathered: number, months: ReadonlyArray<{ asked: number, heats: boolean }>, daysPerMonth: number, daysLeft: number }} heat
+ *   `warmed`: null before the first day; `gathered`: the share of a day's fire that is gathered by hand; `months`: what they all ask for this month, then each of the twelve next ones; `daysLeft`: in this month
  */
-export function heatCoverOf({ homes, held, monthlyNeeds, daysPerMonth, daysLeft }) {
-  const warm = homes.reduce((sum, home) => sum + (home.demand > 0 ? Math.floor(home.people * Math.min(1, Math.max(home.served, home.held) / home.demand)) : home.people), 0);
-  const heating = monthlyNeeds[0] > 0;
-  const coldNeed = nextColdNeed(monthlyNeeds);
+export function heatCoverOf({ people, warmed, held, gathered, months, daysPerMonth, daysLeft }) {
+  const [{ heats: heating }] = months;
+  const coldNeed = nextColdNeed(months);
   // Counted in days already: a day a day.
-  const cover = needCoverOf({ people: homes.reduce((sum, { people }) => sum + people, 0), covered: warm, held: daysHeldFor({ held, monthlyNeeds, daysPerMonth, daysLeft }), perDay: 1, renewed: 0 });
-  return { ...cover, heating, held, coldNeed, ...(heating ? {} : { reserve: held >= coldNeed ? 'safe' : held >= 1 ? 'tight' : 'empty' }) };
+  const days = daysHeldFor({ held, monthlyNeeds: months.map(({ asked }) => asked), daysPerMonth, daysLeft });
+  const cover = needCoverOf({ people, covered: heating ? Math.min(people, warmed ?? 0) : people, held: days, perDay: 1, renewed: gathered });
+  return { ...cover, heating, held, coldNeed, measured: warmed !== null, ...(heating ? {} : { reserve: held >= coldNeed ? 'safe' : held >= 1 ? 'tight' : 'empty' }) };
 }

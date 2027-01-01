@@ -48,7 +48,7 @@ describe('Employment — the staffing plan is a hamlet\'s own', () => {
       at('red', 'House-Red', { pop: 5, level: 1 }),
       at('blue', 'House-Blue', { pop: 4, level: 1 }),
       // Bad water keeps a founder in bed, another is on a journey: only the first is on leave.
-      at('camp', 'House-Mayor', { pop: 3, level: 1, outbreak: { sick: ['camp-0'] }, expedition: { citizenId: 'camp-1' } }),
+      at('camp', 'House-Mayor', { pop: 3, level: 1, outbreak: { illness: 'dysentery', workPercent: 0, sick: ['camp-0'] }, expedition: { citizenId: 'camp-1' } }),
       at('farm', 'Farm-Wheat', { workerNeed: 6, worker: 3, sector: 1, workerSources: { red: 3 } }),
       at('market', 'Market-Stall-Red', { workerNeed: 2, worker: 1, sector: 2, workerSources: { blue: 1 } }),
     ];

@@ -52,7 +52,7 @@ import { SCARCE_NEEDS } from '../shared/resource-catalog/ScarcityCatalog.js';
 import { monthsToHarvestAt } from './harvestTiming.js';
 import { depositKindsOf } from '../shared/building-catalog/depositQueries.js';
 import { listClientTypes } from '../shared/building-catalog/clientQueries.js';
-import { findNaturalSourcesInRange, isWithinRange } from '../contexts/supply/domain/policies/ResourceRangePolicy.js';
+import { findNaturalSourcesInRange, isWithinRange, unitsInSources } from '../contexts/supply/domain/policies/ResourceRangePolicy.js';
 import { SupplyTraceability } from '../contexts/supply/infrastructure/presentation/SupplyTraceability.js';
 import { GetBuildingSupplyView } from '../contexts/supply/application/queries/GetBuildingSupplyView.js';
 import { DescribeActivitySupplyAccess } from '../contexts/supply/application/queries/DescribeActivitySupplyAccess.js';
@@ -73,6 +73,8 @@ import { TimeManager } from '../shared/time/TimeManager.js';
 import { getOrCreateCitizenRegistry } from './citizenRegistry.js';
 import { getOrCreateEmploymentContext } from './createEmploymentContext.js';
 import { DescribeShelfLife } from '../contexts/supply/application/queries/DescribeShelfLife.js';
+import { DescribeProduction } from '../contexts/supply/application/queries/DescribeProduction.js';
+import { supplyTimeContextAhead } from './supplyTimeLabels.js';
 import { ListSupplyMapBuildings } from '../contexts/supply/application/queries/ListSupplyMapBuildings.js';
 import { ListHubSupplyViews } from '../contexts/supply/application/queries/ListHubSupplyViews.js';
 import { ListSupplyStockSnapshots } from '../contexts/supply/application/queries/ListSupplyStockSnapshots.js';
@@ -436,6 +438,8 @@ export function createSupplyContext({
     buildings: supplyBuildingRepositoryImpl,
     citizensByHouse: () => getOrCreateCitizenRegistry().forHamlet(requireActiveHamletId()),
     foragersByHouse: (rows) => getOrCreateEmploymentContext().foragersByHouse(rows),
+    woodGatherersByHouse: (rows) => getOrCreateEmploymentContext().woodGatherersByHouse(rows),
+    removeBuilding: (params) => syncRemovedBuilding(params),
     explorersByHouse: (rows) => getOrCreateEmploymentContext().explorersByHouse(rows),
     foundersCanDie: isLoseMode,
     foragerPortions,
@@ -713,7 +717,7 @@ export function createSupplyContext({
       const rawWater = hasRawWater({ phase: (await yearClimate.of(timeInfo.year)).phase, season });
       const run = () => feedHouses.execute({ season, monthNumber: timeInfo.monthNumber, turn, daysPerMonth, rawWater });
       const fed = await (typeof supplyBuildingRepositoryImpl.inUnitOfWork === 'function' ? supplyBuildingRepositoryImpl.inUnitOfWork(run) : run());
-      // The month's figure of the diet: who had eaten his fill on its last day.
+      // The month's figure of the diet: who had eaten his fill on its last day; and the filtered water drunk in the month.
       if ((turn + 1) % daysPerMonth === 0) {
         for (const { totalKey, ...house } of fed) await traceability.recordHouseConsumptions(timeInfo, [house], totalKey);
       }
@@ -734,7 +738,8 @@ export function createSupplyContext({
 
     /** What a house keeps to eat, the hunger of its people, how many of them gather and the wild food around it. @param {string} houseId */
     async describeHouseMeals(houseId) {
-      return feedHouses.describe({ houseId, season: SEASON_IDS[TimeManager.getTimeInfo(getSessionGameTime()).seasonIndex] });
+      const { seasonIndex, monthIndex } = TimeManager.getTimeInfo(getSessionGameTime());
+      return feedHouses.describe({ houseId, season: SEASON_IDS[seasonIndex], monthIndex, daysPerMonth: TimeManager.DAYS_PER_MONTH });
     },
 
     /** Adds the day that has been played, whoever computed it, to what the season gave. @param {number} turn */
@@ -772,6 +777,14 @@ export function createSupplyContext({
     /** How long the stock of one building has left to live, good by good — see DescribeShelfLife.js. */
     async describeShelfLife(params) {
       return describeShelfLifeQuery.execute(params);
+    },
+
+    /** How far a workplace is with each thing it makes, and what stops it — see DescribeProduction.js. @param {string} buildingId */
+    async describeProduction(buildingId) {
+      const turn = getSessionGameTime();
+      return new DescribeProduction(supplyBuildingRepositoryImpl).execute({
+        buildingId, turn, daysPerMonth: getDaysPerMonth(), contextAhead: (monthsAhead) => supplyTimeContextAhead(turn, monthsAhead),
+      });
     },
 
     /** The next mode for a line of a hub (accept, refuse, fetch, empty). */
@@ -874,7 +887,7 @@ export function createSupplyContext({
           const sources = getNaturalSources(row.type);
           // Warned when none of what it can draw on (a mine has several kinds) is left in range
           return sources.length > 0
-            && sources.every((source) => findNaturalSourcesInRange(row, naturals, source).length < (source.consume ?? 1));
+            && sources.every((source) => unitsInSources(findNaturalSourcesInRange(row, naturals, source), source) < 1);
         })
         .map((row) => instanceIdFromHouseRow(row));
     },

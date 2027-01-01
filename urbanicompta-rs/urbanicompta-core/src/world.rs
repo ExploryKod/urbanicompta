@@ -113,6 +113,8 @@ pub struct Building {
     /// The group that will come to live in a house, the journey one of its people is on, and why somebody who is ready to leave does not.
     pub booking: Option<Booking>,
     pub expedition: Option<Expedition>,
+    /// Its last explorer, once he is home.
+    pub explorer_back: Option<ExplorerBack>,
     pub expedition_wait: Option<String>,
     /// What the next explorer of a house takes along; none in a house that never prepared one.
     pub explorer_bag: Option<ExplorerBag>,
@@ -178,20 +180,41 @@ pub struct MealTable {
     /// What was drunk that day, a person's day being 100, and the days without enough to drink.
     pub drank: Drank,
     pub thirst: i64,
+    /// What is left to drink of the cubic metre of filtered water that was opened, in the measure of `drank`. The whole ones wait in the house's stock.
+    pub tap: i64,
+    pub fire: Fire,
 }
 
-/// What a house drank: the water a tank filtered, raw water, the juice of its food.
+/// What a house drank: the water a tank filtered, raw water its fire boiled, raw water, the juice of its food.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Drank {
     pub clean: i64,
+    pub boiled: i64,
     pub raw: i64,
     pub juice: i64,
 }
 
-/// An illness that keeps people of a house in bed (`OutbreakCatalog.js`), the frailest first.
+/// The fire of a house, in hundredths of a person's log a day.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Fire {
+    /// What is left to burn of the logs opened and of the wood gathered. The whole logs wait in the house's stock.
+    pub hearth: i64,
+    /// Of the log cut from a tree, what was not brought back yet.
+    pub on_the_way: i64,
+    /// What the last day brought back, asked for and burnt.
+    pub brought: i64,
+    pub asked: i64,
+    pub burnt: i64,
+    /// The days of the cold season without enough fire.
+    pub cold: i64,
+}
+
+/// An illness of people of a house (`OutbreakCatalog.js`), the frailest first.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Outbreak {
     pub illness: String,
+    /// What it leaves of their work, in percent: nothing when it keeps them in bed.
+    pub work_percent: i64,
     pub since: i64,
     pub until: i64,
     pub sick: Vec<String>,
@@ -255,9 +278,24 @@ impl Building {
         self.explorer_bag.clone().unwrap_or(ExplorerBag { meals: 0, groups: 1, ordered: false, ready_on: None })
     }
 
+    /// How many of its people do this of their free time.
+    pub fn at_free_activity(&self, activity: &str) -> i64 {
+        self.free_time.as_ref().and_then(|doing| doing.get(activity)).copied().unwrap_or(0)
+    }
+
+    /// How many gather, food or wood: those the sharing of the treasure pays (`gatherersIn`).
+    pub fn gatherers(&self) -> i64 {
+        self.at_free_activity("forage") + self.at_free_activity("wood")
+    }
+
     /// The people an illness keeps in bed.
     pub fn bedridden(&self) -> &[String] {
-        self.outbreak.as_ref().map_or(&[], |outbreak| &outbreak.sick)
+        self.outbreak.as_ref().filter(|outbreak| outbreak.work_percent == 0).map_or(&[], |outbreak| &outbreak.sick)
+    }
+
+    /// What an illness that does not keep someone in bed leaves of his work, in percent (`workWhenAiling`): the bedridden are counted apart.
+    pub fn work_when_ailing(&self, id: &str) -> i64 {
+        self.outbreak.as_ref().filter(|outbreak| outbreak.work_percent > 0 && outbreak.sick.iter().any(|sick| sick == id)).map_or(100, |outbreak| outbreak.work_percent)
     }
 }
 
@@ -273,6 +311,17 @@ pub struct Expedition {
     pub visited: i64,
     pub found: i64,
     /// The one house it is for, when the property company looks for tenants.
+    pub place_id: Option<String>,
+}
+
+/// What a house keeps of its last explorer, and the day he came home (`comeHome`, ExpeditionPolicy.js): nobody prepares the next journey that day.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ExplorerBack {
+    pub turn: i64,
+    pub citizen_id: String,
+    pub city_id: String,
+    pub groups: i64,
+    pub found: i64,
     pub place_id: Option<String>,
 }
 

@@ -24,6 +24,8 @@ describe('formatHousePopulationPresentation', () => {
     expect(skills).toEqual([
       expect.objectContaining({ skillKey: 'fermier', label: 'fermier' }),
       expect.objectContaining({ skillKey: 'construction-simple', label: 'bâtisseur-artisan' }),
+      expect.objectContaining({ skillKey: 'bucheronnage', label: 'bûcheron' }),
+      expect.objectContaining({ skillKey: 'boisillage', label: 'boisilleur' }),
       expect.objectContaining({ skillKey: 'travail-du-bois', label: 'travail du bois' }),
       expect.objectContaining({ skillKey: 'btp', label: 'bâtisseur du BTP' }),
       expect.objectContaining({ skillKey: 'artisanat', label: 'artisanat' }),

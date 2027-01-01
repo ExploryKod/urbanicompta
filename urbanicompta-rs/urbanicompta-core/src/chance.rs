@@ -82,6 +82,7 @@ impl Chance for Seeded {
             convergence,
             sensitivity,
             workplace_id: None,
+            trade: None,
             health,
             mental_health,
             severe_months: 0,

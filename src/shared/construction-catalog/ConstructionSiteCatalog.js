@@ -143,7 +143,7 @@ export const FIRST_CHAIN = Object.freeze({ field: 'Farm-Wheat', market: 'Market-
 /** What makes the planks of the real houses, in the order it is built: who fells the trees, then who saws them. The builders come after (docs/gameplay/TENTS_AND_HOUSES.md). */
 export const TIMBER_CHAIN = Object.freeze({ logs: 'Lumberjack-Industry', planks: 'Sawmill' });
 
-/** Who splits the firewood of the real houses: a tent is not heated. */
+/** Who splits the firewood that heats the homes, tents included, and boils their water. */
 export const FIREWOOD_MAKER = 'Lumberjack';
 
 /**

@@ -153,7 +153,8 @@ pub struct Game {
     /// Who died or left the world in the last day played.
     pub health_deaths: i64,
     pub suicides: i64,
-    pub waterborne_deaths: i64,
+    /// Of an illness the water or the cold gave, by cause.
+    pub outbreak_deaths: BTreeMap<String, i64>,
     /// The partner city of the day's trade lines, by their place in the journal.
     pub partners: BTreeMap<usize, String>,
     /// What the last day's month left for the game: the buildings whose upkeep was not paid, what the State left unpaid (centimes),
@@ -190,7 +191,7 @@ impl Game {
         let citizens = citizens_from_export(&city)?;
         let sites = Vec::new();
         let wage_moves = Vec::new();
-        Ok(Self { catalogs, city, transactions, month, standing: None, trade: None, prices, chart, hamlet_id, days_per_month, world, citizens, sites, chance: RefCell::new(chance), journal, wage_moves, wage_market: Vec::new(), health_deaths: 0, suicides: 0, waterborne_deaths: 0, partners: BTreeMap::new(), neglected: Vec::new(), state_unpaid: BTreeMap::new(), tax_uncollected: None, turn })
+        Ok(Self { catalogs, city, transactions, month, standing: None, trade: None, prices, chart, hamlet_id, days_per_month, world, citizens, sites, chance: RefCell::new(chance), journal, wage_moves, wage_market: Vec::new(), health_deaths: 0, suicides: 0, outbreak_deaths: BTreeMap::new(), partners: BTreeMap::new(), neglected: Vec::new(), state_unpaid: BTreeMap::new(), tax_uncollected: None, turn })
     }
 
     /// Takes what the game recorded of the hamlet at a month's opening (`tests/parity/prefabMonth.test.js`), so that the game can leave
@@ -343,8 +344,8 @@ impl Game {
         let each = forager_portions(&prices.catalog, &month.difficulty).map_err(failed)?;
         let meal = MealsDay { plan: founder_plan, forager_portions: each, season: &date.season, month_number, turn, days_per_month: self.days_per_month, can_die: month.lose_mode, raw_water };
         feed_houses(&prices.catalog, &mut world, &citizens, &meal).map_err(failed)?;
-        // Those the raw water makes ill keep to their bed, and one may die of it.
-        let waterborne_deaths =
+        // Those the water or the cold makes ill keep to their bed, and one may die of it.
+        let outbreak_deaths =
             run_outbreaks(&prices.catalog, &mut world, &mut citizens, turn, self.days_per_month, month.lose_mode, &mut || chance.borrow_mut().draw()).map_err(failed)?;
         // The free builders work on the sites, before the day's people arrive.
         let mut sites = self.sites.clone();
@@ -537,7 +538,7 @@ impl Game {
         self.partners = partners;
         self.citizens = citizens;
         self.sites = sites;
-        (self.health_deaths, self.suicides, self.waterborne_deaths) = (health_deaths, suicides, waterborne_deaths);
+        (self.health_deaths, self.suicides, self.outbreak_deaths) = (health_deaths, suicides, outbreak_deaths);
 
         let kept = self.transactions.as_array_mut().ok_or("the deliveries are not a list")?;
         let mut rows = rows;

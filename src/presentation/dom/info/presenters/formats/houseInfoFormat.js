@@ -30,6 +30,7 @@ import { HUNGER_CAUSES } from '../../../../../shared/population/HungerCauseCatal
 import { HUNGER_STAGES } from '../../../../../shared/population/MealCatalog.js';
 import { hungerByStage } from '../../../../../shared/population/HouseMealPolicy.js';
 import { buildingIconHtml, buildingName, circuitTexts, goodIcon, goodLabel, goodUnit, seasonalNeedText } from '../../../shell/CatalogVocabulary.js';
+import { HOUSE_SQUARES } from '../../../../../shared/stock-squares/StockSquarePolicy.js';
 import { squaresOfStock } from './stockGridFormat.js';
 import {
   getConsumerEntries,
@@ -40,7 +41,7 @@ import {
 import { getServiceCategories } from '../../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
 import { getSkillDisplay, skillNameInSentence } from '../../../../../shared/population/skillCatalog.js';
 import { STAFF_LEVEL_COLORS } from '../../../../three/assets/buildingAssets.js';
-import { groupGrantsSkill, houseEnterprises, houseSeeksWork, houseSkillLevel,
+import { groupGrantsSkill, houseEnterprises, housePaysServices, houseSeeksWork, houseSkillLevel,
   houseSkillTier, houseUnemploymentCauses, upcomingHouseSkills } from '../../../../../shared/population/workforceQueries.js';
 import { formatEuro } from '../../../../../contexts/accounting/presentation/formatMoney.js';
 import { formatHousePopulationPresentation } from '../../population/formatHousePopulationPresentation.js';
@@ -63,8 +64,9 @@ export function formatHouseLayoutHeader(vm) {
   // The dwelling's name and its level in brackets: the level is the house's own (it moves as the house evolves).
   // Whoever is on an explorer's journey still lives there, so nobody takes his place: the count says he is not at home.
   const away = awayFrom(vm.buildingRow ?? {});
-  const journey = away > 0 ? `, dont ${away} en voyage` : '';
-  const meta = html`<span aria-label="${dwellingAria}">${dwellingLabel} (niv. ${vm.houseLevel})</span> ·<span aria-label="${vm.buildingPop} habitants sur ${maxPop}${journey}">${vm.buildingPop}/${maxPop} hab.${journey}</span>`;
+  const count = away > 0 ? `${vm.buildingPop - away}/${maxPop} présents, ${away} en voyage` : `${vm.buildingPop}/${maxPop} hab.`;
+  const countAria = away > 0 ? `${vm.buildingPop} habitants sur ${maxPop}, dont ${away} en voyage` : `${vm.buildingPop} habitants sur ${maxPop}`;
+  const meta = html`<span aria-label="${dwellingAria}">${dwellingLabel} (niv. ${vm.houseLevel})</span> · <span aria-label="${countAria}">${count}</span>`;
 
   return { title, meta, accent: group };
 }
@@ -224,7 +226,7 @@ export function formatHouseSkillsModel(vm) {
 }
 
 /** Says what the figures of the Ressources tab are. */
-const RESOURCES_CAPTION = 'Nourriture : les repas du dernier jour et la réserve. Le reste : consommé le mois dernier.';
+const RESOURCES_CAPTION = 'Nourriture et eau : le dernier jour et la réserve. Le reste : consommé le mois dernier.';
 const NO_MEAL_YET = '–';
 
 /** A number as the player reads it (0,25 — never 0.25). */
@@ -258,7 +260,7 @@ export function formatHouseResourcesModel(vm) {
   const basicNeeds = entries
     .filter((entry) => !isService(entry))
     .map((entry, index) => ({ squares: houseSquares(vm, entry), ...(
-      entry.mealByMeal ? foodNeed(entry, vm) : needOf(
+      entry.mealByMeal ? foodNeed(entry, vm) : entry.burntDaily ? fireNeed(entry, vm) : needOf(
         entry,
         index === 0 ? (vm.lastConsumption ?? null) : (vm.buildingRow?.[entry.outcomeField] ?? null),
         vm.buildingPop,
@@ -312,6 +314,42 @@ function foodNeed(entry, vm) {
   };
 }
 
+/** The fire of a house, lit every day: how many had enough of it on the last day of the cold season, the logs opened this month, and how long those it keeps will burn. */
+function fireNeed(entry, vm) {
+  const need = needOf(entry, vm.buildingRow?.[entry.outcomeField] ?? null, vm.buildingPop, vm.buildingRow?.supplyShortfall ?? null);
+  const fire = vm.houseMeals?.fire;
+  if (!fire) return need;
+  const kept = `Réserve : ${formatNumber(fire.units)} ${goodUnit(fire.good, fire.units)} · ${fire.days} jour${fire.days > 1 ? 's' : ''}`;
+  return { ...need, card: { ...need.card, detailText: `${kept}. ${need.card.detailText}`, ariaLabel: fire.heats && vm.houseMeals.table ? `${need.card.label} : ${fire.warmed} habitants chauffés au dernier jour. ${kept}` : `${need.card.label} : ${kept}` } };
+}
+
+/** The filtered water a house keeps, and the days it lasts its people. @param {{ good: string, units: number, days: number }} water */
+export function filteredWaterText({ good, units, days }) {
+  return `${formatNumber(units)} ${goodUnit(good, units)} · ${days} jour${days > 1 ? 's' : ''}`;
+}
+
+/**
+ * The filtered water, drunk every day: who had nothing else to drink on the last day. What the house keeps of it is drawn square by square once the card is picked (`stock`), as its food is: a tank is
+ * its only source, so there is no square to keep nor to close.
+ */
+function waterNeed(entry, last, vm) {
+  const { card } = needOf(entry, last, vm.buildingPop, null);
+  const water = vm.houseMeals?.filteredWater;
+  const stock = water?.room > 0
+    ? {
+      title: 'Réserve de la maison',
+      caption: `${formatNumber(water.units)} / ${formatNumber(water.room)} ${goodUnit(water.good, water.room)}`,
+      zone: { id: water.good, kind: 'house', goods: [water.good], sources: ['direct'], capacity: water.room, squares: HOUSE_SQUARES, places: {}, held: [{ good: water.good, source: 'direct', amount: water.units }] },
+    }
+    : null;
+  return {
+    ...card,
+    stock,
+    detailText: water ? `Réserve : ${water.days} jour${water.days > 1 ? 's' : ''}` : card.detailText,
+    ariaLabel: last ? `${card.label} : ${last.taken} habitants sur ${last.demand} n’ont bu que de l’eau filtrée au dernier jour` : card.ariaLabel,
+  };
+}
+
 /**
  * The "Services" need: one sub-card per service the house's catalog gives it, picked together under one
  * aggregate ("6/8 servis") exactly like the diet's own goods sit under "Nourriture". A quantity-mode
@@ -325,7 +363,8 @@ function foodNeed(entry, vm) {
 function servicesNeedOf(serviceEntries, vm) {
   const details = serviceEntries.map((entry) => {
     if ((entry.consumption ?? 'quantity') === 'quantity') {
-      return needOf(entry, vm.outcomes?.[entry.outcomeField] ?? null, vm.buildingPop, null).card;
+      const last = vm.outcomes?.[entry.outcomeField] ?? null;
+      return entry.drunkDaily ? waterNeed(entry, last, vm) : needOf(entry, last, vm.buildingPop, null).card;
     }
     return flagServiceCard(entry.categories[0], vm);
   });
@@ -339,6 +378,8 @@ function servicesNeedOf(serviceEntries, vm) {
       label: 'Services',
       met,
       valueText: `${metCount}/${details.length}`,
+      // The founders pay for none of theirs.
+      ...(housePaysServices(vm.buildingType) ? {} : { detailText: 'Payés par la ville' }),
       ariaLabel: `Services : ${metCount} sur ${details.length} servis ce mois-ci`,
     },
     details,

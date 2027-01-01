@@ -433,6 +433,114 @@
   background: #dfe5e8;
 }
 
+/* What a workplace makes: its recipe, how far it is, when it gives or what stops it. */
+.production {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.production .building-summary__heading {
+  margin-bottom: -12px;
+}
+
+.production__block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.production__recipe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.production__good {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.production__icon {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.production__arrow {
+  color: #607d8b;
+  font-size: 18px;
+}
+
+.production__lacking {
+  color: #a33600;
+  font-size: 13px;
+}
+
+.production__bar {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #dfe5e8;
+}
+
+.production__bar-done {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #43a047;
+}
+
+.production__status,
+.production__note {
+  margin: 0;
+  font-size: 14px;
+}
+
+.production__note {
+  color: #546e7a;
+  font-size: 13px;
+}
+
+.production__block--warning .production__bar-done {
+  background: #ef8f00;
+}
+
+.production__block--warning .production__status {
+  color: #a33600;
+}
+
+.production__block--danger .production__bar-done {
+  background: #c62828;
+}
+
+.production__block--danger .production__status {
+  color: #c62828;
+}
+
+.production__steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  color: #546e7a;
+  font-size: 13px;
+  list-style: none;
+}
+
+.production__step--done {
+  color: #2e7d32;
+}
+
 /* The actions of a building's sheet: one bar at the top left of the first tab, every button of the same size. */
 .building-info-actions {
   display: grid;

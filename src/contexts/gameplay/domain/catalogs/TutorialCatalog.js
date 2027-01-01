@@ -73,7 +73,31 @@ export const TUTORIAL_STEPS = Object.freeze([
     },
   },
   {
-    // Before the people, what the founders live on (docs/gameplay/FIRST_STAGES.md): the granary keeps what they gather beyond the meals of the day, and one of them can hold it for nothing.
+    // The first workplace is one a founder can hold for nothing (docs/gameplay/FIRST_STAGES.md): the tank works before anybody else lives here.
+    // The picture is a screenshot of the build bar (public/tuto/construction-citerne.png): the scholars' pill selected, the water tank under it.
+    id: 'tank',
+    delay: 0,
+    // The firewood as well: it boils the water until the tank runs, and heats the tents. A founder knows both trades.
+    unlocks: ['WaterTank', 'Lumberjack'],
+    counter: { after: null, label: '{building:WaterTank}', items: [{ type: 'WaterTank', atLeast: 1 }], highlight: ['constructionMode', 'construction', 'scholars', 'tool:WaterTank'] },
+    done: [{ built: 'WaterTank' }],
+    reminder: { after: 20, every: 30, duration: REMINDER_MS, text: `Il manque « {building:WaterTank} » : l'eau des mares rend malade.` },
+    news: {
+      title: 'Une eau qui ne rend pas malade',
+      body: `Pour l'instant, on boit l'eau des **mares** et le jus des fruits. Cette eau n'est pas filtrée : tôt ou tard, elle rend **malade**.\n\n`
+        + `« **{building:WaterTank}** » donne une eau **propre**. Elle demande la compétence {skillicon:hydraulique} « {skill:hydraulique} ».\n\n`
+        + `En attendant, un feu de bûches la **bout** : « **{building:Lumberjack}** » les fend, et elles vous chaufferont cet hiver.\n\n`
+        + `## Vos fondateurs la bâtissent\nMettez des fondateurs au poste « **{skill:construction-amateur}** ». Gardez assez de chasseurs-cueilleurs pour les nourrir.\n> administrator > work\n`
+        + `**Cliquez sur un chantier** pour voir où il en est.\n\n`
+        + `## Et l'un d'eux la fait tourner\nChaque fondateur a **un métier**, et l'un d'eux a celui-là. Une fois ce bâtiment debout, il peut y **travailler sans salaire**, tant que tous mangent et boivent assez.`,
+      teaser: 'On se plaint du ventre au campement…',
+      blocking: false,
+      image: { src: '/tuto/construction-citerne.png', alt: 'La barre de construction : la pastille des savants sélectionnée, et sous elle la citerne' },
+      action: { kind: 'buildTool', toolId: 'WaterTank' },
+    },
+  },
+  {
+    // The work comes before the people: no founder has the trade of the granary, and the merchants called next find it standing.
     id: 'granary',
     delay: 0,
     unlocks: ['Windmill-001'],
@@ -83,37 +107,15 @@ export const TUTORIAL_STEPS = Object.freeze([
     news: {
       title: 'Mettre des vivres de côté',
       body: `Vos fondateurs vivent de **chasse et de cueillette**. Ce qu'ils ne mangent pas se perd en quelques jours.\n\n`
-        + `## Une réserve commune\n« **{building:Windmill-001}** » garde ce surplus **bien plus longtemps**. Elle nourrira l'**explorateur** qui ira chercher vos premiers habitants.\n\n`
-        + `## Vos fondateurs le bâtissent\nMettez des fondateurs au poste « **{skill:construction-amateur}** ». Gardez assez de chasseurs-cueilleurs pour les nourrir.\n> administrator > work\n`
-        + `**Cliquez sur un chantier** pour voir où il en est.\n\n`
-        + `Une fois debout, un fondateur peut y **travailler sans salaire**, tant que tous mangent et boivent assez.`,
+        + `## Une réserve commune\n« **{building:Windmill-001}** » garde ce surplus **bien plus longtemps**. Elle remplira le sac de vos **explorateurs** et nourrira ceux qui manquent de tout.\n\n`
+        + `## Il lui faut quelqu'un\nAucun fondateur n'a le métier {skillicon:stockage-alimentaire} « {skill:stockage-alimentaire} » : il viendra avec les habitants d'une maison « {building:House-Blue} ».`,
       teaser: 'Des paniers pleins, et nulle part où les garder…',
       blocking: false,
       action: { kind: 'buildTool', toolId: 'Windmill-001' },
     },
   },
   {
-    // The picture is a screenshot of the build bar (public/tuto/construction-citerne.png): the scholars' pill selected, the water tank under it.
-    id: 'tank',
-    delay: 0,
-    unlocks: ['WaterTank'],
-    counter: { after: null, label: '{building:WaterTank}', items: [{ type: 'WaterTank', atLeast: 1 }], highlight: ['constructionMode', 'construction', 'scholars', 'tool:WaterTank'] },
-    done: [{ built: 'WaterTank' }],
-    reminder: { after: 20, every: 30, duration: REMINDER_MS, text: `Il manque « {building:WaterTank} » : l'eau des mares rend malade.` },
-    news: {
-      title: 'Une eau qui ne rend pas malade',
-      body: `Pour l'instant, on boit l'eau des **mares** et le jus des fruits. Cette eau n'est pas filtrée : tôt ou tard, elle rend **malade**.\n\n`
-        + `« **{building:WaterTank}** » donne une eau **propre**. Elle demande la compétence {skillicon:hydraulique} « {skill:hydraulique} », celle des habitants d'une maison « {building:House-Purple} ». `
-        + `En attendant qu'ils arrivent, un **fondateur** peut y travailler, sans salaire.\n\n`
-        + `Vos fondateurs savent bâtir **la première** de ces constructions.`,
-      teaser: 'On se plaint du ventre au campement…',
-      blocking: false,
-      image: { src: '/tuto/construction-citerne.png', alt: 'La barre de construction : la pastille des savants sélectionnée, et sous elle la citerne' },
-      action: { kind: 'buildTool', toolId: 'WaterTank' },
-    },
-  },
-  {
-    // Those who take the founders' place at the tank and the granary. Their tents come before the explorer: he only leaves when a house has room.
+    // Those who take the founder's place at the tank, and those who hold the granary. Their tents come before the explorer: he only leaves when a house has room.
     id: 'first-homes',
     delay: 0,
     unlocks: ['House-Purple', 'House-Blue'],
@@ -130,8 +132,8 @@ export const TUTORIAL_STEPS = Object.freeze([
       body: `Le travail les attend. Bâtissez :\n`
         + `- 📚 **Une** maison « {building:House-Purple} », pour « {building:WaterTank} »\n`
         + `- 📦 **Une** maison « {building:House-Blue} », pour « {building:Windmill-001} »\n\n`
-        + `## Allez les chercher\nPersonne ne connaît votre ville : envoyez un fondateur en **explorateur**. Son sac se remplit dans la réserve commune.\n> administrator > work\n`
-        + `## Eux veulent un salaire\nIls prendront la place de vos fondateurs, qui retourneront cueillir. Un habitant **sans travail payé** repart vite.`,
+        + `## Allez les chercher\nPersonne ne connaît votre ville : envoyez un fondateur en **explorateur**. Son sac se remplit de ce qui reste une fois tout le monde nourri.\n> administrator > work\n`
+        + `## Eux veulent un salaire\nIls passent avant vos fondateurs, qui retourneront cueillir. Un habitant **sans travail payé** repart vite.`,
       teaser: 'Des exilés cherchent un toit…',
       blocking: false,
       action: { kind: 'buildTool', toolId: 'House-Purple' },
@@ -191,7 +193,7 @@ export const TUTORIAL_STEPS = Object.freeze([
         + `Commencez par la terre : posez {farms:3*House-Red/Farm-Wheat} « {building:Farm-Wheat} » pour les nourrir. Un champ n'a pas besoin de `
         + `route, mais il lui faut des travailleurs ayant la compétence « {skill:fermier} » : les habitants de vos maisons « {building:House-Red} » `
         + `les fourniront. Il ne donne sa récolte qu'une fois l'an.\n\n`
-        + `Vos fondateurs savent bâtir les **deux premiers** champs. « {building:BuildersYard} » bâtit les suivants.`,
+        + `Vos fondateurs savent bâtir les champs, et l'un d'eux est « {skill:fermier} » : il peut en tenir un poste, sans salaire. Sinon, « {building:BuildersYard} » les bâtit.`,
       teaser: 'Les habitants ont faim…',
       blocking: false,
       action: { kind: 'buildTool', toolId: 'Farm-Wheat' },
@@ -316,7 +318,7 @@ export const TUTORIAL_DISPATCHES = Object.freeze([
     // icon goes as soon as inhabitants arrive, so a lack that lasts a turn is a real one.
     // Not when the sale's chain is the one lacking hands: 'merchants-needed' says it, with the merchants' house.
     id: 'workers-needed',
-    // The first workplaces, the granary and the tank, stand before anybody lives here: the founders hold them, and their own dépêches say so.
+    // The first workplaces, the tank and the granary, stand before anybody lives here: their own dépêches say who can hold them.
     step: 'first-homes',
     when: [{ noWork: 'any' }],
     unless: [{ all: SALE_CHAIN_LACKS_HANDS }],
@@ -391,8 +393,7 @@ export const TUTORIAL_DISPATCHES = Object.freeze([
     id: 'timber-chain',
     when: [{ newsRead: 'house-evolution' }],
     delay: 2,
-    // Who splits the firewood comes with them: a tent is not heated, the first real house is.
-    unlocks: ['Lumberjack-Industry', 'Sawmill', 'Lumberjack'],
+    unlocks: ['Lumberjack-Industry', 'Sawmill'],
     news: {
       title: 'Du bois pour les vraies maisons',
       body: `Une tente se monte avec ce qu'on a. Une **vraie maison** demande des **planches**, et il faut les faire.\n\n`
@@ -400,9 +401,9 @@ export const TUTORIAL_DISPATCHES = Object.freeze([
         + `- 🌲 « **{building:Lumberjack-Industry}** » : il abat les arbres autour de lui\n`
         + `- 🪚 « **{building:Sawmill}** » : elle lui achète ses troncs et les scie\n`
         + `- 🔨 « **{building:BuildersYard}** » : ses salariés portent les planches au chantier\n\n`
-        + `Les deux premiers embauchent des « {building:House-Red} » ({skillicon:travail-du-bois} « {skill:travail-du-bois} »), **même sous la tente**. Placez-les près l'un de l'autre, et près des arbres.\n\n`
+        + `Les deux premiers embauchent des « {building:House-Red} » ({skillicon:bucheronnage} « {skill:bucheronnage} », {skillicon:travail-du-bois} « {skill:travail-du-bois} »), **même sous la tente**. Placez-les près l'un de l'autre, et près des arbres.\n\n`
         + `## Et pour l'hiver\n`
-        + `Une vraie maison **se chauffe**, pas une tente. « **{building:Lumberjack}** » fend les bûches, et « {building:Market-Stall-Red} » les lui achète toute l'année.`,
+        + `Toutes les maisons **se chauffent**, tentes comprises. « **{building:Lumberjack}** » fend les bûches, et « {building:Market-Stall-Red} » les lui achète toute l'année.`,
       teaser: 'On entend une hache au loin…',
       blocking: false,
       illustrations: ['Lumberjack-Industry', 'Sawmill'],
@@ -521,9 +522,9 @@ export const TUTORIAL_TOASTS = Object.freeze([
     priority: TOAST_PRIORITIES.instruction,
     duration: TOAST_LONG_MS,
     kind: 'info',
-    step: 'granary',
+    step: 'tank',
     delay: 0,
-    until: [{ built: 'Windmill-001' }],
+    until: [{ built: 'WaterTank' }],
     highlight: ['constructionMode', 'construction'],
     text: `Pour construire un bâtiment, cliquez sur le bouton en forme de maison de la barre du bas.`,
   },
@@ -563,13 +564,13 @@ export const TUTORIAL_TOASTS = Object.freeze([
     text: `Le blé se récolte en {harvest:Farm-Wheat} et se vend le mois suivant. D'ici là, vos champs poussent.`,
   },
   {
-    // Due with the second dépêche of the tutorial (the granary's); a toast waits for the dépêche to be closed, so it comes right after it is read.
+    // Due with the second dépêche of the tutorial (the tank's); a toast waits for the dépêche to be closed, so it comes right after it is read.
     id: 'history-button',
     priority: TOAST_PRIORITIES.instruction,
     delay: 0,
     duration: TOAST_LONG_MS,
     kind: 'info',
-    step: 'granary',
+    step: 'tank',
     highlight: 'history',
     text: `Retrouvez toutes les dépêches du tutoriel en cliquant sur ce bouton.`,
   },
@@ -674,7 +675,7 @@ export const TUTORIAL_TOASTS = Object.freeze([
     when: [{ built: 'Windmill-001' }],
     unless: [{ staffed: 'Windmill-001' }],
     delay: 10,
-    text: `« {building:Windmill-001} » attend encore ses travailleurs : des habitants ayant la compétence « {skill:stockage-alimentaire} », ou un fondateur.`,
+    text: `« {building:Windmill-001} » attend encore ses travailleurs : des habitants ayant la compétence « {skill:stockage-alimentaire} ».`,
   },
   {
     id: 'granary-staffed',

@@ -1,11 +1,12 @@
 /**
  * What people die of, as the player reads it. The famine kills founders only, and ends the game.
- * @type {Readonly<Record<'famine' | 'health' | 'waterborne' | 'suicide' | 'accident', { icon: string, label: string }>>}
+ * @type {Readonly<Record<'famine' | 'health' | 'waterborne' | 'cold' | 'suicide' | 'accident', { icon: string, label: string }>>}
  */
 export const DEATH_CAUSES = Object.freeze({
   famine: Object.freeze({ icon: '🍽️', label: 'Faim' }),
   health: Object.freeze({ icon: '🤒', label: 'Maladie' }),
   waterborne: Object.freeze({ icon: '🤢', label: 'Dysenterie : une eau qui n’est pas filtrée' }),
+  cold: Object.freeze({ icon: '🫁', label: 'Pneumonie : un hiver sans feu' }),
   suicide: Object.freeze({ icon: '🖤', label: 'Suicide' }),
   accident: Object.freeze({ icon: '🏚️', label: 'Accident : un bâtiment s’est effondré' }),
 });

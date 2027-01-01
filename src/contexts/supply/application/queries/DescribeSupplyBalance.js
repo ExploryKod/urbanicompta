@@ -117,8 +117,8 @@ export class DescribeSupplyBalance {
         transferRefusals: distributors
           .filter((market) => market.transferRefusal)
           .map((market) => ({ marketId: market.id, marketType: market.type, reason: market.transferRefusal.reason })),
-        // The founders alone live without goods, heat nor light: only their food cannot wait for the first settlers.
-        needed: need.mealByMeal === true || consumers.some(({ type, pop }) => pop > 0 && type !== getFoundingCamp().buildingType),
+        // The founders alone live without goods nor light: only their food and their fire cannot wait for the first settlers.
+        needed: need.mealByMeal === true || need.burntDaily === true || consumers.some(({ type, pop }) => pop > 0 && type !== getFoundingCamp().buildingType),
         verdict: chainVerdictOf({ judged: balance.judged, buildingsMissing: balance.buildingsMissing, goods }),
       });
     }

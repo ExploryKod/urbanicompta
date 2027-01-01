@@ -16,6 +16,8 @@ pub struct Citizen {
     pub convergence: f64,
     pub sensitivity: f64,
     pub workplace_id: Option<String>,
+    /// The one a founder came with (`FounderTradeCatalog.js`), for life; none for the others, whose trades are their house's.
+    pub trade: Option<String>,
     pub health: f64,
     pub mental_health: f64,
     pub severe_months: i64,

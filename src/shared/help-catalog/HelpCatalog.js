@@ -3,15 +3,15 @@ import { RESERVE_SAFE_DAYS } from '../population/CityNeedCatalog.js';
 import { EXPEDITION_MAX_GROUPS, PRESTIGE_LEVELS, WEALTHY_HOME_LEVEL } from '../population/ImmigrationCatalog.js';
 import { DEPARTURE_CAUSES, DISTRESS_SPEEDS } from '../population/DepartureCauseCatalog.js';
 import {
-  CITY_MEAL_WORDS, DAYS_A_MEAL_ERASES, DRINK_WORDS, FORAGER_PORTIONS_BY_DIFFICULTY, FORAGING_DAYS_AHEAD, FORAGING_MIN_WORK_PERCENT, HUNGER_STAGES, HUNGER_WINDOW_DAYS, PORTIONS_PER_MEAL, STARVATION_DAYS, WILD_RESERVE_DAYS,
+  CITY_MEAL_WORDS, DAYS_A_MEAL_ERASES, DRINK_WORDS, FORAGER_PORTIONS_BY_DIFFICULTY, FORAGING_DAYS_AHEAD, FORAGING_MIN_WORK_PERCENT, HUNGER_STAGES, HUNGER_WINDOW_DAYS, PEOPLE_WARMED_BY_A_WOOD_GATHERER, PORTIONS_PER_MEAL, STARVATION_DAYS, WILD_RESERVE_DAYS, WOOD_GATHERING_WORDS,
 } from '../population/MealCatalog.js';
 import { HEALTH_MAX } from '../population/CitizenCatalog.js';
 import { HEALTH_SEVERE_BELOW, HEALTH_SICK_BELOW, INVALIDITY_MONTHS } from '../population/HealthFactorCatalog.js';
-import { outbreakOf, RAW_WATER_OUTBREAK } from '../population/OutbreakCatalog.js';
+import { COLD_RISKS, outbreakOf, WATER_RISKS } from '../population/OutbreakCatalog.js';
 import { RESOURCE_CATEGORY_PRESENTATION } from '../resource-catalog/ResourceCategoryCatalog.js';
 import { WILD_FOODS } from '../resource-catalog/WildFoodCatalog.js';
 import { DIFFICULTY_LEVELS } from '../gameplay/difficulty.js';
-import { FIRST_CHAIN } from '../construction-catalog/ConstructionSiteCatalog.js';
+import { FIREWOOD_MAKER, FIRST_CHAIN } from '../construction-catalog/ConstructionSiteCatalog.js';
 import { buildingCatalog } from '../building-catalog/buildingCatalog.js';
 import { SEASON_EMOJI, SEASON_IDS, SEASONS } from '../time/TimeCalendar.js';
 
@@ -47,7 +47,14 @@ const gathererByDifficulty = DIFFICULTY_LEVELS.map(({ id, label }) => `**${(FORA
 /** The building that keeps the common reserve of wild food, and how many times longer it does than a house. */
 const granary = { name: buildingCatalog[FIRST_CHAIN.granary].displayName.toLowerCase(), factor: buildingCatalog[FIRST_CHAIN.granary].resourceRoles.find((entry) => entry.keepsWildFood).shelfLifeFactor };
 
-const illness = outbreakOf(RAW_WATER_OUTBREAK);
+/** What an unfiltered water gives, with the chance of a month for each water. */
+const waterIllness = outbreakOf(WATER_RISKS[0].illness);
+const chanceOfWater = Object.fromEntries(WATER_RISKS.map(({ drink, monthlyChancePercent }) => [drink, monthlyChancePercent]));
+/** The illnesses of the cold, the mildest first, one line each. */
+const coldIllnesses = COLD_RISKS.map(({ illness, fromColdDays }) => {
+  const { icon, label, days, workPercent, deathChancePercent } = outbreakOf(illness);
+  return `- ${icon} **${label}** (dès ${fromColdDays} jours sans assez de feu) : ${workPercent === 0 ? `**${days} jours** au lit` : `travaille à **${workPercent} %**`}${deathChancePercent > 0 ? ', peut **tuer**' : ''}`;
+}).join('\n');
 /** The causes of departure that add up, with how long each takes alone. */
 const addedCauses = Object.values(DEPARTURE_CAUSES).filter(({ accumulates, threshold }) => accumulates && threshold !== null);
 
@@ -630,7 +637,7 @@ export const HELP = Object.freeze({
       { label: '🧺 Pourquoi la réserve fond vite', text: `La nourriture sauvage se garde **${wildKeeps[0]} à ${wildKeeps[1]} jours**, et une maison n’en ramasse jamais plus de **${FORAGING_DAYS_AHEAD} jours** d’avance. Il faut donc assez de chasseurs-cueilleurs **chaque jour** : chacun rapporte au mieux, en repas, ${gathererByDifficulty}.` },
       { label: `🌾 La réserve du ${granary.name}`, text: `Dès que quelqu’un travaille au ${granary.name}, les maisons y portent ce qu’elles cueillent **en trop**, jusqu’à **${WILD_RESERVE_DAYS} jours** de repas pour toute la ville. La nourriture sauvage s’y garde **${granary.factor} fois** plus longtemps. Elle remplit le sac de l’explorateur, puis nourrit ceux qui n’ont rien. Elle est à tous : ni achetée, ni vendue.` },
       { label: '🍂 Selon la saison', text: wildFoodsBySeason },
-      { label: `${DRINK_WORDS.raw.emoji} Et l’eau ?`, text: `Sans citerne, tout le monde boit l’eau des mares. Elle ne manque pas et n’empêche aucune maison de grandir, mais elle n’est pas filtrée : elle peut rendre malade (${illness.icon} ${illness.label.toLowerCase()}, **${illness.days} jours** au lit). Seul l’**été d’une année désastreuse** met les mares à sec : sans citerne, on travaille alors moins bien, puis on part.` },
+      { label: `${DRINK_WORDS.raw.emoji} Et l’eau ?`, text: `Sans citerne, tout le monde boit l’eau des mares. Elle ne manque pas et n’empêche aucune maison de grandir, mais **brute**, elle rend souvent malade (${waterIllness.icon} ${waterIllness.label.toLowerCase()}, **${waterIllness.days} jours** au lit) : **${chanceOfWater.raw} %** de risque par mois et par maison, contre **${chanceOfWater.boiled} %** si elle est **bouillie** sur un feu de bûches. **Filtrée**, elle ne rend jamais malade. Une citerne remplit la réserve d’eau filtrée de chaque maison reliée à une route, bue un peu **chaque jour**. Elle se paie en fin de mois, sauf par les **fondateurs** : la ville paie tous leurs services. Seul l’**été d’une année désastreuse** met les mares à sec : sans citerne, on travaille alors moins bien, puis on part.` },
       { label: '🌾 Récoltes pas encore vendues', text: '{atProducers} repas, **non comptés** : personne ne peut les manger tant qu’ils restent chez le producteur.' },
       { label: '📅 Et sur l’année ?', text: 'Ce que la ville **produit** face à ce qu’elle **mange** :\n\n> supplyBalance' },
     ],
@@ -639,10 +646,12 @@ export const HELP = Object.freeze({
   'city.heat': {
     about: 'le chauffage de la ville',
     title: 'Se chauffer, et préparer l’hiver',
-    message: 'On ne se chauffe que pendant la **saison froide**, mais on peut faire des réserves **toute l’année**.\n\nPendant le froid, la barre dit combien d’habitants sont chauffés. Le reste de l’année, elle montre la **part du prochain froid** déjà en réserve.',
+    message: 'Chaque maison, tente comprise, allume un **feu de bûches** chaque jour : il **bout l’eau** et, pendant la **saison froide**, il **chauffe**.\n\nPendant le froid, la barre dit combien d’habitants sont chauffés. Le reste de l’année, elle montre la **part du prochain froid** déjà en réserve.',
     figures: { inHouses: 'count', inMarkets: 'count', inHubs: 'count', markets: 'text', hubs: 'text', bySeason: 'text', keeping: 'text' },
     items: [
-      { label: '🍂 Par habitant et par mois', text: '{bySeason}' },
+      { label: '🍂 Par habitant et par mois', text: '{bySeason} Hors saison froide, seuls ceux qui n’ont pas d’eau filtrée en brûlent.' },
+      { label: `${WOOD_GATHERING_WORDS.emoji} À la main, ou au ${buildingCatalog[FIREWOOD_MAKER].displayName}`, text: `Qui fait la corvée de bois abat les arbres sauvages autour de sa maison, pour **${PEOPLE_WARMED_BY_A_WOOD_GATHERER} habitants** seulement. Le ${buildingCatalog[FIREWOOD_MAKER].displayName} en fournit bien plus. Un arbre vidé de son bois **disparaît**.` },
+      { label: '🤧 Sans feu, en automne et en hiver', text: coldIllnesses },
       { label: '🌧️ Dehors, la réserve pourrit', text: '{keeping}' },
       { label: '🏠 Dans les maisons', text: '{inHouses}' },
       { label: '🛒 {markets}', text: '{inMarkets}' },
@@ -663,7 +672,7 @@ export const HELP = Object.freeze({
   'leave.sick': {
     about: 'les malades en arrêt',
     title: 'Malades',
-    message: `Leur santé, du corps ou de l’esprit, est sous **${HEALTH_SICK_BELOW} sur ${HEALTH_MAX}**, ou une eau non filtrée les cloue au lit (${illness.icon} ${illness.label}).\n\nCeux qui ont un poste **le gardent** et le reprennent une fois guéris.`,
+    message: `Leur santé, du corps ou de l’esprit, est sous **${HEALTH_SICK_BELOW} sur ${HEALTH_MAX}**, ou une maladie de l’eau ou du froid les cloue au lit.\n\nCeux qui ont un poste **le gardent** et le reprennent une fois guéris.`,
   },
 
   'leave.invalid': {

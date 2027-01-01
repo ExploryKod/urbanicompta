@@ -34,7 +34,7 @@ function seeded(seed) {
       const at = () => ({ x: below(20), y: below(20) });
       const camp = {
         instanceId: 'camp', type: 'House-Mayor', kind: 'house', level: 1, roads: 0, pop: 4, stocks: {}, ...at(),
-        mealTable: { thirst: 0, drank: { clean: 0, raw: 0, juice: 0 }, fresh: {}, lastEaten: {}, reserve: {}, onTheWay: {}, brought: {}, eaten: {},
+        mealTable: { thirst: 0, tap: 0, drank: { clean: 0, boiled: 0, raw: 0, juice: 0 }, fire: { hearth: 0, onTheWay: 0, brought: 0, asked: 0, burnt: 0, cold: 0 }, fresh: {}, lastEaten: {}, reserve: {}, onTheWay: {}, brought: {}, eaten: {},
           missed: Object.fromEntries([0, 1, 2, 3].map((one) => [`founder-${one}`, 2 ** (below(3) * below(6)) - 1])), hunger: Object.fromEntries([0, 1, 2, 3].map((one) => [`founder-${one}`, 0])) },
       };
       const crew = (role, skill, count) => {
@@ -121,7 +121,7 @@ function seeded(seed) {
       const founders = below(5);
       const work = new WorkConstructionSites({
         sites: { list: async () => [...sites.values()].map(copy), save: async (site) => { sites.set(site.id, copy(site)); } },
-        listWorkforce: async () => ({ amateurs: { builders: founders, workPercent: workPercentOf(camp.mealTable) }, depots: depotsAtWork([...rows.values()].map(copy)) }),
+        listWorkforce: async () => ({ amateurs: { builders: founders, workPercent: workPercentOf(camp) }, depots: depotsAtWork([...rows.values()].map(copy)) }),
         materials: new SiteMaterials({
           buildings, hubServing: new HubServing(buildings), removeBuilding: async ({ instanceId }) => { rows.delete(instanceId); },
           priceOf: async (_hub, good) => prices[good], cashOf: async (buyerId) => (buyerId === null ? cash : companies[buyerId]), currentTurn: () => turn,

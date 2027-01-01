@@ -24,6 +24,7 @@ import { HUNGER_STAGES } from '../../../src/shared/population/MealCatalog.js';
 import { staffingPlanOf } from '../../../src/contexts/employment/domain/policies/StaffingPlanPolicy.js';
 import { founderPlanOf } from '../../../src/contexts/employment/domain/policies/FounderPostPolicy.js';
 import { founderWorkPost } from '../../../src/shared/population/FounderPostCatalog.js';
+import { FOUNDER_TRADES } from '../../../src/shared/population/FounderTradeCatalog.js';
 import { freeTimePlanOf } from '../../../src/contexts/employment/domain/policies/FreeTimePolicy.js';
 import { DistributeCityWorkers } from '../../../src/contexts/employment/application/commands/DistributeCityWorkers.js';
 
@@ -514,16 +515,19 @@ describe('Employment — DistributeCityWorkers', () => {
     describe('a founder holds the free post of a workplace', () => {
       const opened = founderPlanOf({ [founderWorkPost('WaterTank')]: { limit: 2 } });
       const tank = () => workplace('WaterTank-1', { workerNeed: 2, sector: 1, type: 'WaterTank' });
+      const sixFounders = FOUNDER_TRADES.map((trade, at) => ({ id: `f${at}`, trade, workplaceId: null, health: 100, mentalHealth: 100 }));
+      const citizens = { ...noCitizens, byHouse: async () => new Map([['House-Mayor-1', sixFounders]]) };
       const staff = async (houses, asked = opened) => {
         const repo = new InMemoryEmploymentBuildingRepository([...houses, tank()]);
-        const { assignments } = await new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel, citizens: noCitizens }).execute({ plan, founderPlan: asked, freeTime: freeTimePlanOf({}), sites: [], upkeep: 0, monthIndex: 6, monthOpens: false, turn: 0 });
+        const { assignments } = await new DistributeCityWorkers(repo, { citizenProvidesSkillAtLevel, citizens }).execute({ plan, founderPlan: asked, freeTime: freeTimePlanOf({}), sites: [], upkeep: 0, monthIndex: 6, monthOpens: false, turn: 0 });
         const { worker, workerSources, appointedFrom } = repo.get('WaterTank-1');
         return { worker, hired: Object.values(workerSources ?? {}).reduce((sum, count) => sum + count, 0), founders: Object.values(appointedFrom ?? {}).reduce((sum, count) => sum + count, 0), told: assignments.find(({ buildingId }) => buildingId === 'WaterTank-1')?.workers ?? 0 };
       };
 
+      // One founder has the trade: two posts opened to them have one of them.
       test('when the player opens it, and unpaid', async () => {
         expect(await staff([mayorHouse(6)], founderPlan)).toEqual({ worker: 0, hired: 0, founders: 0, told: 0 });
-        expect(await staff([mayorHouse(6)])).toEqual({ worker: 2, hired: 0, founders: 2, told: 2 });
+        expect(await staff([mayorHouse(6)])).toEqual({ worker: 1, hired: 0, founders: 1, told: 1 });
       });
 
       test('until a resident of the trade takes it', async () => {

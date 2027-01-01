@@ -268,7 +268,7 @@ pub fn run_daily_departures(
         let residents = citizens.get(&id).map(Vec::as_slice).unwrap_or_default();
         let works = residents.iter().any(|citizen| citizen.workplace_id.is_some());
         let can_work = residents.iter().any(|citizen| !is_invalid(category, citizen, invalid_after));
-        let gathers = pace.gathering_paid && house.free_time.as_ref().and_then(|doing| doing.get("forage")).is_some_and(|&hands| hands > 0);
+        let gathers = pace.gathering_paid && house.gatherers() > 0;
         let jobless = seeking_work(category, house) > 0 && house.expedition.is_none() && !gathers && can_work && !works;
         house.jobless_since = jobless.then(|| house.jobless_since.unwrap_or(turn));
         let lived = house.inhabitants > 0;

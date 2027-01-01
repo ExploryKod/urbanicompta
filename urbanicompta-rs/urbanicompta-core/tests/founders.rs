@@ -36,6 +36,7 @@ fn the_founders_live_the_same_days_as_in_js() {
         convergence: 0.5,
         sensitivity: 1.0,
         workplace_id: None,
+        trade: None,
         health: 80.0,
         mental_health: 80.0,
         severe_months: 0,
@@ -58,6 +59,7 @@ fn the_founders_live_the_same_days_as_in_js() {
                 y: whole(&row["y"]),
                 inhabitants: row["pop"].as_i64().unwrap_or(0),
                 stocks: stocks_of(&row["stocks"]),
+                planted: row["planted"] == true,
                 stock_places: row["stockPlaces"].as_object().into_iter().flatten().map(|(zone, places)| (zone.clone(), stocks_of(places))).collect(),
                 ..Building::default()
             };
@@ -77,16 +79,20 @@ fn the_founders_live_the_same_days_as_in_js() {
                 }
             }
             let foragers: Vec<i64> = list(&day["foragers"]).iter().map(whole).collect();
+            let wood_gatherers: Vec<i64> = list(&day["woodGatherers"]).iter().map(whole).collect();
             let explorers: Vec<i64> = list(&day["explorers"]).iter().map(whole).collect();
             for at in [0, 1, 2] {
                 // The journey, read by the reader of a row.
-                let read = json!({ "id": "x", "type": "x", "x": 0, "y": 0, "roadCount": 0, "stocks": {}, "lastWaterConsumption": day["houses"][at]["water"], "outbreak": day["houses"][at]["outbreak"], "expedition": day["houses"][at]["expedition"], "explorerBag": day["houses"][at]["bag"] });
+                let read = json!({ "id": "x", "type": "x", "x": 0, "y": 0, "roadCount": 0, "stocks": {}, "outbreak": day["houses"][at]["outbreak"], "expedition": day["houses"][at]["expedition"], "explorerBag": day["houses"][at]["bag"] });
                 let house = world.buildings.get_mut(houses[at]).expect("a house");
                 let read = building_of(&read).1;
                 (house.expedition, house.explorer_bag, house.outbreak) = (read.expedition, read.explorer_bag, read.outbreak);
-                house.outcomes.extend(read.outcomes);
+                *house.stocks.entry("water".to_owned()).or_default() += whole(&day["houses"][at]["water"]);
+                for good in ["firewood", "heat"] {
+                    *house.stocks.entry(good.to_owned()).or_default() += whole(&day["logs"][at]);
+                }
                 if at > 0 {
-                    house.free_time = Some(BTreeMap::from([("forage".to_owned(), foragers[at]), ("explore".to_owned(), explorers[at])]));
+                    house.free_time = Some(BTreeMap::from([("forage".to_owned(), foragers[at]), ("wood".to_owned(), wood_gatherers[at]), ("explore".to_owned(), explorers[at])]));
                 }
             }
             // The foragers and the explorer first, the others levy the taxes.
@@ -96,6 +102,8 @@ fn the_founders_live_the_same_days_as_in_js() {
                     let kind = post.as_str().expect("a post").to_owned();
                     let limit = if post == &scenario["forager"] {
                         Some(foragers[0])
+                    } else if post == &scenario["wood"] {
+                        Some(wood_gatherers[0])
                     } else if post == &scenario["explorer"] {
                         Some(explorers[0])
                     } else {
@@ -139,14 +147,26 @@ fn the_founders_live_the_same_days_as_in_js() {
                     json!([by_js["month"], by_js["demand"], by_js["taken"], by_js["totalUnfed"], by_js["categoriesTaken"], by_js["takenByCategory"], by_js["takenByCircuit"]]),
                     "{at}"
                 );
-                assert_eq!(work_percent(&catalog, row.meal_table.as_ref()), Ok(whole(&expected["workPercent"])), "{at}");
+                let (drunk, by_js) = (&row.outcomes["lastWaterConsumption"], &expected["drunk"]);
+                assert_eq!(
+                    json!([row.stocks.get("water").copied().unwrap_or(0), drunk.month, drunk.demand as i64, drunk.taken, drunk.total_unfed, drunk.categories_taken, drunk.taken_by_category]),
+                    json!([expected["waterLeft"], by_js["month"], by_js["demand"], by_js["taken"], by_js["totalUnfed"], by_js["categoriesTaken"], by_js["takenByCategory"]]),
+                    "the water, {at}"
+                );
+                let (burnt, by_js) = (&row.outcomes["lastHeatConsumption"], &expected["heated"]);
+                assert_eq!(
+                    json!([row.stocks["firewood"], burnt.month, burnt.demand as i64, burnt.taken, burnt.total_unfed, burnt.categories_taken, burnt.taken_by_category, burnt.taken_by_circuit]),
+                    json!([expected["logsLeft"], by_js["month"], by_js["demand"], by_js["taken"], by_js["totalUnfed"], by_js["categoriesTaken"], by_js["takenByCategory"], by_js["takenByCircuit"]]),
+                    "the fire, {at}"
+                );
+                assert_eq!(work_percent(&catalog, Some(row)),Ok(whole(&expected["workPercent"])), "{at}");
             }
             if day["granary"].is_object() {
                 let by_js = &day["granary"]["after"];
                 assert_eq!(world.buildings["granary"].wild_reserve, by_js.is_object().then(|| wild(by_js)), "the common reserve, game {number}, day {at}");
             }
             for (piece, held) in list(&day["wild"]).iter().enumerate() {
-                assert_eq!(world.buildings[&format!("piece-{piece}")].stocks, stocks_of(held), "piece {piece}, game {number}, day {at}");
+                assert_eq!(world.buildings.get(&format!("piece-{piece}")).map(|piece| piece.stocks.clone()), held.is_object().then(|| stocks_of(held)),"piece {piece}, game {number}, day {at}");
             }
             assert_eq!(taxes_levied(&catalog, &world, &plan).expect("a share"), whole(&day["taxes"]), "the taxes levied, game {number}, day {at}");
             checked += 1;

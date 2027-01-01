@@ -13,5 +13,11 @@ export const SUGGESTED_GATHERING_AID = 6;
 /** Those of a house the city pays to gather. @param {{ gatherers: number, unemployed: number, aid: number }} house `gatherers`: who gathers; `unemployed`: who has no job, those included */
 export const paidGatherersOf = ({ gatherers, unemployed, aid }) => (aid > 0 ? Math.min(gatherers, unemployed) : 0);
 
-/** Whether the city pays somebody of a house to gather. @param {{ freeTime?: { forage: number } | null }} house @param {number} aid */
-export const isPaidToGather = (house, aid) => aid > 0 && (house.freeTime?.forage ?? 0) > 0;
+/** The free activities the sharing of the treasure pays: food and wood are gathered alike. */
+export const GATHERING_ACTIVITIES = Object.freeze(['forage', 'wood']);
+
+/** How many of a house gather, food or wood. @param {{ freeTime?: Record<string, number> | null }} house */
+export const gatherersIn = ({ freeTime }) => (freeTime ? GATHERING_ACTIVITIES.reduce((sum, activity) => sum + (freeTime[activity] ?? 0), 0) : 0);
+
+/** Whether the city pays somebody of a house to gather. @param {{ freeTime?: Record<string, number> | null }} house @param {number} aid */
+export const isPaidToGather = (house, aid) => aid > 0 && gatherersIn(house) > 0;

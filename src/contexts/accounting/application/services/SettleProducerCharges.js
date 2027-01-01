@@ -15,7 +15,7 @@ import {
 import { PERSONAL_ACCOUNT, businessAccountOf } from '../../domain/policies/AccountKeyPolicy.js';
 import { difficultyMonthsOf, payablesOf, planCompanyPayments } from '../../domain/policies/DebtPolicy.js';
 import { PAYABLE_KINDS } from '../../domain/catalogs/PayableCatalog.js';
-import { houseEnterpriseOf, houseEnterprises, houseHoldsSkill } from '../../../../shared/population/workforceQueries.js';
+import { houseEnterpriseOf, houseEnterprises, houseHoldsSkill, housePaysServices } from '../../../../shared/population/workforceQueries.js';
 import { OWNER_SKILL } from '../../../../shared/population/socialCategoryCatalog.js';
 import { allocateEnterpriseResult, enterpriseLines, retainedSharesOf } from '../../domain/policies/EnterpriseAllocationPolicy.js';
 import { legalFormOf } from '../../../../shared/accounting-catalog/LegalFormCatalog.js';
@@ -162,11 +162,13 @@ export class SettleProducerCharges {
       if (flow.units === 0) continue;
       const seller = buildings.find((candidate) => candidate.id === flow.buildingId);
       if (!seller) throw new Error(`[producer] building ${flow.buildingId} sold a service but is not in the hamlet: its price cannot be read`);
+      const house = buildings.find((candidate) => candidate.id === flow.houseId);
       const share = serviceSubsidyShare({
         units: flow.units,
         // The price the building sold it at in the month delivered: its cost plus its margin for a plant or a tank, the base value for the others.
         unitPrice: await this.deps.getServicePrice({ service: flow.service, building: seller, period: timeInfo }),
-        subsidyPercent: subsidies[flow.service],
+        // The founders pay for no service: the city pays all of it.
+        subsidyPercent: housePaysServices(house.type) ? subsidies[flow.service] : 100,
       });
       const price = addVatTo({ ht: share.habitantShare, ratePercent: ratesPercent[flow.service] });
       bills.push({ ...flow, amount: price.ttc, ttc: price.ttc, ht: price.ht, vat: price.vat, citySubsidy: share.citySubsidy });

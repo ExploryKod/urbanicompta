@@ -5,6 +5,7 @@
 import { BUILDING_INFO_TAB_IDS } from '../buildingInfoTabCatalog.js';
 import { activateBuildingInfoTab } from '../layout/buildingInfoLayout.js';
 import { renderProblemsView } from './problemsInfoView.js';
+import { productionSection } from './productionView.js';
 import { fillText, missingGoodsElement, stockFillBar } from './stockGridView.js';
 
 const el = (tag, className, text) => {
@@ -66,6 +67,7 @@ export function renderBuildingSummaryView(container, model) {
   if (!model) return;
   const root = el('div', 'building-summary');
   root.append(summaryVerdictSection(model));
+  if (model.production.length > 0) root.append(productionSection(model.production));
   if (model.cards.length > 0) root.append(summaryCards(model.cards));
   if (model.missing.length > 0) root.append(missingGoodsElement(model.missing, 'En rupture'));
   container.append(root);

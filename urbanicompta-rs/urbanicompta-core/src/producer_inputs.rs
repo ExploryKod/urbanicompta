@@ -155,12 +155,13 @@ pub fn goods_pairs(catalog: &PriceCatalog, deliveries: &[Value], year: u32, mont
 }
 
 /// The units of each service a company delivered to each house in a month (`sumServiceFlows`), in the order they first were.
-/// `price_of` gives what the company sold the service at that month, before subsidy and VAT, in euros.
+/// `house_pays` says whether a house pays for its services, `price_of` what the company sold the service at that month, before subsidy and VAT, in euros.
 pub fn service_flows(
     catalog: &PriceCatalog,
     deliveries: &[Value],
     year: u32,
     month_index: u8,
+    house_pays: impl Fn(&str) -> Result<bool, String>,
     mut price_of: impl FnMut(&str, &str) -> Result<f64, String>,
 ) -> Result<Vec<ServiceFlow>, String> {
     let goods = catalog.figure("resourceCategories", "RESOURCE_CATEGORY_PRESENTATION").map_err(|error| format!("{error:?}"))?;
@@ -194,6 +195,7 @@ pub fn service_flows(
                 label: goods[service]["label"].as_str().ok_or_else(|| format!("\"{service}\" has no catalog label"))?.to_owned(),
                 units: quantity as u32,
                 unit_price: price_of(building, service)?,
+                house_pays: house_pays(house)?,
             })
         })
         .collect()
@@ -227,7 +229,7 @@ pub fn pay_inputs(catalog: &PriceCatalog, rows: &[Value], world: &World, setting
             let pop = count(building.inhabitants, "inhabitants", id)?;
             let seeking = count(seeking_work(category, building), "residents who look for a job", id)?;
             let invalid = if seeking > 0 { count(building.invalid_count, "invalid residents", id)? } else { 0 };
-            let foraging = building.free_time.as_ref().and_then(|doing| doing.get("forage")).copied().unwrap_or(0);
+            let foraging = building.gatherers();
             households.push(Household {
                 id: id.to_owned(),
                 pop: seeking,

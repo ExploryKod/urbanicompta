@@ -8,6 +8,7 @@ import { bagOf, travellerOf } from '../shared/population/ExpeditionPolicy.js';
 import { houseIsOutsideHealth } from '../shared/population/workforceQueries.js';
 import { TimeManager } from '../shared/time/TimeManager.js';
 import { TRADE_OPENING } from '../shared/trade-catalog/TradeCatalog.js';
+import { getOrCreateCitizenRegistry } from './citizenRegistry.js';
 import { getSharedEventBus } from './sharedEventBus.js';
 import { getOrCreateConstructionContext } from './createConstructionContext.js';
 import { guideHousing } from './housingGuidance.js';
@@ -61,6 +62,17 @@ export async function followHouseMoves(time) {
     if (booking?.by === 'explorer' && booking.since === time) publish({ type: 'housing.placeBooked', count: booking.count, houseType: type, cityId: booking.cityId, buildings: places([house]) });
   }
 
+  const back = houses.filter(({ explorerBack }) => explorerBack?.turn === time);
+  for (const house of back) {
+    const { citizenId, cityId, groups, found } = house.explorerBack;
+    const traveller = (await getOrCreateCitizenRegistry().forHouse({ houseId: house.id, hamletId: house.hamletId })).find(({ id }) => id === citizenId);
+    if (!traveller) throw new Error(`[explorer] ${citizenId} came home to ${house.id}, where he does not live`);
+    publish({ type: 'housing.explorerBack', firstName: traveller.firstName, cityId, groups, found, buildings: places([house]) });
+  }
+  // His errand is over: he takes back what he did, and the player decides of the next one. One sent for the tenants of a house held no explorer's post.
+  const errands = back.filter(({ explorerBack }) => !explorerBack.placeId);
+  if (errands.length > 0) await getOrCreateEmploymentContext().closeExplorerPosts(errands.map(({ type }) => type));
+
   const ready = houses.filter((house) => bagOf(house).readyOn === time);
   if (ready.length > 0) publish({ type: 'housing.explorerReady', count: ready.length, buildings: places(ready) });
 
@@ -89,7 +101,6 @@ export async function followHouseMoves(time) {
   const [{ gatheringAid: aid }, { funds: treasury }] = await Promise.all([getOrCreateAccountingContext().getSalarySettings(), getOrCreateAccountingContext().getSpendableFunds()]);
   const homes = await construction.housingDesk.describeHomesToBuild();
   await guideFirstStages({
-    founders: houses.filter(({ type }) => houseIsOutsideHealth(type)).reduce((sum, { pop }) => sum + pop, 0), foragerPortions: await getOrCreateSupplyContext().getForagerPortions(),
     founderWorkplaces: getOrCreateEmploymentContext().listFounderWorkplaces(),
     houses, rows, time, tutorial: isTutorialMode(), taxesCollected, tradeOpening, gathering: { aid, treasury, homes: { count: homes.count, cost: homes.cost / 100 } }, month: dayInMonth === 1 ? await monthFigures({ year, monthIndex }) : null, announce,
   });

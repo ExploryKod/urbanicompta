@@ -52,3 +52,30 @@ export function staffedAmountOf(amount, staffing) {
   if (share <= 0) return 0;
   return roundQuotient([amount, staffing.worker], [staffing.workerNeed]);
 }
+
+/**
+ * What the staff at work makes of a production: its share of the amount, one unit at least (whoever works makes something). Only asked once `isOperational` lets the building work.
+ * @param {number} amount whole units at full staffing
+ * @param {{ worker?: number, workerNeed?: number }} staffing
+ * @returns {number} whole units
+ */
+export function madeByStaff(amount, staffing) {
+  if (!(amount > 0) || staffingShare(staffing) >= 1) return amount;
+  return Math.max(1, staffedAmountOf(amount, staffing));
+}
+
+/**
+ * The share of a month's amount that one of its days makes (`everyDay`): whole units, whose days add up to the month's.
+ * @param {number} amount whole units for the month
+ * @param {{ day: number, daysPerMonth: number }} date `day`: from 0
+ * @returns {number} whole units
+ */
+export const dailyShareOf = (amount, { day, daysPerMonth }) => Math.floor((amount * (day + 1)) / daysPerMonth) - Math.floor((amount * day) / daysPerMonth);
+
+/**
+ * What a production takes of an input when only a share of it is made: that share, rounded up, one unit at least.
+ * @param {number} amount whole units for the whole production
+ * @param {number} share 0..1
+ * @returns {number} whole units
+ */
+export const inputTakenAt = (amount, share) => (share < 1 ? Math.max(1, Math.ceil(amount * share)) : amount);

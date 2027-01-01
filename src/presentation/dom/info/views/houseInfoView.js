@@ -10,7 +10,7 @@ import {
   appendMetricCardGroups,
   appendMetricCards,
 } from '../layout/buildingInfoLayout.js';
-import { stockPlacesElement } from './stockPlacesView.js';
+import { stockPlacesElement, stockSquaresShown } from './stockPlacesView.js';
 import '../../styles/modals/stock-grid.css';
 import { showSuccessToast } from '../../shell/ToastNotifier.js';
 import { renderClientPriorityTab } from './clientPriorityInfoView.js';
@@ -64,6 +64,35 @@ function houseSquaresElement({ zone, save, spreadTo, houseName }) {
   return section;
 }
 
+/** What the house keeps of a good it may only look at, square by square. @param {{ title: string, caption: string, zone: object }} stock */
+function shownStockElement({ title, caption, zone }) {
+  const section = document.createElement('section');
+  section.className = 'stock-section house-squares';
+  const heading = document.createElement('h3');
+  heading.className = 'stock-section__title';
+  heading.textContent = title;
+  const total = document.createElement('p');
+  total.className = 'building-info-footnote';
+  total.textContent = caption;
+  section.append(heading, total, stockSquaresShown({ zone, label: `${title} : ${caption}` }));
+  return section;
+}
+
+/** The cards of a need's goods; one that has a stock of its own (`stock`) is picked to see it, and picked again to put it away. */
+function appendNeedDetails(container, details) {
+  const shown = document.createElement('div');
+  appendMetricCards(container, details, {
+    canSelect: ({ stock }) => Boolean(stock),
+    onSelect: ({ stock }, button, grid) => {
+      const open = button.getAttribute('aria-pressed') === 'true';
+      grid.querySelectorAll('button').forEach((other) => other.setAttribute('aria-pressed', 'false'));
+      button.setAttribute('aria-pressed', String(!open));
+      shown.replaceChildren(...(open ? [] : [shownStockElement(stock)]));
+    },
+  });
+  container.append(shown);
+}
+
 /**
  * @typedef {object} HouseResourcesViewModel
  * @property {string} [caption] Says what the figures below are (e.g. "Consommé le mois dernier :")
@@ -99,7 +128,7 @@ export function renderHouseResourcesView(container, model) {
     });
     detail.innerHTML = '';
     const { details, squares } = needByKind.get(kind);
-    appendMetricCards(detail, details);
+    appendNeedDetails(detail, details);
     if (squares) detail.append(houseSquaresElement(squares));
   };
 

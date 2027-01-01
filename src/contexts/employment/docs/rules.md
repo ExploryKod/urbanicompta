@@ -110,7 +110,7 @@ Le serveur Rust fait la même chose (`urbanicompta-core/src/employment.rs`) ; le
 
 ### 4.2 Les fondateurs dans les lieux de travail du niveau 0
 
-Une fois les habitants embauchés, les fondateurs prennent les postes restés libres là où le joueur les a mis (`FounderPostPolicy.js`). Ils sont **nommés** (`appointedFrom`), jamais embauchés (`workerSources`) : ni salaire, ni
+Une fois les habitants embauchés, les fondateurs prennent les postes restés libres là où le joueur les a mis (`FounderPostPolicy.js`), chacun pour **son seul métier** (`FounderTradeCatalog.js`) : un par métier au plus. Ils sont **nommés** (`appointedFrom`), jamais embauchés (`workerSources`) : ni salaire, ni
 emploi pourvu. Le poste reste vacant sur le marché du travail et se compte toujours pour la seule catégorie qui a la compétence (§5.6). Pourquoi et quand ils s'arrêtent :
 [FIRST_STAGES.md](../../../../docs/gameplay/FIRST_STAGES.md).
 

@@ -13,12 +13,13 @@ import { getNaturalSources } from '../../../src/shared/building-catalog/resource
 
 const PERIOD = { season: 'spring', year: 1, monthIndex: 3 };
 const RANGE = getNaturalSources('Lumberjack')[0].range;
+const TREE_WOOD = 100;
 
 function setup({ trees }) {
   const rows = new Map([
     ['lj', { id: 'lj', type: 'Lumberjack', x: 10, y: 10, roadCount: 1, worker: 2, workerNeed: 2, stocks: {} }],
   ]);
-  const naturals = new Map(trees.map((t) => [t.id, { type: 'Tree-Sapin', ...t }]));
+  const naturals = new Map(trees.map((t) => [t.id, { type: 'Tree-Chene', stocks: { wood: TREE_WOOD, game: 6 }, ...t }]));
   const repository = {
     async findById(id) {
       const b = rows.get(id);
@@ -28,7 +29,7 @@ function setup({ trees }) {
       rows.get(id).stocks = { ...createSupplyStock(stocks) };
     },
     async updateBuildingFields(id, fields) {
-      Object.assign(rows.get(id), fields);
+      Object.assign(rows.get(id) ?? naturals.get(id), fields);
     },
     async listNaturalResources() {
       return [...naturals.values()];
@@ -91,20 +92,21 @@ describe('Supply — a mine draws on the stocks of the rocks around it', () => {
 });
 
 describe('Supply — raw-material producer and its natural resource', () => {
-  test('produces wood, fells the nearest tree, and idles once none is left', async () => {
+  test('each log takes its share of the nearest tree, which goes with its game once its wood is spent, and it idles once none is left', async () => {
     const { rows, naturals, produce } = setup({
       trees: [
-        { id: 'near', x: 11, y: 10 },
+        { id: 'near', x: 11, y: 10, stocks: { wood: 60, game: 6 } },
         { id: 'far', x: 10 + RANGE, y: 10 },
       ],
     });
 
     const first = await produce.execute({ buildingId: 'lj', period: PERIOD });
     expect(first.produced).toBe(true);
-    expect(rows.get('lj').stocks.firewood).toBeGreaterThan(0);
-    expect([...naturals.keys()]).toEqual(['far']);
+    // Ten logs: a tree's worth, out of the nearest one first.
+    expect(rows.get('lj').stocks.firewood).toBe(10);
+    expect([...naturals].map(([id, { stocks }]) => [id, stocks.wood])).toEqual([['far', 60]]);
 
-    // Next month the last tree goes; the month after, there is nothing left to work with.
+    // Next month the last tree gives what it has; the month after, there is nothing left to work with.
     await produce.execute({ buildingId: 'lj', period: { ...PERIOD, monthIndex: 4 } });
     expect(naturals.size).toBe(0);
     const idle = await produce.execute({ buildingId: 'lj', period: { ...PERIOD, monthIndex: 5 } });
@@ -121,8 +123,9 @@ describe('Supply — raw-material producer and its natural resource', () => {
   });
 
   test('the ghost cannot be placed beyond the range, and can within it', () => {
-    const inRange = [{ id: 't', type: 'Tree-Sapin', x: 10, y: 10 + RANGE }];
-    const outOfRange = [{ id: 't', type: 'Tree-Sapin', x: 10, y: 10 + RANGE + 1 }];
+    const stocks = { wood: TREE_WOOD };
+    const inRange = [{ id: 't', type: 'Tree-Sapin', x: 10, y: 10 + RANGE, stocks }];
+    const outOfRange = [{ id: 't', type: 'Tree-Sapin', x: 10, y: 10 + RANGE + 1, stocks }];
     const check = (naturalCandidates) =>
       canPlaceBuildingAt({ x: 10, y: 10, buildingType: 'Lumberjack', naturalCandidates });
 

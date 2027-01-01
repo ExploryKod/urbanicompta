@@ -169,6 +169,9 @@ fn fields(building: &Building, is_house: bool) -> Map<String, Value> {
         put("expedition", building.expedition.as_ref().map_or(Value::Null, |trip| {
             json!({ "citizenId": trip.citizen_id, "cityId": trip.city_id, "left": trip.left, "reaches": trip.reaches, "back": trip.back, "groups": trip.groups, "visited": trip.visited, "found": trip.found, "placeId": trip.place_id })
         }));
+        put("explorerBack", building.explorer_back.as_ref().map_or(Value::Null, |home| {
+            json!({ "turn": home.turn, "citizenId": home.citizen_id, "cityId": home.city_id, "groups": home.groups, "found": home.found, "placeId": home.place_id })
+        }));
         put("expeditionWait", json!(building.expedition_wait));
         put("explorerBag", building.explorer_bag.as_ref().map_or(Value::Null, |bag| {
             json!({ "meals": bag.meals, "groups": bag.groups, "ordered": bag.ordered, "readyOn": bag.ready_on })
@@ -180,7 +183,7 @@ fn fields(building: &Building, is_house: bool) -> Map<String, Value> {
         put("joblessSince", json!(building.jobless_since));
         put("incomeOn", json!(building.income_on));
         put("outbreak", building.outbreak.as_ref().map_or(Value::Null, |outbreak| {
-            json!({ "illness": outbreak.illness, "since": outbreak.since, "until": outbreak.until, "sick": outbreak.sick })
+            json!({ "illness": outbreak.illness, "workPercent": outbreak.work_percent, "since": outbreak.since, "until": outbreak.until, "sick": outbreak.sick })
         }));
         for (field, moved) in [("movedIn", &building.moved_in), ("movedOut", &building.moved_out)] {
             if let Some(moved) = moved {
@@ -201,7 +204,10 @@ fn fields(building: &Building, is_house: bool) -> Map<String, Value> {
         put("mealTable", json!({
             "fresh": table.fresh, "lastEaten": table.last_eaten, "reserve": table.reserve, "onTheWay": table.on_the_way, "brought": table.brought, "eaten": table.eaten,
             "missed": table.missed, "hunger": table.hunger,
-            "drank": { "clean": table.drank.clean, "raw": table.drank.raw, "juice": table.drank.juice }, "thirst": table.thirst,
+            "drank": { "clean": table.drank.clean, "boiled": table.drank.boiled, "raw": table.drank.raw, "juice": table.drank.juice }, "thirst": table.thirst, "tap": table.tap,
+            "fire": {
+                "hearth": table.fire.hearth, "onTheWay": table.fire.on_the_way, "brought": table.fire.brought, "asked": table.fire.asked, "burnt": table.fire.burnt, "cold": table.fire.cold,
+            },
         }));
     }
     if let Some(held) = &building.wild_reserve {
@@ -241,7 +247,7 @@ pub fn buildings_changed(before: &World, after: &World, houses: &[String]) -> Ma
 
 fn citizen(citizen: &Citizen) -> Value {
     json!({
-        "id": citizen.id, "arrivalTurn": citizen.arrival_turn, "workplaceId": citizen.workplace_id,
+        "id": citizen.id, "arrivalTurn": citizen.arrival_turn, "workplaceId": citizen.workplace_id, "trade": citizen.trade,
         "constitution": { "convergence": citizen.convergence, "sensitivity": citizen.sensitivity },
         "health": citizen.health, "mentalHealth": citizen.mental_health, "severeMonths": citizen.severe_months, "invalid": citizen.invalid,
     })

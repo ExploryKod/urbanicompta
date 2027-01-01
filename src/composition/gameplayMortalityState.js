@@ -2,7 +2,7 @@ import { DEATH_CAUSES as CATALOG } from '../shared/population/DeathCauseCatalog.
 
 /**
  * Session-scoped cumulative deaths since game start (composition, not a BC), counted by cause so the screen can tell them apart:
- * the famine's, the poor physical health's, the raw water's, the suicides' (a gravely ill mind) and the accidents' (a building that collapsed: the first accident, the row the next ones will reuse). All count towards the end of the game. Reset on replay / new session.
+ * the famine's, the poor physical health's, the water's, the cold's, the suicides' (a gravely ill mind) and the accidents' (a building that collapsed: the first accident, the row the next ones will reuse). All count towards the end of the game. Reset on replay / new session.
  */
 
 /** The causes a death is counted under. */

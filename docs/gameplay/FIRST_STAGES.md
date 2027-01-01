@@ -13,11 +13,20 @@ d'abord, et les fondateurs ne savaient bâtir que des tentes et un dépôt.
 | Stade | Ce qui se passe | Ce qui pousse au suivant |
 |---|---|---|
 | 1. Le campement | On chasse, on cueille, on boit l'eau des mares. Personne n'a de salaire. | L'eau brute rend malade |
-| 2. Le travail d'avance | Les fondateurs bâtissent le grenier et y gardent leur surplus, puis la citerne et les premières tentes ; ils y travaillent eux-mêmes, sans salaire | Personne ne connaît le hameau : il faut un explorateur, dont la réserve remplit le sac |
+| 2. Le travail d'avance | Les fondateurs bâtissent la citerne, un champ, un marché, les premières tentes ; chacun tient sans salaire le poste de son métier | Personne ne connaît le hameau : il faut un explorateur |
 | 3. Les premiers salaires | Les habitants prennent les postes des fondateurs, payés presque entièrement avec le trésor | Le trésor ne se remplit pas, et il reste moins de cueilleurs |
 | 4. La première chaîne | Champ, marché, puis les commerçants : le marché achète directement aux champs | La récolte ne tient pas jusqu'à la suivante |
 | 5. La réserve | Le grenier garde la récolte et fournit le marché toute l'année | Les ventes font vivre des entreprises |
 | 6. Les cotisations | Un percepteur et des salariés : les allocations deviennent possibles | La ville peut réduire ses aides |
+
+### Plusieurs départs doivent marcher
+
+Choisir son départ fait partie du plaisir : ni les règles ni les textes n'imposent un ordre. Deux façons opposées, et tout ce qui est entre les deux :
+
+- **L'économie d'abord** : eau filtrée, champ et marché tenus par les six fondateurs, sans explorateur pendant longtemps. Les premiers habitants trouvent des réserves et restent.
+- **Les habitants d'abord** : l'explorateur part tôt. La ville grandit vite, mais les artisans doivent travailler aux champs sans tarder, sinon la faim les fait partir.
+
+Le prix est toujours le même : un fondateur parti en voyage est un fondateur de moins au travail.
 
 ## Bâtir d'avance (`SITE_KINDS`, `ConstructionSiteCatalog.js`)
 
@@ -27,11 +36,25 @@ nombre maximum : c'est leur temps qui limite. Un fondateur tient un seul poste, 
 Le relais est automatique : dès que plus personne n'est affecté à bâtir gratuitement, l'entreprise vient sur ces chantiers et le dépôt embauche ([CONSTRUCTION_SITES.md](CONSTRUCTION_SITES.md)). Le joueur le règle donc par
 l'ordre des priorités de l'écran Travail, sans choisir chantier par chantier.
 
-## Les fondateurs tiennent les métiers de la tente (`founderWorkplaces.js`, `FounderPostPolicy.js`)
+## Un métier par fondateur (`FounderTradeCatalog.js`, `founderWorkplaces.js`, `FounderPostPolicy.js`)
 
-Un fondateur peut prendre un poste libre dans tout ce qu'il sait bâtir : ce sont exactement les lieux de travail des habitants d'une tente. Construit le 2026-12-31, JS et serveur Rust.
+Chaque fondateur arrive avec **un métier, pour la vie** (`trade` sur le citoyen). Lui seul peut tenir, sans salaire, un poste libre qui le demande. Construit le 2026-12-31, un métier chacun depuis le 2027-01-01, JS et serveur Rust.
 
-- **Pourquoi** : une citerne ou un grenier restait vide tant qu'aucun habitant n'était venu, alors que les fondateurs l'avaient bâti.
+| Métier | Ce qu'il fait tourner |
+|---|---|
+| Hydraulique | la citerne |
+| Fermier | un champ ou un élevage |
+| Vente | le marché |
+| Bâtisseur-artisan | le dépôt de chantier |
+| Boisilleur | le bois de chauffage |
+| Bûcheron | le bûcheron, jamais la scierie |
+
+- **Pourquoi** : une citerne restait vide tant qu'aucun habitant n'était venu, alors que les fondateurs l'avaient bâtie. Un métier chacun, et non tous les métiers pour tous : le joueur choisit qui il retire d'où.
+- **Un seul par métier** : à la citerne, un fondateur sur deux postes donne la moitié de l'eau, soit 60 habitants. C'est assez pour commencer. L'eau se filtre **chaque jour**, selon qui est là (`everyDay`).
+- **Deux lieux pour un même métier** (un champ de blé et un élevage) : il va là où il y a le plus de postes à tenir, dans la priorité la plus haute. L'ordre du catalogue est celui du besoin d'une ville qui commence.
+- **Pas le grenier** : son métier vient avec les commerçants. Jusque-là, pas de réserve commune, et le sac de l'explorateur se remplit de ce qui reste au campement.
+- **Cueillir, bâtir en amateur, percevoir et explorer sont des activités**, pas des métiers : n'importe quel fondateur les fait.
+- **S'il meurt, son métier part avec lui**, jusqu'à ce que des habitants l'apportent.
 - **Sans salaire, tant qu'il mange et boit assez.** Au degré « Faim », ou dès que la soif pèse sur le travail, les fondateurs quittent ces postes, et tous ceux qui n'ont rien d'autre à faire cueillent, même au-delà du nombre
   réglé par le joueur. La petite faim les ralentit (90 %) sans les arrêter : c'est un choix du joueur, pas une erreur.
 - **L'habitant passe d'abord** : la distribution embauche les habitants, puis place les fondateurs dans ce qui reste. Dès qu'un habitant du métier arrive, le fondateur rend le poste. Lui attend un salaire : sans emploi ni revenu
@@ -179,10 +202,17 @@ Vérifié par calcul sur les deux cartes, sur deux ans, quel que soit le mois de
 
 ## L'eau (`MealCatalog.js`, `HouseMealPolicy.js`)
 
-1. **Eau filtrée** : celle de la citerne, pour toute la maison.
-2. **Eau brute** : celle des mares, pour tout le monde. Personne n'a à aller la chercher et aucune distance ne compte.
-3. **Jus** : ce que donnent les fruits et les légumes mangés (`juicePercent` dans les catalogues des biens), quand les mares sont à sec.
+1. **Eau filtrée** : celle que la maison garde, livrée par la citerne. Elle sert aussi loin qu'elle va ; le reste du besoin se prend aux mares.
+2. **Eau bouillie** : celle des mares, passée sur le feu de la maison, aussi loin que va son bois.
+3. **Eau brute** : celle des mares, pour tout le monde. Personne n'a à aller la chercher et aucune distance ne compte.
+4. **Jus** : ce que donnent les fruits et les légumes mangés (`juicePercent` dans les catalogues des biens), quand les mares sont à sec.
 
+- **Un stock dans la maison, bu chaque jour** (`drunkDaily` dans `buildingEconomy.js`, `FeedHouses.js` ; serveur : `meals.rs`) : la citerne remplit la réserve jusqu'à un mois d'avance, sans passer par un marché. La maison
+  ouvre les mètres cubes un par un ; ce qui reste de celui qui est entamé est sur sa table (`tap`). Avant, le besoin se jugeait une fois par mois, tout ou rien : une citerne ouverte le 3 ne servait qu'au mois suivant, et une maison
+  servie à moitié ne buvait que de l'eau brute.
+- **Deux lectures** : la carte du service dit combien d'habitants n'ont bu que de l'eau filtrée ; en la choisissant, la réserve se voit en mètres cubes, carré par carré ([STOCK_SQUARES.md](STOCK_SQUARES.md)).
+- **Les fondateurs ne paient aucun service** (`paysServices: false` sur leur catégorie, `housePaysServices` ; serveur : `pays_services`) : eau, énergie, médecin... La ville paie tout le prix à l'entreprise, comme une subvention de
+  100 %. Ils sont les seuls. La plupart n'ont aucune paie : sans cela la citerne ne leur livrait rien, et ils buvaient l'eau des mares à côté d'elle. Les autres maisons paient les leurs, et une maison sans argent n'a pas d'eau filtrée.
 - **L'eau brute ne manque qu'en cas de sécheresse** : l'été d'une année désastreuse (`pondsDryIn` dans `ClimateCatalog.js`), annoncé en janvier par la dépêche de l'année. La citerne, qui puise dans le sol, coule encore.
 - **Elle rend malade, mais ne retient aucune maison** : aucun niveau ne demande l'eau d'une citerne. La citerne évite les maladies, améliore la santé et protège de la sécheresse.
 - **La soif pèse moins que la faim** (`THIRST_STAGES`) : 90 % de la forme après 5 jours, 70 % après 15, et un départ après 20 jours quand rien d'autre ne presse. Elle ne tue pas.
@@ -190,21 +220,40 @@ Vérifié par calcul sur les deux cartes, sur deux ans, quel que soit le mois de
 
 Une **mare** a été posée sur les deux cartes, au milieu de l'île ; elle donne du poisson.
 
-## Les maladies de l'eau (`OutbreakCatalog.js`, `RunOutbreaks.js`)
+## Le feu (`CITIZEN_HEAT_BY_SEASON`, `HouseMealPolicy.js` ; serveur : `meals.rs`)
 
-Un foyer qui boit de l'eau brute a, chaque mois, une chance sur quatre d'avoir une crise de dysenterie : deux malades au lit cinq jours, ni travail ni cueillette. Un mort au plus, une crise sur cinq. Les fondateurs
-tombent malades mais n'en meurent pas. L'eau filtrée arrête tout.
+Chaque maison, tente comprise, allume un feu chaque jour. Les mêmes bûches chauffent et font bouillir l'eau.
+
+- **Ce qu'une personne brûle par mois** : 0,25 bûche en hiver, 0,15 en automne, 0,10 le reste de l'année. Hors saison froide, seuls ceux qui n'ont pas d'eau filtrée en brûlent : la citerne économise du bois.
+- **À la main** : la corvée de bois (`wood` dans `FREE_ACTIVITIES`, le poste `founder-wood` chez les fondateurs) est une activité à part de la cueillette. Chacun en chauffe deux (`PEOPLE_WARMED_BY_A_WOOD_GATHERER`) : de quoi
+  commencer, jamais de quoi tenir une ville.
+- **De vrais arbres** : un arbre donne dix bûches, à tous au même rendement, et quitte la carte une fois vidé, avec son gibier et ses pousses. Le ramassage ne touche que les arbres sauvages à portée, jamais ceux qu'un
+  bâtiment a plantés. Une ville qui attend trop peut donc manquer de bois ; un bâtiment achète une parcelle de forêt dès qu'il compte sur moins d'un an de coupe. Le joueur a refusé le « bois mort » qui ne coûterait rien.
+- **Sans assez de feu** en automne ou en hiver, les jours de froid s'ajoutent (`fire.cold`) ; un jour bien chauffé en efface deux, et le printemps les efface tous.
+
+## Les maladies de l'eau et du froid (`OutbreakCatalog.js`, `RunOutbreaks.js`)
+
+| Cause | Risque par mois et par foyer | Maladie |
+|---|---|---|
+| Eau brute | 25 % | dysenterie : deux au lit cinq jours, une crise sur cinq tue |
+| Eau bouillie | 3 % | la même |
+| Eau filtrée | aucun | |
+| 2 jours de froid | 60 % | rhume : trois malades travaillent à 60 %, trois jours |
+| 5 jours de froid | 50 % | bronchite : deux au lit quatre jours |
+| 10 jours de froid | 40 % | pneumonie : un au lit huit jours, une sur quatre tue |
+
+Un mort au plus par crise, le plus faible. Les fondateurs tombent malades mais n'en meurent pas. Ce sont des premières valeurs, à régler en jouant.
 
 ## Ce que le joueur en lit
 
-- **Tutoriel** : routes, dépôt, citerne, deux maisons d'artisans et une de savants, champs, marché, commerçants, puis le grenier (`TutorialCatalog.js`).
+- **Tutoriel** (`TutorialCatalog.js`) : routes, citerne, qu'un fondateur fait tourner, grenier, qui attend ses commerçants, premières maisons, dépôt, champs, marché.
 - **Dépêches des stades** (`src/composition/cityStages.js`) : premiers salaires, eau qui rend malade, première chaîne à lancer, foyers jaloux de leurs voisins, maison sans travail pour elle, salaires sans percepteur.
   Sauf la maladie, elles ne parlent qu'à une ville qui a encore des tentes.
 - **Les moments clés** (même fichier), dans l'ordre où une ville les rencontre :
 
 | Dépêche | Quand | Ce qu'elle ouvre |
 |---|---|---|
-| `starting-fortune` | Avant le premier jour : les premières actions, dans l'ordre | Travail |
+| `starting-fortune` | Avant le premier jour : partager le travail, les six métiers, deux façons de commencer | Travail |
 | `granary-needed` | Un champ et un marché qui emploie (hors tutoriel, qui a son étape `reserve`) : le mois où la récolte manquera, les deux prix, qui les champs servent d'abord | |
 | `share-treasure` | Des habitants cueillent sans être payés et un foyer sans salaire commence à se plaindre : ce que coûterait la cueillette payée, et combien de mois le trésor tiendrait | Services |
 | `chain-works` | Un champ, un grenier et un marché qui emploient, deux foyers salariés, mais la ville n'est pas encore stable : ce qui manque | Travail, Services |
@@ -241,8 +290,8 @@ Personne ne commerce avec une ville qui vient de naître. Le premier jour de cha
 - **de quoi échanger avec elle** : un surplus qu'elle achète, ou un manque qu'elle comble.
 
 Un **surplus** : au moins 10 unités en réserve, une fois mis de côté trois mois de ce que les habitants consomment. Un surplus passé compte aussi : les collectes des douze derniers mois, moins douze mois de consommation. Un
-**manque** : moins d'un mois de ce que les habitants consomment, ou un atelier debout qui ne trouve pas ce qu'il lui faut (du charbon pour une centrale). Sous la tente, on ne fait que manger : les autres besoins (objets,
-chauffage, éclairage) viennent avec les vraies maisons.
+**manque** : moins d'un mois de ce que les habitants consomment, ou un atelier debout qui ne trouve pas ce qu'il lui faut (du charbon pour une centrale). Sous la tente, on mange, on boit et on fait du feu : les autres besoins (objets,
+éclairage) viennent avec les vraies maisons.
 
 Une relation ouverte le reste. Tant qu'elle ne l'est pas, la fiche de la ville (section Commerce) dit ce qui manque. Des commerçants sous tente suffisent pour que la relation s'ouvre, mais le métier « Négoce », qui fait
 tourner l'entrepôt, vient avec leur première vraie maison : la dépêche le dit. Le don d'une ville et les prêts des villes partenaires demandent une relation ouverte, donc ces mêmes conditions.

@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use crate::employment::StaffingRule;
 use crate::entry::account_key;
-use crate::founders::explorers_among_founders;
+use crate::founders::{explorers_among_founders, trades_at_work, traveller_among};
 use crate::housing::{Leaver, TENT_LEVEL, activity_access, max_population, moves, requirement};
 use crate::journal::Journal;
 use crate::ledger::{Chart, Date, LedgerError, Outcome, Request, cash_of, must_record, record};
@@ -15,7 +15,7 @@ use crate::meals::{Packed, exploring, pack_provisions};
 use crate::mortgages::Books;
 use crate::people::{Citizen, Citizens, house_ids, is_invalid, noble_level, set_population};
 use crate::price::{PriceCatalog, PriceError};
-use crate::world::{Booking, Building, Expedition, Move, World, distance};
+use crate::world::{Booking, Building, Expedition, ExplorerBack, Move, World, distance};
 
 const PERSONAL_ACCOUNT: &str = "particulier";
 /// The household's claim on its bank: its savings.
@@ -346,8 +346,12 @@ pub fn send_explorers(catalog: &PriceCatalog, world: &mut World, citizens: &Citi
     for id in &houses {
         let Some(mut trip) = world.buildings[id].expedition.clone() else { continue };
         let gone = !citizens.get(id).into_iter().flatten().any(|citizen| citizen.id == trip.citizen_id);
-        if turn >= trip.back || gone {
+        if gone {
             world.buildings.get_mut(id).expect("a house").expedition = None;
+        } else if turn >= trip.back {
+            let house = world.buildings.get_mut(id).expect("a house");
+            house.expedition = None;
+            house.explorer_back = Some(ExplorerBack { turn, citizen_id: trip.citizen_id, city_id: trip.city_id, groups: trip.groups, found: trip.found, place_id: trip.place_id });
         } else if trip.visited < trip.groups && turn >= trip.reaches {
             let place = match &trip.place_id {
                 Some(id) => first_on_offer(catalog, world, std::slice::from_ref(id), turn)?,
@@ -377,6 +381,7 @@ pub fn send_explorers(catalog: &PriceCatalog, world: &mut World, citizens: &Citi
     let (sick_below, invalid_after) = (catalog.health_figure("HEALTH_SICK_BELOW")?, catalog.health_figure("INVALIDITY_MONTHS")?);
     let pay = figure(catalog, "EXPEDITION_PAY")? * 100;
     let founders_ready = explorers_among_founders(catalog, world, day.plan)?;
+    let at_work = trades_at_work(catalog, world)?;
     let mut cash = day.cash;
     let mut journeys = Vec::new();
     for id in &houses {
@@ -387,7 +392,8 @@ pub fn send_explorers(catalog: &PriceCatalog, world: &mut World, citizens: &Citi
             citizen.workplace_id.is_none() && !house.bedridden().contains(&citizen.id) && !is_invalid(category, citizen, invalid_after) && citizen.health >= sick_below && citizen.mental_health >= sick_below
         };
         let people = citizens.get(id).map_or(&[][..], Vec::as_slice);
-        let traveller = if house.expedition.is_none() && ready > 0 { people.iter().find(fit) } else { None };
+        let back_today = house.explorer_back.as_ref().is_some_and(|home| home.turn == turn);
+        let traveller = if house.expedition.is_none() && !back_today && ready > 0 { traveller_among(catalog, &at_work, people.iter().filter(fit))? } else { None };
         let mut wait = None;
         let before = house.bag();
         let mut bag = before.clone();

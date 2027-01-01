@@ -113,7 +113,7 @@ export function createGameRuntime({
     .register('supply.meals', ownDay((_world, context) => supply.feedHouses(getTimeInfo(context.time), context.time)))
     .register('housing.outbreaks', ownDay(async (_world, context) => {
       const { deaths } = await housing.runOutbreaks({ turn: context.time, daysPerMonth: getDaysPerMonth(), deathsEnabled: isLoseMode() });
-      if (deaths > 0) recordDeaths(deaths, 'waterborne');
+      for (const [cause, count] of Object.entries(deaths)) recordDeaths(count, cause);
     }))
     .register('construction.sites', ownDay((_world, context) => construction.workSites({ turn: context.time })))
     .register('housing.moves', ownDay((_world, context) => housing.moveHouseGroups({ turn: context.time })))

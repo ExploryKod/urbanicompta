@@ -29,7 +29,7 @@ export function houseLevelOf(house) {
 export const isTent = (row) => resolveBuildingKind(row.type) === BUILDING_KIND_HOUSE && houseLevelOf(row) === TENT_LEVEL;
 
 /**
- * Whether the people of a building have a need its type declares: under a tent they eat and drink, the comfort of a house (what it wears out, its heat, its light) waits for walls (`needsWalls`).
+ * Whether the people of a building have a need its type declares: under a tent they eat, drink and light a fire, the comfort of a house (what it wears out, its light) waits for walls (`needsWalls`).
  * @param {{ type?: string, level?: number }} row
  * @param {import('../building-catalog/buildingCatalog.js').ResourceRoleFacts} need a 'consumer' entry
  */

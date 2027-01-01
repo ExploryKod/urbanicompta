@@ -1,6 +1,6 @@
 import { buildingCatalog, getBuildingDefinition } from '../building-catalog/buildingCatalog.js';
 import { getQuantityConsumerEntries, getResourceRoles } from '../building-catalog/resourceRoleQueries.js';
-import { TENT_LEVEL, houseLevelOf } from '../building-identity/houseLevel.js';
+import { hasNeed } from '../building-identity/houseLevel.js';
 import { BUILDING_KIND_HOUSE, resolveBuildingKind } from '../building-identity/BuildingKind.js';
 import { residentsCountOf } from '../population/residentsCount.js';
 
@@ -31,9 +31,8 @@ export function tradeGroundsOf({ rows, collected }) {
       if (!isHouse(row)) for (const { category, amount, from } of drawn) if (from.role === 'hub') inputs[category] = Math.min(inputs[category] ?? Infinity, amount);
     }
     if (!isHouse(row) || residentsCountOf(row) === 0) continue;
-    // Under a tent people only eat; the comfort of a house (goods, heat, light) is a need of those who have one.
-    for (const { categories, amount, mealByMeal } of getQuantityConsumerEntries(row.type)) {
-      if (!mealByMeal && houseLevelOf(row) === TENT_LEVEL) continue;
+    // The comfort of a house (what it wears out, its light) is no need of those who live under a tent.
+    for (const { categories, amount } of getQuantityConsumerEntries(row.type).filter((entry) => hasNeed(row, entry))) {
       const need = needs.get(categories[0]) ?? { goods: [...categories], amount, people: 0 };
       need.people += residentsCountOf(row);
       needs.set(categories[0], need);

@@ -32,7 +32,7 @@ export async function followFoundersHunger(time) {
   const worst = worstStage(hungerStagesOf(table));
   if (!worst.unfed) return null;
 
-  const params = { workPercent: workPercentOf(table), daysLeft: STARVATION_DAYS - longest, canDie };
+  const params = { workPercent: workPercentOf({ mealTable: table }), daysLeft: STARVATION_DAYS - longest, canDie };
   // The hunger is told once in the game, the famine once a year; a founder about to die, each time it comes closer, once a year for each.
   await announce({ milestoneId: 'founders-hungry', params });
   if (worst.workPercent === 0) await announce({ milestoneId: 'founders-famine', occurrence: String(year), params });

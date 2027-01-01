@@ -4,7 +4,7 @@ import { readCityStages } from '../../src/composition/cityStages.js';
 
 // The dépêches of the first stages (docs/gameplay/FIRST_STAGES.md): what the city is told depends on who works, who does not, and what stands.
 const tent = (id, type, more = {}) => ({ id, type, level: 0, pop: 6, mealTable: { hunger: {} }, departures: {}, ...more });
-const stagesOf = (city) => readCityStages({ time: 9, tutorial: false, taxesCollected: false, rows: [], tradeOpening: null, month: null, gathering: { aid: 0, treasury: 1000, homes: { count: 2, cost: 400 } }, founders: 6, foragerPortions: 150, founderWorkplaces: [], ...city });
+const stagesOf = (city) => readCityStages({ time: 9, tutorial: false, taxesCollected: false, rows: [], tradeOpening: null, month: null, gathering: { aid: 0, treasury: 1000, homes: { count: 2, cost: 400 } }, founderWorkplaces: [], ...city });
 const told = (city) => stagesOf(city).map(({ milestoneId }) => milestoneId);
 
 describe('the first stages of a city', () => {
@@ -33,6 +33,10 @@ describe('the first stages of a city', () => {
   test('a city past its tents hears of an illness only', () => {
     const house = tent('a', 'House-Purple', { level: 1, outbreak: { illness: 'dysentery', since: 9, until: 14, sick: ['x'] } });
     expect(told({ houses: [house] })).toEqual(['raw-water-illness']);
+    const cold = { ...house, outbreak: { ...house.outbreak, illness: 'pneumonia' } };
+    const [news] = stagesOf({ houses: [cold] });
+    expect(news.milestoneId).toBe('cold-illness');
+    expect(milestoneDraft(news.milestoneId, news.params).title).toContain('Pneumonie');
   });
 
   // Regression: a city was called stable as soon as its chain had its hands, months before its first harvest, and starved right after.

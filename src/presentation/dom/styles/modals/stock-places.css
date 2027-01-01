@@ -30,6 +30,10 @@
   cursor: pointer;
 }
 
+.stock-square.is-shown {
+  cursor: default;
+}
+
 .stock-square:focus-visible,
 .stock-squares__step:focus-visible,
 .stock-squares__spread:focus-visible {

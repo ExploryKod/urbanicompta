@@ -7,7 +7,7 @@ import { formatEuro } from '../../../../../contexts/accounting/presentation/form
 import { TENT_LEVEL } from '../../../../../shared/building-identity/houseLevel.js';
 import { HEALTH_LABELS, HEALTH_SICK_BELOW } from '../../../../../shared/population/HealthFactorCatalog.js';
 import { HEALTH_MAX } from '../../../../../shared/population/CitizenCatalog.js';
-import { MEAL_LABELS } from '../../../../../shared/population/MealCatalog.js';
+import { DRINK_WORDS, MEAL_LABELS } from '../../../../../shared/population/MealCatalog.js';
 import { SOCIAL_CATEGORY } from '../../../../../shared/population/socialCategoryCatalog.js';
 import { houseIsOutsideHealth, houseSeeksWork } from '../../../../../shared/population/workforceQueries.js';
 import { getConsumerEntries } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
@@ -15,7 +15,7 @@ import { openHouseDeed } from '../../../housing/houseDeedModal.js';
 import { residentialGroupForType } from '../../../shell/ResidentialGroupLabels.js';
 import { BUILDING_INFO_TAB_IDS } from '../../buildingInfoTabCatalog.js';
 import { formatBuildingSummaryModel, summaryVerdict } from './buildingSummaryFormat.js';
-import { formatHouseResourcesModel } from './houseInfoFormat.js';
+import { filteredWaterText, formatHouseResourcesModel } from './houseInfoFormat.js';
 import { formatHouseHistory, formatHouseMoves } from './houseMovesFormat.js';
 
 /** @typedef {import('./buildingSummaryFormat.js').SummaryCard} SummaryCard */
@@ -70,14 +70,16 @@ function drinkCard({ buildingPop, houseMeals }) {
   const table = houseMeals?.table;
   if (!table) return null;
   // A person's day of drinking is 100: the sum over the people is already a percentage of each.
-  const { clean, raw, juice } = table.drank;
-  const percent = Math.min(100, Math.floor((clean + raw + juice) / buildingPop));
+  const { clean, boiled, raw, juice } = table.drank;
+  const percent = Math.min(100, Math.floor((clean + boiled + raw + juice) / buildingPop));
+  // The waters it drank, the best first; the filtered one alone says what is left of it.
+  const waters = ['clean', 'boiled', 'raw'].filter((drink) => table.drank[drink] > 0).map((drink) => DRINK_WORDS[drink].label);
   return card({
     icon: '💧',
     label: MEAL_LABELS.drink,
     value: `${percent} %`,
     percent,
-    note: raw > 0 ? 'Eau non filtrée' : null,
+    note: boiled + raw > 0 ? waters.join(' · ') : houseMeals.filteredWater?.units > 0 ? `Réserve : ${filteredWaterText(houseMeals.filteredWater)}` : null,
     tone: raw > 0 && percent === 100 ? 'warning' : toneOf(percent),
     tabId: BUILDING_INFO_TAB_IDS.residents,
   });

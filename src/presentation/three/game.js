@@ -141,6 +141,7 @@ import {
   showClientPriorityNotification,
   showPlacementNeedsNotification,
   buildPopulationDepartureMessage,
+  explorerBackText,
   explorerReadyText,
   placeBookedText,
   populationArrivalText,
@@ -762,6 +763,7 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
     'housing.populationArrived': (event) => tellCityEvent('arrival', populationArrivalText(event), event.buildings),
     'housing.placeBooked': (event) => tellCityEvent('booking', placeBookedText(event), event.buildings),
     'housing.explorerReady': (event) => tellCityEvent('explorerReady', explorerReadyText(event), event.buildings),
+    'housing.explorerBack': (event) => tellCityEvent('explorerBack', explorerBackText(event), event.buildings),
     'gameplay.disasterStruck': ({ name, description, cost }) => tellCityEvent('disaster', `${name} : une maison détruite. ${description} Réparation : ${formatEuro(cost)}.`),
   }).map(([type, tell]) => getSharedEventBus().subscribe(type, tell));
   // A company liquidated for its debts: the map follows (see onCompanyLiquidated)
@@ -897,7 +899,7 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
   async function foundTheCamp() {
     const camp = getFoundingCamp();
     const { instanceId, x, y } = await constructionApi.foundCamp({ city, camp, gameTurn: time });
-    await housing.settleResidents({ houseId: instanceId, count: camp.founders, turn: time });
+    await housing.settleFounders({ houseId: instanceId, count: camp.founders, turn: time });
     await recordBuildingHistory('placed', { id: instanceId, type: camp.buildingType, x, y });
   }
 

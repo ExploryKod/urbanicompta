@@ -3,6 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { RunMonthlyLandPurchases } from '../../src/contexts/supply/application/commands/RunMonthlyLandPurchases.js';
 import { RunMonthlyForestGrowth } from '../../src/contexts/supply/application/commands/RunMonthlyForestGrowth.js';
+import { usedPerMonthOf } from '../../src/contexts/supply/domain/policies/LandPurchasePolicy.js';
 import { getResourceRoles } from '../../src/contexts/supply/domain/policies/ResourceRolePolicy.js';
 import { buildingCatalog } from '../../src/shared/building-catalog/buildingCatalog.js';
 import { depositKindsOf } from '../../src/shared/building-catalog/depositQueries.js';
@@ -57,8 +58,8 @@ function seeded(seed) {
         .filter((row) => buildingCatalog[row.type]?.landPurchase)
         .map((row) => {
           const { landPurchase, displayName } = buildingCatalog[row.type];
-          const source = getResourceRoles(row.type).find((entry) => entry.role === 'producer' && entry.source?.resource === landPurchase.resource).source;
-          return { id: row.id, type: row.type, x: row.x, y: row.y, name: displayName, landPurchase, resource: landPurchase.resource, range: source.range };
+          const entry = getResourceRoles(row.type).find((one) => one.role === 'producer' && one.source?.resource === landPurchase.resource);
+          return { id: row.id, type: row.type, x: row.x, y: row.y, name: displayName, landPurchase, resource: landPurchase.resource, usedPerMonth: usedPerMonthOf(entry), range: entry.source.range };
         }),
       listNaturalResources: async () => structuredClone([...rows.values()].filter((row) => depositKindsOf(row.type).length > 0)),
       listPlots: async () => structuredClone(plots),

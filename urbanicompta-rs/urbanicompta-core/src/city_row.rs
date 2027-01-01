@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 use crate::depots::{Crew, DepotStaff};
 use crate::serving::{ClientSetting, Demand};
 use crate::world::{
-    Awaiting, Ban, Booking, Building, CarryOver, CollectionRefusals, Crisis, CutOff, CycleState, Deaths, Drank, Expedition, ExplorerBag, FailedSale, HarvestWork, MealTable, HubLink, InputsTaken, Marks, Missed, Move, Outbreak, Outcome, Sale,
+    Awaiting, Ban, Booking, Building, CarryOver, CollectionRefusals, Crisis, CutOff, CycleState, Deaths, Drank, Expedition, ExplorerBack, ExplorerBag, FailedSale, Fire, HarvestWork, MealTable, HubLink, InputsTaken, Marks, Missed, Move, Outbreak, Outcome, Sale,
     HubTransfer, ShortfallMonth, Shortfalls, StorageOrder,
 };
 
@@ -283,6 +283,14 @@ pub fn building_of(row: &Value) -> (String, Building) {
             found: whole(&trip["found"]),
             place_id: trip["placeId"].as_str().map(str::to_owned),
         }),
+        explorer_back: row.get("explorerBack").filter(|home| !home.is_null()).map(|home| ExplorerBack {
+            turn: whole(&home["turn"]),
+            citizen_id: named(&home["citizenId"]),
+            city_id: named(&home["cityId"]),
+            groups: whole(&home["groups"]),
+            found: whole(&home["found"]),
+            place_id: home["placeId"].as_str().map(str::to_owned),
+        }),
         expedition_wait: row["expeditionWait"].as_str().map(str::to_owned),
         explorer_bag: row.get("explorerBag").filter(|bag| !bag.is_null()).map(|bag| ExplorerBag {
             meals: whole(&bag["meals"]),
@@ -298,6 +306,7 @@ pub fn building_of(row: &Value) -> (String, Building) {
         income_on: row["incomeOn"].as_i64(),
         outbreak: row.get("outbreak").filter(|outbreak| !outbreak.is_null()).map(|outbreak| Outbreak {
             illness: named(&outbreak["illness"]),
+            work_percent: whole(&outbreak["workPercent"]),
             since: whole(&outbreak["since"]),
             until: whole(&outbreak["until"]),
             sick: outbreak["sick"].as_array().expect("the sick of an outbreak").iter().map(named).collect(),
@@ -315,8 +324,23 @@ pub fn building_of(row: &Value) -> (String, Building) {
             last_eaten: map_of(&table["lastEaten"], whole),
             missed: map_of(&table["missed"], whole),
             hunger: map_of(&table["hunger"], whole),
-            drank: Drank { clean: whole(&table["drank"]["clean"]), raw: whole(&table["drank"]["raw"]), juice: whole(&table["drank"]["juice"]) },
+            drank: {
+                let drank = &table["drank"];
+                Drank { clean: whole(&drank["clean"]), boiled: whole(&drank["boiled"]), raw: whole(&drank["raw"]), juice: whole(&drank["juice"]) }
+            },
             thirst: whole(&table["thirst"]),
+            tap: whole(&table["tap"]),
+            fire: {
+                let fire = &table["fire"];
+                Fire {
+                    hearth: whole(&fire["hearth"]),
+                    on_the_way: whole(&fire["onTheWay"]),
+                    brought: whole(&fire["brought"]),
+                    asked: whole(&fire["asked"]),
+                    burnt: whole(&fire["burnt"]),
+                    cold: whole(&fire["cold"]),
+                }
+            },
         }),
         wild_reserve: row.get("wildReserve").filter(|held| !held.is_null()).map(|held| map_of(held, |batches| batches.as_array().expect("the batches of a wild food").iter().map(whole).collect())),
         depot: row["crews"].as_array().map(|crews| DepotStaff {

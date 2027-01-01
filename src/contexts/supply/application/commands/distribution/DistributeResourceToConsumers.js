@@ -22,6 +22,8 @@ import {
   computeConsumerDeficit,
 } from '../../../domain/policies/ResourceRolePolicy.js';
 import { getCategoriesForTotalKey, isRoadNeedMet } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
+import { housePaysServices } from '../../../../../shared/population/workforceQueries.js';
+import { getServiceCategories } from '../../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
 
 /**
  * Command: a source building distributes resource units to consumers in
@@ -128,6 +130,7 @@ export class DistributeResourceToConsumers {
     // A unit is priced by its freshness: the units of the stall are sold oldest first, and what is about to go bad is sold off (see FreshnessPricePolicy.js).
     const unitPriceOf = freshUnitPricer({ seller: source, stock: sourceStock, priceBook: this.priceBook, period });
 
+    const isService = getServiceCategories().includes(categories[0]);
     // An empty source still reports every consumer's shortage: the round-robin hands out nothing and says what is missing.
     const { transfers, sourceStock: nextSourceStock, unmet } = await distributeRoundRobin({
       categories,
@@ -145,7 +148,8 @@ export class DistributeResourceToConsumers {
         addCategoryAmount(stock, category, amount, stockCategories, totalKey),
       getAmount: getCategoryAmount,
       money: {
-        fundsOf: (consumerId) => this.consumerMoney.fundsOf(consumerId),
+        // A service the city pays for is never short of money (the founders').
+        fundsOf: async (consumer) => (isService && !housePaysServices(consumer.type) ? Infinity : this.consumerMoney.fundsOf(consumer.id)),
         priceOf: unitPriceOf,
       },
     });
