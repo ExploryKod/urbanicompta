@@ -28,7 +28,7 @@ use crate::rents::rent_arrears_months;
 use crate::collect::Sellers;
 use crate::distribute::own_delivery;
 use crate::employment::{SkillMarket, StaffingRule, distribute_workers, staffing_plan};
-use crate::mortgages::{Books, house_price, household_money, mortgage_missed_months, mortgages_of, property_company, seller_of};
+use crate::mortgages::{Books, house_price, household_money, mortgage_missed_months, mortgages_of, property_company, rent_deposit, seller_of};
 use crate::people::{Citizens, house_ids};
 use crate::rules::{WageMove, crop_harvest_factor, has_raw_water};
 use crate::goods_day::goods_of_day;
@@ -359,7 +359,13 @@ impl Game {
         let mut sites = self.sites.clone();
         // The day's sales are booked by then, and the State has their VAT.
         let state_holds = state_cash(&self.journal, &self.hamlet_id) + sales_vat(&prices.catalog, &month.given.vat_rates, &events)?;
-        let loans = mortgages_of(&self.journal).into_iter().map(|(house, loan)| (house, loan.principal - loan.drawn)).collect();
+        let (mut loans, mut lenders) = (BTreeMap::new(), BTreeMap::new());
+        for (house, loan) in mortgages_of(&self.journal) {
+            loans.insert(house.clone(), loan.principal - loan.drawn);
+            if let Some(bank) = loan.lender {
+                lenders.insert(house, bank);
+            }
+        }
         let site_lines = {
             let files = CityFiles { catalogs: &self.catalogs, city: &self.city, transactions: &self.transactions };
             let economy = CityEconomy::new(&files, &world, &self.journal, month.given.clone(), prices)?;
@@ -370,6 +376,7 @@ impl Game {
                 date: stamp,
                 cash: state_holds,
                 loans: &loans,
+                lenders: &lenders,
                 payer_cash: &|id: &str, account: &str| cash_of(&self.journal, &self.hamlet_id, &format!("{id}/{account}")),
                 company_cash: &|id: &str| cash_of(&self.journal, &self.hamlet_id, id),
             };
@@ -394,12 +401,12 @@ impl Game {
             Some(trade) => trade.trading_partners(turn, self.days_per_month * MONTHS_PER_YEAR).map_err(failed)?,
             None => 0,
         };
-        let came_rich = welcome_groups(&prices.catalog, &mut world, &mut citizens, turn, month_number, commercial_partners, None, &mut arrive).map_err(failed)?;
+        let welcomed = welcome_groups(&prices.catalog, &mut world, &mut citizens, turn, month_number, commercial_partners, None, &mut arrive).map_err(failed)?;
         let company = property_company(&prices.catalog, &world).map_err(failed)?;
         // What each pays for its house; the city receives it when the house was its own.
         let mut bought = Vec::new();
         let mut sold_by_city = 0;
-        for id in came_rich {
+        for id in welcomed.wealthy {
             let price = house_price(&prices.catalog, &world.buildings[&id]).map_err(failed)?;
             if seller_of(&self.journal, &id, company.as_ref()).is_none() {
                 sold_by_city += price;
@@ -486,11 +493,23 @@ impl Game {
                 write_off_vacant_rents(journal, &self.catalogs, &closing, rows, left_behind, &standing.settings)?;
             }
             let fortune = self.catalogs["immigration"]["WEALTHY_FORTUNE"].as_i64().ok_or("the catalog gives no WEALTHY_FORTUNE")? * 100;
-            for (id, price) in &bought {
+            let books = Books { chart: &self.chart, hamlet_id: &self.hamlet_id, date: stamp };
+            let name_of = |id: &str| {
                 let kind = &world.buildings[id].kind;
-                let name = prices.catalog.definition(kind).map_err(failed)?["displayName"].as_str().ok_or_else(|| format!("\"{kind}\" has no catalog name"))?;
-                let books = Books { chart: &self.chart, hamlet_id: &self.hamlet_id, date: stamp };
-                books.welcome_wealthy(journal, id, name, fortune, *price, company.as_ref()).map_err(|error| format!("{error:?}"))?;
+                prices.catalog.definition(kind).map_err(failed)?["displayName"].as_str().ok_or_else(|| format!("\"{kind}\" has no catalog name"))
+            };
+            for (id, price) in &bought {
+                books.welcome_wealthy(journal, id, name_of(id)?, fortune, *price, company.as_ref()).map_err(|error| format!("{error:?}"))?;
+            }
+            for (id, amount) in &welcomed.nest_eggs {
+                books.bring_nest_egg(journal, id, name_of(id)?, *amount).map_err(|error| format!("{error:?}"))?;
+                // Who moves into an empty house of the property company leaves it a deposit.
+                let house = &world.buildings[id];
+                let landlord = seller_of(journal, id, company.as_ref()).filter(|_| house.level > 0 && house.lived_in_since == Some(turn));
+                if let Some(landlord) = landlord {
+                    let asked = rent_deposit(&prices.catalog, house, landlord).map_err(failed)?;
+                    books.take_deposit(journal, id, name_of(id)?, asked, landlord).map_err(|error| format!("{error:?}"))?;
+                }
             }
             pay_explorers(journal, &self.catalogs, &self.chart, &self.hamlet_id, stamp, &journeys)?;
             partners = self.book_trade(journal, &traded.lines, stamp)?;

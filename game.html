@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="/src/presentation/dom/styles/modals/objectives.css">
     <link rel="stylesheet" href="/src/presentation/dom/styles/modals/news-event-modal.css">
     <link rel="stylesheet" href="/src/presentation/dom/styles/modals/construction-site.css">
+    <link rel="stylesheet" href="/src/presentation/dom/styles/modals/housing.css">
     <link rel="stylesheet" href="/src/presentation/dom/styles/modals/shelf-life.css">
     <link rel="stylesheet" href="/src/presentation/dom/styles/parameters.css">
     <link rel="stylesheet" href="/src/presentation/dom/styles/legends.css">
@@ -2883,6 +2884,12 @@
                 </div>
                 <div class="administrator-section-content">
                     <div class="taxes-board ownership-board">
+                        <div id="housing-file" hidden>
+                            <button type="button" class="modal-btn secondary housing-action" id="housing-back">← Toutes les maisons</button>
+                            <div id="housing-file-content"></div>
+                        </div>
+                        <div class="housing-overview" id="housing-overview">
+                        <div id="housing-homes"></div>
                         <h4 class="ownership-title" data-help="housing.company">La SCI des fondateurs</h4>
                         <ul class="ownership-list" id="housing-company"></ul>
                         <div class="housing-amount" id="housing-capital">
@@ -2892,11 +2899,7 @@
                                 <button type="button" class="modal-btn secondary housing-action" id="housing-capital-apply">Apporter</button>
                             </div>
                         </div>
-                        <h4 class="ownership-title">Les tentes à remplacer</h4>
-                        <ul class="housing-tents" id="housing-tents"></ul>
-                        <h4 class="ownership-title">Les maisons de la SCI et de la ville</h4>
-                        <ul class="ownership-list" id="housing-houses"></ul>
-                        <h4 class="ownership-title" data-help="housing.loans">Les prêts aux habitants</h4>
+                        <h4 class="ownership-title" data-help="housing.loans">Les prêts de la ville</h4>
                         <div class="housing-amount" id="housing-fund">
                             <label for="housing-fund-amount">Argent réservé aux prêts, en euros</label>
                             <div class="housing-amount__controls">
@@ -2908,6 +2911,7 @@
                         <div class="housing-choices" id="housing-loan-choices"></div>
                         <h4 class="ownership-title">Aider à bâtir</h4>
                         <div class="housing-choices" id="housing-build-choices"></div>
+                        </div>
                     </div>
                 </div>
             </div>

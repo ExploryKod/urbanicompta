@@ -8,7 +8,7 @@ import { dueOf, instalmentOf, mortgagesOf } from '../../domain/policies/Mortgage
 const deferralKey = (houseId, year, monthIndex) => `info_mortgage_deferred:${houseId}:${year}:${monthIndex}`;
 
 /**
- * The loans of the city to the households that have their house built, and the titles of the houses, written in the journal (MortgagePolicy.js, HouseTitlePolicy.js). The player signs,
+ * The loans of the city and of the bank to the households for their house, and the titles of the houses, written in the journal (MortgagePolicy.js, HouseTitlePolicy.js). The player signs,
  * puts off and closes them here; the instalments of the month and what becomes of the loan of a household that left are played by the server too (urbanicompta-rs/urbanicompta-core/src/mortgages.rs).
  */
 export class MortgageBook {
@@ -31,11 +31,12 @@ export class MortgageBook {
     return mortgagesOf(await this.deps.getJournalEntries());
   }
 
-  /** The household signs. @param {{ turn: number, houseId: string, principal: number, rate: number, months: number }} params `principal`: the most the city lends, in centimes */
-  async sign({ turn, houseId, principal, rate, months }) {
+  /** The household signs. @param {{ turn: number, houseId: string, lender: string | null, principal: number, rate: number, months: number }} params `lender`: the bank, null for the city; `principal`: the most it lends, in centimes */
+  async sign({ turn, houseId, lender, principal, rate, months }) {
+    if (lender === undefined) throw new Error(`[mortgage] the loan of ${houseId} does not say who lends`);
     if ((await this.open()).has(houseId)) throw new Error(`[mortgage] the household of ${houseId} already has a loan`);
     await this.#must({
-      ...(await this.#line(houseId, turn, 'info_mortgage_signed', 'Prêt immobilier signé')), amount: principal / 100,
+      ...(await this.#line(houseId, turn, 'info_mortgage_signed', 'Prêt immobilier signé')), counterpartyBuildingId: lender, amount: principal / 100,
       loan: { interestRate: rate, durationMonths: months }, businessKey: `info_mortgage_signed:${houseId}:${turn}`,
     });
   }
@@ -76,7 +77,7 @@ export class MortgageBook {
     const entries = await this.deps.getJournalEntries();
     const putOff = new Set(entries.filter(({ type }) => type === 'info_mortgage_deferred').map(({ businessKey }) => businessKey));
     for (const loan of [...mortgagesOf(entries).values()].sort((a, b) => compareIds(a.houseId, b.houseId))) {
-      const { houseId } = loan;
+      const { houseId, lender } = loan;
       if (loan.instalment === null || loan.startedTurn > firstDay || putOff.has(deferralKey(houseId, year, monthIndex))) continue;
       const due = dueOf(loan);
       const month = `${houseId}:${year}:${monthIndex}`;
@@ -84,14 +85,14 @@ export class MortgageBook {
         await this.#must({ ...(await this.#line(houseId, time, 'info_mortgage_missed', 'Mensualité impayée')), amount: due.total / 100, businessKey: `info_mortgage_missed:${month}` });
         continue;
       }
-      await this.#pay({ time, houseId, kind: 'interest', centimes: due.interest, key: month });
-      await this.#pay({ time, houseId, kind: 'principal', centimes: due.principal, key: month });
+      await this.#pay({ time, houseId, lender, kind: 'interest', centimes: due.interest, key: month });
+      await this.#pay({ time, houseId, lender, kind: 'principal', centimes: due.principal, key: month });
       if (due.principal === loan.owed) await this.#close({ turn: time, houseId, label: 'Prêt immobilier remboursé' });
     }
   }
 
   /**
-   * The household is gone, or its house is: what it has on its account repays the loan first, the rest is lost for the city.
+   * The household is gone, or its house is, or the bank that lent: what it has on its account repays the loan first, the rest is lost for who lent it.
    * @param {{ turn: number, houseId: string, funds: number }} params `funds`: what it can pay with, in centimes
    * @returns {Promise<number>} what it paid, in centimes
    */
@@ -100,12 +101,13 @@ export class MortgageBook {
     if (!loan) return 0;
     const paid = Math.min(loan.owed, Math.max(0, funds));
     const key = `${houseId}:closed:${turn}`;
-    await this.#pay({ time: turn, houseId, kind: 'principal', centimes: paid, key });
+    const { lender } = loan;
+    await this.#pay({ time: turn, houseId, lender, kind: 'principal', centimes: paid, key });
     const lost = loan.owed - paid;
     if (lost > 0) {
       const common = { turn, amount: lost / 100, description: `Prêt immobilier perdu - ${await this.deps.nameOf(houseId)}`, buildingInstanceId: houseId, transactionId: `mortgage_lost:${key}` };
-      await this.#must({ ...common, type: 'od_mortgage_lost', counterpartyBuildingId: houseId, businessKey: `od_mortgage_lost:${key}` });
-      await this.#must({ ...common, type: 'od_mortgage_abandoned', accountBuildingId: houseId, accountKind: PERSONAL_ACCOUNT, businessKey: `od_mortgage_abandoned:${key}` });
+      await this.#must({ ...common, type: lender ? 'od_bank_mortgage_lost' : 'od_mortgage_lost', accountBuildingId: lender, counterpartyBuildingId: houseId, businessKey: `od_mortgage_lost:${key}` });
+      await this.#must({ ...common, type: 'od_mortgage_abandoned', accountBuildingId: houseId, accountKind: PERSONAL_ACCOUNT, counterpartyBuildingId: lender, businessKey: `od_mortgage_abandoned:${key}` });
     }
     await this.#close({ turn, houseId, label: 'Prêt immobilier clos' });
     return paid;
@@ -116,14 +118,14 @@ export class MortgageBook {
   }
 
   /** Both sides of a payment. */
-  async #pay({ time, houseId, kind, centimes, key }) {
+  async #pay({ time, houseId, lender, kind, centimes, key }) {
     if (centimes <= 0) return;
     const [paid, received, label] = kind === 'interest'
       ? ['mortgage_interest_paid', 'mortgage_interest_received', 'Intérêts du prêt immobilier']
       : ['mortgage_repaid', 'mortgage_repayment_received', 'Prêt immobilier remboursé'];
     const common = { turn: time, amount: centimes / 100, description: `${label} - ${await this.deps.nameOf(houseId)}`, buildingInstanceId: houseId, transactionId: `mortgage_${kind}:${key}` };
-    await this.#must({ ...common, type: paid, accountBuildingId: houseId, accountKind: PERSONAL_ACCOUNT, businessKey: `${paid}:${key}` });
-    await this.#must({ ...common, type: received, counterpartyBuildingId: houseId, businessKey: `${received}:${key}` });
+    await this.#must({ ...common, type: paid, accountBuildingId: houseId, accountKind: PERSONAL_ACCOUNT, counterpartyBuildingId: lender, businessKey: `${paid}:${key}` });
+    await this.#must({ ...common, type: lender ? `bank_${received}` : received, accountBuildingId: lender, counterpartyBuildingId: houseId, businessKey: `${received}:${key}` });
   }
 
   async #line(houseId, turn, type, label) {

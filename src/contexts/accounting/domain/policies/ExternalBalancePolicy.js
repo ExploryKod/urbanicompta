@@ -22,7 +22,7 @@ const GROUPS = Object.freeze([
       'producer_purchase', 'material_purchase', 'consumer_purchase', 'producer_revenue', 'service_purchase', 'service_sales', 'vat',
     ],
   },
-  { id: 'people', types: ['immigration_fortune', 'emigration_transfer'] },
+  { id: 'people', types: ['immigration_fortune', 'immigration_nest_egg', 'emigration_transfer'] },
   // A bank of the city receives what its customers pay it: what is left went to a partner city.
   { id: 'interest', types: ['loan_interest', 'loan_arrears_interest_paid', 'loan_interest_received'] },
   { id: 'others', types: ['benefactor_gift', 'diplomatic_gift', 'diplomatic_mission', 'commercial_route', 'contribution', 'liquidation_stock_sale'] },

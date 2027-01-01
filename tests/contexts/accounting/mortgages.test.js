@@ -21,7 +21,7 @@ async function lent({ months = 12 } = {}) {
     requireActiveHamletId: () => 'h', getDaysPerMonth: () => DAYS, nameOf: async () => 'Artisans', fundsOf: async () => purse.cents, getJournalEntries: async () => lines, recordLedgerEntry,
     getTimeInfo: (turn) => ({ year: Math.floor(turn / (12 * DAYS)), monthIndex: Math.floor(turn / DAYS) % 12 }),
   });
-  await book.sign({ turn: 1, houseId: 'house', principal: 10_000, rate: 0.06, months });
+  await book.sign({ turn: 1, houseId: 'house', lender: null, principal: 10_000, rate: 0.06, months });
   await recordLedgerEntry({ turn: 2, type: 'mortgage_received', amount: 100, accountBuildingId: 'house', accountKind: 'particulier', description: 'x', businessKey: 'draw' });
   await book.start({ turn: 5, houseId: 'house' });
   const settle = (month) => book.settleMonth({ time: (month + 1) * DAYS, deliveredTime: (month + 1) * DAYS - 1 });

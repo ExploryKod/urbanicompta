@@ -85,6 +85,8 @@ export const INFO_JOURNAL_TYPE_LABELS = {
   info_mortgage_deferred: 'Mensualité reportée (informatif)',
   info_mortgage_closed: 'Prêt immobilier clos (informatif)',
   od_mortgage_lost: 'Prêt immobilier perdu pour la ville (OD)',
+  od_bank_mortgage_lost: 'Prêt immobilier perdu pour la banque (OD)',
+  od_site_sold: 'Maison vendue avant d’être bâtie : elle sort du patrimoine de la ville (OD)',
   od_mortgage_abandoned: 'Prêt immobilier : dette abandonnée (OD)',
   od_payable_wage: 'Salaires dus non payés (OD)',
   od_payable_contribution: 'Cotisations dues non payées (OD)',

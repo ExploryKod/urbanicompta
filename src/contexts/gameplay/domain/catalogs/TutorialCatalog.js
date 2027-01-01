@@ -368,7 +368,7 @@ export const TUTORIAL_DISPATCHES = Object.freeze([
       title: 'Des maisons qui grandissent',
       body: `L'eau filtrée coule enfin jusqu'à vos maisons « {building:House-Purple} » et « {building:House-Red} » : celle des mares ne les rendra plus malades.\n\n`
         + `Pensez maintenant à **l'évolution** : une maison dont les besoins sont comblés passe au niveau supérieur, abrite plus d'habitants et leur donne de **nouveaux savoirs**.\n\n`
-        + `Vos habitants dorment encore sous la **tente**. Des professionnels doivent d'abord y bâtir une **vraie maison**, faite de **planches**, que la SCI des fondateurs ou un prêt de la ville peut payer.\n> administrator > housing\n\n`
+        + `Vos habitants dorment encore sous la **tente**. Des professionnels doivent d'abord y bâtir une **vraie maison**, faite de **planches**, que la SCI des fondateurs, un prêt ou l'argent des habitants peut payer.\n> administrator > housing\n\n`
         + `Une maison « {building:House-Purple} » passe ensuite du **niveau 1 au niveau 2** avec :\n`
         + `- 🛣️ une **route** ;\n`
         + `- 👤 au moins un **habitant** ;\n`

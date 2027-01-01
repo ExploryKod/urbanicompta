@@ -99,9 +99,12 @@ import { WriteOffVacantRentDebts } from '../contexts/accounting/application/serv
 import { HouseSales } from '../contexts/accounting/application/services/HouseSales.js';
 import { MortgageBook } from '../contexts/accounting/application/services/MortgageBook.js';
 import { houseOwnerKind, houseTitlesOf } from '../contexts/accounting/domain/policies/HouseTitlePolicy.js';
+import { RentDeposits } from '../contexts/accounting/application/services/RentDeposits.js';
+import { bankLoanOfferOf, cashOfferOf, rentOfferOf } from '../contexts/accounting/domain/policies/HomeOfferPolicy.js';
+import { houseStoryOf, housesBoughtWithLoan, lastRentOf } from '../contexts/accounting/domain/policies/HouseStoryPolicy.js';
 import { committedOf, fundLeftOf, mortgageMissedMonths } from '../contexts/accounting/domain/policies/MortgagePolicy.js';
 import { HOUSE_PRICE_PERCENT } from '../shared/accounting-catalog/HousingFinanceCatalog.js';
-import { LOAN_INCOME_MONTHS, housingLoanOfferOf } from '../contexts/accounting/domain/policies/HousingLoanOfferPolicy.js';
+import { LOAN_INCOME_MONTHS, housingLoanOfferOf, steadyIncomeOf } from '../contexts/accounting/domain/policies/HousingLoanOfferPolicy.js';
 import { SAVINGS_ACCOUNT, SettleEmigration } from '../contexts/accounting/application/services/SettleEmigration.js';
 import { PayExplorer } from '../contexts/accounting/application/services/PayExplorer.js';
 import { LiquidateDemolishedBuilding } from '../contexts/accounting/application/services/LiquidateDemolishedBuilding.js';
@@ -139,6 +142,9 @@ import {
   COMPANY_CREDIT_CEILING_MONTHS,
   DEPOSIT_FACILITY_SPREAD,
   DEPOSIT_GUARANTEE_CAP,
+  HOUSE_LOAN_MONTHS,
+  HOUSE_LOAN_PRUDENCE,
+  HOUSE_LOAN_SPREAD,
   MARGINAL_LENDING_SPREAD,
   MIN_CAPITAL_RATIO,
 } from '../contexts/accounting/domain/catalogs/BankCatalog.js';
@@ -952,6 +958,25 @@ export function createAccountingContext(deps = {}) {
     giveTitle: (params) => mortgageBook.giveTitle(params),
     recordLedgerEntry: (params) => recordLedgerEntryCommand.execute({ ...params }),
   });
+  /** What a household was paid in each of the last months, undefined for a month without pay. A month's pays are written on the first day of the next one: the month under way holds the last ones. */
+  const lastPaysOf = (entries, houseId) => {
+    const { year, monthIndex } = gameTimePort.getTimeInfo(gameTimePort.currentTurn());
+    return Array.from({ length: LOAN_INCOME_MONTHS }, (_, back) => {
+      const key = year * MONTHS_PER_YEAR + monthIndex - back;
+      return householdPayOf(entries, { year: Math.floor(key / MONTHS_PER_YEAR), month: (((key % MONTHS_PER_YEAR) + MONTHS_PER_YEAR) % MONTHS_PER_YEAR) + 1 }).get(houseId);
+    });
+  };
+  // What the tenants leave the property company, when the player's orders take it or give it back (RentDeposits.js).
+  const rentDeposits = new RentDeposits({
+    requireActiveHamletId,
+    getLegsFold: () => journalRepository.getLegsFold(),
+    companyAccount: async () => {
+      const owner = await findPropertyOwner();
+      return owner && { buildingId: owner.id, accountKind: owner.businessAccount };
+    },
+    nameOf: async (houseId) => buildingNameOf((await dexieDb.houses.get(houseId)).type),
+    recordLedgerEntry: (params) => recordLedgerEntryCommand.execute({ ...params }),
+  });
   /** A house is empty, or demolished: its loan is closed with that money, and the city takes back the house its household owned. */
   const leaveHouse = async ({ turn, houseId, funds }) => {
     const paid = await mortgageBook.foreclose({ turn, houseId, funds });
@@ -1556,16 +1581,53 @@ export function createAccountingContext(deps = {}) {
         return payExplorer.execute({ turn, houseId, cityName: getWorldCityById(cityId).name, company });
       },
       cashOf: async ({ buildingId, accountKind }) => Math.round((await getTreasurySnapshotQuery.cashOf({ accountBuildingId: buildingId, accountKind })) * 100),
-      /** The loan the city could make to a household (HousingLoanOfferPolicy.js). @param {{ houseId: string, principal: number, inhabitants: number }} params */
-      async loanOffer({ houseId, principal, inhabitants }) {
+      deposits: rentDeposits,
+      sales: houseSales,
+      boughtWithLoan: async () => housesBoughtWithLoan(await journalRepository.getJournalEntries()),
+      /** What a household is sure to be paid in a month, in centimes: the least of its last pays. @param {string} houseId */
+      incomeOf: async (houseId) => steadyIncomeOf(lastPaysOf(await journalRepository.getJournalEntries(), houseId)),
+      /** What the journal tells of a house: its events, its last rent, what is owed of it and the deposit held, in centimes. @param {string} houseId */
+      async journalOf(houseId) {
+        const entries = await journalRepository.getJournalEntries();
+        return {
+          story: houseStoryOf(entries, houseId), repaid: housesBoughtWithLoan(entries).has(houseId), lastRent: lastRentOf(entries, houseId),
+          rentOwed: Math.round((rentDebtsOf(entries).get(houseId) ?? 0) * 100), deposit: await rentDeposits.heldFor(houseId),
+        };
+      },
+      /** What the bank would answer, before anything is signed: its rate, and why it cannot; null when none stands. @param {{ principal: number, toCity: number }} params `toCity`: what of it leaves the bank's customers for the State, in centimes */
+      async bankTerms({ principal, toCity }) {
+        const bankId = await findBankBuildingId();
+        if (!bankId) return null;
+        const refusal = await bankRefinancing.refusalOf({ turn: gameTimePort.currentTurn(), bankId, reservesOut: toCity / 100, depositsAdded: (principal - toCity) / 100 });
+        return { id: bankId, rate: (await policyRateStatus()).rate + HOUSE_LOAN_SPREAD, refusal: refusal === null || refusal === 'capital' ? refusal : 'reserves' };
+      },
+      /** The bank takes the whole loan on today: its reserve is kept, refinanced by the central bank if it must. @param {{ turn: number, principal: number, toCity: number }} params @returns {Promise<boolean>} */
+      async commitBank({ turn, principal, toCity }) {
+        return (await bankRefinancing.coverShortfall({ turn, bankId: await findBankBuildingId(), reservesOut: toCity / 100, depositsAdded: (principal - toCity) / 100 })).covered;
+      },
+      /** What a household lacks on its account for this sum comes out of its savings. @param {{ turn: number, houseId: string, centimes: number }} params */
+      async drawSavingsFor({ turn, houseId, centimes }) {
+        const lacking = centimes - (await this.cashOf({ buildingId: houseId, accountKind: 'particulier' }));
+        if (lacking <= 0) return;
+        const drawn = await recordHouseholdWithdrawal.execute({ turn, houseId, bankId: await findBankBuildingId(), amount: Math.ceil(lacking / 100), description: 'Retrait sur l’épargne pour le logement' });
+        if (!drawn.recorded) throw new Error(`[housing] the savings of ${houseId} were not drawn: ${drawn.reason}`);
+      },
+      /**
+       * What a household could sign for a house: to rent it, to borrow from the city or from the bank, to pay it at once (HomeOfferPolicy.js, HousingLoanOfferPolicy.js).
+       * @param {{ houseId: string, price: number, toCity: number, inhabitants: number, rent: { rent: number, company: { missing: number } | null } | null }} params centimes; `toCity`: what of the price the
+       *   city is paid; `rent`: null for a house that is already let
+       */
+      async offersOf({ houseId, price, toCity, inhabitants, rent }) {
         const [settings, { left, committed }, entries] = [await hamletFiscalRates.getHousingFinance(), await this.fund(), await journalRepository.getJournalEntries()];
-        const { year, monthIndex } = gameTimePort.getTimeInfo(gameTimePort.currentTurn());
-        // A month's pays are written on the first day of the next one: the month under way holds the last pays.
-        const pays = Array.from({ length: LOAN_INCOME_MONTHS }, (_, back) => {
-          const key = year * MONTHS_PER_YEAR + monthIndex - back;
-          return householdPayOf(entries, { year: Math.floor(key / MONTHS_PER_YEAR), month: (((key % MONTHS_PER_YEAR) + MONTHS_PER_YEAR) % MONTHS_PER_YEAR) + 1 }).get(houseId);
-        });
-        return housingLoanOfferOf({ principal, rate: settings.mortgageRate, months: settings.mortgageMonths, prudence: settings.mortgagePrudence, available: left - committed, inhabitants, pays });
+        const pays = lastPaysOf(entries, houseId);
+        const city = housingLoanOfferOf({ principal: price, rate: settings.mortgageRate, months: settings.mortgageMonths, prudence: settings.mortgagePrudence, available: left - committed, inhabitants, pays });
+        const [income, money] = [steadyIncomeOf(pays), await this.householdMoney(houseId)];
+        return {
+          income, money, city,
+          bank: bankLoanOfferOf({ bank: await this.bankTerms({ principal: price, toCity }), principal: price, months: HOUSE_LOAN_MONTHS, prudence: HOUSE_LOAN_PRUDENCE, inhabitants, pays }),
+          cash: cashOfferOf({ price, inhabitants, income, money }),
+          rent: rent && rentOfferOf({ ...rent, inhabitants, income, money }),
+        };
       },
       /** The ground of a house, sold by the city to who has it built. @param {{ turn: number, houseId: string, payer: { buildingId: string, accountKind: string }, centimes: number }} params */
       async sellGround({ turn, houseId, payer, centimes }) {
@@ -1867,8 +1929,15 @@ export function createAccountingContext(deps = {}) {
      * @param {{ buildingId: string, turn: number }} params
      */
     async liquidateDemolishedBuilding(params) {
-      // A household whose house is demolished pays what it can of its loan.
-      const loan = (await mortgageBook.open()).get(params.buildingId);
+      // A household whose house is demolished gets its deposit back, and pays what it can of its loan.
+      await rentDeposits.giveBack({ turn: params.turn, houseId: params.buildingId });
+      const loans = await mortgageBook.open();
+      // The bank that closes collects its loans for the houses back, as it does those of the companies: what a household cannot repay is lost for it.
+      for (const { houseId } of [...loans.values()].filter(({ lender }) => lender === params.buildingId)) {
+        const funds = Math.round((await getTreasurySnapshotQuery.cashOf({ accountBuildingId: houseId, accountKind: 'particulier' })) * 100);
+        await mortgageBook.foreclose({ turn: params.turn, houseId, funds });
+      }
+      const loan = loans.get(params.buildingId);
       if (loan || houseTitlesOf(await journalRepository.getJournalEntries()).get(params.buildingId)) {
         const funds = Math.round((await getTreasurySnapshotQuery.cashOf({ accountBuildingId: params.buildingId, accountKind: 'particulier' })) * 100);
         await leaveHouse({ turn: params.turn, houseId: params.buildingId, funds });

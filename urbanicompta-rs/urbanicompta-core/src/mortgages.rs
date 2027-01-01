@@ -1,4 +1,4 @@
-//! The loans the city makes to the households that have their house built, and who owns the houses (`MortgagePolicy.js`, `HouseTitlePolicy.js`, `MortgageBook.js`). All is read from the
+//! The loans the city and the bank make to the households for their house, the deposits of the tenants, and who owns the houses (`MortgagePolicy.js`, `HouseTitlePolicy.js`, `MortgageBook.js`). All is read from the
 //! journal. The player signs, puts off and starts the loans in the game; the instalments of the month and what becomes of the loan of a household that left are played here.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -9,6 +9,7 @@ use crate::ledger::{Chart, Date, LedgerError, Request, cash_of, must_record};
 use crate::people::{house_ids, rental_value, skill_level};
 use crate::price::{PriceCatalog, PriceError};
 use crate::rates::MONTHS_PER_YEAR;
+use crate::rents::rent_debts;
 use crate::world::{Building, World};
 
 const PERSONAL_ACCOUNT: &str = "particulier";
@@ -19,11 +20,15 @@ const LOSS_ACCOUNT: &str = "6542";
 const SAVINGS_ACCOUNT: &str = "275";
 /// The grounds a company bought.
 const GROUND_ACCOUNT: &str = "211";
+/// What a tenant left the property company as a deposit, in the household's books.
+const DEPOSIT_ACCOUNT: &str = "2755";
 const TITLE: &str = "info_house_title";
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Mortgage {
-    /// The most the city lends, in centimes.
+    /// The bank that lends; none when it is the city.
+    pub lender: Option<String>,
+    /// The most that is lent, in centimes.
     pub principal: i64,
     pub rate: f64,
     pub drawn: i64,
@@ -57,7 +62,7 @@ pub fn mortgages_of(journal: &Journal) -> BTreeMap<String, Mortgage> {
         let Some(house) = line.account_key().and_then(|key| key.strip_suffix("/particulier")) else { continue };
         if line.kind == "info_mortgage_signed" {
             let rate = line.loan.map_or(0.0, |terms| terms.interest_rate);
-            loans.insert(house.to_owned(), Mortgage { principal: line.amount, rate, ..Mortgage::default() });
+            loans.insert(house.to_owned(), Mortgage { lender: line.counterparty.clone(), principal: line.amount, rate, ..Mortgage::default() });
             continue;
         }
         if line.kind == "info_mortgage_closed" {
@@ -138,6 +143,15 @@ pub fn house_price(catalog: &PriceCatalog, house: &Building) -> Result<i64, Pric
     Ok(rental_value(catalog, &house.kind, house.level)? * percent)
 }
 
+/// The deposit a tenant leaves the property company: some months of the least it asks for the home, in centimes.
+pub fn rent_deposit(catalog: &PriceCatalog, house: &Building, company: &(String, String)) -> Result<i64, PriceError> {
+    let form = company.1.strip_prefix("entreprise:").ok_or_else(|| PriceError::new(format!("\"{}\" is no business account", company.1)))?;
+    let yearly = catalog.figure("legalForms", "LEGAL_FORMS")?[form]["regime"]["rentYield"].as_f64().ok_or_else(|| PriceError::new(format!("the legal form of \"{form}\" gives no rentYield")))?;
+    let months = catalog.figure("housingFinance", "RENT_DEPOSIT_MONTHS")?.as_i64().ok_or_else(|| PriceError::new("RENT_DEPOSIT_MONTHS is no whole number".to_owned()))?;
+    let rent = rental_value(catalog, &house.kind, house.level)? as f64 * yearly * 100.0 / MONTHS_PER_YEAR as f64;
+    Ok(rent.round() as i64 * months)
+}
+
 /// What a household holds, its savings at the bank included, in centimes.
 pub fn household_money(journal: &Journal, hamlet_id: &str, house: &str) -> i64 {
     let account = format!("{house}/{PERSONAL_ACCOUNT}");
@@ -169,8 +183,9 @@ impl Books<'_> {
         }
     }
 
-    /// Both sides of a payment: the household's, then the city's.
-    fn pay(&self, journal: &mut Journal, house: &str, name: &str, interest: bool, amount: i64, key: &str) -> Result<(), LedgerError> {
+    /// Both sides of a payment: the household's, then the lender's, the city when it is none.
+    #[allow(clippy::too_many_arguments)]
+    fn pay(&self, journal: &mut Journal, house: &str, name: &str, lender: Option<&str>, interest: bool, amount: i64, key: &str) -> Result<(), LedgerError> {
         if amount <= 0 {
             return Ok(());
         }
@@ -179,11 +194,12 @@ impl Books<'_> {
         } else {
             ("mortgage_repaid", "mortgage_repayment_received", "Prêt immobilier remboursé", "principal")
         };
-        self.pair(journal, house, amount, &format!("{label} - {name}"), &format!("mortgage_{word}:{key}"), [(paid, true), (received, false)], key)
+        let received = if lender.is_some() { format!("bank_{received}") } else { received.to_owned() };
+        self.pair(journal, house, lender, amount, &format!("{label} - {name}"), &format!("mortgage_{word}:{key}"), [(paid, true), (&received, false)], key)
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn pair(&self, journal: &mut Journal, house: &str, amount: i64, description: &str, transaction: &str, sides: [(&str, bool); 2], key: &str) -> Result<(), LedgerError> {
+    fn pair(&self, journal: &mut Journal, house: &str, lender: Option<&str>, amount: i64, description: &str, transaction: &str, sides: [(&str, bool); 2], key: &str) -> Result<(), LedgerError> {
         for (kind, of_household) in sides {
             let request = Request {
                 kind: kind.to_owned(),
@@ -191,9 +207,9 @@ impl Books<'_> {
                 description: description.to_owned(),
                 business_key: Some(format!("{kind}:{key}")),
                 building_instance_id: Some(house.to_owned()),
-                account_building_id: of_household.then(|| house.to_owned()),
+                account_building_id: if of_household { Some(house.to_owned()) } else { lender.map(str::to_owned) },
                 account_kind: of_household.then(|| PERSONAL_ACCOUNT.to_owned()),
-                counterparty: (!of_household).then(|| house.to_owned()),
+                counterparty: if of_household { lender.map(str::to_owned) } else { Some(house.to_owned()) },
                 transaction_id: Some(transaction.to_owned()),
                 ..Request::default()
             };
@@ -222,11 +238,86 @@ impl Books<'_> {
                 self.write(journal, missed).map_err(failed)?;
                 continue;
             }
-            self.pay(journal, &house, &name, true, interest, &month).map_err(failed)?;
-            self.pay(journal, &house, &name, false, principal, &month).map_err(failed)?;
+            let lender = loan.lender.as_deref();
+            self.pay(journal, &house, &name, lender, true, interest, &month).map_err(failed)?;
+            self.pay(journal, &house, &name, lender, false, principal, &month).map_err(failed)?;
             if principal == loan.owed {
                 self.close(journal, &house, &name, "Prêt immobilier remboursé").map_err(failed)?;
             }
+        }
+        Ok(())
+    }
+
+    /// What a group brings from abroad to live on until its first pay.
+    pub fn bring_nest_egg(&self, journal: &mut Journal, house: &str, name: &str, amount: i64) -> Result<(), LedgerError> {
+        let brought = Request {
+            kind: "immigration_nest_egg".to_owned(),
+            amount,
+            description: format!("Pécule apporté de l’étranger - {name}"),
+            business_key: Some(format!("immigration_nest_egg:{house}:{}", self.date.turn)),
+            account_building_id: Some(house.to_owned()),
+            account_kind: Some(PERSONAL_ACCOUNT.to_owned()),
+            ..Request::default()
+        };
+        self.write(journal, brought)
+    }
+
+    /// Both sides of a deposit: the household's, then the property company's. `back`: given back.
+    fn deposit(&self, journal: &mut Journal, house: &str, name: &str, (owner, account): &(String, String), amount: i64, back: bool) -> Result<(), LedgerError> {
+        let (household, company, label) = if back {
+            ("rent_deposit_recovered", "rent_deposit_returned", "Dépôt de garantie rendu")
+        } else {
+            ("rent_deposit_paid", "rent_deposit_received", "Dépôt de garantie")
+        };
+        let key = format!("{house}:{}", self.date.turn);
+        let side = |kind: &str, (holder, holder_account): (&str, &str), other: &str| Request {
+            kind: kind.to_owned(),
+            amount,
+            description: format!("{label} - {name}"),
+            business_key: Some(format!("{kind}:{key}")),
+            building_instance_id: Some(house.to_owned()),
+            account_building_id: Some(holder.to_owned()),
+            account_kind: Some(holder_account.to_owned()),
+            counterparty: Some(other.to_owned()),
+            transaction_id: Some(format!("rent_deposit:{back}:{key}")),
+            ..Request::default()
+        };
+        self.write(journal, side(household, (house, PERSONAL_ACCOUNT), owner))?;
+        self.write(journal, side(company, (owner, account), house))
+    }
+
+    /// A group moves into a house of the property company: it leaves the deposit, as far as what it brought goes.
+    pub fn take_deposit(&self, journal: &mut Journal, house: &str, name: &str, asked: i64, company: &(String, String)) -> Result<(), LedgerError> {
+        let amount = asked.min(cash_of(journal, self.hamlet_id, &format!("{house}/{PERSONAL_ACCOUNT}")));
+        if amount <= 0 { Ok(()) } else { self.deposit(journal, house, name, company, amount, false) }
+    }
+
+    /// The tenants are gone: the property company gives their deposit back, less the rent they still owe it.
+    pub fn return_deposit(&self, journal: &mut Journal, house: &str, name: &str, company: &(String, String)) -> Result<(), LedgerError> {
+        let held = journal.fold().balance_of(DEPOSIT_ACCOUNT, Some(&format!("{house}/{PERSONAL_ACCOUNT}")), Some(self.hamlet_id), None);
+        if held <= 0 {
+            return Ok(());
+        }
+        self.deposit(journal, house, name, company, held, true)?;
+        let owed = rent_debts(journal.lines()).get(house).copied().unwrap_or(0).min(held);
+        if owed <= 0 {
+            return Ok(());
+        }
+        let (owner, account) = company;
+        let key = format!("{house}:{owner}:deposit:{}", self.date.turn);
+        for (kind, (holder, holder_account), other) in [("rent_paid", (house, PERSONAL_ACCOUNT), owner.as_str()), ("rent_received", (owner.as_str(), account.as_str()), house)] {
+            let request = Request {
+                kind: kind.to_owned(),
+                amount: owed,
+                description: format!("Loyer dû retenu sur le dépôt de garantie - {name}"),
+                business_key: Some(format!("{kind}:{key}")),
+                account_building_id: Some(holder.to_owned()),
+                account_kind: Some(holder_account.to_owned()),
+                counterparty: Some(other.to_owned()),
+                transaction_id: Some(format!("rent:{key}")),
+                ..Request::default()
+            };
+            self.write(journal, request)?;
         }
         Ok(())
     }
@@ -278,17 +369,18 @@ impl Books<'_> {
         self.write(journal, title)
     }
 
-    /// A house is empty: its loan is closed with that money, the rest is lost for the city, and the city takes back the house its household owned. Returns what was paid.
+    /// A house is empty: its loan is closed with that money, the rest is lost for who lent it, and the city takes back the house its household owned. Returns what was paid.
     pub fn leave_house(&self, journal: &mut Journal, house: &str, name: &str, funds: i64) -> Result<i64, LedgerError> {
         let mut paid = 0;
         if let Some(loan) = mortgages_of(journal).get(house) {
             paid = loan.owed.min(funds.max(0));
             let key = format!("{house}:closed:{}", self.date.turn);
-            self.pay(journal, house, name, false, paid, &key)?;
+            let lender = loan.lender.as_deref();
+            self.pay(journal, house, name, lender, false, paid, &key)?;
             let lost = loan.owed - paid;
             if lost > 0 {
-                let sides = [("od_mortgage_lost", false), ("od_mortgage_abandoned", true)];
-                self.pair(journal, house, lost, &format!("Prêt immobilier perdu - {name}"), &format!("mortgage_lost:{key}"), sides, &key)?;
+                let sides = [(if lender.is_some() { "od_bank_mortgage_lost" } else { "od_mortgage_lost" }, false), ("od_mortgage_abandoned", true)];
+                self.pair(journal, house, lender, lost, &format!("Prêt immobilier perdu - {name}"), &format!("mortgage_lost:{key}"), sides, &key)?;
             }
             self.close(journal, house, name, "Prêt immobilier clos")?;
         }

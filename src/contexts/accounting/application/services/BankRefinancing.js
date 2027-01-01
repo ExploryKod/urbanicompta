@@ -93,32 +93,44 @@ export class BankRefinancing {
    *   bank for it, in euros
    */
   async coverShortfall({ turn, bankId, reservesOut, depositsAdded, facility = 'marginal', partial = false }) {
-    if (!bankId) throw new Error('[refinancing] a shortfall is covered for a bank');
-    for (const [name, value] of Object.entries({ reservesOut, depositsAdded })) {
-      if (!Number.isFinite(value) || value < 0) throw new Error(`[refinancing] ${name} is a sum of zero or more, got ${value}`);
-    }
     if (!FACILITIES[facility]) throw new Error(`[refinancing] "${facility}" is not a facility of the central bank (${Object.keys(FACILITIES).join(', ')})`);
-    // The supervisor: a bank under its minimum capital ratio (or insolvent) lends nothing new, whatever its reserves.
-    if (reservesOut + depositsAdded > 0 && ['frozen', 'insolvent'].includes((await this.deps.getCapitalStatus(bankId)).status)) return { covered: false, borrowed: 0, reason: 'capital' };
-    const status = await this.deps.getPolicyRateStatus();
-    const position = await this.#positionOf(bankId, this.deps.getTimeInfo(turn).year);
-    const required = requiredReserveOf({ deposits: position.reserveBase + Math.round(depositsAdded * 100), reserveRatio: status.reserveRatio });
-    const shortfall = required + Math.round(reservesOut * 100) - position.reserves;
+    const { reason, shortfall, lent } = await this.#planCover({ turn, bankId, reservesOut, depositsAdded, partial });
+    if (reason) return { covered: false, borrowed: 0, reason };
     if (shortfall <= 0) return { covered: true, borrowed: 0 };
-    // Only this State's own central bank refinances this State's bank: one that works elsewhere in the federation does not lend here.
-    if (!status.refinancingAvailable) return { covered: false, borrowed: 0, reason: 'no_central_bank' };
     const centralBankId = await this.deps.findCentralBankId();
-    // Against collateral: the loan the bank is about to make is collateral too (it is being made with this money).
-    const capacity = collateralCapacityOf({ loans: position.loans, owed: position.main + position.marginal, newLending: Math.round((reservesOut + depositsAdded) * 100) });
-    const lent = partial ? Math.min(shortfall, capacity) : shortfall;
-    if ((!partial && shortfall > capacity) || lent <= 0) return { covered: false, borrowed: 0, reason: 'collateral' };
-
     const transactionId = uuidv4();
     const amount = lent / 100;
     const description = `${FACILITIES[facility].label} de la banque par la banque centrale (${amount.toFixed(2)} €)`;
     await this.#record({ turn, transactionId, type: FACILITIES[facility].received, amount, description, accountBuildingId: bankId, counterpartyBuildingId: centralBankId });
     await this.#record({ turn, transactionId, type: 'od_refinancing_issued', amount, description, accountBuildingId: centralBankId, counterpartyBuildingId: bankId });
     return { covered: lent >= shortfall, borrowed: amount, ...(lent >= shortfall ? {} : { reason: 'collateral' }) };
+  }
+
+  /** Whether the bank could do it, without doing anything: what the player is told before he asks. @param {{ turn: number, bankId: string, reservesOut: number, depositsAdded: number }} params @returns {Promise<'capital' | 'no_central_bank' | 'collateral' | null>} why not */
+  async refusalOf(params) {
+    return (await this.#planCover({ ...params, partial: false })).reason ?? null;
+  }
+
+  /** What a shortfall would take: `reason` when it cannot be covered, else the `shortfall` and what the central bank would lend, in centimes. */
+  async #planCover({ turn, bankId, reservesOut, depositsAdded, partial }) {
+    if (!bankId) throw new Error('[refinancing] a shortfall is covered for a bank');
+    for (const [name, value] of Object.entries({ reservesOut, depositsAdded })) {
+      if (!Number.isFinite(value) || value < 0) throw new Error(`[refinancing] ${name} is a sum of zero or more, got ${value}`);
+    }
+    // The supervisor: a bank under its minimum capital ratio (or insolvent) lends nothing new, whatever its reserves.
+    if (reservesOut + depositsAdded > 0 && ['frozen', 'insolvent'].includes((await this.deps.getCapitalStatus(bankId)).status)) return { reason: 'capital' };
+    const status = await this.deps.getPolicyRateStatus();
+    const position = await this.#positionOf(bankId, this.deps.getTimeInfo(turn).year);
+    const required = requiredReserveOf({ deposits: position.reserveBase + Math.round(depositsAdded * 100), reserveRatio: status.reserveRatio });
+    const shortfall = required + Math.round(reservesOut * 100) - position.reserves;
+    if (shortfall <= 0) return { shortfall: 0, lent: 0 };
+    // Only this State's own central bank refinances this State's bank: one that works elsewhere in the federation does not lend here.
+    if (!status.refinancingAvailable) return { reason: 'no_central_bank' };
+    // Against collateral: the loan the bank is about to make is collateral too (it is being made with this money).
+    const capacity = collateralCapacityOf({ loans: position.loans, owed: position.main + position.marginal, newLending: Math.round((reservesOut + depositsAdded) * 100) });
+    const lent = partial ? Math.min(shortfall, capacity) : shortfall;
+    if ((!partial && shortfall > capacity) || lent <= 0) return { reason: 'collateral' };
+    return { shortfall, lent };
   }
 
   /**

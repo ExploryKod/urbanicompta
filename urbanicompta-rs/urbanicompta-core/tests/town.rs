@@ -12,10 +12,13 @@ use urbanicompta_core::employment::{SkillMarket, distribute_workers, free_time_p
 use urbanicompta_core::health::{Month, evolve_health};
 use urbanicompta_core::housing::{Evolution, Leaver, LevelChange, Pace, Unmet, evolve_houses, run_daily_departures, run_monthly_departures, watch_wealthy};
 use urbanicompta_core::immigration::{ExplorersDay, Journey, send_explorers, welcome_groups};
+use urbanicompta_core::journal::Journal;
+use urbanicompta_core::ledger::{Chart, Date, Request, cash_of, record};
+use urbanicompta_core::mortgages::Books;
 use urbanicompta_core::outbreaks::run_outbreaks;
 use urbanicompta_core::people::{Citizen, Citizens};
 use urbanicompta_core::price::{PriceCatalog, PriceError};
-use urbanicompta_core::world::{Building, World};
+use urbanicompta_core::world::{Booking, Building, World};
 use common::world::{building_of, map_of};
 use common::*;
 use serde_json::Value;
@@ -28,6 +31,64 @@ fn a_game_opened_again_never_draws_the_same_people() {
     let mut chance = Seeded::new(1);
     let mut arrival = || chance.branch().newcomer(&catalog, "house", 1).expect("somebody").id;
     assert_ne!(arrival(), arrival());
+}
+
+/// Regression: an ordinary group came with nothing, so it could buy nothing until its first pay.
+#[test]
+#[ignore = "needs the catalogs"]
+fn a_group_that_moves_in_can_buy_before_its_first_pay() {
+    let exported = catalogs();
+    let catalog = PriceCatalog::from_export(&exported).expect("a complete catalog");
+    let booking = Booking { due: 9, count: 6, by: "explorer".to_owned(), city_id: None, since: 6 };
+    let tent = Building { kind: "House-Red".to_owned(), booking: Some(booking), ..Building::default() };
+    let mut world = World { buildings: [("tent".to_owned(), tent)].into() };
+    let mut chance = Seeded::new(1);
+    let mut arrive = |house: &str| chance.newcomer(&catalog, house, 9);
+    let welcomed = welcome_groups(&catalog, &mut world, &mut Citizens::new(), 9, 1, 0, None, &mut arrive).expect("a group");
+    let each = whole(&exported["immigration"]["UNKNOWN_CITY_NEST_EGG"]) * 100;
+    assert_eq!(welcomed.nest_eggs, [("tent".to_owned(), world.buildings["tent"].inhabitants * each)].into());
+
+    let (mut journal, chart) = (Journal::default(), Chart::from_json(&exported).expect("a chart"));
+    let books = Books { chart: &chart, hamlet_id: "h1", date: Date { turn: 9, year: 1, month_index: 1 } };
+    books.bring_nest_egg(&mut journal, "tent", "Tente", welcomed.nest_eggs["tent"]).expect("the money they bring");
+    assert_eq!(cash_of(&journal, "h1", "tent/particulier"), 6 * each);
+}
+
+/// A tenant's deposit comes back less the rent it still owes, and what a household cannot repay of a loan of the bank is the bank's loss, never the city's.
+#[test]
+#[ignore = "needs the catalogs"]
+fn a_household_that_leaves_settles_its_deposit_and_its_loan_with_who_holds_them() {
+    let exported = catalogs();
+    let (mut journal, chart) = (Journal::default(), Chart::from_json(&exported).expect("a chart"));
+    let books = Books { chart: &chart, hamlet_id: "h1", date: Date { turn: 40, year: 1, month_index: 1 } };
+    let company = ("camp".to_owned(), "entreprise:sci".to_owned());
+    let line = |kind: &str, amount: i64, account: Option<(&str, &str)>, counterparty: Option<&str>| Request {
+        kind: kind.to_owned(),
+        amount,
+        description: kind.to_owned(),
+        account_building_id: account.map(|(id, _)| id.to_owned()),
+        account_kind: account.map(|(_, kind)| kind.to_owned()),
+        counterparty: counterparty.map(str::to_owned),
+        ..Request::default()
+    };
+    let held = |journal: &Journal, account: &str| cash_of(journal, "h1", account);
+
+    books.bring_nest_egg(&mut journal, "let", "Maison", 1000).expect("some money");
+    books.take_deposit(&mut journal, "let", "Maison", 800, &company).expect("a deposit");
+    assert_eq!((held(&journal, "let/particulier"), held(&journal, "camp/entreprise:sci")), (200, 800));
+    record(&mut journal, &chart, "h1", books.date, line("info_rent_due", 300, Some(("camp", "entreprise:sci")), Some("let"))).expect("a rent");
+    books.return_deposit(&mut journal, "let", "Maison", &company).expect("the deposit back");
+    assert_eq!((held(&journal, "let/particulier"), held(&journal, "camp/entreprise:sci")), (700, 300));
+
+    let owner = Some(("own", "particulier"));
+    record(&mut journal, &chart, "h1", books.date, line("info_mortgage_signed", 5000, owner, Some("bank"))).expect("a loan");
+    record(&mut journal, &chart, "h1", books.date, Request { account_building_id: Some("bank".to_owned()), ..line("bank_mortgage_drawn", 5000, None, Some("own")) }).expect("the bank's side");
+    record(&mut journal, &chart, "h1", books.date, line("mortgage_received", 5000, owner, Some("bank"))).expect("the household's side");
+    assert_eq!(books.leave_house(&mut journal, "own", "Maison", 2000).expect("the loan is closed"), 2000);
+    let owed = journal.fold().balance_of("274", Some("bank"), Some("h1"), None);
+    let lost = journal.fold().balance_of("654", Some("bank"), Some("h1"), None);
+    assert_eq!((owed, lost), (0, 3000));
+    assert!(!journal.lines().iter().any(|line| line.kind == "od_mortgage_lost"), "the city lent nothing");
 }
 
 fn exact(value: &Value) -> f64 {

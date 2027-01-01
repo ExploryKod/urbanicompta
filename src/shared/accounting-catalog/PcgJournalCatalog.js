@@ -180,13 +180,27 @@ const BY_TYPE = Object.freeze({
   house_sale: entry(inflow('775'), 'Produits des cessions d’éléments d’actif', 'sales', false, 'Maison vendue', publicVariant(inflow('775'), 'Produits des cessions d’immobilisations', 'Maison vendue par la ville')),
   // The loan the city makes to a household for its house (MortgagePolicy.js).
   mortgage_drawn: publicEntry(outflow('2748'), 'Autres prêts', 'loan', 'Prêt immobilier versé à un foyer'),
-  mortgage_received: entry(inflow('164'), 'Emprunts auprès des établissements de crédit', 'loan', true, 'Prêt immobilier de la ville'),
-  mortgage_repaid: entry(outflow('164'), 'Emprunts auprès des établissements de crédit', 'loan-repayment', true, 'Prêt immobilier : capital remboursé à la ville'),
+  mortgage_received: entry(inflow('164'), 'Emprunts auprès des établissements de crédit', 'loan', true, 'Prêt immobilier de la ville ou de la banque'),
+  mortgage_repaid: entry(outflow('164'), 'Emprunts auprès des établissements de crédit', 'loan-repayment', true, 'Prêt immobilier : capital remboursé'),
   mortgage_repayment_received: publicEntry(inflow('2748'), 'Autres prêts', 'loan-repayment', 'Prêt immobilier : capital remboursé par un foyer'),
-  mortgage_interest_paid: entry(outflow('6611'), 'Intérêts des emprunts et dettes', 'financial', true, 'Prêt immobilier : intérêts payés à la ville'),
+  mortgage_interest_paid: entry(outflow('6611'), 'Intérêts des emprunts et dettes', 'financial', true, 'Prêt immobilier : intérêts payés'),
   mortgage_interest_received: publicEntry(inflow('7626'), 'Revenus des prêts', 'sales', 'Prêt immobilier : intérêts payés par un foyer'),
+  // The same loan made by the bank: the household's side is the same, the bank books what it lends with its other loans (274).
+  bank_mortgage_drawn: entry(outflow('274'), 'Prêts', 'loan', false, 'Prêt immobilier versé à un foyer'),
+  bank_mortgage_repayment_received: entry(inflow('274'), 'Prêts', 'loan-repayment', false, 'Prêt immobilier : capital remboursé par un foyer'),
+  bank_mortgage_interest_received: entry(inflow('7626'), 'Revenus des prêts', 'sales', false, 'Prêt immobilier : intérêts payés par un foyer'),
+  // The deposit a tenant leaves the property company, given back when it leaves or buys the house.
+  rent_deposit_paid: entry(outflow('2755'), 'Cautionnements versés', 'treasury', true, 'Dépôt de garantie versé à la SCI'),
+  rent_deposit_received: entry(inflow('1655'), 'Cautionnements reçus', 'treasury', false, 'Dépôt de garantie d’un locataire'),
+  rent_deposit_returned: entry(outflow('1655'), 'Cautionnements reçus', 'treasury', false, 'Dépôt de garantie rendu à un locataire'),
+  rent_deposit_recovered: entry(inflow('2755'), 'Cautionnements versés', 'treasury', true, 'Dépôt de garantie rendu par la SCI'),
+  // A house sold by the city before it was built, and whose works are given up: its price goes back to the household.
+  house_refund_paid: publicEntry(outflow('775'), 'Produits des cessions d’immobilisations', 'sales', 'Maison jamais bâtie remboursée à ses acheteurs'),
+  house_refund_received: entry(inflow('231'), 'Immobilisations corporelles en cours', 'fixed-asset', true, 'Maison jamais bâtie remboursée par la ville'),
   // The fortune of those who come to live here already rich, brought from abroad.
   immigration_fortune: entry(inflow('467'), 'Autres comptes débiteurs ou créditeurs', 'household', true, 'Fortune apportée de l’étranger'),
+  // What the others bring to live on until their first pay (`nestEgg`, ImmigrationCatalog.js).
+  immigration_nest_egg: entry(inflow('467'), 'Autres comptes débiteurs ou créditeurs', 'household', true, 'Pécule apporté de l’étranger'),
   construction_refund: entry(inflow('213'), 'Constructions', 'fixed-asset', false, undefined, publicVariant(inflow('2131'), 'Bâtiments publics')),
   loan_capital_lent: entry(outflow('274'), 'Prêts', 'loan'),
   loan_repayment_received: entry(inflow('274'), 'Prêts', 'loan-repayment'),
@@ -393,6 +407,8 @@ export const OPERATIONS_DIVERSES = Object.freeze({
   od_ground_sold: Object.freeze({ debit: '675', credit: '211', label: 'Valeur comptable des terrains cédés', tone: 'external', detail: 'Le terrain d’une maison vendue sort du patrimoine' }),
   // A loan nobody will repay any more: the household is released, the city bears the loss.
   od_mortgage_abandoned: Object.freeze({ debit: '164', credit: '7718', label: 'Abandons de créances obtenus', tone: 'sales', detail: 'Le prêt immobilier de ceux qui sont partis ne sera jamais remboursé', household: true }),
+  od_bank_mortgage_lost: Object.freeze({ debit: '654', credit: '274', label: 'Pertes sur créances irrécouvrables', tone: 'external', detail: 'Un prêt immobilier ne sera jamais remboursé à la banque' }),
+  od_site_sold: Object.freeze({ debit: '675', credit: '231', label: 'Valeurs comptables des éléments d’actif cédés', tone: 'external', detail: 'La maison vendue avant d’être bâtie est debout : ce qu’elle a coûté à la ville sort de ses comptes' }),
   od_mortgage_lost: Object.freeze({ debit: '6542', credit: '2748', label: 'Créances éteintes', tone: 'external', detail: 'Un prêt immobilier ne sera jamais remboursé à la ville' }),
   // The owner holds the buildings the city paid for: they enter its books as fixed assets (213) against the city's contribution in kind (capital, 101).
   od_asset_contribution: Object.freeze({ debit: '213', credit: '101', label: 'Constructions apportées par la ville', tone: 'fixed-asset', detail: 'Un bâtiment payé par la ville entre dans le patrimoine de la SCI' }),
@@ -535,7 +551,7 @@ export function legsOfType(type, plan) {
  * upkeep and what a construction company is paid for it (`upkeep_revenue`: one line for the buildings of many; craftsmen from outside do the rest), what a merchant buys and sells abroad. Every other type is one side of a flow between accounts: its
  * écriture carries the `transactionId` of the flow, so the other side can be found.
  */
-const NO_COUNTERPART_TYPES = Object.freeze(new Set(['capital_funds', 'construction', 'construction_refund', 'maintenance', 'upkeep_revenue', 'exceptional_expenses', 'commercial_route', 'contribution', 'liquidation_stock_sale', 'emigration_transfer', 'immigration_fortune']));
+const NO_COUNTERPART_TYPES = Object.freeze(new Set(['capital_funds', 'construction', 'construction_refund', 'maintenance', 'upkeep_revenue', 'exceptional_expenses', 'commercial_route', 'contribution', 'liquidation_stock_sale', 'emigration_transfer', 'immigration_fortune', 'immigration_nest_egg']));
 const NO_COUNTERPART_PREFIXES = Object.freeze(['import_', 'freight_', 'abroad_sale_']);
 /** The opérations diverses that are one side of a flow: the rent a company owes its owner is the owner's receivable. */
 const PAIRED_OPERATIONS = Object.freeze(new Set([
@@ -543,7 +559,7 @@ const PAIRED_OPERATIONS = Object.freeze(new Set([
   'od_deposit_interest_credited', 'od_deposit_interest_owed',
   'od_refinancing_issued', 'od_refinancing_retired', 'od_refinancing_interest_capitalised', 'od_refinancing_interest_accrued',
   'od_refinancing_interest_received', 'od_central_bank_profit_paid',
-  'od_mortgage_abandoned', 'od_mortgage_lost',
+  'od_mortgage_abandoned', 'od_mortgage_lost', 'od_bank_mortgage_lost',
   'od_deposit_lost', 'od_marginal_interest_capitalised', 'od_marginal_abandoned', 'od_reserves_interest_received', 'od_reserves_interest_paid',
   'od_bank_credit_interest_capitalised', 'od_bank_credit_interest_accrued', 'od_bank_credit_abandoned', 'od_bank_credit_loss', 'od_refinancing_abandoned', 'od_refinancing_loss',
 ]));

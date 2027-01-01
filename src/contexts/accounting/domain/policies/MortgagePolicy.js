@@ -2,7 +2,7 @@ import { MORTGAGE_ACCOUNT, MORTGAGE_LOSS_ACCOUNT } from '../../../../shared/acco
 import { MONTHS_PER_YEAR } from '../../../../shared/time/TimeCalendar.js';
 
 /**
- * The loans the city makes to the households that have their house built (docs/gameplay/TENTS_AND_HOUSES.md). Everything is read from the journal: the contract is an informative line
+ * The loans the city and the bank make to the households for their house (docs/gameplay/TENTS_AND_HOUSES.md). Everything is read from the journal: the contract is an informative line
  * (`info_mortgage_signed`), the money is lent as the works are billed (`mortgage_received`), the instalments start once the house stands (`info_mortgage_started`, whose amount is the
  * instalment). An instalment that is not paid is not added to anything: the loan lasts longer. Amounts are centimes, rates a fraction a year.
  */
@@ -18,10 +18,11 @@ export const MORTGAGE_TYPES = Object.freeze(new Set([
 /**
  * @typedef {object} Mortgage
  * @property {string} houseId
- * @property {number} principal the most the city lends
+ * @property {string | null} lender the bank that lends, null for the city
+ * @property {number} principal the most that is lent
  * @property {number} rate
  * @property {number} months how long it was meant to last
- * @property {number} drawn what the city has lent so far
+ * @property {number} drawn what was lent so far
  * @property {number} repaid
  * @property {number} interest what it has cost so far
  * @property {number} owed
@@ -49,7 +50,7 @@ export function mortgagesOf(entries) {
       const { interestRate, durationMonths } = entry.loan ?? {};
       if (!(interestRate >= 0) || !Number.isInteger(durationMonths)) throw new Error(`[mortgage] the loan of ${houseId} does not give its rate and its duration`);
       loans.set(houseId, {
-        houseId, principal: toCentimes(entry.amount), rate: interestRate, months: durationMonths, drawn: 0, repaid: 0, interest: 0, owed: 0, instalment: null, startedTurn: null,
+        houseId, lender: entry.counterpartyBuildingId ?? null, principal: toCentimes(entry.amount), rate: interestRate, months: durationMonths, drawn: 0, repaid: 0, interest: 0, owed: 0, instalment: null, startedTurn: null,
         missedInARow: 0, missed: 0, paid: 0, signedTurn: entry.turn,
       });
       continue;
@@ -115,9 +116,9 @@ export function fundLeftOf({ fund, fold, hamletId }) {
   return fund - used;
 }
 
-/** What the running loans have still to draw. @param {Iterable<Mortgage>} loans */
+/** What the running loans have still to draw of the city's envelope: the bank's take nothing of it. @param {Iterable<Mortgage>} loans */
 export function committedOf(loans) {
-  return [...loans].filter(({ instalment }) => instalment === null).reduce((sum, { principal, drawn }) => sum + principal - drawn, 0);
+  return [...loans].filter(({ instalment, lender }) => lender === null && instalment === null).reduce((sum, { principal, drawn }) => sum + principal - drawn, 0);
 }
 
 /** How many months in a row each household has missed its instalment, those who missed none left out. @returns {Map<string, number>} */

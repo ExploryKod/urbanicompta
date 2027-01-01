@@ -347,8 +347,8 @@ export function householdBudgetOf(entries, houseId, { year, month, balance }) {
     } else if (['service_purchase', 'rent_paid', 'income_tax', 'housing_tax_paid', 'mortgage_repaid', 'mortgage_interest_paid'].includes(entry.type)) services += amount;
     else if (entry.type === 'consumer_purchase') purchases += amount;
     // What some of its people took along when they left the city is no spending of those who stay.
-    else if (['deposit', 'stake_bought', 'emigration_transfer', 'land_purchase', 'house_works', 'house_purchase'].includes(entry.type)) depositedOut += amount;
-    else if (['withdrawal', 'deposit_guarantee_received', 'mortgage_received', 'immigration_fortune'].includes(entry.type)) returnedIn += amount;
+    else if (['deposit', 'stake_bought', 'emigration_transfer', 'land_purchase', 'house_works', 'house_purchase', 'rent_deposit_paid'].includes(entry.type)) depositedOut += amount;
+    else if (['withdrawal', 'deposit_guarantee_received', 'mortgage_received', 'immigration_fortune', 'immigration_nest_egg', 'rent_deposit_recovered', 'house_refund_received'].includes(entry.type)) returnedIn += amount;
     // The interest on savings is added to the savings, not to the account's cash: it is no part of the month's budget.
     else if (entry.type === DEPOSIT_INTEREST_TYPES.house || entry.type === 'od_deposit_lost' || entry.type === 'od_stake_left' || entry.type === 'od_mortgage_abandoned' || !isEcriture(entry)) continue;
     else throw new Error(`[budget] a personal account holds a "${entry.type}" line, which the household budget does not know`);

@@ -1,6 +1,7 @@
 import { LEVEL_FACTORS } from '../population/CityLevelCatalog.js';
 import { RESERVE_SAFE_DAYS } from '../population/CityNeedCatalog.js';
-import { EXPEDITION_MAX_GROUPS, PRESTIGE_LEVELS, WEALTHY_HOME_LEVEL } from '../population/ImmigrationCatalog.js';
+import { RENT_DEPOSIT_MONTHS, RENT_INCOME_MULTIPLE } from '../accounting-catalog/HousingFinanceCatalog.js';
+import { EXPEDITION_MAX_GROUPS, PRESTIGE_LEVELS, UNKNOWN_CITY_NEST_EGG, WEALTHY_HOME_LEVEL } from '../population/ImmigrationCatalog.js';
 import { DEPARTURE_CAUSES, DISTRESS_SPEEDS } from '../population/DepartureCauseCatalog.js';
 import {
   CITY_MEAL_WORDS, DAYS_A_MEAL_ERASES, DRINK_WORDS, FORAGER_PORTIONS_BY_DIFFICULTY, FORAGING_DAYS_AHEAD, FORAGING_MIN_WORK_PERCENT, HUNGER_STAGES, HUNGER_WINDOW_DAYS, PEOPLE_WARMED_BY_A_WOOD_GATHERER, PORTIONS_PER_MEAL, STARVATION_DAYS, WILD_RESERVE_DAYS, WOOD_GATHERING_WORDS,
@@ -574,7 +575,9 @@ export const HELP = Object.freeze({
     items: [
       { label: '🏢 La SCI, avec l’argent de la ville', text: 'Vous lui apportez un **capital** : il ne revient pas au Trésor. Elle bâtit, loue, et la ville récupère une partie de l’argent par le terrain et les impôts.' },
       { label: '🏢 La SCI, avec ses loyers', text: 'Laissez-lui une part de ses **bénéfices** : elle bâtit sans vous, mais les fondateurs vivent avec moins.' },
-      { label: '🏦 Un prêt aux habitants', text: 'Ils deviennent **propriétaires** et remboursent la ville, tant qu’ils ont un salaire.' },
+      { label: '🔑 Louer', text: `Il faut un revenu de **${RENT_INCOME_MULTIPLE} fois le loyer** et un dépôt de **${RENT_DEPOSIT_MONTHS} loyers**, rendu au départ.` },
+      { label: '🏦 Acheter avec un prêt', text: 'De la **ville** ou de la **banque**. Celui qui prête perd le reste si les habitants ne paient plus.' },
+      { label: '💶 Payer comptant', text: 'La ville touche le prix tout de suite et fait bâtir. Plus aucune dette ensuite.' },
       { label: '💰 Des arrivants riches', text: `Avec beaucoup de **prestige**, certains achètent une maison vide avec leur propre argent, si tout y est réuni pour atteindre vite le **niveau ${WEALTHY_HOME_LEVEL}**. Ils ne prennent que les métiers de ce niveau, et repartent s’ils sont déçus.` },
     ],
   },
@@ -584,7 +587,8 @@ export const HELP = Object.freeze({
     message: 'L’argent **réservé aux prêts** ne peut plus servir à autre chose. Les remboursements y reviennent.',
     items: [
       { label: 'Qui peut signer ?', text: 'Un groupe qui touche un **salaire**, si la mensualité ne dépasse pas la part de son revenu que vous fixez.' },
-      { label: 'S’il ne paie plus', text: 'Après **trois mensualités manquées de suite**, les habitants partent. La ville perd le reste du prêt et récupère la maison vide.' },
+      { label: 'S’il ne paie plus', text: 'Après **trois mensualités manquées de suite**, les habitants partent. Celui qui a prêté perd le reste. La ville récupère la maison vide.' },
+      { label: 'Et la banque ?', text: 'Son prêt est plus **cher** et son accord plus dur à obtenir, mais le Trésor ne risque rien.' },
       { label: 'Le cercle dangereux', text: 'Moins d’habitants, c’est moins d’impôts et de ventes, donc moins d’emplois, donc d’autres impayés. Si la ville a **emprunté** pour prêter, elle doit quand même rembourser.' },
       { label: 'Avant de prêter', text: 'Comparez le taux que la ville **paie** à celui qu’elle **reçoit**. Un seul salaire par foyer, c’est un prêt fragile.' },
     ],
@@ -619,6 +623,7 @@ export const HELP = Object.freeze({
       { label: 'Ville inconnue', text: `Personne ne vient tout seul. Seul un **explorateur** amène des habitants, jusqu’à ${EXPEDITION_MAX_GROUPS} groupes par voyage. Il part à votre ordre, depuis la maison des fondateurs.` },
       { label: `Niveaux 1 à ${PRESTIGE_LEVELS.length}`, text: 'Chaque niveau fixe un **seuil par facteur**, et il faut les atteindre **tous**. Les groupes viennent alors d’eux-mêmes, de plus en plus souvent.' },
       { label: 'Ce qui compte', text: `${[...new Set(PRESTIGE_LEVELS.flatMap(({ asks }) => Object.keys(asks)))].map((factor) => LEVEL_FACTORS[factor].label).join(', ')}. Une ville voisine compte si l’on a **vraiment échangé** avec elle depuis un an.` },
+      { label: 'Leur pécule', text: `Chaque arrivant apporte de quoi vivre jusqu’à sa première paie : **${UNKNOWN_CITY_NEST_EGG} €** dans une ville inconnue, jusqu’à **${Math.max(...PRESTIGE_LEVELS.map(({ nestEgg }) => nestEgg))} €** dans la plus prestigieuse.` },
       { label: 'La liste d’attente', text: `Une ville attirante a des demandeurs même quand ses maisons sont pleines : ils occupent une maison neuve **dès qu’elle est construite**.` },
     ],
   },

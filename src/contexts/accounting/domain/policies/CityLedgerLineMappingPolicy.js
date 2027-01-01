@@ -51,7 +51,7 @@ const LINES = Object.freeze({
   benefactorGifts: { in: ['1025'] },
   bankPremiums: { in: ['7588'] },
   // The land is the city's: what those who build or plant on it pay for it.
-  landSales: { in: ['775', 'house_sale'] },
+  landSales: { in: ['775', 'house_sale'], takeOff: ['775'] },
   // What the households pay the city for the money it lent them to have their house built.
   mortgageInterest: { in: ['mortgage_interest_received'] },
   incomeTax: { in: ['73111'] },

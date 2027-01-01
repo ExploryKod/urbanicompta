@@ -1,9 +1,8 @@
 import { formatEuro } from '../../../../contexts/accounting/presentation/formatMoney.js';
 import { MORTGAGE_PRUDENCES } from '../../../../shared/accounting-catalog/HousingFinanceCatalog.js';
-import { EXPEDITION_PAY } from '../../../../shared/population/ImmigrationCatalog.js';
-import { SEARCH_REFUSALS } from '../../../../composition/housingCatalog.js';
-import { openHouseDeed } from '../../housing/houseDeedModal.js';
-import { buildingName } from '../../shell/CatalogVocabulary.js';
+import { el } from '../../housing/dom.js';
+import { homeCards, homesLegend, homesPlan } from '../../housing/homesPlan.js';
+import { houseFileView } from '../../housing/houseFileView.js';
 import { bindStaticHelps } from '../../shell/HelpButton.js';
 import { showSuccessToast, showWarningToast } from '../../shell/ToastNotifier.js';
 import { showActiveHamletNameIn } from '../hamletLabel.js';
@@ -11,33 +10,17 @@ import { createSliderRow } from '../sliderRow.js';
 
 const euros = (centimes) => formatEuro(centimes / 100);
 const percentOf = (rate) => `${(rate * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`;
-const people = (count) => (count === 0 ? 'vide' : `${count} habitant${count > 1 ? 's' : ''}`);
 
-const el = (tag, className, text) => {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-};
-
-const button = (label, onClick) => {
-  const node = el('button', 'modal-btn secondary housing-action', label);
-  node.type = 'button';
-  node.addEventListener('click', onClick);
-  return node;
-};
-
-const line = (subject, fact, action = null) => {
+const line = (subject, fact) => {
   const item = el('li', 'ownership-row');
   item.append(el('span', 'ownership-row__subject', subject), el('span', 'ownership-row__fact', fact));
-  if (action) item.append(action);
   return item;
 };
 
 /** What each origin of the property company's money is called. */
 const ORIGINS = Object.freeze({ capital: 'Apporté par la ville', rents: 'Loyers', sales: 'Maisons vendues', works: 'Maisons bâties et achetées', other: 'Entretien, impôts, parts des fondateurs' });
 
-/** The screen of the founders' property company and of the city's loans (docs/gameplay/TENTS_AND_HOUSES.md): what each can pay for, and the choices that decide it. */
+/** The screen of the homes (docs/gameplay/TENTS_AND_HOUSES.md): the plan of the city with its homes only, the file of one in its place once it is opened, then what the founders' property company and the city have to pay for houses. */
 class HousingSectionPresenter {
   /** @param {{ construction: { housingDesk: ReturnType<import('../../../../composition/housingDesk.js').createHousingDesk> } }} deps */
   constructor({ construction }) {
@@ -54,6 +37,7 @@ class HousingSectionPresenter {
 
   bind() {
     bindStaticHelps(this.#element('admin-section-housing'));
+    this.#element('housing-back').addEventListener('click', () => void this.showAll());
     this.#onAmount('housing-capital', async (amount) => {
       if (await this.desk.giveCapital(amount)) showSuccessToast(`${formatEuro(amount)} apportés à la SCI.`);
       else showWarningToast('La ville n’a pas cette somme.');
@@ -82,11 +66,28 @@ class HousingSectionPresenter {
     });
   }
 
+  /** The plan of the city, in the place of the file of a house. */
+  async showAll() {
+    this.#element('housing-file').hidden = true;
+    this.#element('housing-file-content').replaceChildren();
+    this.#element('housing-overview').hidden = false;
+    await this.refresh();
+  }
+
+  /** @param {string} houseId */
+  async #openFile(houseId) {
+    const view = await houseFileView(this.desk, houseId);
+    this.#element('housing-file-content').replaceChildren(view);
+    this.#element('housing-overview').hidden = true;
+    this.#element('housing-file').hidden = false;
+    this.#element('housing-back').focus();
+    this.#element('housing-file').scrollIntoView({ block: 'start' });
+  }
+
   async refresh() {
+    this.#renderHomes(await this.desk.describeHomes());
     this.shown = await this.desk.describeCompany();
     this.#renderCompany(this.shown);
-    this.#renderTents(this.shown);
-    this.#renderHouses(this.shown);
     this.#renderLoans(this.shown);
     this.#renderChoices(this.shown);
   }
@@ -104,49 +105,14 @@ class HousingSectionPresenter {
     );
   }
 
-  #renderTents({ tents, company }) {
-    const list = this.#element('housing-tents');
-    list.replaceChildren(...(tents.length === 0 ? [el('li', 'ownership-none', 'Aucune tente.')] : tents.map((tent) => {
-      const affordable = company !== null && tent.missing === 0;
-      const card = el('button', `housing-tent${affordable && !tent.building ? '' : ' housing-tent--short'}`);
-      card.type = 'button';
-      const sign = el('span', 'housing-tent__sign', tent.building ? '🏗️' : '⛺');
-      sign.setAttribute('aria-hidden', 'true');
-      const facts = tent.building
-        ? [tent.loan ? 'En travaux, avec un prêt' : 'En travaux']
-        : [
-          `Prix : ${euros(tent.price)}`, `Loyer : ${euros(tent.rent)} par mois au moins`, `Revenu : ${euros(tent.income)} par mois`,
-          ...(company !== null && tent.missing > 0 ? [`Il manque ${euros(tent.missing)} à la SCI`] : []),
-        ];
-      card.append(sign, el('strong', null, buildingName(tent.type)), el('span', null, `${people(tent.inhabitants)}, case ${tent.x} ; ${tent.y}`), ...facts.map((fact) => el('span', null, fact)));
-      card.addEventListener('click', async () => {
-        if (await openHouseDeed(this.desk, tent.houseId)) await this.refresh();
-      });
-      const item = el('li');
-      item.append(card);
-      return item;
-    })));
-  }
-
-  #renderHouses({ houses, company }) {
-    const list = this.#element('housing-houses');
-    list.replaceChildren(...(houses.length === 0 ? [el('li', 'ownership-none', 'Aucune maison.')] : houses.map((house) => {
-      const state = house.booked ? `${people(house.inhabitants)}, un groupe arrive` : people(house.inhabitants);
-      const open = async () => {
-        if (await openHouseDeed(this.desk, house.houseId)) await this.refresh();
-      };
-      let action = null;
-      if (house.owner === 'city' && company) action = button('Céder à la SCI', open);
-      else if (house.owner === 'company' && company && house.inhabitants === 0 && house.hasRoom && !house.booked) action = button(`Chercher des locataires (${formatEuro(EXPEDITION_PAY)})`, () => this.#search(house.houseId));
-      return line(`${buildingName(house.type)}, case ${house.x} ; ${house.y}`, `${house.owner === 'city' ? 'À la ville' : 'À la SCI'}, ${state}`, action);
-    })));
-  }
-
-  async #search(houseId) {
-    const { sent, refusal } = await this.desk.searchTenants(houseId);
-    if (sent) showSuccessToast('Quelqu’un part chercher des locataires.');
-    else showWarningToast(`Personne ne part : ${SEARCH_REFUSALS[refusal]}.`);
-    await this.refresh();
+  #renderHomes(city) {
+    const box = this.#element('housing-homes');
+    if (city.homes.length === 0) {
+      box.replaceChildren(el('p', 'ownership-none', 'Aucune maison.'));
+      return;
+    }
+    const open = (houseId) => void this.#openFile(houseId);
+    box.replaceChildren(homesLegend(city.homes), homesPlan(city, open), homeCards(city.homes, open));
   }
 
   #renderLoans({ fund, costOfMoney, risk, settings }) {
@@ -214,7 +180,7 @@ export function initHousingSection(deps) {
       presenter.bind();
     }
     await showActiveHamletNameIn(section);
-    await presenter.refresh();
+    await presenter.showAll();
   };
   new MutationObserver(() => {
     if (section.classList.contains('active')) void open();

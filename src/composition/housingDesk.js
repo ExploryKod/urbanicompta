@@ -1,20 +1,18 @@
 import { isTent } from '../shared/building-identity/houseLevel.js';
-import { BUILDING_KIND_HOUSE, resolveBuildingKind } from '../shared/building-identity/BuildingKind.js';
+import { BUILDING_KIND_HOUSE, BUILDING_KIND_ROAD, resolveBuildingKind } from '../shared/building-identity/BuildingKind.js';
 import { houseIsOutsideHealth } from '../shared/population/workforceQueries.js';
 import { residentsCountOf } from '../shared/population/residentsCount.js';
 import { rentalValueOf } from '../shared/population/rentalValue.js';
 import { compareIds } from '../shared/ordering/compareIds.js';
-import { MONTHS_PER_YEAR } from '../shared/time/TimeCalendar.js';
-import { LEGAL_FORMS } from '../shared/accounting-catalog/LegalFormCatalog.js';
 import { MORTGAGE_DEFERRAL_MONTHS } from '../shared/accounting-catalog/HousingFinanceCatalog.js';
 import { dueOf, scheduleOf } from '../contexts/accounting/domain/policies/MortgagePolicy.js';
 import { canTakeGroup } from '../contexts/housing/domain/policies/HouseCallPolicy.js';
 
-/** What a house of the first level is let for each month, in centimes: the share of its rental value the property company asks, its costs apart. @param {string} type */
-const firstRentOf = (type) => {
-  const { rentYield } = LEGAL_FORMS.sci.regime;
-  if (!(rentYield > 0)) throw new Error('[housing] the property company\'s legal form gives no rentYield');
-  return Math.round((rentalValueOf(type, 1) * rentYield * 100) / MONTHS_PER_YEAR);
+/** How a household lives in its home: under a tent, as a tenant of the property company, in the city's, or in its own with a loan running or nothing owed. */
+const statusOf = ({ tent, owner, loan }) => {
+  if (tent) return 'tent';
+  if (owner === 'household') return loan ? 'loan' : 'owned';
+  return owner === 'company' ? 'rented' : 'city';
 };
 
 /**
@@ -58,51 +56,72 @@ export function createHousingDesk({ accounting, housing, housingWorks, listRows,
     /** How many tents wait for a real house, and what they would all cost the Treasury. @returns {Promise<{ count: number, cost: number }>} */
     describeHomesToBuild: async () => housingWorks.costOfHomes((await dwellings()).filter(isTent)),
 
-    /** All the property company's screen shows. */
+    /** The homes as the screen lays them out on its plan of the city, with the roads to find them by. */
+    async describeHomes() {
+      const rows = await listRows();
+      const [loans, ownerOf, boughtWithLoan] = [await books().openLoans(), await books().ownersOf(), await books().boughtWithLoan()];
+      const homes = [];
+      for (const row of await dwellings()) {
+        const { instanceId: houseId, type, level, x, y, footprintWidth: width, footprintHeight: height } = row;
+        if (![x, y, width, height].every(Number.isInteger)) throw new Error(`[housing] the house ${houseId} does not say where it stands`);
+        const [tent, loan] = [isTent(row), loans.get(houseId) ?? null];
+        homes.push({
+          houseId, type, level, x, y, width, height, inhabitants: residentsCountOf(row), booked: Boolean(row.booking), status: statusOf({ tent, owner: ownerOf(houseId), loan }),
+          repaid: boughtWithLoan.has(houseId), becoming: tent ? await housingWorks.becomingOf(houseId) : null, missedInARow: loan?.missedInARow ?? 0,
+        });
+      }
+      return { homes, roads: rows.filter(({ type }) => resolveBuildingKind(type) === BUILDING_KIND_ROAD).map(({ x, y }) => ({ x, y })) };
+    },
+
+    /** What the property company and the city have to pay houses with, and what each tent could do. */
     async describeCompany() {
       const [rows, account, settings, fund, loans] = [await dwellings(), await books().companyAccount(), await books().getSettings(), await books().fund(), await books().openLoans()];
-      const ownerOf = await books().ownersOf();
       const tents = [];
       for (const row of rows.filter(isTent)) {
-        const { works, quote, company, offer, loan } = await housingWorks.describe(row.instanceId);
-        tents.push({ houseId: row.instanceId, type: row.type, x: row.x, y: row.y, inhabitants: residentsCountOf(row), price: quote.own, rent: firstRentOf(row.type), income: offer?.income ?? null, missing: company?.missing ?? null,
-          building: works !== null, loan: loan !== null,
+        const { works, price, company, offers } = await housingWorks.describe(row.instanceId);
+        tents.push({ houseId: row.instanceId, price, missing: company?.missing ?? null, building: works !== null, rentable: offers?.rent.refusal === null,
           // The money alone may be missing: the household itself could repay.
-          creditworthy: offer !== null && (offer.refusal === null || offer.refusal === 'fund') });
+          creditworthy: offers !== null && (offers.city.refusal === null || offers.city.refusal === 'fund') });
       }
-      const turn = currentTurn();
-      const houses = rows.filter((row) => !isTent(row)).map((row) => ({
-        houseId: row.instanceId, type: row.type, level: row.level, x: row.x, y: row.y, inhabitants: residentsCountOf(row), booked: Boolean(row.booking), hasRoom: canTakeGroup({ ...row, pop: residentsCountOf(row) }, turn),
-        owner: ownerOf(row.instanceId), price: books().priceOf(row),
-      })).filter(({ owner }) => owner !== 'household');
       return {
         company: account && { cash: await books().cashOf(account), origins: await books().companyOrigins() },
-        settings, fund, costOfMoney: await costOfMoney(), risk: await riskOf(loans), tents, houses,
+        settings, fund, costOfMoney: await costOfMoney(), risk: await riskOf(loans), tents,
       };
     },
 
-    /** All the sheet of a house says of its walls: who owns them, the works, the loan and what could be done. @param {string} houseId */
+    /** All the file of a house says: how its household lives there, what it holds, what happened, and each way to a house of its own. @param {string} houseId */
     async describeHouse(houseId) {
       const found = await housingWorks.describe(houseId);
-      const { loan, house } = found;
+      const { loan, house, tent } = found;
       const due = loan && loan.instalment !== null ? dueOf(loan) : null;
-      const hasCompany = (await books().companyAccount()) !== null;
+      const [inhabitants, money] = [residentsCountOf(house), await books().householdMoney(houseId)];
+      const cash = await books().cashOf({ buildingId: houseId, accountKind: 'particulier' });
       return {
-        ...found, hasCompany, deferralMonths: MORTGAGE_DEFERRAL_MONTHS,
+        ...found, ...(await books().journalOf(houseId)), status: statusOf(found), inhabitants, wealthy: house.wealthy === true && inhabitants > 0,
+        wealth: { cash, savings: money - cash, income: await books().incomeOf(houseId) },
+        rentalValue: rentalValueOf(house.type, tent ? 1 : house.level) * 100, deferralMonths: MORTGAGE_DEFERRAL_MONTHS,
         loan: loan && { ...loan, due, schedule: due ? scheduleOf(loan) : [] },
-        price: found.tent ? null : books().priceOf(house),
-        rent: found.tent ? firstRentOf(house.type) : null,
-        household: house.wealthy === true && house.pop > 0 ? { fortune: await books().householdMoney(houseId) } : null,
+        canSearch: !tent && found.owner === 'company' && found.company !== null && inhabitants === 0 && !house.booking && canTakeGroup({ ...house, pop: 0 }, currentTurn()),
+        canSpend: await accounting().stateCash(),
       };
     },
 
     /** @param {number} amount in euros @returns {Promise<boolean>} false when the Treasury cannot */
     giveCapital: (amount) => ordered(books().giveCapital({ turn: currentTurn(), amount })),
     setSettings: (partial) => ordered(books().setSettings(partial)),
-    /** @param {string} houseId */
-    orderForCompany: (houseId) => ordered(housingWorks.orderForCompany({ houseId, turn: currentTurn() })),
-    /** @param {string} houseId */
-    lendToHousehold: (houseId) => ordered(housingWorks.lendToHousehold({ houseId, turn: currentTurn() })),
+    /** More of the city's money is kept aside to lend. @param {number} amount in euros @returns {Promise<boolean>} false when the Treasury cannot */
+    async reserveForLoans(amount) {
+      const { fund, free } = await books().fund();
+      if (Math.round(amount * 100) > free) return false;
+      await ordered(books().setSettings({ mortgageFund: Math.round(fund / 100) + amount }));
+      return true;
+    },
+    /** The household rents, and the property company has the house built. @param {string} houseId */
+    rent: (houseId) => ordered(housingWorks.rent({ houseId, turn: currentTurn() })),
+    /** @param {string} houseId @param {'city' | 'bank'} lender */
+    borrow: (houseId, lender) => ordered(housingWorks.borrow({ houseId, lender, turn: currentTurn() })),
+    /** The household pays its house at once. @param {string} houseId */
+    buy: (houseId) => ordered(housingWorks.buy({ houseId, turn: currentTurn() })),
     /** @param {string} houseId */
     defer: (houseId) => books().book.defer({ turn: currentTurn(), houseId }),
     /** @param {{ houseId: string, centimes: number }} params */

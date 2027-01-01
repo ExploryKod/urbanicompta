@@ -12,7 +12,7 @@ use crate::housing::{Leaver, TENT_LEVEL, activity_access, max_population, moves,
 use crate::journal::Journal;
 use crate::ledger::{Chart, Date, LedgerError, Outcome, Request, cash_of, must_record, record};
 use crate::meals::{Packed, exploring, pack_provisions};
-use crate::mortgages::Books;
+use crate::mortgages::{Books, property_company};
 use crate::people::{Citizen, Citizens, house_ids, is_invalid, noble_level, set_population};
 use crate::price::{PriceCatalog, PriceError};
 use crate::world::{Booking, Building, Expedition, ExplorerBack, Move, World, distance};
@@ -171,12 +171,12 @@ fn settle(house: &mut Building, citizens: &mut Citizens, id: &str, pop: i64, tur
     set_population(house, citizens, id, pop, &mut |id: &str| arrival(id))
 }
 
-/// The day's group moves in.
-fn arrive(catalog: &PriceCatalog, house: &mut Building, citizens: &mut Citizens, id: &str, turn: i64, arrival: &mut Newcomer) -> Result<(), PriceError> {
+/// The day's group moves in. Returns how many they are.
+fn arrive(catalog: &PriceCatalog, house: &mut Building, citizens: &mut Citizens, id: &str, turn: i64, arrival: &mut Newcomer) -> Result<i64, PriceError> {
     let count = moves(catalog, "HOUSE_GROUP")?.min(room_of(catalog, house)?);
     settle(house, citizens, id, house.inhabitants + count, turn, arrival)?;
     house.moved_in = Some(Move { turn, count, cause: None, causes: Vec::new() });
-    Ok(())
+    Ok(count)
 }
 
 /// Whether an empty house would soon reach the level of the noble trades (`WealthyHomePolicy.js`): all this level asks, but its inhabitants, is there. The needs and the services, which an
@@ -207,8 +207,17 @@ fn promises_noble_home(catalog: &PriceCatalog, world: &World, id: &str, houses: 
     Ok(true)
 }
 
+/// Who came to live in the city in a day, and the money they bring.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Welcomed {
+    /// The houses a rich group has just come to buy.
+    pub wealthy: Vec<String>,
+    /// What the others bring to live on until their first pay, in centimes, by house.
+    pub nest_eggs: BTreeMap<String, i64>,
+}
+
 /// The groups that move in, those who decide to come by themselves and those who wait for a house. `partners`: the cities the hamlet trades with; `held_at`: the inhabitants every house
-/// is held at (cheat); `period`: the number of the month. Returns the houses a rich group has just come to buy.
+/// is held at (cheat); `period`: the number of the month.
 pub fn welcome_groups(
     catalog: &PriceCatalog,
     world: &mut World,
@@ -218,8 +227,8 @@ pub fn welcome_groups(
     partners: i64,
     held_at: Option<i64>,
     arrival: &mut impl FnMut(&str) -> Result<Citizen, PriceError>,
-) -> Result<Vec<String>, PriceError> {
-    let mut wealthy = Vec::new();
+) -> Result<Welcomed, PriceError> {
+    let mut welcomed = Welcomed::default();
     let houses = house_ids(catalog, world)?;
     if let Some(held) = held_at {
         for id in &houses {
@@ -228,9 +237,14 @@ pub fn welcome_groups(
                 settle(house, citizens, id, held, turn, arrival)?;
             }
         }
-        return Ok(wealthy);
+        return Ok(welcomed);
     }
     let prestige = prestige(catalog, &measures_of(catalog, world, citizens, &houses, partners)?)?;
+    // The better known the city, the more its newcomers have.
+    let nest_egg = 100 * match prestige {
+        Some(level) => fact(level, "nestEgg")?,
+        None => figure(catalog, "UNKNOWN_CITY_NEST_EGG")?,
+    };
 
     for id in &houses {
         let house = world.buildings.get_mut(id).expect("a house");
@@ -242,10 +256,13 @@ pub fn welcome_groups(
         if !can_take_group(catalog, house, turn)? {
             house.booking = None;
         } else if turn >= due {
-            if house.inhabitants == 0 && house.booking.as_ref().is_some_and(|booking| booking.by == WEALTH) {
-                wealthy.push(id.clone());
+            let rich = house.inhabitants == 0 && house.booking.as_ref().is_some_and(|booking| booking.by == WEALTH);
+            let count = arrive(catalog, house, citizens, id, turn, arrival)?;
+            if rich {
+                welcomed.wealthy.push(id.clone());
+            } else {
+                welcomed.nest_eggs.insert(id.clone(), count * nest_egg);
             }
-            arrive(catalog, house, citizens, id, turn, arrival)?;
         }
     }
 
@@ -276,7 +293,9 @@ pub fn welcome_groups(
         let Some(groups) = applicants.get_mut(group(catalog, house)?).filter(|groups| **groups > 0) else { continue };
         if is_on_offer(catalog, house, turn)? {
             *groups -= 1;
-            arrive(catalog, house, citizens, id, turn, arrival)?;
+            // A house takes one group a day (`is_on_offer`).
+            let count = arrive(catalog, house, citizens, id, turn, arrival)?;
+            welcomed.nest_eggs.insert(id.clone(), count * nest_egg);
         }
     }
     let decides = match prestige {
@@ -316,7 +335,7 @@ pub fn welcome_groups(
     if let Some(camp) = camp {
         world.buildings.get_mut(&camp).expect("a house").applicants = applicants;
     }
-    Ok(wealthy)
+    Ok(welcomed)
 }
 
 /// What the explorers' day is played under.
@@ -507,6 +526,8 @@ pub fn settle_emigration(
 ) -> Result<(), String> {
     let failed = |error: LedgerError| format!("{error:?}");
     let bank = world.buildings.iter().find(|(_, building)| building.kind == "Bank").map(|(id, _)| id.clone());
+    let company = property_company(catalog, world).map_err(|error| format!("{error:?}"))?;
+    let books = Books { chart, hamlet_id, date };
     for (id, &pop) in emigration.populations {
         let leaver = emigration.leavers.iter().find(|leaver| leaver.house_id == *id);
         if pop > 0 && leaver.is_none() {
@@ -517,10 +538,13 @@ pub fn settle_emigration(
             Some(leaver) if pop > 0 => (held * leaver.left).div_euclid(leaver.before).max(0),
             _ => held.max(0),
         };
-        let cash = share_of(cash_of(journal, hamlet_id, &account));
-        let savings = if bank.is_some() { share_of(journal.fold().balance_of(SAVINGS_ACCOUNT, Some(&account), Some(hamlet_id), None)) } else { 0 };
         let kind = &world.buildings[id].kind;
         let name = catalog.definition(kind).map_err(|error| format!("{error:?}"))?["displayName"].as_str().ok_or_else(|| format!("\"{kind}\" has no catalog name"))?;
+        if let (0, Some(company)) = (pop, &company) {
+            books.return_deposit(journal, id, name, company).map_err(failed)?;
+        }
+        let cash = share_of(cash_of(journal, hamlet_id, &account));
+        let savings = if bank.is_some() { share_of(journal.fold().balance_of(SAVINGS_ACCOUNT, Some(&account), Some(hamlet_id), None)) } else { 0 };
         let key = format!("emigration:{}:{}:{id}", emigration.stage, date.turn);
         let household = |kind: &str, amount: i64, description: String, key: String| Request {
             kind: kind.to_owned(),
@@ -546,7 +570,6 @@ pub fn settle_emigration(
             must_record(journal, chart, hamlet_id, date, Request { counterparty: Some(bank.clone()), ..line }).map_err(failed)?;
             must_record(journal, chart, hamlet_id, date, paid).map_err(failed)?;
         }
-        let books = Books { chart, hamlet_id, date };
         let repaid = if pop == 0 { books.leave_house(journal, id, name, cash + savings).map_err(failed)? } else { 0 };
         let taken = cash + savings - repaid;
         if taken == 0 {

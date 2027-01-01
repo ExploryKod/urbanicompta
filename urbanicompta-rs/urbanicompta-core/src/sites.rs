@@ -266,6 +266,8 @@ pub struct SiteDay<'a, M: Market> {
     pub cash: i64,
     /// What each household that borrowed has still to draw of its loan, in centimes.
     pub loans: &'a BTreeMap<String, i64>,
+    /// The bank that lends it, by household; the city lends the others.
+    pub lenders: &'a BTreeMap<String, String>,
     /// What an account that has a house built holds, in centimes: its building, its kind.
     pub payer_cash: &'a dyn Fn(&str, &str) -> i64,
     /// What a company holds before its day on the sites, in centimes.
@@ -542,8 +544,8 @@ fn subsidised(figures: &Figures, needs: &Needs, site: &Site) -> i64 {
     billed(figures, needs, site) * site.subsidy_percent / 100
 }
 
-/// The lines of a day of works somebody else than the city pays: what the city lends a household first, then the works, then the city's share.
-fn paid_by_other(site: &Site, (building, account): (&str, &str), depot: &str, own: i64, subsidy: i64, key: &str) -> Vec<Request> {
+/// The lines of a day of works somebody else than the city pays: what the city or the bank (`lender`) lends a household first, then the works, then the city's share.
+fn paid_by_other(site: &Site, (building, account): (&str, &str), lender: Option<&String>, depot: &str, own: i64, subsidy: i64, key: &str) -> Vec<Request> {
     let line = |kind: &str, amount: i64, of_payer: bool, counterparty: Option<&str>, transaction: String, business: String| Request {
         kind: kind.to_owned(),
         amount,
@@ -559,8 +561,12 @@ fn paid_by_other(site: &Site, (building, account): (&str, &str), depot: &str, ow
     let mut lines = Vec::new();
     if own > 0 {
         if account == PERSONAL_ACCOUNT {
-            lines.push(line("mortgage_drawn", own, false, Some(building), format!("{key}:loan"), format!("{key}:mortgage_drawn")));
-            lines.push(line("mortgage_received", own, true, None, format!("{key}:loan"), format!("{key}:mortgage_received")));
+            let drawn = line("mortgage_drawn", own, false, Some(building), format!("{key}:loan"), format!("{key}:mortgage_drawn"));
+            lines.push(match lender {
+                Some(bank) => Request { kind: "bank_mortgage_drawn".to_owned(), account_building_id: Some(bank.clone()), ..drawn },
+                None => drawn,
+            });
+            lines.push(line("mortgage_received", own, true, lender.map(String::as_str), format!("{key}:loan"), format!("{key}:mortgage_received")));
         }
         lines.push(line("house_works", own, true, Some(depot), key.to_owned(), key.to_owned()));
     }
@@ -719,7 +725,7 @@ pub fn work_sites<M: Market>(catalog: &PriceCatalog, world: &mut World, sites: &
                 if let Some(payer) = &payer {
                     cash -= subsidy;
                     *payers.get_mut(payer).expect("just read") -= bill - subsidy;
-                    lines.extend(paid_by_other(&worked, (&payer.0, &payer.1), &depot.id, bill - subsidy, subsidy, &key));
+                    lines.extend(paid_by_other(&worked, (&payer.0, &payer.1), day.lenders.get(&payer.0), &depot.id, bill - subsidy, subsidy, &key));
                 } else {
                     cash -= bill;
                     lines.push(Request { counterparty: Some(depot.id.clone()), ..spent(&worked, bill, "works", &key) });

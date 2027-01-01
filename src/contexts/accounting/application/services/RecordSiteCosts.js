@@ -48,18 +48,18 @@ export class RecordSiteCosts {
     const account = { accountBuildingId: payer.buildingId, accountKind: payer.accountKind };
     if (own > 0) {
       if (payer.accountKind === PERSONAL_ACCOUNT) {
-        await this.lend({ turn, houseId: payer.buildingId, centimes: own, key, description: constructionOf(site.type) });
+        await this.lend({ turn, houseId: payer.buildingId, lender: null, centimes: own, key, description: constructionOf(site.type) });
       }
       await this.#must({ ...common, ...account, type: 'house_works', amount: own / 100, counterpartyBuildingId: depotId, businessKey: key });
     }
     if (subsidy > 0) await this.#must({ ...common, type: 'construction_subsidy', amount: subsidy / 100, counterpartyBuildingId: depotId, businessKey: `${key}:subsidy` });
   }
 
-  /** The city lends a household a part of its mortgage: both sides. @param {{ turn: number, houseId: string, centimes: number, key: string, description: string }} params */
-  async lend({ turn, houseId, centimes, key, description }) {
+  /** The city, or the bank `lender`, lends a household a part of its mortgage: both sides. @param {{ turn: number, houseId: string, lender: string | null, centimes: number, key: string, description: string }} params */
+  async lend({ turn, houseId, lender, centimes, key, description }) {
     const common = { turn, amount: centimes / 100, description, buildingInstanceId: houseId, transactionId: `${key}:loan` };
-    await this.#must({ ...common, type: 'mortgage_drawn', counterpartyBuildingId: houseId, businessKey: `${key}:mortgage_drawn` });
-    await this.#must({ ...common, type: 'mortgage_received', accountBuildingId: houseId, accountKind: PERSONAL_ACCOUNT, businessKey: `${key}:mortgage_received` });
+    await this.#must({ ...common, type: lender ? 'bank_mortgage_drawn' : 'mortgage_drawn', accountBuildingId: lender, counterpartyBuildingId: houseId, businessKey: `${key}:mortgage_drawn` });
+    await this.#must({ ...common, type: 'mortgage_received', accountBuildingId: houseId, accountKind: PERSONAL_ACCOUNT, counterpartyBuildingId: lender, businessKey: `${key}:mortgage_received` });
   }
 
   /** @param {{ turn: number, site: object, hubId: string, good: string, units: number, unitPrice: number, buyerId: string | null }} params `buyerId`: the company that buys them, null for the city */
@@ -94,6 +94,11 @@ export class RecordSiteCosts {
   async deliver({ turn, site }) {
     const account = constructionAccountOf({ description: constructionOf(site.type), ownerStands: await this.deps.ownerStands() });
     await this.#close({ turn, site, type: 'od_site_delivered', account });
+  }
+
+  /** The house the city had sold before building it stands: what it cost leaves the city's books. @param {{ turn: number, site: object }} params */
+  async deliverSold({ turn, site }) {
+    await this.#close({ turn, site, type: 'od_site_sold', account: '675' });
   }
 
   /**

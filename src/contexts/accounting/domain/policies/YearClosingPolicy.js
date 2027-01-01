@@ -48,6 +48,11 @@ export const KEPT_BY_PURGE_TYPES = Object.freeze(new Set([
   // Who owns the houses, and the loans the households repay over years (HouseTitlePolicy.js, MortgagePolicy.js).
   HOUSE_TITLE_TYPE,
   ...MORTGAGE_TYPES,
+  // The deposits of the tenants: a house's own story tells when it was let, and to whom its deposit went back.
+  'rent_deposit_paid',
+  'rent_deposit_received',
+  'rent_deposit_returned',
+  'rent_deposit_recovered',
   // The State's arrears: what it owes, and to whom, outlives the year it was booked in (StateArrearsPolicy.js).
   ...Object.keys(STATE_ARREARS_KINDS).flatMap((kind) => Object.values(stateArrearsTypesOf(kind))),
 ]));

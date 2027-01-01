@@ -72,6 +72,14 @@ export const HOUSEHOLD_CASH_BUFFER_MONTHS = 1;
 export const HOUSEHOLD_SAVINGS_BASE_SHARE = 0.2;
 export const HOUSEHOLD_SAVINGS_RATE_SENSITIVITY = 2;
 
+/**
+ * What the bank lends a household for its house (docs/gameplay/TENTS_AND_HOUSES.md): the policy rate of the day it signs plus this spread, for this many months, as long as an instalment takes no more
+ * than this share of the household's income. Its own rules: the player sets those of the city's loans only.
+ */
+export const HOUSE_LOAN_SPREAD = 0.04;
+export const HOUSE_LOAN_MONTHS = 84;
+export const HOUSE_LOAN_PRUDENCE = 0.35;
+
 /** What the bank adds to the policy rate on what it lends the city, per type of loan: the commercial loan is longer and larger, so dearer. */
 export const LOAN_RATE_SPREADS = Object.freeze({
   bank: 0.06,

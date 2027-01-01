@@ -5,7 +5,7 @@ Construit le 2026-12-26. Ce document explique la règle et ses raisons ; le plan
 
 ## En une phrase
 
-**Une tente est gratuite, une vraie maison se paie** : le joueur décide à qui il confie l'argent, et avec quel risque.
+**Une tente est gratuite, une vraie maison se paie** : pour chaque foyer, le joueur décide s'il loue ou s'il achète, avec l'argent de qui, et avec quel risque. Rien ne se décide tout seul.
 
 ## La tente
 
@@ -39,14 +39,30 @@ Une vraie maison demande **6 planches et 2 pierres** (`SITE_KINDS.house.goods`) 
 
 | Qui paie | Propriétaire | Le risque |
 |---|---|---|
-| La SCI, avec un capital de la ville | la SCI | l'apport ne revient pas au Trésor |
-| La SCI, avec ses bénéfices gardés | la SCI | aucun pour la ville ; les fondateurs vivent avec moins |
-| Les habitants, avec un prêt de la ville | les habitants | trois mensualités manquées : habitants et argent perdus |
+| La SCI, avec un capital de la ville ; le foyer **loue** | la SCI | l'apport ne revient pas au Trésor |
+| La SCI, avec ses bénéfices gardés ; le foyer **loue** | la SCI | aucun pour la ville ; les fondateurs vivent avec moins |
+| Les habitants, avec un **prêt de la ville** | les habitants | trois mensualités manquées : habitants et argent perdus |
+| Les habitants, avec un **prêt de la banque** | les habitants | les habitants partent ; c'est la banque qui perd l'argent |
+| Les habitants, **comptant** | les habitants | aucun : la ville a touché le prix avant de bâtir |
 | Des arrivants riches | eux | ils partent avec leur fortune si la ville déçoit |
 
 **À qui est une maison** se lit dans le journal (`info_house_title`, `HouseTitlePolicy.js`) : sans titre, elle est à la SCI. Une maison revenue à la ville loge ses habitants sans loyer jusqu'à ce qu'elle soit cédée.
 
-## Le prêt
+## Les quatre chemins
+
+Les conditions sont calculées une seule fois (`HomeOfferPolicy.js`, `HousingLoanOfferPolicy.js`) : l'écran montre celles que l'ordre vérifie. Un chemin fermé reste visible, avec ce qui manque, pour que le joueur attende en
+connaissance de cause. Le revenu retenu est le **plus faible** des derniers mois : un seul bon mois n'engage personne.
+
+- **Louer** : un revenu de `RENT_INCOME_MULTIPLE` fois le loyer, et un **dépôt de garantie** de `RENT_DEPOSIT_MONTHS` loyers. La SCI doit avoir de quoi bâtir ; sinon un bouton ouvre la somme à lui apporter. Le dépôt est une
+  dette de la SCI (1655, 2755 côté foyer) : il est rendu au départ, moins les loyers dus. Un groupe qui arrive dans une maison vide de la SCI laisse aussi le sien, autant que son argent le permet.
+- **Prêt de la ville** : voir plus bas.
+- **Prêt de la banque** : plus long, plus cher (taux directeur et `HOUSE_LOAN_SPREAD`), et la banque regarde son capital et ses réserves comme pour tout prêt. Elle porte la perte ; la ville récupère les murs. Une banque qui ferme
+  solde ses prêts : la maison revient alors à la ville.
+- **Comptant** : le foyer garde `CASH_PURCHASE_KEPT_MONTHS` mois de revenu. Pour une maison à bâtir, c'est une **vente sur plan** : la ville touche le prix, puis paie le chantier. Chantier abandonné, prix rendu.
+
+Un locataire peut racheter la maison où il vit, par les trois mêmes moyens, s'il ne doit aucun loyer.
+
+## Le prêt de la ville
 
 - L'**enveloppe** (`mortgageFund`) est un réglage. Ce qui en est prêté se déduit du journal (2748, et 6542 pour les pertes). La part pas encore prêtée est retirée de ce que la ville peut dépenser : le HUD montre
   l'argent **disponible**, et le résumé du budget dit ce qui est bloqué.
@@ -80,11 +96,15 @@ Des riches sont un **pari sur la ville** : ils paient tout eux-mêmes, mais exig
 
 ## Où c'est
 
-- Écran : Administrateur, « Maisons et SCI » (`admin/housing/`) ; fiche d'une maison, bouton « Vraie maison » ou « Propriété » (`housing/houseDeedModal.js`). Les deux passent par `housingDesk.js`.
+- Écran : Administrateur, « Maisons et SCI » (`admin/housing/`) : un plan de la ville avec ses seules maisons, une couleur par statut, puis une carte par maison (`housing/homesPlan.js`). Un clic remplace le plan par la fiche de la
+  maison : « Où ils en sont », puis « Décider » (`houseFileModel.js` pour les mots et les chiffres, `houseFileView.js` pour le dessin). Le bouton « Vraie maison » ou « Logement » d'une fiche sur la carte ouvre la même.
+  Tout passe par `housingDesk.js`.
+- On part de **chaque maison**, et non de la SCI ou des prêts : l'ancien écran par caisse obligeait à deviner à qui servait l'argent.
+- Le passé d'une maison (arrivée, bail, prêt, incidents) se lit dans le journal (`HouseStoryPolicy.js`), rien n'est stocké.
 - Dépêches de guidage : `housingGuidance.js`, chacune une fois.
 - Le joueur commande dans le navigateur (JS seul). Ce qui se joue tout seul existe des deux côtés : `sites.rs`, `mortgages.rs`, `immigration.rs`, comparés par les scénarios `sites`, `town`, `producer` et `ledger`.
 
 ## Limites à lever
 
 - La SCI ne reçoit de la ville ni prêt ni capital avec dividende.
-- Les prêts viennent de la ville seulement, pas d'une banque.
+- Les ordres du joueur (louer, prêter, acheter) vivent encore dans le navigateur, comme ses autres actions.

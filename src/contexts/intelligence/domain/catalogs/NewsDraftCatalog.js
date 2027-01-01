@@ -558,9 +558,9 @@ const MILESTONE_DRAFTS = {
     title: 'Ils dorment sous la tente',
     body: [
       'Vos premiers habitants vivent sous une **tente**. Elle est gratuite, mais ils y tombent plus souvent malades et ne font que les métiers **indispensables**.',
-      '## Bâtir de vraies maisons\n- 🏢 **La SCI des fondateurs** : elle bâtit et loue, avec un capital que vous lui apportez\n- 🏦 **Un prêt aux habitants** : ils deviennent propriétaires et remboursent la ville',
+      '## Bâtir de vraies maisons\n- 🔑 **Louer** : la SCI des fondateurs bâtit, avec un capital que vous lui apportez\n- 🏦 **Acheter avec un prêt** : de la ville ou de la banque\n- 💶 **Payer comptant** : avec l’argent du foyer',
       'Chaque choix a son prix. Rien ne presse : on peut vivre longtemps sous la tente.',
-      '> housing : Bâtir ou prêter\n> health : Suivre la santé des habitants',
+      '> housing : Louer ou acheter\n> health : Suivre la santé des habitants',
     ],
     teaser: 'Des toiles claquent au vent…',
   }),
@@ -737,13 +737,14 @@ const MILESTONE_DRAFTS = {
   }),
   // The city has reached a level of prestige it never had (PRESTIGE_LEVELS): told once for each level.
   'prestige-level': ({ level }) => {
-    const { label, asks, everyDays, waitingGroups } = prestigeFacts(level);
+    const { label, asks, everyDays, waitingGroups, nestEgg } = prestigeFacts(level);
     return {
       sourceId: 'city',
       categoryId: 'city_life',
       title: `Prestige ${level} : ${label.toLowerCase()}`,
       body: [
         `La réputation de la ville grandit. Un groupe vient maintenant **de lui-même** ${everyDays === 1 ? '**chaque jour**' : `tous les **${everyDays} jours**`}, tant qu’il reste des maisons libres.`,
+        `Les arrivants ont aussi plus de moyens : **${nestEgg} €** chacun, à dépenser chez vous.`,
         ...(waitingGroups > 0 ? [`Quand tout est plein, jusqu’à **${waitingGroups} groupes** attendent qu’une maison se construise, et s’y installent aussitôt.`] : []),
         `## Rien n’est acquis\nLe prestige **baisse** dès que la ville passe sous l’un de ces seuils :\n${Object.entries(asks).map(([factor, threshold]) => `- ${LEVEL_FACTORS[factor].emoji} **${threshold}${LEVEL_FACTORS[factor].unit}** ${LEVEL_FACTORS[factor].label.toLowerCase()}`).join('\n')}`,
       ].join('\n\n'),

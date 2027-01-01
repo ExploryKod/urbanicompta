@@ -106,7 +106,8 @@ export function balanceSheetOf(entries, buildingId, { accountKind = null, cash, 
       } else if (account === '101') capital -= net;
       // 164 and its sub-accounts, 1643 (a company's credit from the bank) and 1649 (what the bank owes the central bank for its refinancing): all borrowings.
       else if (account === '164' || account === '1643' || account === '1648' || account === '1649') loans -= net;
-      else if (account === '165') deposits -= net;
+      // 165 a bank's depositors, 1655 the tenants of the property company.
+      else if (account === '165' || account === '1655') deposits -= net;
       else if (account === '1678') issuedMoney -= net;
       else if (account === '1674') treasuryAccount -= net;
       else if (account === '1673') reservesHeld -= net;

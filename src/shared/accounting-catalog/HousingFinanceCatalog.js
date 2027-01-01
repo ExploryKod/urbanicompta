@@ -16,9 +16,19 @@ export const MORTGAGE_PRUDENCES = Object.freeze([
   Object.freeze({ share: 0.5, label: 'Risqué' }),
 ]);
 
+/** To rent: the income the household must have for each euro of rent, and the deposit it leaves the property company, in months of rent, given back when it leaves or buys. */
+export const RENT_INCOME_MULTIPLE = 3;
+export const RENT_DEPOSIT_MONTHS = 2;
+
+/** To buy without a loan: the months of income the household keeps to live on, its price paid. */
+export const CASH_PURCHASE_KEPT_MONTHS = 1;
+
 /** The instalments the player can put off in one go: the loan lasts that much longer. */
 export const MORTGAGE_DEFERRAL_MONTHS = 3;
 
 /** The account of what the households owe the city, apart from the loans to the companies (274): the envelope is read from its balance. And the account of what will never be repaid. */
 export const MORTGAGE_ACCOUNT = '2748';
 export const MORTGAGE_LOSS_ACCOUNT = '6542';
+
+/** What a tenant left the property company as a deposit, in the household's books. */
+export const RENT_DEPOSIT_ACCOUNT = '2755';

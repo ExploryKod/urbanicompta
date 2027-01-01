@@ -69,6 +69,20 @@ Un niveau est un **palier** : un seuil chiffré par facteur (`asks`), et il faut
 - **Vraies maisons** : la part des colons qui ne vivent pas sous une tente ([TENTS_AND_HOUSES.md](TENTS_AND_HOUSES.md)).
 - À partir du niveau 4, la ville crée une **demande de logement**, et quelques groupes arrivent **riches**, là où une maison peut vite atteindre le niveau 3.
 
+## Le pécule des arrivants
+
+Chaque arrivant apporte de l'argent de l'étranger sur le compte de son foyer, pour acheter avant sa première paie. Construit le 2027-01-01, en Rust seulement.
+
+| Prestige | 0 | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|---|
+| Par personne | 8 € | 12 € | 16 € | 24 € | 32 € | 40 € | 48 € |
+
+- **Pourquoi** : un groupe ordinaire arrivait avec rien. Il ne pouvait rien acheter avant sa paie, et jamais s'il restait sans emploi ni allocation.
+- **8 €** est le juste nécessaire : le salaire de départ d'un mois. Le prestige compté est celui du **jour de l'arrivée**, pas de la réservation.
+- La ville ne paie rien. C'est de l'argent venu d'ailleurs, converti par la banque centrale comme la fortune des groupes riches, qui n'ont pas de pécule en plus.
+- Ce n'est pas un **revenu** : le délai « Aucun revenu » court quand même. Ceux qui partent remportent ce qu'il en reste.
+- Chiffres : `UNKNOWN_CITY_NEST_EGG` et `nestEgg` (`ImmigrationCatalog.js`) ; écriture `immigration_nest_egg` (`bring_nest_egg`, `mortgages.rs`). Premières valeurs, à régler en jouant.
+
 ## Les trois niveaux du HUD
 
 Prestige, **économie** et **santé** sont affichés en permanence en haut de l'écran (`cityLevelsHud.js`), chacun de 0 à 6. Au survol, ou d'un appui (qui le garde ouvert), un panneau montre tous

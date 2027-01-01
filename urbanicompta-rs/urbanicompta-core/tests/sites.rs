@@ -60,6 +60,7 @@ fn the_sites_go_up_as_in_js() {
                     date: Date { turn: turn as u32, year: 0, month_index: 0 },
                     cash,
                     loans: &loans,
+                    lenders: &BTreeMap::new(),
                     payer_cash: &|_: &str, _: &str| owners,
                     company_cash: &|id: &str| companies[id],
                 },

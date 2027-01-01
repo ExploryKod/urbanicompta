@@ -11,7 +11,7 @@ import { DRINK_WORDS, MEAL_LABELS } from '../../../../../shared/population/MealC
 import { SOCIAL_CATEGORY } from '../../../../../shared/population/socialCategoryCatalog.js';
 import { houseIsOutsideHealth } from '../../../../../shared/population/workforceQueries.js';
 import { getConsumerEntries } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
-import { openHouseDeed } from '../../../housing/houseDeedModal.js';
+import { openHouseFile } from '../../../housing/houseFileModal.js';
 import { residentialGroupForType } from '../../../shell/ResidentialGroupLabels.js';
 import { LABOUR_SIGNS, PEOPLE_SIGNS } from '../../../shell/SignCatalog.js';
 import { BUILDING_INFO_TAB_IDS } from '../../buildingInfoTabCatalog.js';
@@ -156,7 +156,7 @@ export function formatHouseSummaryModel(vm) {
     explorers: vm.explorers ?? null,
     history: formatHouseHistory(vm),
     deed: vm.uniqueId && vm.housingDesk && !houseIsOutsideHealth(vm.buildingType)
-      ? { ...(vm.houseLevel === TENT_LEVEL ? { icon: '🏠', label: 'Vraie maison', title: 'la faire bâtir à la place de la tente' } : { icon: '🔑', label: 'Propriété', title: 'à qui est la maison, et son prêt' }), open: () => openHouseDeed(vm.housingDesk, vm.uniqueId) }
+      ? { ...(vm.houseLevel === TENT_LEVEL ? { icon: '🏠', label: 'Vraie maison', title: 'la louer ou l’acheter à la place de la tente' } : { icon: '🔑', label: 'Logement', title: 'louée ou achetée, et le prêt' }), open: () => openHouseFile(vm.housingDesk, vm.uniqueId) }
       : null,
   };
 }

@@ -39,6 +39,35 @@ export class HouseSales {
     await this.deps.giveTitle({ turn, houseId, owner: buyer });
   }
 
+  /**
+   * The city sells a household the house it will have built in the place of its tent: the price is paid whole now, the title is given at once and says who the house is for.
+   * @param {{ turn: number, houseId: string, centimes: number, buyer: { buildingId: string, accountKind: string } }} params `centimes`: the price of the works, the ground is sold apart
+   */
+  async sellOnPlan({ turn, houseId, centimes, buyer }) {
+    const key = `${houseId}:${turn}`;
+    const flow = { turn, amount: centimes / 100, buildingInstanceId: houseId, description: `Maison à bâtir vendue - ${await this.deps.nameOf(houseId)}`, transactionId: `house_sale:${key}` };
+    await this.#must({ ...flow, type: 'house_purchase', accountBuildingId: buyer.buildingId, accountKind: buyer.accountKind, businessKey: `house_purchase:${key}` });
+    await this.#must({ ...flow, type: 'house_sale', counterpartyBuildingId: buyer.buildingId, businessKey: `house_sale:${key}` });
+    await this.deps.giveTitle({ turn, houseId, owner: buyer });
+  }
+
+  /** The house sold before it was built will not be: its household gets the whole price back, its ground included. @param {{ turn: number, houseId: string }} params */
+  async refundPlan({ turn, houseId }) {
+    const account = accountKeyOf({ accountBuildingId: houseId, accountKind: PERSONAL_ACCOUNT });
+    const paid = (await this.deps.getJournalEntries()).filter((entry) => accountKeyOf(entry) === account && ['house_purchase', 'land_purchase'].includes(entry.type));
+    const signed = Math.max(...paid.map((entry) => entry.turn));
+    const centimes = paid.filter((entry) => entry.turn === signed).reduce((sum, { amount }) => sum + Math.round(amount * 100), 0);
+    if (!(centimes > 0)) throw new Error(`[house-sale] the household of ${houseId} paid nothing for a house to build`);
+    const key = `${houseId}:${turn}`;
+    const flow = { turn, amount: centimes / 100, buildingInstanceId: houseId, description: `Maison jamais bâtie remboursée - ${await this.deps.nameOf(houseId)}`, transactionId: `house_refund:${key}` };
+    const refund = { ...flow, type: 'house_refund_paid', counterpartyBuildingId: houseId, businessKey: `house_refund_paid:${key}` };
+    const given = await this.deps.recordLedgerEntry(refund);
+    if (given.reason === 'treasury_insufficient') throw new Error(`La ville doit d’abord rembourser cette maison à ses habitants, et n’a pas ${centimes / 100} €.`);
+    if (!given.recorded) throw new Error(`[house-sale] the refund of ${houseId} was not recorded: ${given.reason}`);
+    await this.#must({ ...flow, type: 'house_refund_received', accountBuildingId: houseId, accountKind: PERSONAL_ACCOUNT, businessKey: `house_refund_received:${key}` });
+    await this.deps.giveTitle({ turn, houseId, owner: null });
+  }
+
   /** A household comes rich: its fortune enters the city with it, and it buys its house. @param {{ turn: number, houseId: string, fortune: number, centimes: number }} params */
   async welcome({ turn, houseId, fortune, centimes }) {
     await this.#must({

@@ -36,7 +36,7 @@ export async function guideHousing({ houses, time, monthStarts, announce, desk, 
   if (![...yards].some((type) => standing.has(type))) await announce({ milestoneId: 'tents-without-yard', params: { yardType: [...yards][0] } });
   const { company, tents: plots, fund, costOfMoney, settings } = await desk.describeCompany();
   const free = plots.filter(({ building }) => !building);
-  if (company && free.some(({ missing }) => missing === 0)) await announce({ milestoneId: 'company-can-build' });
+  if (company && free.some(({ rentable }) => rentable)) await announce({ milestoneId: 'company-can-build' });
   if (fund.fund === 0 && free.some(({ creditworthy }) => creditworthy)) await announce({ milestoneId: 'loan-ready' });
   if (fund.fund > 0 && costOfMoney !== null && costOfMoney > settings.mortgageRate) await announce({ milestoneId: 'lending-at-a-loss', params: { paid: costOfMoney, received: settings.mortgageRate } });
 }

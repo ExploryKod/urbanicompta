@@ -519,19 +519,12 @@
     border: none;
     appearance: none;
     border-radius: var(--border-radius-small);
-    background: #fff3e0;
     color: inherit;
     font: inherit;
     font-size: 14px;
     text-align: left;
     overflow-wrap: anywhere;
     cursor: pointer;
-}
-
-/* The company cannot pay for this one yet: still opened, for the sheet says what is missing and offers the loan. */
-.housing-tent--short {
-    background: #eceef0;
-    color: #5b6470;
 }
 
 .housing-tent__sign {
