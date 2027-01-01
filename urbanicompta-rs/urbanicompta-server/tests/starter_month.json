@@ -1,0 +1,816 @@
+{
+ "settings": {
+  "housingTaxRate": 0.1,
+  "taxCollection": {
+   "housing": 100,
+   "income": 100,
+   "vat": 100,
+   "corporate": 100,
+   "customs": 100
+  },
+  "depositRate": 0.12000000000000001,
+  "salary": {
+   "minimumWageMode": "fixed",
+   "minimumWage": 6,
+   "minimumWageBasketRatio": 1.5,
+   "salaryTaxThreshold1": 8,
+   "salaryTaxRate1": 0.1,
+   "salaryTaxThreshold2": 30,
+   "salaryTaxRate2": 0.2,
+   "unemploymentBenefitRate": 0.6,
+   "employerContributionRate": 0.25,
+   "employeeContributionRate": 0.1,
+   "rentCapRate": 0.04,
+   "administratorStipend": 8,
+   "gatheringAid": 0
+  },
+  "paidFounders": 1,
+  "sicknessCover": "none",
+  "insuranceMandatory": false,
+  "wageRates": {},
+  "subsidies": {
+   "water": 0,
+   "energy": 0,
+   "fire": 0,
+   "police": 0,
+   "primarySchool": 0,
+   "school": 0,
+   "library": 0,
+   "doctor": 0,
+   "hospital": 0,
+   "theatre": 0,
+   "cinema": 0,
+   "pub": 0
+  },
+  "vatRates": {
+   "wheat": 0,
+   "cabbage": 0,
+   "carrot": 0,
+   "turnip": 0,
+   "melon": 0,
+   "pumpkin": 0,
+   "egg": 0,
+   "milk": 0,
+   "coal": 0,
+   "petrol": 0,
+   "uranium": 0,
+   "exoticWood": 0,
+   "dattes": 0,
+   "firewood": 0,
+   "wood": 0,
+   "plank": 0,
+   "olive": 0,
+   "oil": 0,
+   "candle": 0,
+   "bandwidth": 0,
+   "decoratedPot": 0,
+   "decoratedPlate": 0,
+   "gildedPot": 0,
+   "gildedPlate": 0,
+   "bread": 0,
+   "cabbageSoup": 0,
+   "carrotCake": 0,
+   "book": 0,
+   "furniture": 0,
+   "plate": 0,
+   "pot": 0,
+   "amphora": 0,
+   "rock": 0,
+   "iron": 0,
+   "gold": 0,
+   "water": 0,
+   "energy": 0,
+   "fire": 0,
+   "police": 0,
+   "primarySchool": 0,
+   "school": 0,
+   "library": 0,
+   "doctor": 0,
+   "hospital": 0,
+   "theatre": 0,
+   "cinema": 0,
+   "pub": 0
+  },
+  "bank": {
+   "rate": 0.14,
+   "reserveRatio": 0.2,
+   "refinancingAvailable": false,
+   "frozen": false
+  },
+  "payoutRate": 0.5,
+  "operatingAids": {},
+  "rentControl": {
+   "enabled": false,
+   "capRate": 0.04
+  },
+  "houseSubsidyRate": 0.5,
+  "housingAidRate": 1,
+  "mortgageFund": 0,
+  "ownerRetentionRate": 0,
+  "corporateTaxRate": 0.25,
+  "gatheringAid": 0
+ },
+ "conditions": {
+  "yieldFactors": {
+   "wheat": 1.033,
+   "cabbage": 1.0165,
+   "carrot": 1.0198,
+   "turnip": 1.0165,
+   "melon": 1.0264,
+   "pumpkin": 1.0198,
+   "dattes": 1.0165,
+   "olive": 1.0231
+  },
+  "dealVolumes": {
+   "dealWood": 30,
+   "dealRock": 30,
+   "dealIron": 45,
+   "dealPotExport": 30,
+   "dealOil": 50,
+   "dealGold": 35,
+   "dealBook": 20,
+   "dealDecoratedPot": 20,
+   "dealDecoratedPlate": 20,
+   "dealGildedPot": 20,
+   "dealExoticWood": 15,
+   "dealWheatExport": 70,
+   "dealCarrotExport": 50,
+   "dealPumpkin": 50,
+   "dealCoal": 40,
+   "dealUranium": 10,
+   "dealGildedPlate": 15,
+   "dealFurniture": 15,
+   "dealAmphoraExport": 15,
+   "dealCarrotCake": 15,
+   "dealPetrol": 20
+  },
+  "vatRates": {
+   "wheat": 0,
+   "cabbage": 0,
+   "carrot": 0,
+   "turnip": 0,
+   "melon": 0,
+   "pumpkin": 0,
+   "egg": 0,
+   "milk": 0,
+   "coal": 0,
+   "petrol": 0,
+   "uranium": 0,
+   "exoticWood": 0,
+   "dattes": 0,
+   "firewood": 0,
+   "wood": 0,
+   "plank": 0,
+   "olive": 0,
+   "oil": 0,
+   "candle": 0,
+   "bandwidth": 0,
+   "decoratedPot": 0,
+   "decoratedPlate": 0,
+   "gildedPot": 0,
+   "gildedPlate": 0,
+   "bread": 0,
+   "cabbageSoup": 0,
+   "carrotCake": 0,
+   "book": 0,
+   "furniture": 0,
+   "plate": 0,
+   "pot": 0,
+   "amphora": 0,
+   "rock": 0,
+   "iron": 0,
+   "gold": 0,
+   "water": 0,
+   "energy": 0,
+   "fire": 0,
+   "police": 0,
+   "primarySchool": 0,
+   "school": 0,
+   "library": 0,
+   "doctor": 0,
+   "hospital": 0,
+   "theatre": 0,
+   "cinema": 0,
+   "pub": 0
+  },
+  "worldIndex": {
+   "wood": 0.964,
+   "rock": 0.953,
+   "iron": 1.047,
+   "pot": 0.949,
+   "oil": 0.98,
+   "gold": 0.976,
+   "book": 1.02,
+   "decoratedPot": 0.976,
+   "decoratedPlate": 1.021,
+   "gildedPot": 1.105,
+   "exoticWood": 1.059,
+   "wheat": 0.93,
+   "carrot": 0.92,
+   "pumpkin": 0.922,
+   "coal": 0.987,
+   "uranium": 0.937,
+   "gildedPlate": 0.976,
+   "furniture": 1.113,
+   "amphora": 1.058,
+   "carrotCake": 1.057,
+   "petrol": 1.042,
+   "bread": 0.996,
+   "cabbageSoup": 0.915,
+   "cabbage": 1.041,
+   "plate": 1.072
+  },
+  "importDuty": {
+   "exoticWood": 0.15,
+   "coal": 0.2,
+   "uranium": 0.4,
+   "petrol": 0.3,
+   "wheat": 0.1,
+   "carrot": 0.1,
+   "cabbage": 0.1,
+   "pot": 0.1,
+   "plate": 0.1,
+   "amphora": 0.1,
+   "wood": 0.1
+  },
+  "reachCategories": [
+   "wheat",
+   "carrot",
+   "cabbage",
+   "turnip",
+   "melon",
+   "pumpkin",
+   "egg",
+   "milk",
+   "bread",
+   "cabbageSoup"
+  ],
+  "needs": [
+   [
+    "wheat",
+    "carrot",
+    "cabbage",
+    "turnip",
+    "melon",
+    "pumpkin",
+    "egg",
+    "milk",
+    "bread",
+    "cabbageSoup"
+   ],
+   [
+    "furniture",
+    "plate",
+    "pot",
+    "amphora"
+   ],
+   [
+    "firewood"
+   ],
+   [
+    "oil",
+    "candle"
+   ],
+   [
+    "water"
+   ],
+   [
+    "energy"
+   ]
+  ],
+  "staffing": [
+   {
+    "type": "Farm-Wheat",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "Farm-Carrot",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "Farm-Cabbage",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "Farm-Turnip",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "Farm-Melon",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "Farm-Pumpkin",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "Farm-Hens",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "Farm-Cows",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "Farm-Olive",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "Factory-Plate",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "Factory-Pot",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "Factory-Amphora",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "Factory-Oil",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "Factory-Candle",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "Lumberjack",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "Lumberjack-Industry",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "Sawmill",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "Mine",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "Factory-Network",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "BuildersYard",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "Factory-Furniture",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "TradeWarehouse",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "Warehouse",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "Windmill-001",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "Market-Stall-Red",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "Bank",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "Insurance",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "WaterTank",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "PrimarySchool",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "School",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "Library",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "Doctor",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "Hospital",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "Theatre",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "Cinema",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "Pub",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "FireStation",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "PoliceStation",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "CoalPlant",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "PetrolPlant",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "NuclearPlant",
+    "priority": 3,
+    "limit": null
+   }
+  ],
+  "loseMode": true,
+  "difficulty": "easy"
+ },
+ "choices": {
+  "vatRates": {
+   "wheat": 0,
+   "cabbage": 0,
+   "carrot": 0,
+   "turnip": 0,
+   "melon": 0,
+   "pumpkin": 0,
+   "egg": 0,
+   "milk": 0,
+   "coal": 0,
+   "petrol": 0,
+   "uranium": 0,
+   "exoticWood": 0,
+   "dattes": 0,
+   "firewood": 0,
+   "wood": 0,
+   "plank": 0,
+   "olive": 0,
+   "oil": 0,
+   "candle": 0,
+   "bandwidth": 0,
+   "decoratedPot": 0,
+   "decoratedPlate": 0,
+   "gildedPot": 0,
+   "gildedPlate": 0,
+   "bread": 0,
+   "cabbageSoup": 0,
+   "carrotCake": 0,
+   "book": 0,
+   "furniture": 0,
+   "plate": 0,
+   "pot": 0,
+   "amphora": 0,
+   "rock": 0,
+   "iron": 0,
+   "gold": 0,
+   "water": 0,
+   "energy": 0,
+   "fire": 0,
+   "police": 0,
+   "primarySchool": 0,
+   "school": 0,
+   "library": 0,
+   "doctor": 0,
+   "hospital": 0,
+   "theatre": 0,
+   "cinema": 0,
+   "pub": 0
+  },
+  "importDuty": {
+   "exoticWood": 0.15,
+   "coal": 0.2,
+   "uranium": 0.4,
+   "petrol": 0.3,
+   "wheat": 0.1,
+   "carrot": 0.1,
+   "cabbage": 0.1,
+   "pot": 0.1,
+   "plate": 0.1,
+   "amphora": 0.1,
+   "wood": 0.1
+  },
+  "exportDuty": {
+   "wood": 0.15,
+   "rock": 0,
+   "iron": 0,
+   "pot": 0,
+   "oil": 0,
+   "gold": 0,
+   "book": 0,
+   "decoratedPot": 0,
+   "decoratedPlate": 0,
+   "gildedPot": 0,
+   "wheat": 0,
+   "carrot": 0,
+   "pumpkin": 0,
+   "gildedPlate": 0,
+   "furniture": 0,
+   "amphora": 0,
+   "carrotCake": 0,
+   "bread": 0,
+   "cabbageSoup": 0
+  },
+  "corporateTaxRate": 0.25,
+  "policyRate": 0.14,
+  "reserveRatio": 0.2,
+  "defaultPolicyRate": 0.14,
+  "defaultReserveRatio": 0.2,
+  "founderPlan": [
+   {
+    "type": "founder-forager",
+    "priority": 1,
+    "limit": null
+   },
+   {
+    "type": "founder-wood",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "founder-builder",
+    "priority": 3,
+    "limit": null
+   },
+   {
+    "type": "founder-collector",
+    "priority": 1,
+    "limit": 1
+   },
+   {
+    "type": "founder-explorer",
+    "priority": 3,
+    "limit": 1
+   },
+   {
+    "type": "founder-work:Farm-Wheat",
+    "priority": 1,
+    "limit": 0
+   },
+   {
+    "type": "founder-work:Farm-Carrot",
+    "priority": 1,
+    "limit": 0
+   },
+   {
+    "type": "founder-work:Farm-Cabbage",
+    "priority": 1,
+    "limit": 0
+   },
+   {
+    "type": "founder-work:Farm-Turnip",
+    "priority": 1,
+    "limit": 0
+   },
+   {
+    "type": "founder-work:Farm-Melon",
+    "priority": 1,
+    "limit": 0
+   },
+   {
+    "type": "founder-work:Farm-Pumpkin",
+    "priority": 1,
+    "limit": 0
+   },
+   {
+    "type": "founder-work:Farm-Hens",
+    "priority": 1,
+    "limit": 0
+   },
+   {
+    "type": "founder-work:Farm-Cows",
+    "priority": 1,
+    "limit": 0
+   },
+   {
+    "type": "founder-work:Farm-Olive",
+    "priority": 1,
+    "limit": 0
+   },
+   {
+    "type": "founder-work:Lumberjack",
+    "priority": 1,
+    "limit": 0
+   },
+   {
+    "type": "founder-work:Lumberjack-Industry",
+    "priority": 1,
+    "limit": 0
+   },
+   {
+    "type": "founder-work:Sawmill",
+    "priority": 1,
+    "limit": 0
+   },
+   {
+    "type": "founder-work:BuildersYard",
+    "priority": 1,
+    "limit": 0
+   },
+   {
+    "type": "founder-work:Windmill-001",
+    "priority": 1,
+    "limit": 0
+   },
+   {
+    "type": "founder-work:Market-Stall-Red",
+    "priority": 1,
+    "limit": 0
+   },
+   {
+    "type": "founder-work:WaterTank",
+    "priority": 1,
+    "limit": 0
+   }
+  ],
+  "freeTime": [
+   {
+    "type": "free-forage:artisans",
+    "activity": "forage",
+    "group": "artisans",
+    "priority": 4,
+    "limit": null
+   },
+   {
+    "type": "free-wood:artisans",
+    "activity": "wood",
+    "group": "artisans",
+    "priority": 5,
+    "limit": null
+   },
+   {
+    "type": "free-build:artisans",
+    "activity": "build",
+    "group": "artisans",
+    "priority": 5,
+    "limit": null
+   },
+   {
+    "type": "free-explore:artisans",
+    "activity": "explore",
+    "group": "artisans",
+    "priority": 3,
+    "limit": 0
+   },
+   {
+    "type": "free-forage:merchants",
+    "activity": "forage",
+    "group": "merchants",
+    "priority": 4,
+    "limit": null
+   },
+   {
+    "type": "free-wood:merchants",
+    "activity": "wood",
+    "group": "merchants",
+    "priority": 5,
+    "limit": null
+   },
+   {
+    "type": "free-build:merchants",
+    "activity": "build",
+    "group": "merchants",
+    "priority": 5,
+    "limit": null
+   },
+   {
+    "type": "free-explore:merchants",
+    "activity": "explore",
+    "group": "merchants",
+    "priority": 3,
+    "limit": 0
+   },
+   {
+    "type": "free-forage:scholars",
+    "activity": "forage",
+    "group": "scholars",
+    "priority": 4,
+    "limit": null
+   },
+   {
+    "type": "free-wood:scholars",
+    "activity": "wood",
+    "group": "scholars",
+    "priority": 5,
+    "limit": null
+   },
+   {
+    "type": "free-build:scholars",
+    "activity": "build",
+    "group": "scholars",
+    "priority": 5,
+    "limit": null
+   },
+   {
+    "type": "free-explore:scholars",
+    "activity": "explore",
+    "group": "scholars",
+    "priority": 3,
+    "limit": 0
+   }
+  ],
+  "worldMarket": {
+   "monthKey": 21,
+   "indices": {
+    "wood": 0.964,
+    "rock": 0.953,
+    "iron": 1.047,
+    "pot": 0.949,
+    "oil": 0.98,
+    "gold": 0.976,
+    "book": 1.02,
+    "decoratedPot": 0.976,
+    "decoratedPlate": 1.021,
+    "gildedPot": 1.105,
+    "exoticWood": 1.059,
+    "wheat": 0.93,
+    "carrot": 0.92,
+    "pumpkin": 0.922,
+    "coal": 0.987,
+    "uranium": 0.937,
+    "gildedPlate": 0.976,
+    "furniture": 1.113,
+    "amphora": 1.058,
+    "carrotCake": 1.057,
+    "petrol": 1.042,
+    "bread": 0.996,
+    "cabbageSoup": 0.915,
+    "cabbage": 1.041,
+    "plate": 1.072
+   },
+   "ahead": {}
+  },
+  "worldHarvest": 1.109,
+  "climate": {
+   "year": 1,
+   "phase": "normal",
+   "ahead": {}
+  },
+  "worldClimate": {
+   "year": 1,
+   "phase": "plentiful",
+   "ahead": {}
+  }
+ }
+}

@@ -1,4 +1,5 @@
 import db from '../dexie/db.js';
+import { natureAtStartOf } from '../../../shared/building-catalog/depositQueries.js';
 import { canonicalizeHouseRecord } from '../../../shared/building-identity/index.js';
 import { createCitizen } from '../../../shared/citizens/Citizen.js';
 import { CALENDAR_SETTING_NAME } from '../../../config/events.js';
@@ -63,6 +64,8 @@ export async function importPrefab(prefab) {
         slug: startingHamlet.slug,
         name: startingHamlet.name,
         natureSeeded: true,
+        // The player's game begins on the saved city's day.
+        natureAtStart: natureAtStartOf(buildingRows),
         unlocked: true,
         // Who works where as the player had set it, the founders included.
         employmentStaffing: city.staffing,

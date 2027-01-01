@@ -58,6 +58,7 @@ import * as skills from '../../src/shared/population/skillCatalog.js';
 import * as socialCategories from '../../src/shared/population/socialCategoryCatalog.js';
 import * as collectionRefusals from '../../src/shared/resource-catalog/CollectionRefusalCatalog.js';
 import * as wildFoods from '../../src/shared/resource-catalog/WildFoodCatalog.js';
+import { lossMonthsByGood } from '../../src/shared/resource-catalog/LossCauseCatalog.js';
 import * as resourceCategories from '../../src/shared/resource-catalog/ResourceCategoryCatalog.js';
 import * as scarcity from '../../src/shared/resource-catalog/ScarcityCatalog.js';
 import * as valueChain from '../../src/shared/resource-catalog/ValueChainCatalog.js';
@@ -103,6 +104,8 @@ const derived = Object.freeze({
   boughtToBeMadeByType: Object.fromEntries(Object.keys(buildings.buildingCatalog).map((type) => [type, goodsBoughtToBeMade(type)]).filter(([, goods]) => goods.length > 0)),
   // The stocks the player may reserve squares of, with what can fill them.
   stockZonesByType: Object.fromEntries(Object.keys(buildings.buildingCatalog).map((type) => [type, stockZonesOf(type)]).filter(([, zones]) => zones.length > 0)),
+  // How many months a loss of each good is told.
+  lossMonthsByGood: lossMonthsByGood(),
   // The harvest month of each field that feeds the citizens.
   harvestScheduleByType: Object.fromEntries(Object.keys(buildings.buildingCatalog).map((type) => [type, harvestScheduleOf([type])]).filter(([, schedule]) => schedule.values.length > 0)),
   // The posts a company's month, and the unit it makes, are costed on.

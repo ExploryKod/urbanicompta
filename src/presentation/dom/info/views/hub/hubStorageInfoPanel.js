@@ -7,7 +7,9 @@ import { formatHubOrders } from '../../presenters/formats/hubOrdersFormat.js';
 import { HUB_MAX_SQUARES, squareSizeOf } from '../../../../../shared/stock-squares/StockSquarePolicy.js';
 import { HUB_ZONE } from '../../../../../shared/stock-squares/StockPlacesPolicy.js';
 import { hubStockPlan } from '../../presenters/formats/stockGridFormat.js';
+import { soonLostByGood, stockLotsModel } from '../../presenters/formats/stockLotsFormat.js';
 import { hubStockPlanElement } from '../stockGridView.js';
+import { stockLotsElement } from '../stockLotsView.js';
 import { stockPlacesElement } from '../stockPlacesView.js';
 import { showWarningToast } from '../../../shell/ToastNotifier.js';
 import { makeHubOrdersDraggable, renderHubOrdersBoard } from './hubOrdersBoardView.js';
@@ -19,11 +21,12 @@ import '../../../styles/modals/hub-orders.css';
  * @param {object} view
  * @param {string | null} flowId null for all of it
  * @param {boolean} planned as the player's orders will have it
+ * @param {Record<string, number>} soon the units of each good about to be lost
  */
-function stockElementOf(view, flowId, planned) {
+function stockElementOf(view, flowId, planned, soon) {
   // A hub of deals has no harvest and nothing left from one: those lines are for a hub that stores a crop or a product.
   const summary = view.storageViews.length > 0 ? { ...view, harvestInMonths: null, carryOverTotal: 0 } : view;
-  return hubStockPlanElement(hubStockPlan(view, flowId, formatHubStockSummary(summary), planned));
+  return hubStockPlanElement(hubStockPlan(view, flowId, formatHubStockSummary(summary), planned, planned ? {} : soon));
 }
 
 /**
@@ -93,10 +96,13 @@ export async function renderHubStorageInfoPanel({
   buildingId,
   supply,
   supplyView,
+  stockLots,
 }) {
   if (!container || !view) return;
 
   setBuildingInfoTitle(view.title);
+  const soon = soonLostByGood(stockLots);
+  const lots = stockLotsModel(stockLots);
 
   // The flow that stands out, for a hub that holds several (null: all of it).
   const ctx = { view, flowId: null, shown: 'now' };
@@ -115,6 +121,7 @@ export async function renderHubStorageInfoPanel({
     </div>
   `;
 
+  if (lots) container.firstElementChild.append(stockLotsElement(lots));
   const stock = container.querySelector('.hub-stock');
   const when = container.querySelector('.hub-when');
   const wild = container.querySelector('.hub-wild-reserve');
@@ -127,8 +134,8 @@ export async function renderHubStorageInfoPanel({
     if (!hasPlan && ctx.shown === 'planned') ctx.shown = 'now';
     when.querySelectorAll('button').forEach((choice) => choice.setAttribute('aria-pressed', String(choice.dataset.shown === ctx.shown)));
     stock.replaceChildren(ctx.shown === 'sources'
-      ? stockPlacesElement({ zone, save: (places) => supply.setStockPlaces(buildingId, HUB_ZONE, places) })
-      : stockElementOf(ctx.view, ctx.flowId, ctx.shown === 'planned'));
+      ? stockPlacesElement({ zone, soon, save: (places) => supply.setStockPlaces(buildingId, HUB_ZONE, places) })
+      : stockElementOf(ctx.view, ctx.flowId, ctx.shown === 'planned', soon));
     wild.textContent = wildReserveText(ctx.view.wildReserve);
     wild.hidden = wild.textContent === '';
   };

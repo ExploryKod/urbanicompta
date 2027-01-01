@@ -179,6 +179,89 @@
   font-weight: 700;
 }
 
+/* Where what was used comes from (originBar.js): thinner than the bar it explains, its legend behind the "?" */
+.origin-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+}
+
+.origin-bar__bar {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 2px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+.origin-bar__part {
+  flex: 0 1 0;
+  min-width: 3px;
+}
+
+.origin-legend {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.origin-legend__item {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.origin-legend__swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+}
+
+.origin-legend__label {
+  overflow-wrap: anywhere;
+}
+
+.origin-legend__share {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Stock, made, needed, used up (goodsTable.js): under each need of the city, and on a house's summary */
+.goods-table {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.goods-table caption {
+  padding-bottom: 2px;
+  color: #546e7a;
+  text-align: left;
+}
+
+.goods-table th,
+.goods-table td {
+  padding: 3px 0 3px 6px;
+  font-weight: 400;
+  text-align: right;
+}
+
+.goods-table th:first-child,
+.goods-table td:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.goods-table thead { color: #546e7a; }
+.goods-table__total > * { font-weight: 700; }
+
 .city-levels__title--part {
   margin-top: 16px;
   font-size: 14px;

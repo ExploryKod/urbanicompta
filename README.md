@@ -15,7 +15,7 @@ pnpm install
 
 ### Lancement du jeu
 
-Le jeu calcule ses jours sur le serveur Rust (`VITE_SIMULATION_MODE=server` dans `.env`). Dans un premier terminal :
+Le jeu calcule ses jours sur le serveur Rust : sans lui, on ne joue pas. Dans un premier terminal :
 
 ```bash
 pnpm catalog:export
@@ -30,8 +30,6 @@ pnpm dev
 ```
 
 Ouvrir `http://localhost:5173` et se connecter avec le compte de démonstration : `demo` / `demonstration@1234`.
-
-Sans Rust, mettre `VITE_SIMULATION_MODE=js` dans `.env` et lancer seulement `pnpm dev`.
 
 ### L'application de bureau
 

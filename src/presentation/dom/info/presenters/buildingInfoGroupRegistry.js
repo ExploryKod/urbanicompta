@@ -54,6 +54,8 @@ import {
 import { marketStockSections, producerStockSections, yardStockSections } from './formats/stockGridFormat.js';
 import { formatBuildingSummaryModel } from './formats/buildingSummaryFormat.js';
 import { renderStockTab } from '../views/stockGridView.js';
+import { stockLotsElement } from '../views/stockLotsView.js';
+import { stockLotsModel } from './formats/stockLotsFormat.js';
 import { renderBuildingSummaryView } from '../views/buildingSummaryView.js';
 import { renderNatureResourceView, renderNatureCollectorsView } from '../views/natureResourceView.js';
 import {
@@ -129,8 +131,11 @@ const summaryTabSpec = (stockOf) => ({
 /** The Stocks tab of a building whose stock is read as sections (stockGridFormat.js). */
 const stocksTabSpec = (sectionsOf) => ({
   id: BUILDING_INFO_TAB_IDS.stocks,
-  format: sectionsOf,
-  render: (container, sections) => renderStockTab(container, sections),
+  format: (vm) => ({ sections: sectionsOf(vm), lots: stockLotsModel(vm.stockLots) }),
+  render: (container, { sections, lots }) => {
+    renderStockTab(container, sections);
+    if (lots) container.append(stockLotsElement(lots));
+  },
 });
 
 /** A market is short of whatever it sells and has none of. */

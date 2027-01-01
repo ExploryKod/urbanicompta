@@ -3,6 +3,9 @@
  */
 
 import { noticeModal } from '../../shell/ConfirmModal.js';
+import { glossaryButton } from '../../shell/glossary.js';
+import { goodsTable } from '../../shell/goodsTable.js';
+import { signElement } from '../../shell/SignCatalog.js';
 import { summaryCards, summaryVerdictSection } from './buildingSummaryView.js';
 import { mountExplorersPanel } from './explorersPanel.js';
 import { addInfoAction } from './infoActions.js';
@@ -25,6 +28,27 @@ function movesList(moves) {
   return list;
 }
 
+/** Where the people of the house are, a sign and a figure each; the "?" says what the signs are. @param {ReturnType<typeof import('../presenters/formats/houseSummaryFormat.js').formatHousePeople>} people */
+function peopleLine(people) {
+  const line = document.createElement('div');
+  line.className = 'house-people';
+  const list = document.createElement('ul');
+  list.setAttribute('aria-label', 'Les habitants aujourd’hui');
+  list.append(...people.map(({ sign, name, value }) => {
+    const item = document.createElement('li');
+    item.title = name;
+    const word = document.createElement('span');
+    word.className = 'sr-only';
+    word.textContent = `${name} : `;
+    const figure = document.createElement('strong');
+    figure.textContent = value;
+    item.append(signElement(sign), word, figure);
+    return item;
+  }));
+  line.append(list, glossaryButton());
+  return line;
+}
+
 /**
  * @param {HTMLElement} container
  * @param {ReturnType<typeof import('../presenters/formats/houseSummaryFormat.js').formatHouseSummaryModel>} model
@@ -33,6 +57,7 @@ export async function renderHouseSummaryView(container, model) {
   container.replaceChildren();
   const root = document.createElement('div');
   root.className = 'building-summary';
+  if (model.people.length > 0) root.append(peopleLine(model.people));
   root.append(summaryVerdictSection(model));
   if (model.moves.length > 0) root.append(movesList(model.moves));
   if (model.explorers) {
@@ -46,7 +71,7 @@ export async function renderHouseSummaryView(container, model) {
     const title = document.createElement('h3');
     title.className = 'building-summary__heading';
     title.textContent = 'Besoins';
-    needs.append(title, summaryCards(model.needs));
+    needs.append(title, summaryCards(model.needs), ...model.goods.map((flow) => goodsTable(flow, 'Hier')));
     root.append(needs);
   }
   container.append(root);

@@ -585,8 +585,8 @@ const MILESTONE_DRAFTS = {
       title: 'Pas de feu sans bûches',
       body: [
         'Chaque maison, **tente** comprise, allume un feu : il **bout l’eau** toute l’année, et il **chauffe** en automne et en hiver. Sans lui, l’eau et le froid rendent malade.',
-        `## Deux façons d’en avoir\n- ${WOOD_GATHERING_WORDS.emoji} **${WOOD_GATHERING_WORDS.label}** : à la main, de quoi chauffer ${PEOPLE_WARMED_BY_A_WOOD_GATHERER} habitants\n- 🌲 **${displayName}** : près des arbres, il en fournit bien plus. Il demande le **${label.toLowerCase()}** (${emoji}), qu’un de vos fondateurs connaît`,
-        `« **${getBuildingDefinition(FIRST_CHAIN.market).displayName}** » les lui achète **toute l’année** et les garde **à l’abri** : dehors, elles pourrissent avant l’hiver.`,
+        `## Deux façons d’en avoir\n- ${WOOD_GATHERING_WORDS.emoji} **${WOOD_GATHERING_WORDS.label}** : à la main, de quoi chauffer ${PEOPLE_WARMED_BY_A_WOOD_GATHERER} habitants\n- 🌲 **${displayName}** : près des arbres, il en fournit bien plus et **livre les maisons voisines**. Il demande le **${label.toLowerCase()}** (${emoji}), qu’un de vos fondateurs connaît`,
+        `« **${getBuildingDefinition(FIRST_CHAIN.market).displayName}** » lui achète le reste **toute l’année**, pour les maisons plus lointaines, et le garde **à l’abri** : dehors, les bûches pourrissent avant l’hiver.`,
       ],
       teaser: 'Une cheminée attend son premier feu…',
     });

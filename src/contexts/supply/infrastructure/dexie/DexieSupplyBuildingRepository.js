@@ -165,6 +165,7 @@ export class DexieSupplyBuildingRepository {
       lastImportDetails: house.lastImportDetails ?? null,
       salesToDistributor: house.salesToDistributor || [],
       salesToHub: house.salesToHub || [],
+      salesToHouses: house.salesToHouses ?? [],
       isActive: house.isActive !== false,
       commercializeEnabled: house.commercializeEnabled !== false,
       supplyHubId: house.supplyHubId ?? null,

@@ -72,6 +72,7 @@ export function formatHubStorageRenderParams(vm) {
     supply: vm.supply,
     buildingRow: vm.buildingRow,
     supplyView: vm.supplyView,
+    stockLots: vm.stockLots,
     timeContextAhead: vm.hubTimeContextAhead ?? null,
   };
 }

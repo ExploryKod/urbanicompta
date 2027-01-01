@@ -71,8 +71,8 @@ La ville entière perdait environ **300 € par mois** :
 ## Pour reprendre
 
 1. Jouer quelques mois avec un dépôt et un atelier de pots, et regarder l'emploi au dépôt et les premières ventes.
-2. **Simulations de la ville de départ** (`tests/parity/prefabMonth*.test.js`, plusieurs minutes chacune) : non rejouées. Leurs enregistrements datent du 2026-12-27, donc `prefab_month` et `prefab_months` ne valent
-   plus rien tant qu'on ne les a pas refaits. À faire avant une mise en ligne, avec l'accord du joueur.
+2. **Simulations de la ville de départ** (`tests/parity/prefabMonth*.test.js`, plusieurs minutes chacune) : non rejouées. Leurs enregistrements datent du 2026-12-27, et les tests Rust
+   `prefab_month` et `prefab_months` qui les rejouaient sont retirés depuis le 2027-01-01. À faire avant une mise en ligne, avec l'accord du joueur.
 3. Refaire la mesure de la fuite, sur ces nouveaux enregistrements ou dans l'onglet Commerce extérieur, la comparer au tableau du haut, puis régler les chiffres : 15 € d'entretien par ouvrier, taux de la taxe, aide au logement.
 
 ## Limites connues

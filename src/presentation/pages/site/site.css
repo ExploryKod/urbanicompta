@@ -117,8 +117,7 @@ a {
   outline-offset: 2px;
 }
 
-/* The server's block, under the menu: on the left the switch over the server's light, on the far right the "?" centred on both lines; on the menu's left
- * edge, with room and a thin rule above it that keep it apart from the menu. */
+/* The server's block, under the menu: on the left its light with what can be done about it, on the far right the "?"; on the menu's left edge, with room and a thin rule above it that keep it apart from the menu. */
 .site-home-bar {
   display: flex;
   align-items: center;
@@ -131,39 +130,19 @@ a {
   color: rgba(255, 255, 255, 0.85);
 }
 
-.site-home-bar__main {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  min-width: 0;
-}
-
 .site-home-bar__row {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-start;
   align-items: center;
   gap: 0 14px;
-}
-
-.site-home-bar .server-switch {
-  gap: 0 6px;
+  min-width: 0;
 }
 
 .site-home-bar .server-indicator {
   justify-content: flex-start;
   text-align: left;
   font-size: 0.8rem;
-}
-
-/* What to do when the server does not answer. */
-.site-home-bar__note {
-  margin: 0;
-  text-align: left;
-  font-size: 0.8rem;
-  line-height: 1.4;
-  opacity: 0.85;
 }
 
 /* The page's header, the glass of the menu across the whole window: the crest and name on the left, logging in or out on the right. It keeps its height
@@ -685,9 +664,4 @@ a {
   .site-footer {
     margin-top: 12px;
   }
-}
-
-/* The switch's button is wider than its track (to the finger): pulled left so the track itself sits on the menu's edge. */
-.site-home-bar .switch {
-  margin-left: -6px;
 }

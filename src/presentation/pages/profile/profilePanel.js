@@ -1,12 +1,10 @@
 /**
  * Who is there, in two groups that are not to be mixed up: the account logged in (its crest and pseudo) and who plays, the profile: its name, a button that opens the dialog to choose, make or delete one, and the way to the profile's page and a "?". The profiles are the
- * account's when the server answers; when it is switched off or does not answer, they are this browser's own (browserProfiles.js), played without it and
- * with no page. In the desktop application there is no account to show: the profiles are kept on the computer.
+ * account's: while the server does not answer there is none, and the dialog offers to ask it again. In the desktop application there is no account to show: the profiles are kept on the computer.
  */
 import './profile-panel.css';
-import { FIRST_PROFILE, createBrowserProfile, deleteBrowserProfile, listBrowserProfiles } from '../../../composition/browserProfiles.js';
 import { ServerUnreachable, accountLimits, createProfile, deleteProfile, listProfiles, serverSession } from '../../../composition/savesApi.js';
-import { SERVER_STATES, isServerOn, serverState } from '../../../composition/serverStatus.js';
+import { SERVER_STATES, serverState } from '../../../composition/serverStatus.js';
 import { isDesktopApp } from '../../../config/desktopApp.js';
 import { serverIndicator } from '../../dom/shell/serverIndicator.js';
 import { playerNameProblem } from '../../../shared/player-identity/PlayerNamePolicy.js';
@@ -15,9 +13,8 @@ import { openHelpDialog } from '../../dom/saves/serverHelp.js';
 import { accountCrest } from '../site/components/accountCrest.js';
 import { openLogin } from '../../dom/saves/loginDialog.js';
 
-/** The profile last chosen among the account's, and among this browser's, so that it is chosen again. */
+/** The profile last chosen, so that it is chosen again. */
 const LAST_KEY = 'urbanicompta.profile';
-const LAST_BROWSER_KEY = 'urbanicompta.browserProfile';
 
 /** The server's light, where there is a server to speak of. */
 const lights = (state) => (isDesktopApp() ? [] : [serverIndicator(state)]);
@@ -36,12 +33,10 @@ export function createProfilePanel({ host, onItsPage = false, onChange }) {
   let names = null;
   let selected = '';
   let problem = '';
-  /** Whether the names are this browser's: the server is off, or does not answer. */
-  let inBrowser = false;
   /** How many profiles the account may keep (null: any number), and whether it holds them all. */
   let most = null;
   let full = false;
-  let state = SERVER_STATES.OFF;
+  let state = SERVER_STATES.CONNECTING;
   /** The dialog while it is open. */
   let view = null;
 
@@ -79,13 +74,13 @@ export function createProfilePanel({ host, onItsPage = false, onChange }) {
 
   function choose(name) {
     selected = name;
-    if (name) localStorage.setItem(inBrowser ? LAST_BROWSER_KEY : LAST_KEY, name);
+    if (name) localStorage.setItem(LAST_KEY, name);
     draw();
   }
 
   /** The profile chosen before, if the list still holds it, or else the first one. */
   function chooseAgain() {
-    const last = localStorage.getItem(inBrowser ? LAST_BROWSER_KEY : LAST_KEY);
+    const last = localStorage.getItem(LAST_KEY);
     choose(names?.includes(selected) ? selected : names?.includes(last) ? last : (names?.[0] ?? ''));
   }
 
@@ -103,18 +98,10 @@ export function createProfilePanel({ host, onItsPage = false, onChange }) {
   async function load() {
     problem = '';
     names = null;
-    inBrowser = !isServerOn();
+    state = SERVER_STATES.CONNECTING;
+    draw();
     try {
-      if (!inBrowser) {
-        state = SERVER_STATES.CONNECTING;
-        draw();
-        await readAccount().catch((error) => {
-          // At home the profiles are on the computer: there is no other list to play with.
-          if (!(error instanceof ServerUnreachable) || isDesktopApp()) throw error;
-          inBrowser = true;
-        });
-      }
-      if (inBrowser) names = listBrowserProfiles();
+      await readAccount();
     } catch (error) {
       names = null;
       problem = error.message;
@@ -128,15 +115,12 @@ export function createProfilePanel({ host, onItsPage = false, onChange }) {
     try {
       await work();
     } catch (error) {
-      // The server stopped answering: the list becomes this browser's.
+      // The server stopped answering: reading the list again says so, with the way to try again.
       if (error instanceof ServerUnreachable) return load();
       throw error;
     }
     if (then) selected = then;
-    if (!inBrowser) return load();
-    // The server is not asked again: only the player's "Réessayer le serveur" leaves this browser's list.
-    names = listBrowserProfiles();
-    chooseAgain();
+    return load();
   }
 
   /** Why nobody is chosen, or an empty text. */
@@ -147,15 +131,12 @@ export function createProfilePanel({ host, onItsPage = false, onChange }) {
 
   function draw() {
     // An account is only shown once the server has answered for it.
-    account.hidden = inBrowser || names === null || isDesktopApp();
+    account.hidden = names === null || isDesktopApp();
     shownPseudo.textContent = account.hidden ? '' : serverSession.load().pseudo;
     shownPseudo.title = shownPseudo.textContent;
     shownName.textContent = names === null ? '' : selected;
     shownName.title = shownName.textContent;
-    // The page of a profile is the server's: a profile of this browser has none.
-    page.hidden = inBrowser || !shownName.textContent;
-    // On that page, this browser's profiles are of no use.
-    opener.hidden = onItsPage && inBrowser;
+    page.hidden = !shownName.textContent;
     if (view) drawDialog();
     onChange();
   }
@@ -184,8 +165,8 @@ export function createProfilePanel({ host, onItsPage = false, onChange }) {
       }, 'profile-pick');
       pick.setAttribute('aria-pressed', String(name === selected));
       // No label: the bin is the Lucide icon of the saved games (saves.css), the words show only while it waits for the second hit.
-      const remove = confirmButton('', 'Supprimer ?', () => void ask(() => (inBrowser ? deleteBrowserProfile(name) : deleteProfile(name))), { className: 'profile-delete saves-list__delete', title: `Supprimer le profil ${name}` });
-      return element('li', {}, pick, ...(inBrowser && name === FIRST_PROFILE ? [] : [remove]));
+      const remove = confirmButton('', 'Supprimer ?', () => void ask(() => deleteProfile(name)), { className: 'profile-delete saves-list__delete', title: `Supprimer le profil ${name}` });
+      return element('li', {}, pick, remove);
     });
     const list = rows.length > 0 ? [element('ul', { className: 'profile-list' }, ...rows)] : [];
 
@@ -196,18 +177,9 @@ export function createProfilePanel({ host, onItsPage = false, onChange }) {
       event.preventDefault();
       const name = input.value.trim();
       refused.textContent = playerNameProblem(name) ?? '';
-      if (!refused.textContent) void ask(() => (inBrowser ? createBrowserProfile(name) : createProfile(name)), name);
+      if (!refused.textContent) void ask(() => createProfile(name), name);
     });
 
-    if (inBrowser) {
-      const unanswered = state === SERVER_STATES.OFFLINE;
-      const why = unanswered
-        ? 'Commencer une mission désactive le serveur. Il se réactive depuis l’accueil.'
-        : 'Le serveur s’active depuis l’accueil : il garde vos profils et vos parties.';
-      const retry = unanswered ? [button('Réessayer le serveur', () => void load())] : [];
-      view.body.replaceChildren(serverIndicator(state), ...list, form, refused, text('Ces profils restent dans ce navigateur : ils disparaissent si vous effacez ses données.'), text(why), foot(...retry));
-      return;
-    }
     const quota = most === null ? [] : [text(full ? `${most} profils au plus pour ce compte : supprimez-en un pour en créer un autre.` : `${most} profils au plus pour ce compte.`)];
     view.body.replaceChildren(...lights(state), ...list, ...(full ? [] : [form]), refused, ...quota, foot());
   }
@@ -215,7 +187,6 @@ export function createProfilePanel({ host, onItsPage = false, onChange }) {
   return {
     // Nobody is chosen while the list is being read.
     selected: () => (names === null ? '' : selected),
-    inBrowser: () => inBrowser,
     missing,
     state: () => state,
     load,

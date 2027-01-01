@@ -55,7 +55,7 @@ fn text<'v>(value: &'v Value, what: &str) -> Result<&'v str, PriceError> {
     value.as_str().ok_or_else(|| PriceError::new(format!("the catalog gives no {what}")))
 }
 
-/// What the city's stores and markets received of each good over the last closed months, the current one left out.
+/// What the city's producers sold of each good, to its stores, its markets and its houses, over the last closed months, the current one left out.
 pub fn collected_over(deliveries: &[Value], month_key: i64, months: i64) -> Result<Units, PriceError> {
     let mut received = Units::new();
     for row in deliveries {
@@ -64,6 +64,8 @@ pub fn collected_over(deliveries: &[Value], month_key: i64, months: i64) -> Resu
         let units = match row["transactionType"].as_str() {
             Some("source_to_hub") => row["quantity"].as_i64().ok_or_else(wrong)?,
             Some("source_to_distributor") => row["circuits"]["direct"].as_i64().unwrap_or(0),
+            // Brought to the houses by who made it.
+            Some("distributor_to_consumer") if row["madeBySeller"] == true => row["quantity"].as_i64().ok_or_else(wrong)?,
             _ => 0,
         };
         if units == 0 {

@@ -1,7 +1,12 @@
 import { getBuildingDefinition } from '../building-catalog/buildingCatalog.js';
+import { LAND_USES } from '../land-catalog/LandUseCatalog.js';
 import { getSkillDisplay } from '../population/skillCatalog.js';
 import { FOUNDER_POSTS, TAX_COLLECTOR_POST } from '../population/FounderPostCatalog.js';
 import { OWNER_SKILL } from '../population/socialCategoryCatalog.js';
+
+const { singular: FOREST, crop: FOREST_CROP } = LAND_USES.forest;
+/** Under this many months of wood left on the map, the player is warned: what a tree planted today takes to give its own. */
+const WOOD_WARNING_MONTHS = FOREST_CROP.stages.plant.months;
 
 /**
  * The short reminders the game shows as circles while their cause lasts (see AlertCircles.js): each rule reads the facts of the city
@@ -19,6 +24,7 @@ import { OWNER_SKILL } from '../population/socialCategoryCatalog.js';
  *   otherHousesPlaced: boolean,
  *   rentDebtors: number,
  *   rentDebtTotal: number,
+ *   woodMonthsLeft: number | null,
  *   chainGaps: import('../building-catalog/chainGapQueries.js').ChainGap[],
  * }} ReminderFacts `openingOver`: the game's opening (the dépêches that guide the player) is over; `placingOwnerHouse`: the owner's house is the tool in hand;
  *   `chainGaps`: the links missing from the supply chain, but for the one the tool in hand would close
@@ -77,6 +83,13 @@ export const REMINDERS = Object.freeze([
     icon: '/icons/package.svg',
     when: (facts) => facts.openingOver && facts.chainGaps.length > 0,
     text: (facts) => facts.chainGaps.map((gap) => chainGapText(gap)).join(' '),
+  },
+  {
+    id: 'wood-running-out',
+    title: 'Bois bientôt épuisé',
+    icon: '/icons/triangle-exclamation-point.svg',
+    when: (facts) => facts.openingOver && facts.woodMonthsLeft !== null && facts.woodMonthsLeft < WOOD_WARNING_MONTHS,
+    text: (facts) => `${facts.woodMonthsLeft === 0 ? 'Il ne reste presque plus d’arbres' : `Les arbres de la carte tiennent encore ${facts.woodMonthsLeft} mois`}. Un arbre planté met ${WOOD_WARNING_MONTHS} mois à pousser : réservez des parcelles de ${FOREST}.`,
   },
   {
     id: 'rent-debt',

@@ -13,14 +13,18 @@ Elle remplace les trois modes au choix, le hors-ligne en WASM (P7) et les décis
 
 ### Étape A : retirer la simulation JS
 
-**Prévue, rien n'est commencé.** Elle part quand le joueur-concepteur s'absente et le dit : la première tâche occupe la machine plusieurs minutes.
+**Commencée le 2027-01-01.** Le commit `2fbd91b6` est le dernier qui a les règles des deux côtés ; depuis, une règle s'écrit en Rust seulement (tâche 4 faite, `CLAUDE.md`), et on ne peut plus jouer sans le serveur (début de la
+tâche 3 : plus de choix du mode, plus de profils gardés par le navigateur). Le jour calculé en JS est encore dans le code, sans servir.
+
+Restent la tâche 1, **à lancer sur ce commit**, et la fin de la tâche 3. Elles attendent que le joueur-concepteur s'absente et le dise : la comparaison occupe la machine plusieurs minutes. Les enregistrements de la ville de départ datent
+d'avant les métiers des fondateurs : les quatre tests Rust qui s'en servaient sont retirés depuis le 2027-01-01, et `protocol.rs` a ses propres réglages (`starter_month.json`).
 
 Un jour est déjà calculé en entier par Rust. L'ordre :
 
 1. **Une dernière comparaison longue**, tant que le JS peut encore servir de témoin : les achats de matières et les postes des fondateurs ont changé les comptes.
    - Exporter les catalogues, puis enregistrer côté JS : `prefabSupplyDay` (`PREFAB_DAY_OUT`), `prefabMonth` (`PREFAB_MONTH_OUT`), `prefabPrices` (`PREFAB_PRICES_OUT`), `prefabMonths` (`PREFAB_MONTHS_OUT`, une fois
      normalement et une fois avec `PREFAB_MONTHS_SCENARIO=trade`).
-   - Rejouer côté Rust : `prefab_day`, `prefab_month`, `prefab_prices`, `prefab_months` (`cargo test -- --ignored`).
+   - Rejouer côté Rust : `prefab_prices` (`cargo test -- --ignored`). Les comparaisons d'un jour et de deux mois ont été retirées le 2027-01-01 : elles ne comparaient plus qu'à un JS qui n'est plus tenu à jour.
    - **Un écart se corrige avant d'aller plus loin** : on ne retire pas le JS sur une comparaison qui échoue.
 2. **Garder des témoins** : quelques résultats enregistrés, relus par les tests Rust, à la place de la comparaison avec le JS.
 3. **Retirer** le choix du mode (`simulationMode.js`, l'interrupteur), le jour calculé en JS, puis les commandes que plus rien n'appelle et `tests/parity/`. À trier une par une : ce que les gestes, les prévisions et
@@ -127,7 +131,7 @@ en vigueur selon les percepteurs, le taux directeur selon la banque centrale, le
 déduites sont celles du jeu au tour 110. En janvier il tire le nouveau climat, de la ville et du monde. Reste reportée telle quelle d'un mois à l'autre l'obligation
 d'assurance.
 
-**Deux mois d'affilée sont ceux du jeu** (tours 108 à 125, `tests/prefab_months.rs` ; `PREFAB_MONTHS_OUT=$PWD/tests/parity/reference/prefab-months.json pnpm test tests/parity/prefabMonths`,
+**Deux mois d'affilée sont ceux du jeu** (tours 108 à 125, comparaison retirée le 2027-01-01 ; `PREFAB_MONTHS_OUT=$PWD/tests/parity/reference/prefab-months.json pnpm test tests/parity/prefabMonths`,
 environ 8 min) : mêmes lignes de journal, mêmes bâtiments et mêmes habitants à chaque tour. Trois écarts corrigés : une affaire est ouverte tant que le stock en attente est
 inférieur à ce qu'une commande prend (le serveur la jugeait ouverte une fois pour toutes) ; le carnet de prix d'un nouveau mois suit les salaires que le marché a déplacés ; un mois
 se règle dans l'ordre des identifiants des bâtiments (les centimes restants d'un impôt partagé vont au dernier payeur).

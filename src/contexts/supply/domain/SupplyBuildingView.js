@@ -26,6 +26,7 @@ export function createSupplyBuildingView({
   lastImportDetails = null,
   salesToDistributor = [],
   salesToHub = [],
+  salesToHouses = [],
   /** @deprecated until Commerce BC — hub export UI flags */
   isActive = true,
   /** @deprecated until Commerce BC — hub export UI flags */
@@ -83,6 +84,8 @@ export function createSupplyBuildingView({
         ? salesToHub.map((s) => ({ ...s }))
         : []
     ),
+    // What a producer brought itself to the houses this year, one line a good.
+    salesToHouses: Object.freeze(salesToHouses.map((sale) => ({ ...sale }))),
     isActive: isActive !== false,
     commercializeEnabled: commercializeEnabled !== false,
     supplyHubId:

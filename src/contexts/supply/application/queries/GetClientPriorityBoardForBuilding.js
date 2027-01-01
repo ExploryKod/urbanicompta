@@ -5,6 +5,7 @@ import {
   listCollectorTypes,
   listDirectBuyerTypes,
   onlyClientTypesOf,
+  ownDeliveryOf,
   producedCategories,
   resolveInstanceClientPriorities,
   resolveSaleOrder,
@@ -44,6 +45,7 @@ export class GetClientPriorityBoardForBuilding {
    *     buyerTypes: string[],
    *     onlyClientType: string | null,
    *     deliversDirectlyToHouses: boolean,
+   *     servesHousesFirst: boolean,
    *     clients: Array<{ id: string, type: string, x: number|null, y: number|null, label: string|null, disabled: boolean, wanted: number, served: number }>,
    *   }>,
    * } | null>} `null` only when the building itself no longer exists. `goods` is empty for a
@@ -109,6 +111,8 @@ export class GetClientPriorityBoardForBuilding {
         // A third, different structural reason for zero clients: this good never touches a hub at
         // all (see buildingCatalog.js's `deliversTo`), so "it still goes to a warehouse" would be wrong.
         deliversDirectlyToHouses: deliversDirectlyToHouses(producer.type, category),
+        // It brings this good itself to the houses around it, before any of these clients buys.
+        servesHousesFirst: ownDeliveryOf(producer.type, category) !== null,
         clients: order
           .filter((id) => byId.has(id))
           .map((id) => {

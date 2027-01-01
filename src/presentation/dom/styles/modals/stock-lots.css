@@ -1,0 +1,119 @@
+/* A stock lot by lot, and what was lost of it (stockLotsView.js). Narrow first: a box is wide enough for a finger. */
+
+.stock-lots {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  margin-top: 28px;
+  text-align: left;
+}
+
+.stock-lots__group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stock-lots__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+  gap: 10px 6px;
+}
+
+.stock-lot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 56px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  appearance: none;
+  color: #212529;
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.stock-lot:focus-visible {
+  outline: 2px solid var(--cta);
+  outline-offset: 2px;
+}
+
+.stock-lot__icon {
+  font-size: 20px;
+}
+
+.stock-lot__figure {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.stock-lot__sign {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  font-size: 11px;
+}
+
+/* It takes no room any more: only its dashed outline is left, its good faded. */
+.stock-lot--lost {
+  border: 2px dashed #b0bec5;
+  background: #fff;
+  color: #607d8b;
+}
+
+.stock-lot--lost .stock-lot__icon {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+
+/* About to be lost: a short bar under the box. */
+.stock-lot.is-soon-lost::after,
+.stock-lots__key-bar {
+  border-radius: 2px;
+  background: #ef6c00;
+}
+
+.stock-lot.is-soon-lost::after {
+  content: '';
+  position: absolute;
+  inset: auto 15% -6px;
+  height: 3px;
+}
+
+/* In the squares of a stock, side by side: the bar is at their foot. */
+.stock-cell.is-soon-lost,
+.stock-place.is-soon-lost,
+.stock-square.is-soon-lost {
+  position: relative;
+}
+
+.stock-cell.is-soon-lost::after,
+.stock-place.is-soon-lost::after,
+.stock-square.is-soon-lost::after {
+  content: '';
+  position: absolute;
+  inset: auto 12% 2px;
+  height: 3px;
+  border-radius: 2px;
+  background: #ef6c00;
+}
+
+.stock-lots__key {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #455a64;
+  font-size: 13px;
+}
+
+.stock-lots__key-bar {
+  width: 24px;
+  height: 3px;
+}

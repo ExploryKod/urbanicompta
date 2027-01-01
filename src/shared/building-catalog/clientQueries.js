@@ -123,6 +123,10 @@ export function deliversDirectlyToHouses(producerType, category) {
   );
 }
 
+/** What a producer type brings itself to the houses around it, before it sells the rest (`deliversToHouses`); null when it does not. @param {string} producerType @param {string} category */
+export const ownDeliveryOf = (producerType, category) =>
+  getResourceRoles(producerType).find((entry) => entry.role === 'producer' && entry.deliversToHouses?.categories.includes(category))?.deliversToHouses ?? null;
+
 /**
  * The client TYPES the catalog declares first for a producer type (the `clients` list on its producer
  * entries) — used only to seed the default ORDER of candidate instances (their type's declared preference),

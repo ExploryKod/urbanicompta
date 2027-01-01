@@ -45,6 +45,24 @@ Par défaut un carré est **ouvert** : il prend de toute source. Le joueur peut 
 - Une source remplit d'abord ses carrés, puis les carrés ouverts. Les ordres de stockage d'un entrepôt (plafond, priorité) restent valables en plus.
 - Une source qui ne livre rien laisse ses carrés vides : l'écran le dit.
 
+### Ce qui se perd, et ce qui ne se vend pas
+
+Sous le stock d'une ferme, d'un atelier, d'un entrepôt, d'un marché ou d'une maison, deux groupes de cases :
+
+- **Lot par lot** : ce qui est là, séparé selon le temps qu'il lui reste. Un trait orange sous la case : bientôt périmé (il lui reste moins d'un quart de sa vie). Le même trait marque les carrés du stock.
+- **Perdu depuis la dernière production** : des cases en pointillés, qui ne prennent pas de place. Elles restent le temps d'un cycle de production du bien (un an pour une récolte, un mois pour les œufs ou la nourriture sauvage).
+
+Un clic sur une case donne la raison :
+
+| | Raisons |
+|---|---|
+| Perdu | périmé ; pas de place (une maison pleine laisse la cueillette dans la nature) |
+| Invendu | pas de route, hors période de vente, pas d'acheteur à portée, acheteurs écartés, à l'arrêt, sans bras ou déjà servis, trop cher, en attente du prochain passage |
+
+- Un bien périmé garde la raison qui l'empêchait de partir **la veille** : c'est une **vente ratée**, et le joueur sait laquelle corriger.
+- Une fois la période de vente fermée, la raison gardée est celle qui a bloqué la vente pendant la période : « hors période » ne dirait rien.
+- Un atelier plein s'arrête : il ne perd rien, donc aucune case.
+
 ### La réserve d'une maison est commune
 
 La cueillette et les paniers du marché partagent une seule place, d'**un mois de repas**. Ce qui est mangé le jour même ne prend pas de place : une réserve pleine de paniers n'arrête donc pas la cueillette du jour.
@@ -66,3 +84,4 @@ Une maison sans aucun carré pour la cueillette ne rapporte rien chez elle, mais
 - **La règle** : `src/shared/stock-squares/` (les stocks d'un type et leurs sources, le calcul de la place) et `StockRoomPolicy.js` (d'où vient ce qui est là, par les lots) ; serveur : `stock_places.rs`.
 - **Sur la ligne du bâtiment** : `stockPlaces`, `{ [stock]: { [source]: carrés, closed: carrés } }`. Le reste est ouvert.
 - **L'écran** : `stockPlacesFormat.js`, `stockPlacesView.js`.
+- **Les pertes et les invendus** : calculés en Rust seulement (`losses.rs`), gardés sur la ligne (`losses`, `unsold`) ; mots, durées et seuil dans `LossCauseCatalog.js` ; écran : `DescribeStockLots.js`, `stockLotsFormat.js`, `stockLotsView.js`.

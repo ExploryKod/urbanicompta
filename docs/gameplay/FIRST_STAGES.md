@@ -229,6 +229,9 @@ Chaque maison, tente comprise, allume un feu chaque jour. Les mêmes bûches cha
   commencer, jamais de quoi tenir une ville.
 - **De vrais arbres** : un arbre donne dix bûches, à tous au même rendement, et quitte la carte une fois vidé, avec son gibier et ses pousses. Le ramassage ne touche que les arbres sauvages à portée, jamais ceux qu'un
   bâtiment a plantés. Une ville qui attend trop peut donc manquer de bois ; un bâtiment achète une parcelle de forêt dès qu'il compte sur moins d'un an de coupe. Le joueur a refusé le « bois mort » qui ne coûterait rien.
+- **Le boisilleur livre lui-même** les maisons à 12 cases (`deliversToHouses` sur son entrée de producteur ; `deliver_own_output` dans `turn.rs`), avant que les marchés n'achètent. Une ville sans marché se chauffe donc.
+  Les maisons paient à la livraison, à son prix de vente. Les marchés et l'entrepôt prennent le reste, pour les maisons plus lointaines et pour l'hiver. Règle écrite en Rust seulement.
+- **La ville paie les bûches des fondateurs** (`cityPaidGoods` sur leur catégorie, `house_pays_for`), avec leurs services, à la fin du mois. La plupart n'ont aucune paie : sinon ils auraient froid à côté du boisilleur.
 - **Sans assez de feu** en automne ou en hiver, les jours de froid s'ajoutent (`fire.cold`) ; un jour bien chauffé en efface deux, et le printemps les efface tous.
 
 ## Les maladies de l'eau et du froid (`OutbreakCatalog.js`, `RunOutbreaks.js`)
@@ -278,6 +281,13 @@ Un mort au plus par crise, le plus faible. Les fondateurs tombent malades mais n
   (`CityEventCatalog.js` : arrivées, départs, chantier fini, bâtiment perdu, faillite…) vide son anneau en une minute, sauf en pause, puis se retrouve dans les Archives, onglet Événements (table `cityEvents`). Une
   dépêche qui revient chaque mois est un cercle elle aussi. Les événements ordinaires se coupent dans les Paramètres. Un toast ne répond plus qu'au geste du joueur ou à une erreur. La faim et le Trésor vide n'ont pas
   de cercle : leurs dépêches les disent.
+- **Stock, produit, besoin, consommé** (`goodsTable.js`, `DescribeGoodsFlows.js`) : sous chaque besoin de la ville, sur les douze derniers mois joués ; sur la fiche d'une maison, pour la veille. Les aliments se comptent en repas,
+  l'eau en mètres cubes, le feu en bûches. Le serveur raconte chaque jour ces chiffres en une ligne du registre (`goods_day`, `goods_day.rs`) ; l'écran les additionne et ne recalcule aucune règle. L'eau se lit par façon de la
+  boire : un tiret remplace ce qui n'a pas de sens (l'eau brute n'est ni gardée ni produite).
+- **Les habitants d'une maison** (`HouseholdPresencePolicy.js`) : présents, en voyage, en congé, au travail, sans emploi. Chacun n'est compté qu'une fois, dans cet ordre de priorité. Seul un décès ou un vrai départ libère une place.
+- **Onglet Ressources naturelles** (`natureRow.js`, `NatureUsePolicy.js`) : chaque ligne dit, au survol ou au toucher, ce qu'il reste, ce que la ville prend par an (industrie, maisons), combien de temps le reste dure, et ce qu'il y avait au
+  début de la partie (`natureAtStart`, sur la ligne du hameau : gardé par les sauvegardes, effacé avec la partie). L'industrie est comptée tous postes pourvus. Le bois des bûches n'est compté que dans les maisons, pas en plus chez le boisilleur.
+- **« Bois bientôt épuisé »** : un cercle quand la carte tient moins longtemps que ce qu'un arbre planté met à pousser. La durée restante se lit aussi sous le chauffage de la ville.
 - **Écran Approvisionnement, onglet Cycles** : une pastille par saison (ce qui a été chassé et cueilli, et pourquoi rien ne l'a été) et une par sorte de champ, grisée tant qu'il n'y en a pas, avec ses mois de pousse, de
   récolte et de vente.
 

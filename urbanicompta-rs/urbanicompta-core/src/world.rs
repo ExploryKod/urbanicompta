@@ -79,6 +79,9 @@ pub struct Building {
     pub hub_transfers: Vec<HubTransfer>,
     /// The age of each perishable good's stock.
     pub stock_ages: BTreeMap<String, Batches>,
+    /// What it lost since its last production, and why each good it holds to sell is still there (`losses.rs`).
+    pub losses: Vec<Loss>,
+    pub unsold: BTreeMap<String, String>,
     /// A hub could not pay this producer in full.
     pub unpaid_by_hub: bool,
     pub inhabitants: i64,
@@ -356,6 +359,18 @@ pub struct HubLink {
     pub allocated: Stock,
 }
 
+/// What a building lost of a good in a month, for one cause. Food of nature is in portions, the rest in units.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Loss {
+    pub good: String,
+    /// Counted from the first month of the game.
+    pub month: i64,
+    pub units: i64,
+    pub cause: String,
+    /// Why it had not been sold; none for what was not to be sold.
+    pub unsold: Option<String>,
+}
+
 /// What a supply turn leaves on a building for the screens to tell.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Marks {
@@ -381,6 +396,8 @@ pub struct Marks {
     pub sales_to_hub: Vec<Sale>,
     /// Its sales straight to a market, one line a good and a market.
     pub sales_to_distributor: Vec<Sale>,
+    /// What it brought itself to the houses, one line a good; they are not named (`buyer_id` is empty).
+    pub sales_to_houses: Vec<Sale>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]

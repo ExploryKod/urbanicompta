@@ -1,11 +1,12 @@
 //! One turn of supply (`RunMonthlyResourceCycle.js`, `RunCityResourceCycle.js`, `UpdateConsumerDistributorReach.js`): the stocks age, the
 //! producers make, the hubs collect, the distributors restock and hand out, the houses use up.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::ages;
 use crate::collect::{Sellers, Transfer};
-use crate::distribute::{Handed, Households, consume, deficit, distribute};
+use crate::stall::{Buyer, note_sale};
+use crate::distribute::{Handed, Households, consume, deficit, distribute, own_delivery};
 use crate::harvest::{self, Conditions, Purchase, is_operational};
 use crate::links::{self, entries, goods, holds, range_of, road_met, with_role};
 use crate::price::{PriceCatalog, PriceError};
@@ -40,6 +41,8 @@ pub struct Turn<'a> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Event {
     Spoiled { building_id: String, category: String, quantity: i64 },
+    /// What a workplace made that day.
+    Made { category: String, quantity: i64 },
     InputPurchase(Purchase),
     HubSale(HubSale),
     Collected { hub_id: String, transfers: Vec<Transfer> },
@@ -184,6 +187,30 @@ fn run_city(
     Ok(())
 }
 
+/// What a producer brings itself to the houses around it (`deliversToHouses`), before the markets and the hubs buy the rest.
+pub(crate) fn deliver_own_output(catalog: &PriceCatalog, world: &mut World, economy: &impl Economy, turn: &Turn, events: &mut Vec<Event>) -> Result<(), PriceError> {
+    for id in with_role(catalog, world, "producer", None)? {
+        let kind = &world.buildings[&id].kind;
+        let Some(entry) = own_delivery(catalog, kind)? else { continue };
+        let consumers = consumers_around(catalog, world, &id, &goods(entry), range_of(&entry["range"])?)?;
+        let asked: Vec<&str> = consumers.iter().map(String::as_str).collect();
+        let category = goods(entry).first().copied();
+        let done = distribute(catalog, world, economy, economy, turn.calendar, &id, &asked, category, turn.days_per_month)?;
+        if done.transfers.is_empty() {
+            continue;
+        }
+        let mut sold: BTreeMap<&str, i64> = BTreeMap::new();
+        for handed in &done.transfers {
+            *sold.entry(&handed.category).or_default() += handed.amount;
+        }
+        for (category, units) in sold {
+            note_sale(catalog, world, turn.calendar, &id, category, units, Buyer::Houses)?;
+        }
+        record(world, economy, events, Event::Delivered { distributor_id: id, transfers: done.transfers })?;
+    }
+    Ok(())
+}
+
 /// Each house no distributor of its needs reaches is told so.
 fn update_reach(catalog: &PriceCatalog, world: &mut World, categories: &[String]) -> Result<(), PriceError> {
     let wanted: Vec<&str> = categories.iter().map(String::as_str).collect();
@@ -218,9 +245,18 @@ pub fn run(catalog: &PriceCatalog, world: &mut World, economy: &impl Economy, tu
     // First, so what has outlived its life is gone before this turn moves, sells or eats anything.
     age_stocks(catalog, world, turn, &mut events)?;
     for id in with_role(catalog, world, "producer", None)? {
+        let before = world.buildings[&id].stocks.clone();
         let bought = harvest::produce(catalog, world, economy, turn.calendar, turn.conditions, &id)?;
         for purchase in bought {
             record(world, economy, &mut events, Event::InputPurchase(purchase))?;
+        }
+        let maker = &world.buildings[&id];
+        let mut told = BTreeSet::new();
+        for category in entries(catalog, &maker.kind, "producer")?.into_iter().flat_map(goods) {
+            let quantity = amount_of(&maker.stocks, category) - amount_of(&before, category);
+            if quantity > 0 && told.insert(category) {
+                events.push(Event::Made { category: category.to_owned(), quantity });
+            }
         }
     }
     let collected = run_surplus(catalog, world, economy, turn, &mut events)?;

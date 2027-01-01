@@ -37,6 +37,12 @@ export function housePaysServices(houseType) {
   return !group || SOCIAL_CATEGORY[group]?.paysServices !== false;
 }
 
+/** Whether the city pays for a good in the house's place (`cityPaidGoods` of its social category): the founders' logs. @param {string} houseType @param {string} good */
+export function cityPaysGood(houseType, good) {
+  const group = getBuildingDefinition(houseType)?.residentialGroup;
+  return Boolean(group && SOCIAL_CATEGORY[group]?.cityPaidGoods?.includes(good));
+}
+
 /**
  * The founders' house among the buildings of a hamlet; null where they do not live.
  * @template {{ type: string }} Row

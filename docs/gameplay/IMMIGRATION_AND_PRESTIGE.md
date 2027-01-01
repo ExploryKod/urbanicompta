@@ -86,9 +86,12 @@ Le premier indicateur, **Besoins**, dit combien de besoins sont couverts pour to
 - **Une seule barre** répond à deux questions : sa longueur dit qui est couvert (le bout rouge : ceux qui ne le sont pas), sa couleur dit combien de temps tient la réserve. Les jours et le nombre d'habitants sont
   aussi écrits, la couleur n'est jamais seule à le dire.
 - **La réserve** est tout ce qui est là, divisé par ce que la ville consomme en un jour, si plus rien ne rentre. Sous 3 jours elle est orange, sauf si la cueillette et la chasse du jour nourrissent tout le monde.
-- **Nourriture** : maisons, marchés, greniers. Une récolte encore chez le producteur ne compte pas.
+- **Seulement ce qui peut arriver dans les maisons** (`outOfReach`, `DescribeCityNeeds.js`) : sans marché qui travaille, les paniers d'un grenier et les bûches d'un entrepôt ne comptent pas, et la barre dit combien attendent
+  et pourquoi. Avant, elle annonçait 35 jours de réserve à une ville où la moitié des gens n'avait pas mangé.
+- **Nourriture** : maisons, marchés, greniers. Une récolte encore chez le producteur ne compte pas. Sous la barre, les repas de la veille par provenance, cueillette et marchés ensemble ; la cueillette n'est dite en panne que si la
+  ville n'a pas d'autre réserve.
 - **Eau** : l'eau filtrée des maisons et des citernes. Qui boit de l'eau brute est couvert, d'une teinte plus claire. L'eau et le bois sont donnés pour un mois entier : le reste du mois compte dans la réserve.
-- **Chauffage** : maisons, marchés et entrepôts, à partir de la première vraie maison (on ne chauffe pas une tente). Le bois de chauffage des entrepôts compte, puisque c'est là qu'il attend l'hiver et que rien
+- **Chauffage** : maisons (tentes comprises), marchés, entrepôts, et le boisilleur pour les maisons qu'il livre. Le bois de chauffage des entrepôts compte, puisque c'est là qu'il attend l'hiver et que rien
   d'autre ne s'en sert (les chantiers et les ateliers prennent du bois brut ou des planches, d'autres biens). Les jours de réserve suivent les mois à venir : ceux où l'on ne brûle rien passent sans rien coûter. Hors du froid, personne ne manque de rien : la barre montre la part
   du prochain froid déjà en réserve, et le besoin ne compte pas dans le `2/3`.
 - **Un besoin plus petit qu'une unité** (`MonthlyNeedPolicy.js`, `consume` côté serveur) : six habitants usent 0,6 bougie par mois. Une bougie s'ouvre entière et ce qu'il en reste (`ahead`, dans la fiche de la

@@ -130,8 +130,12 @@ export function computeBuildingReach(origin, buildings, roadTiles) {
         // A recipe that buys straight from who makes the good (`buysFromProducers`) comes for it itself.
         const recipes = getResourceRoles(other.type).flatMap(inputSourcesOf).filter((from) => from.buysFromProducers && entry.categories.includes(from.category));
         if ([...pullers, ...recipes].some((puller) => distance <= (puller.range ?? Infinity))) reach(other, 'out');
+        // What it brings itself to the houses around it.
+        const own = entry.deliversToHouses;
+        if (own && distance <= own.range && entriesFor(other.type, 'consumer', own.categories).length) reach(other, 'out');
       } else if (entry.role === 'consumer') {
-        if (entriesFor(other.type, 'distributor', entry.categories).some((puller) => distance <= (puller.range ?? Infinity))) {
+        const deliveries = entriesFor(other.type, 'producer', entry.categories).map((maker) => maker.deliversToHouses).filter(Boolean);
+        if ([...entriesFor(other.type, 'distributor', entry.categories), ...deliveries].some((puller) => distance <= (puller.range ?? Infinity))) {
           reach(other, 'in');
         }
       } else if (entry.role === 'hub') {
@@ -151,6 +155,7 @@ export function computeBuildingReach(origin, buildings, roadTiles) {
 
     // What a producer draws on: natural resources around it, and hubs holding its recipe's inputs.
     if (entry.role === 'producer') {
+      if (entry.deliversToHouses) widestFiniteRange = Math.max(widestFiniteRange, entry.deliversToHouses.range);
       if (entry.source) {
         for (const other of others) {
           if (depositKindsOf(other.type).includes(entry.source.resource) && manhattan(origin, other) <= entry.source.range) {

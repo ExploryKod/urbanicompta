@@ -257,6 +257,8 @@ export function createSupplySessionApi(supply) {
     describeScarcity: () => supply.describeScarcity(),
     /** How many people have food, water and heating now, and how long what is there lasts. */
     describeCityNeeds: () => supply.describeCityNeeds(),
+    /** What there is, came in, was needed and was used up of the food, the water and the logs, over a year. */
+    describeGoodsFlows: () => supply.describeGoodsFlows(),
     /** What a gatherer brings back in a day at the difficulty of the game, in portions. */
     getForagerPortions: () => supply.getForagerPortions(),
     describeHouseMeals: (houseId) => supply.describeHouseMeals(houseId),
@@ -306,6 +308,7 @@ export function createEmploymentSessionApi(employment) {
     applyStaffingPlan: () => employment.applyStaffingPlan(),
     getSectorName: (sector) => employment.getSectorName(sector),
     getStaffingGroups: (buildingType) => employment.getStaffingGroups(buildingType),
+    getHouseholdPresence: (params) => employment.getHouseholdPresence(params),
     getCityEmploymentSummary: () => employment.getCityEmploymentSummary(),
     getLabourMarket: () => employment.getLabourMarket(),
     /** Whether a building of this type takes workers (a house, a road or a building with no worker need does not). */

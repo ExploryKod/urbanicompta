@@ -1,6 +1,6 @@
 //! A hamlet that comes later than another finds the world the other has lived: its months and its years are read, never drawn anew
 //! (`docs/gameplay/HAMLET_CLOCKS.md`).
-//! On demand: `pnpm catalog:export` and the scenario of `prefab_month.rs`, then `cargo test -- --ignored`.
+//! On demand: `pnpm catalog:export` and the recorded month of the starter city, then `cargo test -- --ignored`.
 
 mod common;
 

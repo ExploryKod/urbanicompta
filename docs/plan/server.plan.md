@@ -9,7 +9,7 @@ Le but : jouer en ligne sur [urbanicompta.fr](https://www.urbanicompta.fr/), dep
 | Sujet | Ce qui est en place dans le code |
 |---|---|
 | Reconnexion | le jeu attend, se reconnecte, renvoie la partie et rejoue le jour |
-| Mode serveur par défaut | `VITE_SIMULATION_MODE=server` |
+| Le serveur calcule tous les jours | plus de jeu sans lui depuis le 2027-01-01 |
 | Comptes | `deploy/account.sh`, compte `demo` |
 | Sécurité | cookie de session, expiration, déconnexion, origines autorisées |
 | Déploiement | `deploy/server.sh`, service systemd, configuration nginx |

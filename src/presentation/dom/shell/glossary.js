@@ -1,12 +1,12 @@
 import { noticeModal } from './ConfirmModal.js';
-import { GROUP_SIGNS, HEALTH_SIGNS, LABOUR_SIGNS, signElement } from './SignCatalog.js';
+import { GROUP_SIGNS, HEALTH_SIGNS, LABOUR_SIGNS, PEOPLE_SIGNS, signElement } from './SignCatalog.js';
 
 /** The glossary of the signs: the one place that says what each means, opened from the "Aide" menu and from the screens that show signs without their word. */
 export function openGlossary() {
   return noticeModal({
     title: 'Glossaire des signes',
     message: 'Un signe désigne **toujours la même chose**, partout dans le jeu.',
-    items: [LABOUR_SIGNS, GROUP_SIGNS, HEALTH_SIGNS].flatMap(Object.values).map((sign) => ({ icon: signElement(sign), label: sign.name, text: sign.meaning })),
+    items: [PEOPLE_SIGNS, LABOUR_SIGNS, GROUP_SIGNS, HEALTH_SIGNS].flatMap(Object.values).map((sign) => ({ icon: signElement(sign), label: sign.name, text: sign.meaning })),
   });
 }
 

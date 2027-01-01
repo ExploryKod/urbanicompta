@@ -198,12 +198,21 @@ export async function getHamlet(hamletId) {
 
 /**
  * @param {string} hamletId
+ * @param {Record<string, number>} natureAtStart what its nature holds as the game begins, by kind (`natureAtStartOf`): the player compares it with what is left
  * @returns {Promise<void>}
  */
-export async function markHamletNatureSeeded(hamletId) {
+export async function markHamletNatureSeeded(hamletId, natureAtStart) {
   const row = await db.hamlets.get(hamletId);
   if (!row) return;
-  await db.hamlets.put({ ...row, natureSeeded: true });
+  await db.hamlets.put({ ...row, natureSeeded: true, natureAtStart });
+}
+
+/** What the nature of a hamlet held as the game began, by kind; null while none is laid there (the map editor). @param {string} hamletId @returns {Promise<Record<string, number> | null>} */
+export async function getHamletNatureAtStart(hamletId) {
+  const row = await db.hamlets.get(hamletId);
+  if (!row?.natureSeeded) return null;
+  if (!row.natureAtStart) throw new Error(`[hamletSession] the hamlet "${hamletId}" does not say what its nature held as the game began (natureAtStart)`);
+  return row.natureAtStart;
 }
 
 /**

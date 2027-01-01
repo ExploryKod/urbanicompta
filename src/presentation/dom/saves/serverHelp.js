@@ -11,7 +11,7 @@ export function openHelpDialog(id) {
   view.body.append(element('div', { className: 'server-help' }, richTextNodes(text)), lonelyButton('Fermer', view.close, 'saves-dialog__primary'));
 }
 
-/** The "?" after the server switch. */
+/** The "?" after the server's light. */
 export function serverHelpButton() {
   const { about } = resolveHelp('server.role');
   const help = button('?', () => openHelpDialog('server.role'), 'site-home-bar__help');

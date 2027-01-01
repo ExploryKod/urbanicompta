@@ -154,14 +154,14 @@ pub fn goods_pairs(catalog: &PriceCatalog, deliveries: &[Value], year: u32, mont
         .collect()
 }
 
-/// The units of each service a company delivered to each house in a month (`sumServiceFlows`), in the order they first were.
-/// `house_pays` says whether a house pays for its services, `price_of` what the company sold the service at that month, before subsidy and VAT, in euros.
+/// The units of each service a company delivered to each house in a month (`sumServiceFlows`), in the order they first were, and those of the goods the city
+/// pays in the house's place. `house_pays` says whether a house pays for a service or a good itself, `price_of` what the company sold the service at that month, before subsidy and VAT, in euros.
 pub fn service_flows(
     catalog: &PriceCatalog,
     deliveries: &[Value],
     year: u32,
     month_index: u8,
-    house_pays: impl Fn(&str) -> Result<bool, String>,
+    house_pays: impl Fn(&str, &str) -> Result<bool, String>,
     mut price_of: impl FnMut(&str, &str) -> Result<f64, String>,
 ) -> Result<Vec<ServiceFlow>, String> {
     let goods = catalog.figure("resourceCategories", "RESOURCE_CATEGORY_PRESENTATION").map_err(|error| format!("{error:?}"))?;
@@ -172,11 +172,12 @@ pub fn service_flows(
         }
         let text = |field: &str| row[field].as_str().ok_or_else(|| format!("a delivery without `{field}`: {row}"));
         let service = text("foodType")?;
-        if goods[service]["kind"] != "service" {
+        let (building, house) = (text("fromId")?, text("toId")?);
+        // A good the house pays was paid on delivery.
+        if goods[service]["kind"] != "service" && house_pays(house, service)? {
             continue;
         }
         let quantity = row["quantity"].as_f64().ok_or_else(|| format!("a delivery without `quantity`: {row}"))?;
-        let (building, house) = (text("fromId")?, text("toId")?);
         match units.iter_mut().find(|(from, to, what, _)| *from == building && *to == house && *what == service) {
             Some(flow) => flow.3 += quantity,
             None => units.push((building, house, service, quantity)),
@@ -195,7 +196,7 @@ pub fn service_flows(
                 label: goods[service]["label"].as_str().ok_or_else(|| format!("\"{service}\" has no catalog label"))?.to_owned(),
                 units: quantity as u32,
                 unit_price: price_of(building, service)?,
-                house_pays: house_pays(house)?,
+                house_pays: house_pays(house, service)?,
             })
         })
         .collect()

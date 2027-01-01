@@ -25,6 +25,8 @@ import {
     displaySickDeathsPop,
     displaySuicidesPop,
     displayAccidentsPop,
+    displayColdDeathsPop,
+    displayWaterborneDeathsPop,
     displayIllness,
     displayLabor,
     popGroupPopNodes,
@@ -74,8 +76,7 @@ import { allSocialGroups } from '../../../composition/employmentCatalog.js';
 import { laborSlotFromStats } from '../../../composition/hudPopulationAggregates.js';
 import { raw } from './safeHtml.js';
 import { LABOUR_SIGNS } from './SignCatalog.js';
-import { wildFoodOf } from '../../../shared/resource-catalog/WildFoodCatalog.js';
-import { goodLabel, wildFoodCalendar } from './CatalogVocabulary.js';
+import { drawNatureRow } from './natureRow.js';
 import { isEditorMode } from '../../../shared/gameplay/gameMode.js';
 import { installExplainOnClick } from './explainOnClick.js';
 import {
@@ -318,16 +319,6 @@ function drawRailGroupHud() {
     }
 }
 
-/** A wild food's row says when it can be taken and when it comes back, and fades out of its season. */
-function drawWildFoodRow(row, kind, left, most, season) {
-    if (!row) return;
-    const inSeason = wildFoodOf(kind).gatheredIn.includes(season);
-    row.classList.toggle('is-out-of-season', !inSeason);
-    row.title = [`${goodLabel(kind)} : ${left} sur ${most}`, inSeason ? 'De saison en ce moment.' : 'Hors saison en ce moment.', ...wildFoodCalendar(kind)].join('\n');
-    // The icon's own title would hide the row's
-    row.querySelector('.pop-detail-emoji')?.removeAttribute('title');
-}
-
 function drawRailResources() {
     const payload = railHud.resources;
     const edited = natureOfEditedMap();
@@ -344,7 +335,9 @@ function drawRailResources() {
         if (!nodes) continue;
         setHudCount(nodes.value, nature?.[product] ?? 0);
         // (the map editor has no season and nothing taken yet: the count is all there is to say)
-        if (!edited && wildFoodOf(product)) drawWildFoodRow(nodes.row, product, nature[product], payload.natureCapacity[product], payload.season);
+        if (!edited && nodes.row && payload.natureAtStart) {
+            drawNatureRow(nodes.row, { kind: product, left: nature[product], most: payload.natureCapacity[product], atStart: payload.natureAtStart[product], use: payload.natureUse[product], season: payload.season });
+        }
     }
 }
 
@@ -641,6 +634,15 @@ class GameUI {
     }
 
     /**
+     * The deaths of the water that is not filtered, and of the cold, since the start of the game (all count towards the end of the game).
+     * @param {{ waterborne: number, cold: number }} deaths
+     */
+    updateOutbreakDeaths({ waterborne, cold }) {
+        if (displayWaterborneDeathsPop) displayWaterborneDeathsPop.textContent = String(waterborne);
+        if (displayColdDeathsPop) displayColdDeathsPop.textContent = String(cold);
+    }
+
+    /**
      * How many citizens of the hamlet are ill and how gravely, in the body and in the mind: the four counts of the health block of the population rail.
      * @param {{ physical: { mild: number, severe: number }, mental: { mild: number, severe: number } }} illness
      */
@@ -679,6 +681,8 @@ class GameUI {
      *   city: Record<string, number>,
      *   nature: Record<string, number>,
      *   natureCapacity: Record<string, number>,
+     *   natureAtStart: Record<string, number> | null,
+     *   natureUse: Record<string, { industry: number, houses: number, monthsLeft: number | null }>,
      *   season: string,
      * }} payload
      */

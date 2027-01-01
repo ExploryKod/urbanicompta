@@ -11,6 +11,7 @@ import {
   appendMetricCards,
 } from '../layout/buildingInfoLayout.js';
 import { stockPlacesElement, stockSquaresShown } from './stockPlacesView.js';
+import { stockLotsElement } from './stockLotsView.js';
 import '../../styles/modals/stock-grid.css';
 import { showSuccessToast } from '../../shell/ToastNotifier.js';
 import { renderClientPriorityTab } from './clientPriorityInfoView.js';
@@ -44,7 +45,7 @@ export function renderHouseSkillsView(container, model) {
 }
 
 /** What the house keeps for a need, square by square, and the button that gives the same choice to the houses of its category. */
-function houseSquaresElement({ zone, save, spreadTo, houseName }) {
+function houseSquaresElement({ zone, soon, save, spreadTo, houseName }) {
   const section = document.createElement('section');
   section.className = 'stock-section house-squares';
   const title = document.createElement('h3');
@@ -52,6 +53,7 @@ function houseSquaresElement({ zone, save, spreadTo, houseName }) {
   title.textContent = 'Réserve de la maison';
   section.append(title, stockPlacesElement({
     zone,
+    soon,
     save,
     spread: {
       label: `Appliquer à toutes les maisons « ${houseName} »`,
@@ -127,9 +129,10 @@ export function renderHouseResourcesView(container, model) {
       button.setAttribute('aria-pressed', String(model.needs[index].kind === kind));
     });
     detail.innerHTML = '';
-    const { details, squares } = needByKind.get(kind);
+    const { details, squares, lots } = needByKind.get(kind);
     appendNeedDetails(detail, details);
     if (squares) detail.append(houseSquaresElement(squares));
+    if (lots) detail.append(stockLotsElement(lots));
   };
 
   grid = appendMetricCards(container, model.needs.map((need) => need.card), { onSelect: (card) => pick(card.kind) });

@@ -1,11 +1,10 @@
 /** The home page's account and "Charger une partie": the login, the pseudo shown under the title, and the saved games. */
 import { NotLoggedIn, logout, readSave, serverSession, whoAmI } from '../../../composition/savesApi.js';
-import { SERVER_STATES, isServerUnasked, serverState, switchServer } from '../../../composition/serverStatus.js';
+import { SERVER_STATES, isServerUnasked, serverState } from '../../../composition/serverStatus.js';
 import { ONLINE_GAME_URL, isDesktopApp, quitDesktopApp } from '../../../config/desktopApp.js';
 import { serverHelpButton } from '../../dom/saves/serverHelp.js';
 import { logPlay } from '../../dom/shell/playLog.js';
 import { serverIndicator } from '../../dom/shell/serverIndicator.js';
-import { serverSwitch } from '../../dom/shell/serverSwitch.js';
 import { button, element } from '../../dom/saves/dialog.js';
 import { openLogin } from '../../dom/saves/loginDialog.js';
 import { openSaves } from '../../dom/saves/savesDialog.js';
@@ -60,16 +59,9 @@ export async function bootAccount() {
 
   const link = (label, onClick) => button(label, onClick, 'site-home-bar__link');
 
-  /** The server's block: on one line the switch (and what can be done about the server), on the next its light with what it says. */
+  /** The server's block: its light with what it says, and what can be done about it. */
   function draw(state, ...actions) {
-    const toggle = serverSwitch({ state, withLight: false, onToggle: (on) => {
-      if (on) draw(SERVER_STATES.CONNECTING);
-      void switchServer(on).then(() => show());
-    } });
-    const advice = state === SERVER_STATES.OFFLINE
-      ? [element('p', { className: 'site-home-bar__note', textContent: 'Vous pouvez jouer sans lui : désactivez l’interrupteur. La partie ne sera pas sauvegardée.' })]
-      : [];
-    bar.replaceChildren(element('div', { className: 'site-home-bar__main' }, element('div', { className: 'site-home-bar__row' }, toggle, ...actions), serverIndicator(state), ...advice), serverHelpButton());
+    bar.replaceChildren(element('div', { className: 'site-home-bar__row' }, serverIndicator(state), ...actions), serverHelpButton());
   }
 
   const headerButton = (label, onClick) => button(label, onClick, 'site-topbar__action');
@@ -100,7 +92,6 @@ export async function bootAccount() {
   async function show({ askLogin = false } = {}) {
     if (isServerUnasked()) draw(SERVER_STATES.CONNECTING);
     let state = await serverState();
-    if (state === SERVER_STATES.OFF) return refuse(state, 'Activez le serveur pour charger une partie');
     if (state === SERVER_STATES.OFFLINE) return refuse(state, 'Le serveur ne répond pas');
     let pseudo;
     try {

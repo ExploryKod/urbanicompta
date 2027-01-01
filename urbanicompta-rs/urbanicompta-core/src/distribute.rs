@@ -31,7 +31,7 @@ pub struct Handed {
     pub consumer_id: String,
     pub category: String,
     pub amount: i64,
-    /// What the unit was paid, in centimes; `None` for a service.
+    /// What the unit was paid, in centimes; `None` for what is billed at the month's end: a service, or a good the city pays for (`house_pays_for`).
     pub unit_price: Option<i64>,
     /// The units by the circuit they came by, for the goods followed from their producer to the house.
     pub circuits: Option<Circuits>,
@@ -123,10 +123,30 @@ pub(crate) fn fair_shares(caps: &[i64], available: i64) -> Vec<i64> {
     shares
 }
 
+/// What a building hands out: a distributor's entry, or what a producer brings itself to the houses around it (`deliversToHouses`, same shape).
+pub(crate) struct Handing<'c> {
+    pub entry: &'c Value,
+    /// Its own output: it never stood in a stall, and comes from nobody else.
+    pub makes_it: bool,
+}
+
+/// What a producer delivers by itself.
+pub(crate) fn own_delivery<'c>(catalog: &'c PriceCatalog, kind: &str) -> Result<Option<&'c Value>, PriceError> {
+    Ok(catalog.roles(kind)?.iter().filter(|role| role["role"] == "producer").map(|role| &role["deliversToHouses"]).find(|entry| !entry.is_null()))
+}
+
+fn handing<'c>(catalog: &'c PriceCatalog, kind: &str, category: Option<&str>) -> Result<Option<Handing<'c>>, PriceError> {
+    if let Some(entry) = catalog.role_entry(kind, "distributor", category, None)? {
+        return Ok(Some(Handing { entry, makes_it: false }));
+    }
+    Ok(own_delivery(catalog, kind)?.map(|entry| Handing { entry, makes_it: true }))
+}
+
 struct Taker {
     id: String,
     cap: i64,
-    funds: i64,
+    /// What it can spend now; `None` when the city pays for it.
+    funds: Option<i64>,
 }
 
 struct Unmet {
@@ -180,15 +200,15 @@ pub fn distribute(
     let Some(source) = world.buildings.get(source_id).cloned() else {
         return Ok(Distribution::nothing("source_not_found"));
     };
-    let entry = catalog.role_entry(&source.kind, "distributor", category, None)?;
-    let schedule = entry.map_or(&Value::Null, |entry| &entry["schedule"]);
+    let handing = handing(catalog, &source.kind, category)?;
+    let schedule = handing.as_ref().map_or(&Value::Null, |handing| &handing.entry["schedule"]);
     if !matches(schedule, calendar)? {
         return Ok(Distribution::nothing("not_distribution_period"));
     }
     if !is_operational(catalog, &source)? {
         return Ok(Distribution::nothing("source_not_operational"));
     }
-    let entry = entry.expect("a schedule comes from an entry");
+    let Handing { entry, makes_it } = handing.expect("a schedule comes from an entry");
     let categories = goods(entry);
     let mut seen = BTreeSet::new();
     let consumer_ids: Vec<&str> = consumer_ids.iter().copied().filter(|id| !id.is_empty() && seen.insert(*id)).collect();
@@ -209,15 +229,15 @@ pub fn distribute(
     let available: i64 = categories.iter().map(|category| amount_of(&source_stock, category)).sum();
 
     let first = categories.first().copied().ok_or_else(|| error(format!("\"{}\" distributes no good", source.kind)))?;
-    let is_service = catalog.figure("resourceCategories", "RESOURCE_CATEGORY_PRESENTATION")?[first]["kind"] == "service";
+    let is_service = catalog.is_service(first)?;
     let mut takers = Vec::new();
     for id in consumer_ids {
         let Some(consumer) = world.buildings.get(id) else { continue };
         if needs_road(catalog, consumer)? {
             continue;
         }
-        // A service the city pays for is never short of money (the founders').
-        let funds = if is_service && !catalog.pays_services(&consumer.kind)? { i64::MAX } else { households.funds_of(id)? };
+        // What the city pays for is never short of money (the founders'). One entry holds goods of one need: paid by the city for all or for none.
+        let funds = if catalog.house_pays_for(&consumer.kind, first)? { Some(households.funds_of(id)?) } else { None };
         takers.push(Taker { id: id.to_owned(), cap: deficit(catalog, consumer, first, calendar)?, funds });
     }
     let shares = fair_shares(&takers.iter().map(|taker| taker.cap).collect::<Vec<_>>(), available);
@@ -255,7 +275,7 @@ pub fn distribute(
             if price < 0 {
                 return Err(error(format!("\"{category}\" has no price to be paid: got {price}")));
             }
-            if funds < price {
+            if funds.is_some_and(|funds| funds < price) {
                 blocked_by_money = true;
                 misses += 1;
                 continue;
@@ -264,13 +284,15 @@ pub fn distribute(
             take(&mut source_stock, category, 1, &stock_categories, total_key);
             let consumer = world.buildings.get_mut(&taker.id).expect("a taker is in the world");
             add(&mut consumer.stocks, category, 1, &stock_categories, total_key);
-            funds -= price;
+            // A good the city pays is billed to it with the month's services.
+            let on_credit = funds.is_none() && !is_service;
+            funds = funds.map(|funds| funds - price);
             *handed_out.entry(category).or_default() += 1;
             result.transfers.push(Handed {
                 consumer_id: taker.id.clone(),
                 category: category.to_owned(),
                 amount: 1,
-                unit_price: Some(price),
+                unit_price: (!on_credit).then_some(price),
                 circuits: None,
             });
             units -= 1;
@@ -289,27 +311,35 @@ pub fn distribute(
         result.reason = Some(if available <= 0 { "source_empty" } else { "nothing_distributed" });
         return Ok(result);
     }
+    if makes_it {
+        // A workshop files its output under no total.
+        source_stock.remove(total_key);
+    }
     world.buildings.get_mut(source_id).expect("the source").stocks.extend(source_stock);
-    if direct_purchase(entry)?.is_some() {
-        carry_lots(world, source_id, &source, &mut result.transfers)?;
+    if makes_it || direct_purchase(entry)?.is_some() {
+        carry_lots(world, source_id, &source, makes_it, &mut result.transfers)?;
     }
     Ok(result)
 }
 
 /// Where each unit comes from follows it to the house: the lots of the stall go down, those of the houses go up, and each transfer is told its circuits. `source`: the stall before it
-/// handed anything out.
-fn carry_lots(world: &mut World, source_id: &str, source: &Building, transfers: &mut [Handed]) -> Result<(), PriceError> {
+/// handed anything out. Who `makes_it` is the only origin of all it hands out, and keeps no lots of its own output.
+fn carry_lots(world: &mut World, source_id: &str, source: &Building, makes_it: bool, transfers: &mut [Handed]) -> Result<(), PriceError> {
     let mut stall: BTreeMap<&str, Lots> = BTreeMap::new();
     let mut received: BTreeMap<(&str, &str), Vec<(String, i64)>> = BTreeMap::new();
     for Handed { consumer_id, category, amount, circuits, .. } in transfers {
-        let lots = stall.entry(category).or_insert_with(|| serving::lots_of(source, category));
+        let lots = stall.entry(category).or_insert_with(|| {
+            if makes_it { Lots::from([(source_id.to_owned(), amount_of(&source.stocks, category))]) } else { serving::lots_of(source, category) }
+        });
         let takes = serving::draw_from(lots, *amount)?;
         serving::take_from(lots, &takes);
         *circuits = Some(serving::circuits_of(&takes, false));
         received.entry((consumer_id, category)).or_default().extend(takes);
     }
-    let kept = &mut world.buildings.get_mut(source_id).expect("the source").lots;
-    kept.extend(stall.into_iter().map(|(category, lots)| (category.to_owned(), lots)));
+    if !makes_it {
+        let kept = &mut world.buildings.get_mut(source_id).expect("the source").lots;
+        kept.extend(stall.into_iter().map(|(category, lots)| (category.to_owned(), lots)));
+    }
     for ((consumer_id, category), takes) in received {
         let consumer = world.buildings.get_mut(consumer_id).expect("a consumer just served");
         let units: i64 = takes.iter().map(|(_, amount)| amount).sum();

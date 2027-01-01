@@ -24,6 +24,25 @@ pub fn catalogs() -> Value {
     read(&format!("{ROOT}/catalogs/urbanicompta-catalogs.json"))["catalogs"].take()
 }
 
+/// The catalogs as the scenarios recorded in JS knew them (commit 2fbd91b6): without what Rust alone has learnt since. They go on holding all the rest.
+pub fn recorded_catalogs() -> Value {
+    fn forget(value: &mut Value) {
+        match value {
+            Value::Object(fields) => {
+                for since in ["deliversToHouses", "cityPaidGoods"] {
+                    fields.remove(since);
+                }
+                fields.values_mut().for_each(forget);
+            }
+            Value::Array(items) => items.iter_mut().for_each(forget),
+            _ => {}
+        }
+    }
+    let mut catalogs = catalogs();
+    forget(&mut catalogs);
+    catalogs
+}
+
 pub fn text<'a>(value: &'a Value, field: &str) -> &'a str {
     value[field].as_str().unwrap_or_else(|| panic!("`{field}` is no text in {value}"))
 }

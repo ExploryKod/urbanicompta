@@ -14,7 +14,7 @@ use crate::serving::{self, Priority};
 use crate::stock_places::stall_room_for;
 use crate::storage::room_for;
 use crate::transfer::{Moved, move_ages};
-use crate::turn::{Economy, Event, Turn, consumers_around, record};
+use crate::turn::{Economy, Event, Turn, consumers_around, deliver_own_output, record};
 use crate::world::{Building, Calendar, Sale, World, add, amount_of, distance, matches, take};
 
 fn error(message: String) -> PriceError {
@@ -23,7 +23,7 @@ fn error(message: String) -> PriceError {
 
 /// How a distributor buys a good straight from its producers.
 pub(crate) struct Direct {
-    range: i64,
+    pub(crate) range: i64,
     max_share: f64,
 }
 
@@ -97,6 +97,8 @@ pub(crate) fn ask_of_hub(demand: i64, held: &[i64], offered: &[i64], drawn: i64)
 pub(crate) enum Buyer<'a> {
     Hub(&'a str),
     Market(&'a str),
+    /// The houses around it, one line for them all.
+    Houses,
 }
 
 /// What a producer keeps of a sale (`ProducerSales.js`).
@@ -108,6 +110,7 @@ pub(crate) fn note_sale(catalog: &PriceCatalog, world: &mut World, calendar: &Ca
     let (sales, buyer_id, one_line_a_buyer) = match buyer {
         Buyer::Hub(id) => (&mut marks.sales_to_hub, id, false),
         Buyer::Market(id) => (&mut marks.sales_to_distributor, id, true),
+        Buyer::Houses => (&mut marks.sales_to_houses, "", false),
     };
     sales.retain(|sale| sale.year == calendar.year);
     match sales.iter_mut().find(|sale| sale.category == category && (!one_line_a_buyer || sale.buyer_id == buyer_id)) {
@@ -139,18 +142,18 @@ pub(crate) fn bought_directly(catalog: &PriceCatalog, category: &str) -> Result<
 }
 
 /// A working market that buys straight, for one entry of the catalog that does, and what the houses it reaches needed when the day's sales began.
-struct Stall<'c> {
-    id: String,
+pub(crate) struct Stall<'c> {
+    pub(crate) id: String,
     kind: String,
     entry: &'c Value,
-    categories: Vec<&'c str>,
+    pub(crate) categories: Vec<&'c str>,
     total_key: &'c str,
     direct: Direct,
     deficit: i64,
     monthly_needs: Vec<f64>,
 }
 
-fn stalls<'c>(catalog: &'c PriceCatalog, world: &World, calendar: &Calendar) -> Result<Vec<Stall<'c>>, PriceError> {
+pub(crate) fn stalls<'c>(catalog: &'c PriceCatalog, world: &World, calendar: &Calendar) -> Result<Vec<Stall<'c>>, PriceError> {
     let mut found = Vec::new();
     let seasons = catalog.figure("derived", "seasonByMonth")?.as_array().into_iter().flatten();
     let seasons = seasons.map(|season| season.as_str().ok_or_else(|| error(format!("a month's season is no text: {season}")))).collect::<Result<Vec<_>, _>>()?;
@@ -181,7 +184,8 @@ fn stalls<'c>(catalog: &'c PriceCatalog, world: &World, calendar: &Calendar) -> 
     Ok(found)
 }
 
-fn cap_of(catalog: &PriceCatalog, world: &World, stall: &Stall, all: &[Stall], producer: &Building, category: &str, turn: &Turn) -> Result<i64, PriceError> {
+/// What a market would still buy of a good from a producer that holds some.
+pub(crate) fn cap_of(catalog: &PriceCatalog, world: &World, stall: &Stall, all: &[Stall], producer: &Building, category: &str, turn: &Turn) -> Result<i64, PriceError> {
     let held = &world.buildings[&stall.id].stocks;
     let now = turn.calendar.turn as u32;
     let book = producer.stock_ages.get(category).map_or(&[][..], Vec::as_slice);
@@ -233,7 +237,7 @@ fn offers(catalog: &PriceCatalog, world: &World, calendar: &Calendar) -> Result<
     Ok(found)
 }
 
-/// Each market buys straight from the producers on sale. `collecting`: the hubs in their collection period.
+/// Each producer that delivers by itself serves its houses, then each market buys straight from the producers on sale. `collecting`: the hubs in their collection period.
 pub(crate) fn buy_from_producers(
     catalog: &PriceCatalog,
     world: &mut World,
@@ -243,6 +247,7 @@ pub(crate) fn buy_from_producers(
     events: &mut Vec<Event>,
 ) -> Result<(), PriceError> {
     let calendar = turn.calendar;
+    deliver_own_output(catalog, world, economy, turn, events)?;
     let offers = offers(catalog, world, calendar)?;
     if offers.is_empty() {
         return Ok(());

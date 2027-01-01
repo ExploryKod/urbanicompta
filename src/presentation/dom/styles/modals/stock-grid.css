@@ -352,6 +352,31 @@
   font-weight: 600;
 }
 
+/* Where the people of a house are: a sign and a figure each, and the "?" that names the signs. */
+.house-people {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.house-people ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.house-people li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
 /* The gaps of the summary space its parts: the list brings none of its own. */
 .building-summary .house-moves {
   margin: 0;

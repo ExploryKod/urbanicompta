@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 use crate::depots::{Crew, DepotStaff};
 use crate::serving::{ClientSetting, Demand};
 use crate::world::{
-    Awaiting, Ban, Booking, Building, CarryOver, CollectionRefusals, Crisis, CutOff, CycleState, Deaths, Drank, Expedition, ExplorerBack, ExplorerBag, FailedSale, Fire, HarvestWork, MealTable, HubLink, InputsTaken, Marks, Missed, Move, Outbreak, Outcome, Sale,
+    Awaiting, Ban, Booking, Building, CarryOver, CollectionRefusals, Crisis, CutOff, CycleState, Deaths, Drank, Expedition, ExplorerBack, ExplorerBag, FailedSale, Fire, HarvestWork, MealTable, HubLink, InputsTaken, Loss, Marks, Missed, Move, Outbreak, Outcome, Sale,
     HubTransfer, ShortfallMonth, Shortfalls, StorageOrder,
 };
 
@@ -98,12 +98,14 @@ fn marks_of(row: &Value) -> Marks {
             harvested: map_of(&kept["harvested"], whole),
         }),
         last_collection: given(row, "lastCollection").map(|last| map_of(last, whole)),
-        sales_to_hub: sales_of(&row["salesToHub"], "hubId"),
-        sales_to_distributor: sales_of(&row["salesToDistributor"], "distributorId"),
+        sales_to_hub: sales_of(&row["salesToHub"], Some("hubId")),
+        sales_to_distributor: sales_of(&row["salesToDistributor"], Some("distributorId")),
+        sales_to_houses: sales_of(&row["salesToHouses"], None),
     }
 }
 
-fn sales_of(sales: &Value, buyer: &str) -> Vec<Sale> {
+/// `buyer`: the field that names who bought; `None` for the houses, which a sale does not name.
+fn sales_of(sales: &Value, buyer: Option<&str>) -> Vec<Sale> {
     sales
         .as_array()
         .into_iter()
@@ -113,7 +115,7 @@ fn sales_of(sales: &Value, buyer: &str) -> Vec<Sale> {
             category: text(sale, "productType").to_owned(),
             quantity: whole(&sale["quantity"]),
             count: whole(&sale["count"]),
-            buyer_id: text(sale, buyer).to_owned(),
+            buyer_id: buyer.map_or(String::new(), |buyer| text(sale, buyer).to_owned()),
         })
         .collect()
 }
@@ -201,6 +203,19 @@ pub fn building_of(row: &Value) -> (String, Building) {
         stock_ages: map_of(&row["stockAges"], |batches| {
             list(batches).iter().map(|batch| (whole(&batch[0]) as u32, whole(&batch[1]))).collect()
         }),
+        losses: row["losses"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|loss| Loss {
+                good: text(loss, "good").to_owned(),
+                month: whole(&loss["month"]),
+                units: whole(&loss["units"]),
+                cause: text(loss, "cause").to_owned(),
+                unsold: given(loss, "unsold").map(named),
+            })
+            .collect(),
+        unsold: map_of(&row["unsold"], named),
         unpaid_by_hub: row["unpaidByHub"] == true,
         inhabitants: row["pop"].as_i64().unwrap_or(0),
         outcomes: object(row)

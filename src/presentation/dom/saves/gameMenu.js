@@ -4,7 +4,7 @@
  */
 import { NotLoggedIn, whoAmI } from '../../../composition/savesApi.js';
 import { getSessionGame } from '../../../composition/sessionRuntime.js';
-import { isServerOn, serverState } from '../../../composition/serverStatus.js';
+import { serverState } from '../../../composition/serverStatus.js';
 import { isDesktopApp } from '../../../config/desktopApp.js';
 import { serverIndicator } from '../shell/serverIndicator.js';
 import { isEditorMode } from '../../../shared/gameplay/gameMode.js';
@@ -20,7 +20,6 @@ let open = false;
 /** Why this game cannot be saved, or null. */
 function savingRefused() {
   if (isEditorMode()) return 'L’éditeur ne se sauvegarde pas ici : exportez la carte.';
-  if (!isServerOn()) return 'Serveur non activé : activez-le depuis l’accueil pour sauvegarder.';
   return null;
 }
 

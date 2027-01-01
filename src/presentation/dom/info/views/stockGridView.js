@@ -3,6 +3,7 @@
  */
 
 import '../../styles/modals/stock-grid.css';
+import '../../styles/modals/stock-lots.css';
 import { LABOUR_SIGNS, signElement } from '../../shell/SignCatalog.js';
 import { stockPlacesElement } from './stockPlacesView.js';
 
@@ -34,6 +35,7 @@ export function stockFillBar({ total, capacity }) {
 function cellElement(cell, cellSize) {
   const node = el('span', `stock-cell stock-cell--${cell.kind}`);
   if (cell.kind !== 'good') return node;
+  node.classList.toggle('is-soon-lost', cell.soon === true);
   const level = el('span', 'stock-cell__level');
   level.style.height = `${cell.fill * 100}%`;
   level.style.background = cell.color;
@@ -69,6 +71,7 @@ function placeElement(cell) {
   node.classList.toggle('is-reserved', cell.reserved);
   node.classList.toggle('is-leaving', cell.leaving);
   node.classList.toggle('is-dimmed', cell.dimmed);
+  node.classList.toggle('is-soon-lost', cell.soon === true);
   node.style.setProperty('--good', cell.color);
   node.style.setProperty('--edge', cell.edge);
   node.title = cell.title;

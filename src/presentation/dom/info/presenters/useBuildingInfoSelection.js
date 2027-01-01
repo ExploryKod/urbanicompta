@@ -66,6 +66,11 @@ async function enrichBuildingInfoViewModel(groupId, vm, housing, construction) {
       vm.supply.describeShelfLife({ buildingId: vm.uniqueId, turn: turn ?? (await vm.accounting.getTreasurySnapshot())?.turn });
   }
 
+  // What is in the stock lot by lot, and what was lost of it.
+  if ([BUILDING_INFO_GROUPS.farm, BUILDING_INFO_GROUPS.hubStorage, BUILDING_INFO_GROUPS.market, BUILDING_INFO_GROUPS.house].includes(groupId) && vm.uniqueId) {
+    extra.stockLots = await vm.supply.describeStockLots(vm.uniqueId);
+  }
+
   // A company that cannot pay what it owes says so in its problems (the Messages tab); null for a building that is no company.
   if (vm.uniqueId && vm.accounting.hasBuildingAccount(vm.buildingType)) {
     extra.insolvency = await vm.accounting.getInsolvency(vm.uniqueId);
@@ -117,6 +122,8 @@ async function enrichBuildingInfoViewModel(groupId, vm, housing, construction) {
       console.error('[BuildingInfo] getHouseResidents failed:', error);
       extra.residents = null;
     }
+    // Where each of them is today (the line at the top of the Résumé tab).
+    extra.presence = await vm.employment.getHouseholdPresence({ houseId: vm.uniqueId, gatheringPaid: (await vm.accounting.getSalarySettings()).gatheringAid > 0 });
     // A house that runs a property company (its category's `rental` enterprise) shows what it lets and collects (the Enterprises tab).
     if (houseEnterprises(vm.buildingType).enterprises.some((enterprise) => enterprise.activity === 'rental')) {
       extra.rentalBoard = await vm.accounting.getRentalBoard(vm.uniqueId);
@@ -151,6 +158,7 @@ async function enrichBuildingInfoViewModel(groupId, vm, housing, construction) {
     extra.houseMoves = await housing.listHouseMoves(vm.uniqueId);
     extra.housingDesk = construction.housingDesk;
     extra.houseMeals = await vm.supply.describeHouseMeals(vm.uniqueId);
+    extra.goodsFlows = await vm.supply.describeHouseGoodsFlows(vm.uniqueId);
     if (houseIsOutsideHealth(vm.buildingType)) {
       extra.foundersByPost = await vm.employment.getFoundersByPost();
       extra.explorers = {

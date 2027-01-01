@@ -8,6 +8,7 @@ import { isOutputFull, outputRoomOf } from '../../../../../shared/building-catal
 import { crewFactsOf } from '../../../../../shared/building-catalog/siteCrewQueries.js';
 import { HUB_MAX_SQUARES, squareSizeOf } from '../../../../../shared/stock-squares/StockSquarePolicy.js';
 import { getResourceCategoryColors, getResourceCategoryPresentation, goodOfDeal } from '../../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
+import { soonLostByGood, soonLostCells } from './stockLotsFormat.js';
 import { buildingName, circuitTexts, goodAmount, goodIcon, goodLabel } from '../../../shell/CatalogVocabulary.js';
 
 /** What the hub cannot attribute (goods that arrived before it kept track): said as it is, not named. */
@@ -34,6 +35,12 @@ const UNKNOWN_ORIGIN = 'Origine inconnue';
  * @property {string | null} note a short fact the squares do not show
  * @property {{ zone: object, save: (places: Record<string, number>) => Promise<void> } | null} squares its squares, when the player may keep some for a source (stockPlacesFormat.js)
  */
+
+/** The same cells, those that hold what is about to be lost marked. @param {ReadonlyArray<object>} cells @param {Record<string, number>} soon @param {(cell: object) => number} unitsIn */
+function withSoonLost(cells, soon, unitsIn) {
+  const marked = soonLostCells(cells.map((cell) => (cell.kind === 'good' ? cell.category : null)), soon, (at) => unitsIn(cells[at]));
+  return cells.map((cell, at) => (marked[at] ? { ...cell, soon: true } : cell));
+}
 
 function cellsOf(goods, capacity) {
   const held = goods.filter((good) => good.amount > 0);
@@ -74,10 +81,10 @@ const heldGoods = (goods) =>
     }));
 
 /**
- * @param {{ id: string, title: string, goods: ReadonlyArray<StockGood>, capacity: number | null, squares?: StockSection['squares'], note?: string | null }} params
+ * @param {{ id: string, title: string, goods: ReadonlyArray<StockGood>, capacity: number | null, squares?: StockSection['squares'], note?: string | null, soon?: Record<string, number> }} params `soon`: the units of each good about to be lost
  * @returns {StockSection}
  */
-export function buildStockSection({ id, title, goods, capacity, squares = null, note = null }) {
+export function buildStockSection({ id, title, goods, capacity, squares = null, note = null, soon = {} }) {
   for (const { category, amount } of goods) {
     if (!Number.isFinite(amount) || amount < 0) throw new Error(`[stock grid] the stock "${title}" has no amount for "${category}" (got ${amount})`);
   }
@@ -88,7 +95,7 @@ export function buildStockSection({ id, title, goods, capacity, squares = null, 
     total: goods.reduce((sum, good) => sum + good.amount, 0),
     capacity,
     cellSize,
-    cells,
+    cells: withSoonLost(cells, soon, ({ amount }) => amount),
     squares,
     note,
     held: heldGoods(goods),
@@ -104,7 +111,7 @@ export function buildStockSection({ id, title, goods, capacity, squares = null, 
  */
 export function squaresOfStock(vm, zoneId) {
   const zone = vm.supplyView?.stockZones?.find(({ id }) => id === zoneId);
-  return zone ? { zone, save: (places) => vm.supply.setStockPlaces(vm.uniqueId, zoneId, places) } : null;
+  return zone ? { zone, soon: soonLostByGood(vm.stockLots), save: (places) => vm.supply.setStockPlaces(vm.uniqueId, zoneId, places) } : null;
 }
 
 /** The raw materials a workplace buys ahead, one section each. */
@@ -134,6 +141,7 @@ export function marketStockSections(vm) {
         id: totalKey,
         title: `${goodIcon(totalKey)} ${goodLabel(totalKey)}`,
         capacity: entry.maxStock,
+        soon: soonLostByGood(vm.stockLots),
         squares: squaresOfStock(vm, totalKey),
         goods: entry.categories.map((category) => ({
           category,
@@ -156,13 +164,14 @@ export function producerStockSections(vm) {
   const categories = getResourceRoles(vm.buildingType).filter((entry) => entry.role === 'producer').flatMap((entry) => entry.categories);
   const roomy = categories.filter((category) => outputRoomOf(vm.buildingType, category) === null);
   const goodOf = (category) => ({ category, amount: vm.stocks[category] });
+  const soon = soonLostByGood(vm.stockLots);
   return [
     ...materialSections(vm),
     ...categories.filter((category) => !roomy.includes(category)).map((category) => buildStockSection({
-      id: category, title: `${goodIcon(category)} ${goodLabel(category)} à vendre`, capacity: outputRoomOf(vm.buildingType, category), goods: [goodOf(category)],
+      id: category, title: `${goodIcon(category)} ${goodLabel(category)} à vendre`, capacity: outputRoomOf(vm.buildingType, category), goods: [goodOf(category)], soon,
       note: isOutputFull(vm.buildingType, category, vm.stocks[category]) ? 'Plus de place : la production reprendra après une vente.' : null,
     })),
-    ...(roomy.length > 0 ? [buildStockSection({ id: 'production', title: buildingName(vm.buildingType), capacity: null, goods: roomy.map(goodOf) })] : []),
+    ...(roomy.length > 0 ? [buildStockSection({ id: 'production', title: buildingName(vm.buildingType), capacity: null, goods: roomy.map(goodOf), soon })] : []),
   ];
 }
 
@@ -240,9 +249,10 @@ function shareCells(amounts, cellSize, count) {
  * @param {string | null} flowId null for all of it
  * @param {ReadonlyArray<string>} lines
  * @param {boolean} [planned] the hub as the player's orders will have it, instead of as it is
+ * @param {Record<string, number>} [soon] the units of each good about to be lost
  * @returns {HubStockPlan}
  */
-export function hubStockPlan(view, flowId, lines, planned = false) {
+export function hubStockPlan(view, flowId, lines, planned = false, soon = {}) {
   const flows = view.storageViews.length > 0 ? view.storageViews : [{ id: null, label: null, note: null, lines: view.lines, total: view.currentTotal }];
   if (flowId !== null && !flows.some((flow) => flow.id === flowId)) throw new Error(`[stock grid] the hub "${view.buildingType}" has no flow "${flowId}"`);
   // The whole building is drawn, so a place that closes stays on the picture.
@@ -259,6 +269,7 @@ export function hubStockPlan(view, flowId, lines, planned = false) {
       amount: units,
       cell: {
         kind,
+        category: productId,
         flowId: flow.id,
         icon: stockIcon(productId),
         title: `${goodLabel(productId)} : ${goodAmount(productId, units)}`,
@@ -299,7 +310,7 @@ export function hubStockPlan(view, flowId, lines, planned = false) {
   if (free > 0) taken.push({ amount: free, cell: { kind: 'free' } });
   if (closed > 0) taken.push({ amount: closed, cell: { kind: 'closed' } });
   const shares = shareCells(taken.map(({ amount }) => amount), cellSize, count);
-  const cells = taken.flatMap(({ cell }, index) => Array(shares[index]).fill(cell));
+  const cells = withSoonLost(taken.flatMap(({ cell }, index) => Array(shares[index]).fill(cell)), soon, () => cellSize);
 
   const shown = flows.filter((flow) => flowId === null || flow.id === flowId);
   const goodsOf = (flow) => flow.lines.map((line) => ({ category: line.productId, amount: line.amount, overMax: line.overMax, origins: originTexts(line.origins) }));

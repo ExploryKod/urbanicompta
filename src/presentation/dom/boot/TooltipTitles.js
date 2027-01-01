@@ -12,11 +12,12 @@ export function initMissingTooltips() {
   candidates.forEach((el) => {
     if (el.dataset.noTooltip === 'true') return;
     const existing = el.getAttribute('title');
-    if (existing?.trim()) return;
-
-    const aria = el.getAttribute('aria-label');
-    if (aria?.trim()) {
-      el.setAttribute('title', aria.trim());
+    const aria = el.getAttribute('aria-label')?.trim();
+    // A title copied from a label follows it: the label changes with the game ("Besoins : 1 sur 3"), and the first one would be shown for ever.
+    if (existing?.trim() && el.dataset.titleFromLabel !== 'true') return;
+    if (aria) {
+      el.dataset.titleFromLabel = 'true';
+      if (existing !== aria) el.setAttribute('title', aria);
       return;
     }
 
@@ -44,5 +45,5 @@ export function observeMissingTooltips() {
     });
   });
 
-  observer.observe(root, { childList: true, subtree: true });
+  observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-label'] });
 }

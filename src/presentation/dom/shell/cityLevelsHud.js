@@ -10,7 +10,7 @@ import { arrivalsList, explorersList } from './arrivalsList.js';
 import { FUNDS_SHOWN_EVENT } from './budgetPulseHud.js';
 import { helpButton } from './HelpButton.js';
 import { levelGauges, levelTitle } from './levelGauges.js';
-import { needGauges, needsMetOf } from './needGauges.js';
+import { addGoodsTables, needGauges, needsMetOf } from './needGauges.js';
 
 const NEEDS = 'needs';
 /** What the bar shows, in its order: the needs come first, before any level. */
@@ -42,6 +42,8 @@ function chipOf(kind) {
   const button = el('button', 'city-levels__chip');
   button.type = 'button';
   button.dataset.level = kind;
+  // Its panel opens on hover: a tooltip would cover it.
+  button.dataset.noTooltip = 'true';
   button.setAttribute('aria-expanded', 'false');
   button.setAttribute('aria-controls', 'city-levels-panel');
   button.setAttribute('aria-label', `${label} : chargement…`);
@@ -62,11 +64,14 @@ function sayingOf(kind, reading) {
     : { figure: `${needs.met}/${needs.asked}`, words: `${label} : ${needs.met} sur ${needs.asked} ${needs.met >= 2 ? 'couverts' : 'couvert'} pour tous` };
 }
 
-function drawPanel(panel, kind, reading) {
+/** @param {() => Promise<object>} readFlows the year's figures of the goods, read only while the needs are looked at */
+function drawPanel(panel, kind, reading, readFlows) {
   const title = el('p', 'city-levels__title', sayingOf(kind, reading).words);
   panel.replaceChildren(title);
   if (kind === NEEDS) {
-    panel.append(needGauges(reading));
+    const gauges = needGauges(reading);
+    panel.append(gauges);
+    readFlows().then((flows) => addGoodsTables(gauges, flows), (error) => console.error('[city-levels] the goods of the city could not be read:', error));
     return;
   }
   panel.append(reading.level === null
@@ -95,6 +100,9 @@ export function initCityLevelsHud(deps) {
   let levels = null;
   /** @type {string | null} */
   let opened = null;
+  /** The goods of the last reading, asked for once. @type {Promise<object> | null} */
+  let flows = null;
+  const readFlows = () => (flows ??= deps.supply.describeGoodsFlows());
   // Opened by a press: it stays when the mouse goes away.
   let kept = false;
   let leaving = 0;
@@ -106,7 +114,7 @@ export function initCityLevelsHud(deps) {
     panel.hidden = opened === null;
     for (const [id, { button }] of Object.entries(chips)) button.setAttribute('aria-expanded', id === opened ? 'true' : 'false');
     if (opened === null) return;
-    drawPanel(panel, opened, levels[opened]);
+    drawPanel(panel, opened, levels[opened], readFlows);
     const bar = root.getBoundingClientRect();
     const width = panel.offsetWidth;
     panel.style.top = `${bar.bottom + 8}px`;
@@ -158,6 +166,7 @@ export function initCityLevelsHud(deps) {
       do {
         askedAgain = false;
         levels = await readCityLevels(deps);
+        flows = null;
       } while (askedAgain);
     } catch (error) {
       // A level that may be out of date is taken away, and the cause is said.

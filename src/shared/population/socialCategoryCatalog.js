@@ -322,6 +322,8 @@ export const SOCIAL_CATEGORY = Object.freeze({
     outsideHealth: true,
     // They pay for no service (water, energy, the doctor...): the city pays all of theirs to whoever gives it. They are the only ones, and most of them have no pay.
     paysServices: false,
+    // Nor for the wood they burn, which also makes their water safe to drink: billed to the city with their services, at the month's end.
+    cityPaidGoods: Object.freeze(['firewood']),
     tiers: Object.freeze({
       1: Object.freeze({
         maxPopulation: ADMINISTRATORS_MAX,

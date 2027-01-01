@@ -9,13 +9,14 @@ import { HEALTH_LABELS, HEALTH_SICK_BELOW } from '../../../../../shared/populati
 import { HEALTH_MAX } from '../../../../../shared/population/CitizenCatalog.js';
 import { DRINK_WORDS, MEAL_LABELS } from '../../../../../shared/population/MealCatalog.js';
 import { SOCIAL_CATEGORY } from '../../../../../shared/population/socialCategoryCatalog.js';
-import { houseIsOutsideHealth, houseSeeksWork } from '../../../../../shared/population/workforceQueries.js';
+import { houseIsOutsideHealth } from '../../../../../shared/population/workforceQueries.js';
 import { getConsumerEntries } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
 import { openHouseDeed } from '../../../housing/houseDeedModal.js';
 import { residentialGroupForType } from '../../../shell/ResidentialGroupLabels.js';
+import { LABOUR_SIGNS, PEOPLE_SIGNS } from '../../../shell/SignCatalog.js';
 import { BUILDING_INFO_TAB_IDS } from '../../buildingInfoTabCatalog.js';
 import { formatBuildingSummaryModel, summaryVerdict } from './buildingSummaryFormat.js';
-import { filteredWaterText, formatHouseResourcesModel } from './houseInfoFormat.js';
+import { filteredWaterText, formatHouseResourcesModel, housePlaces } from './houseInfoFormat.js';
 import { formatHouseHistory, formatHouseMoves } from './houseMovesFormat.js';
 
 /** @typedef {import('./buildingSummaryFormat.js').SummaryCard} SummaryCard */
@@ -27,15 +28,25 @@ const TONE_ORDER = Object.freeze({ danger: 0, warning: 1, ok: 2 });
 
 const card = (fields) => ({ note: null, tone: 'ok', fill: null, ...fields });
 
-/** How many of those who look for a job have one; the explorer on his journey is at work. Null for a house where nobody looks for one. */
-function workCard({ buildingType, buildingPop, residents }) {
-  if (!houseSeeksWork(buildingType) || buildingPop === 0) return null;
-  const facts = { icon: '👷', label: 'Au travail', tabId: BUILDING_INFO_TAB_IDS.foyer };
-  if (!residents) return card({ ...facts, value: UNREAD });
-  const workers = residents.filter(({ status }) => status === 'worker' || status === 'away').length;
-  const seeking = workers + residents.filter(({ status }) => status === 'unemployed').length;
-  if (seeking === 0) return null;
-  return card({ ...facts, value: `${workers} / ${seeking}`, tone: workers === 0 ? 'danger' : workers < seeking ? 'warning' : 'ok' });
+/**
+ * Where the people of the house are today, each one counted once (HouseholdPresencePolicy.js): the first figure is how many live there over its places, the others add up to it. Those who live on
+ * a fortune are only told in a house that has some. Empty for an empty house.
+ * @returns {Array<{ sign: import('../../../shell/SignCatalog.js').Sign, name: string, value: string }>}
+ */
+export function formatHousePeople(vm) {
+  if (!(vm.buildingPop > 0)) return [];
+  const { presence } = vm;
+  const figure = (sign, count, name = sign.name) => ({ sign, name, value: String(count) });
+  return [
+    figure(PEOPLE_SIGNS.people, `${presence.people}/${housePlaces(vm)}`),
+    figure(PEOPLE_SIGNS.away, presence.away),
+    figure(LABOUR_SIGNS.employed, presence.atWork, 'Au travail'),
+    figure(LABOUR_SIGNS.unemployed, presence.unemployed),
+    figure(LABOUR_SIGNS.onLeave, presence.onLeave),
+    ...(presence.living > 0 ? [figure(PEOPLE_SIGNS.living, presence.living)] : []),
+    figure(PEOPLE_SIGNS.elderly, presence.elderly),
+    figure(PEOPLE_SIGNS.children, presence.children),
+  ];
 }
 
 /** What the household's people were paid this month: wages, benefits, the founders' pay (the Habitants tab says it person by person). */
@@ -137,8 +148,10 @@ export function formatHouseSummaryModel(vm) {
   return {
     ...summary,
     verdict: verdictOf(vm, summary, needs),
-    cards: [workCard(vm), payCard(vm), healthCard(vm), ...summary.cards].filter((entry) => entry !== null),
+    people: formatHousePeople(vm),
+    cards: [payCard(vm), healthCard(vm), ...summary.cards].filter((entry) => entry !== null),
     needs,
+    goods: vm.buildingPop > 0 ? vm.goodsFlows ?? [] : [],
     moves: formatHouseMoves(vm),
     explorers: vm.explorers ?? null,
     history: formatHouseHistory(vm),

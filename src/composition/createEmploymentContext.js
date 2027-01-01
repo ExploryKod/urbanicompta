@@ -10,6 +10,8 @@ import { PRIORITY_BOXES, staffedTypes, staffingPlanOf, staffingRuleOf, withStaff
 import { FOUNDERS_GROUP, founderPlanOf, foundersByPost, foundersCanWork, foundersToShare } from '../contexts/employment/domain/policies/FounderPostPolicy.js';
 import { LEAVE_REASONS, nobodyOnLeave } from '../shared/population/LeaveCatalog.js';
 import { onLeaveByGroup } from '../contexts/employment/domain/policies/OnLeavePolicy.js';
+import { householdPresenceOf } from '../contexts/employment/domain/policies/HouseholdPresencePolicy.js';
+import { gatherersIn } from '../shared/accounting-catalog/GatheringAidCatalog.js';
 import { amateurBuilders, freeTimePlanOf } from '../contexts/employment/domain/policies/FreeTimePolicy.js';
 import { foundersHouseOf } from '../shared/population/workforceQueries.js';
 import { depotsAtWork } from '../contexts/employment/domain/policies/SiteWorkforcePolicy.js';
@@ -212,6 +214,25 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
     /** @returns {Promise<Record<string, number>>} how many founders of the active hamlet are at each of their posts */
     async getFoundersByPost() {
       return foundersAtWork(await employmentBuildingRepositoryImpl.listAllSnapshots());
+    },
+
+    /**
+     * Where the people of a house are today (HouseholdPresencePolicy.js).
+     * @param {{ houseId: string, gatheringPaid: boolean }} params `gatheringPaid`: whether the Treasury pays those who gather
+     */
+    async getHouseholdPresence({ houseId, gatheringPaid }) {
+      const buildings = await employmentBuildingRepositoryImpl.listAllSnapshots();
+      const home = buildings.find(({ id }) => id === houseId);
+      if (!home) throw new Error(`[employment] the house ${houseId} is not in the hamlet`);
+      const at = foundersAtWork(buildings);
+      const atTheirOwnPosts = Object.entries(at).reduce((sum, [post, count]) => sum + (workplaceOfPost(post) === null ? count : 0), 0);
+      return householdPresenceOf({
+        home,
+        citizens: (await citizens.byHouse()).get(houseId) ?? [],
+        statusOf: citizens.statusOf,
+        paidGatherers: gatheringPaid ? gatherersIn(home) : 0,
+        idleFounders: residentialGroupForType(home.type) === FOUNDERS_GROUP ? Math.max(0, foundersToShare(buildings) - atTheirOwnPosts) : null,
+      });
     },
 
     /**

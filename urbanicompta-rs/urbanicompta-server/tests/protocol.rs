@@ -1,5 +1,5 @@
-//! The protocol on the starter city, opened as a client opens its own game. On demand, like the core's parity tests: `pnpm catalog:export` and
-//! the recorded months first, then `cargo test -- --ignored`.
+//! The protocol on the starter city, opened as a client opens its own game. On demand: `pnpm catalog:export`, then `cargo test -- --ignored`.
+//! `starter_month.json` is what the client sends beside the city (`rustGameInputs.js`): a new setting the server asks for is one line there.
 
 use urbanicompta_core::chance::Seeded;
 use urbanicompta_core::city::{citizens_from_export, world_from_export};
@@ -21,9 +21,9 @@ fn prefab(name: &str) -> Value {
     file(&format!("{PREFAB}/{name}-2026-10-25-132501.json"))
 }
 
-/// The message a client opens its game with (`rustGameInputs.js`), made of the starter city's files and the game's recording of its month.
+/// The message a client opens its game with (`rustGameInputs.js`), made of the starter city's files and of its settings.
 fn opening(catalogs: &Value) -> Value {
-    let recorded = file("tests/parity/reference/prefab-month.json");
+    let mut given = file("urbanicompta-rs/urbanicompta-server/tests/starter_month.json");
     let mut city = prefab("city");
     let hamlet = city["citizens"][0]["hamletId"].clone();
     city["config"]["hamletId"] = hamlet.clone();
@@ -32,13 +32,13 @@ fn opening(catalogs: &Value) -> Value {
     assert!(catalogs.is_object());
     json!({
         "version": 1, "type": "open", "hamletId": hamlet, "city": city, "transactions": prefab("transactions"), "entries": entries,
-        "conditions": file("tests/parity/reference/prefab-day.json"), "settings": recorded.clone(), "choices": recorded["choices"].clone(),
-        "trade": recorded["trade"].clone(), "sites": [],
+        "conditions": given["conditions"].take(), "settings": given["settings"].take(), "choices": given["choices"].take(), 
+        "trade": { "relations": file(&format!("{PREFAB}/relations-2026-10-25T12-25-01-522Z.json"))["relations"].take(), "events": [], "volumeLimits": [] }, "sites": [],
     })
 }
 
 #[test]
-#[ignore = "needs the generated month and the catalogs"]
+#[ignore = "needs the catalogs"]
 fn an_opened_game_is_answered_by_a_diff_or_a_refusal() {
     let catalogs = file("catalogs/urbanicompta-catalogs.json")["catalogs"].take();
     let refused = open(&catalogs, r#"{"version":1,"type":"open"}"#, &mut Seeded::new(1)).err().expect("a game with nothing in it");

@@ -20,6 +20,7 @@ import {
 } from '../../shared/gameplay/customMapLayout.js';
 import { loadEditorMapLayout } from '../../contexts/world-layout/application/queries/LoadEditorMapLayout.js';
 import { generateNaturePieces, markDepositTiles } from './managers/ResourceManager.js';
+import { natureAtStartOf } from '../../shared/building-catalog/depositQueries.js';
 import { getGroundSurface } from '../../shared/editor-catalog/kenneyPlacementProfile.js';
 import { propRecordSpec, propsHoldingRecord } from '../../shared/editor-catalog/naturePropCatalog.js';
 import { plotMarkRefusal } from '../../shared/land-catalog/plotLayout.js';
@@ -57,7 +58,6 @@ import {
 } from '../../core/persistence/hamlet/hamletSession.js';
 import { HAMLET_ACCESS_CHANGED_EVENT, canTravelToHamlet } from '../../core/persistence/hamlet/hamletAccess.js';
 import { runGameTick, settleHudRefresh } from '../../composition/runGameTick.js';
-import { getSimulationMode, SIMULATION_MODES } from '../../config/simulationMode.js';
 import { createServerMode } from './serverMode.js';
 import { DayGivenUp, ServerRefusal } from '../../composition/remoteSimulation.js';
 import { onNewsModalClosed, presentIncomingNewsEvents, waitForNewsModalClosed } from '../dom/intelligence/NewsEventModal.js';
@@ -65,7 +65,7 @@ import { createAlertCircles } from '../dom/alerts/AlertCircles.js';
 import { buildingProblemAlerts } from '../dom/alerts/buildingProblems.js';
 import { cityEventOf } from '../../composition/intelligenceCatalog.js';
 import { QUIET_EVENTS_ID, isNewsGroupSilenced } from '../../config/newsGroups.js';
-import { gatherReminderFacts, readRentDebts } from '../../composition/reminderFacts.js';
+import { gatherReminderFacts, readRentDebts, readWoodMonthsLeft } from '../../composition/reminderFacts.js';
 import { stocksStandingIn } from '../../shared/resource-catalog/WildFoodPolicy.js';
 import { SEASON_IDS } from '../../shared/time/TimeCalendar.js';
 import { getFoundingCamp } from '../../shared/gameplay/foundingCamp.js';
@@ -233,8 +233,8 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
   let isPause;
   /** @type {{ resumeOnExit: boolean } | null} set while the construction mode pauses the game */
   let constructionPause = null;
-  /** Set when the Rust server computes this game's days. */
-  const serverMode = !isEditorMode() && getSimulationMode() === SIMULATION_MODES.SERVER ? createServerMode() : null;
+  /** The Rust server computes every game's days; the map editor has none. */
+  const serverMode = isEditorMode() ? null : createServerMode();
   /** What the server's last day left the turn to act on. */
   let serverDay = null;
   let isOver;
@@ -1045,7 +1045,7 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
     await scene.initialize(city, { hydrateEditorLayout });
     if (import.meta.env.DEV) Object.assign(window, { __scene: scene, __city: city });
     if (generatesNature || (mapLayoutId && !hamlet?.natureSeeded)) {
-      await markHamletNatureSeeded(getActiveHamletId());
+      await markHamletNatureSeeded(getActiveHamletId(), natureAtStartOf(recordsAfter));
     }
     await scene.update(city, time);
     // The editor draws a map, it holds no land for sale
@@ -1261,18 +1261,19 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
     ]);
   }
 
-  /** The rents owed change once a month, with the settlement: read once a month, not at every refresh. */
-  let rentDebtsReading = { month: null, debts: { debtors: 0, total: 0 } };
+  /** The rents owed change once a month, with the settlement, and the wood left goes down slowly: read once a month, not at every refresh. */
+  let monthReading = { month: null, rentDebts: { debtors: 0, total: 0 }, woodMonthsLeft: null };
   /** The game's opening (the dépêches that guide the player) is over: until then the circles say nothing, the dépêches do the talking. */
   let openingOver = false;
 
   async function refreshHudReminders() {
     if (isEditorMode()) return;
     const month = Math.floor(time / TimeManager.DAYS_PER_MONTH);
-    if (rentDebtsReading.month !== month) {
-      rentDebtsReading = { month, debts: await readRentDebts() };
+    if (monthReading.month !== month) {
+      monthReading = { month, rentDebts: await readRentDebts(), woodMonthsLeft: await readWoodMonthsLeft() };
     }
-    const facts = await gatherReminderFacts({ city, rentDebts: rentDebtsReading.debts, activeToolId, openingOver });
+    const { rentDebts, woodMonthsLeft } = monthReading;
+    const facts = await gatherReminderFacts({ city, rentDebts, woodMonthsLeft, activeToolId, openingOver });
     reminders = remindersFor(facts, { euro: formatEuro });
     showProblems();
   }

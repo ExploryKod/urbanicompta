@@ -201,6 +201,16 @@ impl PriceCatalog {
         Ok(self.category_of(building_type)?.is_none_or(|category| category["paysServices"] != false))
     }
 
+    /// Whether a house pays for a good or a service it receives. What it does not pay, the city pays whole at the month's end: every service of the
+    /// founders, and the goods their category names (`cityPaidGoods`).
+    pub fn house_pays_for(&self, building_type: &str, good: &str) -> Result<bool, PriceError> {
+        if self.is_service(good)? {
+            return self.pays_services(building_type);
+        }
+        let named = |category: &Value| category["cityPaidGoods"].as_array().is_some_and(|goods| goods.iter().any(|one| one == good));
+        Ok(!self.category_of(building_type)?.is_some_and(named))
+    }
+
     pub fn health_figure(&self, name: &str) -> Result<f64, PriceError> {
         number(&self.health[name], format_args!("the health figure {name}"))
     }

@@ -2,15 +2,17 @@ import { expect, test } from '@jest/globals';
 import { foodCoverOf, heatCoverOf, waterCoverOf } from '../../../src/shared/population/CityNeedPolicy.js';
 
 test('the food counts every reserve, and never the stocks alone', () => {
-  const food = (changes) => foodCoverOf({ houses: [], people: 6, inHouses: 0, inMarkets: 0, inHubs: 0, atProducers: 0, gathered: 0, ...changes });
+  const food = (changes) => foodCoverOf({ houses: [], people: 6, inHouses: 0, inMarkets: 0, inHubs: 0, outOfReach: 0, atProducers: 0, gathered: 0, ...changes });
   expect(food({})).toMatchObject({ covered: 0, uncovered: 6, days: 0, reserve: 'empty' });
   // Empty stocks, but the gatherers feed everyone.
-  expect(food({ gathered: 6 })).toMatchObject({ uncovered: 0, days: 0, reserve: 'safe', gatheringFeedsAll: true });
+  expect(food({ gathered: 6 })).toMatchObject({ uncovered: 0, days: 0, reserve: 'safe' });
   // The houses, the markets and the granaries together.
   expect(food({ inHouses: 6, inMarkets: 12, inHubs: 12 })).toMatchObject({ uncovered: 0, days: 5, reserve: 'safe' });
   expect(food({ inHouses: 6, inMarkets: 6 })).toMatchObject({ days: 2, reserve: 'tight' });
   // A harvest still in the farms feeds nobody yet.
   expect(food({ atProducers: 60 })).toMatchObject({ uncovered: 6, days: 0 });
+  // Nor does a granary with no market to bring its baskets to the houses.
+  expect(food({ inHubs: 210, outOfReach: 210, gathered: 3 })).toMatchObject({ uncovered: 3, days: 0, reserve: 'empty' });
   // Full stocks that do not reach a house are no comfort to it.
   const hungry = { mealTable: { hunger: { a: 1, b: 1 }, eaten: {}, fresh: {} } };
   expect(food({ inHubs: 60, houses: [hungry] })).toMatchObject({ missed: 2, covered: 4, uncovered: 2, days: 10 });

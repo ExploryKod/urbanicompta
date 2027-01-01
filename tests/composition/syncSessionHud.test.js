@@ -63,7 +63,11 @@ jest.unstable_mockModule('../../src/composition/hudPopulationAggregates.js', () 
 
 jest.unstable_mockModule('../../src/composition/hudResourceAggregates.js', () => ({
   getHudResourceSnapshot: async () => ({ city: { wheat: 5, carrot: 0, cabbage: 0 }, cityTotal: 5 }),
-  getHudNatureResourceSnapshot: async () => ({ nature: { wood: 1, stone: 0 }, natureCapacity: { wood: 4 } }),
+  getHudNatureResourceSnapshot: async () => ({ nature: { wood: 1, stone: 0 }, natureCapacity: { wood: 4 }, natureAtStart: { wood: 9 } }),
+}));
+
+jest.unstable_mockModule('../../src/composition/createSupplyContext.js', () => ({
+  getOrCreateSupplyContext: () => ({ describeNatureUse: async () => ({ wood: { industry: 0, houses: 2, monthsLeft: 6 } }) }),
 }));
 
 const { syncSessionHud } = await import('../../src/composition/syncSessionHud.js');
@@ -104,6 +108,8 @@ describe('syncSessionHud', () => {
       city: { wheat: 5, carrot: 0, cabbage: 0 },
       nature: { wood: 1, stone: 0 },
       natureCapacity: { wood: 4 },
+      natureAtStart: { wood: 9 },
+      natureUse: { wood: { industry: 0, houses: 2, monthsLeft: 6 } },
       season: 'winter',
     });
   });

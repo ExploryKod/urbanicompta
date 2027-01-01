@@ -13,7 +13,6 @@ import {
   setChosenDifficulty,
 } from '../site/bootSession.js';
 import { DIFFICULTY_LEVELS, GUIDED_DIFFICULTY } from '../../../shared/gameplay/difficulty.js';
-import { SERVER_STATES, switchServer } from '../../../composition/serverStatus.js';
 import { startingFundsOf } from '../../../composition/difficultyOverview.js';
 import {
   setMissionMapLayoutId,
@@ -55,20 +54,13 @@ function getSelectedMission() {
   return getMissionById(selectedMissionId);
 }
 
-/** Why the game will not be saved, or an empty text. */
-function unsaved() {
-  if (!profiles.inBrowser()) return '';
-  return profiles.state() === SERVER_STATES.OFFLINE ? 'Partie non sauvegardée : le serveur ne répond pas.' : 'Partie non sauvegardée : le serveur est désactivé.';
-}
-
-/** The start button, and beside it what it waits for or what the player must know before starting. */
+/** The start button, and beside it what it waits for. */
 function updateStart() {
   const mapMissing = isOpenMission(getSelectedMission()) && !selectedMapLayoutId;
   const missing = profiles.missing() || (mapMissing ? 'Choisissez une carte pour commencer.' : '');
   startBtn.disabled = missing !== '';
-  const note = missing || unsaved();
   // Written again, the same words would be read aloud again.
-  if (startNoteEl.textContent !== note) startNoteEl.textContent = note;
+  if (startNoteEl.textContent !== missing) startNoteEl.textContent = missing;
 }
 
 function selectMapLayout(mapId) {
@@ -232,8 +224,6 @@ async function startMission() {
     return;
   }
 
-  // A profile of this browser is unknown to the server: the game is computed here, as the panel says.
-  if (profiles.inBrowser()) await switchServer(false);
   setBootMode('mission');
   setMissionId(mission.id);
   setProfileName(profileName);

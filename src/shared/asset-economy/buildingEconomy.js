@@ -206,7 +206,7 @@ const twoMonthCycle = ({ first, second, base, factor, inputs }) => ({
 });
 
 /** Who fells the trees around it: its trade, the good it makes of them and who it serves first vary. */
-const lumberjack = ({ displayName, good, clients, clientsOnly = false, requiredSkill, pollution }) => ({
+const lumberjack = ({ displayName, good, clients, clientsOnly = false, deliversToHouses = null, requiredSkill, pollution }) => ({
   displayName,
   placementNotice: true,
   construction: { price: 45, category: 'industry' },
@@ -224,6 +224,7 @@ const lumberjack = ({ displayName, good, clients, clientsOnly = false, requiredS
     source: { resource: WOOD_RESOURCE, range: 6, perUnit: WOOD_PER_LOG },
     clients,
     ...(clientsOnly ? { clientsOnly: true } : {}),
+    ...(deliversToHouses ? { deliversToHouses } : {}),
     periodLock: { field: 'lastProductionMonth', unit: 'month' },
   }],
 });
@@ -912,14 +913,16 @@ export const BUILDING_ECONOMY = {
   // Two trades, two goods out of the same trees (docs/gameplay/TENTS_AND_HOUSES.md). Same mesh and footprint (see buildingAssets.js / buildingFootprint.js).
   // Each is a skill of its own, as the sawmill's: a founder holds one trade, and nobody fells and saws at once. The people of a tent have the three: no real house rises without the planks
   // of the one, nor is warm without the logs of the other.
-  // 'Lumberjack' splits firewood for the markets alone (their heat distributor, HEAT_GOODS), which sell it on to the houses: they buy it from him all year long for the winter, and the
-  // warehouse keeps what they have no room for.
+  // 'Lumberjack' splits firewood: he brings it himself to the houses around him, before anybody else buys, then sells to the markets (their heat distributor, HEAT_GOODS), which reach
+  // the others. They buy it from him all year long for the winter, and the warehouse keeps what they have no room for.
   'Lumberjack': lumberjack({
     displayName: 'Boisilleur',
     good: 'firewood',
     requiredSkill: 'boisillage',
     clients: ['Market-Stall-Red'],
     clientsOnly: true,
+    // The shape of a distributor's entry, read by the server (`distribute.rs`): a city with no market yet still warms its people.
+    deliversToHouses: { categories: HEAT_GOODS, totalKey: HEAT_TOTAL_KEY, range: 12, schedule: { unit: 'always' } },
     pollution: 1,
   }),
   // 'Lumberjack-Industry' fells the trunks that build: raw for the sites and the merchants, sawn for the real houses and the furniture.

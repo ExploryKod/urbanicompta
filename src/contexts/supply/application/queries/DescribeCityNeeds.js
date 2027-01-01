@@ -1,4 +1,5 @@
 import { listQuantityConsumerNeeds, monthlyAmountOf } from '../../../../shared/building-catalog/resourceRoleQueries.js';
+import { ownDeliveryOf } from '../../../../shared/building-catalog/clientQueries.js';
 import { CITY_NEEDS } from '../../../../shared/population/CityNeedCatalog.js';
 import { drinkersOf, foodCoverOf, heatCoverOf, waterCoverOf } from '../../../../shared/population/CityNeedPolicy.js';
 import { awayFrom } from '../../../../shared/population/ExpeditionPolicy.js';
@@ -6,7 +7,11 @@ import { burnOfDay, burnPerLog, drinkPerUnit, freshPortions, portionsIn, warmedB
 import { mealsInReserve } from '../../../../shared/population/WildReservePolicy.js';
 import { PORTIONS_PER_MEAL } from '../../../../shared/population/MealCatalog.js';
 import { residentsCountOf } from '../../../../shared/population/residentsCount.js';
-import { MONTHS_PER_YEAR, seasonIdOfMonth } from '../../../../shared/time/TimeCalendar.js';
+import { presentWorkersOf, staffFigureOf } from '../../../../shared/building-catalog/staffingFigures.js';
+import { MONTHS_PER_YEAR, monthNumberOf, seasonIdOfMonth } from '../../../../shared/time/TimeCalendar.js';
+import { WOOD_PER_LOG, WOOD_RESOURCE } from '../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
+import { leftInNature, monthsLeftOf, yearlyUseOfNature } from '../../domain/policies/NatureUsePolicy.js';
+import { isOperational } from '../../domain/policies/OperationalGatePolicy.js';
 import { hasResourceRole } from '../../domain/policies/ResourceRolePolicy.js';
 
 const sum = (values) => values.reduce((total, value) => total + value, 0);
@@ -38,25 +43,53 @@ export class DescribeCityNeeds {
       monthIndex: (monthNumber - 1) % MONTHS_PER_YEAR,
       left: (daysPerMonth - dayInMonth) / daysPerMonth,
     };
-    return { food: foodOf(rows, holding, daysPerMonth), water: waterOf(holding, month), heat: heatOf(holding, month) };
+    return { food: foodOf(rows, holding, { daysPerMonth, monthNumber }), water: waterOf(holding, month), heat: heatOf(rows, holding, month) };
+  }
+
+  /**
+   * What the city takes of nature in a year, by kind of deposit, and how many months what is left of it lasts (NatureUsePolicy.js).
+   * @param {{ daysPerMonth: number, monthNumber: number, dayInMonth: number }} day
+   * @returns {Promise<Record<string, { industry: number, houses: number, monthsLeft: number | null }>>}
+   */
+  async natureUse(day) {
+    const { heat } = await this.execute(day);
+    return heat.nature;
   }
 }
 
-/** A basket feeds one person for a month: as many meals. The common reserve of wild food is at a granary, a hub. */
-function foodOf(rows, holding, daysPerMonth) {
-  const { categories } = houseNeedOf(CITY_NEEDS.food);
+const isOpen = (row) => isOperational({ type: row.type, roadCount: row.roads ?? 0, worker: presentWorkersOf(row), workerNeed: staffFigureOf(row, 'worker_need') });
+
+/** Whether a house could not pay for some of a need this month. */
+function couldNotPay({ supplyShortfall }, need, monthNumber) {
+  const month = supplyShortfall?.current;
+  return Boolean(month) && monthNumberOf(month) === monthNumber && month.byNeed[need]?.unpaid > 0;
+}
+
+/**
+ * A basket feeds one person for a month: as many meals. The common reserve of wild food is at a granary, a hub: whoever lacks food eats from it. The baskets only reach the tables by a market that works:
+ * without one, those of the granaries and of the closed markets feed nobody (`outOfReach`).
+ */
+function foodOf(rows, holding, { daysPerMonth, monthNumber }) {
+  const { categories, totalKey } = houseNeedOf(CITY_NEEDS.food);
   const meals = (holders) => unitsIn(holders, categories) * daysPerMonth;
   const dwellings = holding('consumer', categories);
   const houses = dwellings.filter(isInhabited);
   const tables = houses.map(({ mealTable }) => mealTable).filter(Boolean);
+  const markets = holding('distributor', categories);
+  const closed = markets.filter((market) => !isOpen(market));
+  const marketOpen = closed.length < markets.length;
+  const inGranaries = meals(holding('hub', categories));
   return {
     categories,
+    marketOpen,
+    unpaid: houses.some((house) => couldNotPay(house, totalKey, monthNumber)),
     ...foodCoverOf({
       houses,
       people: sum(houses.map(peopleOf)),
       inHouses: meals(houses) + sum(tables.map(({ fresh, reserve }) => portionsIn(freshPortions(fresh)) + portionsIn(reserve))) / PORTIONS_PER_MEAL,
-      inMarkets: meals(holding('distributor', categories)),
-      inHubs: meals(holding('hub', categories)) + mealsInReserve(rows),
+      inMarkets: meals(markets),
+      inHubs: inGranaries + mealsInReserve(rows),
+      outOfReach: meals(closed) + (marketOpen ? 0 : inGranaries),
       atProducers: meals(holding('producer', categories).filter((producer) => !dwellings.includes(producer))),
       gathered: sum(tables.map(({ brought }) => portionsIn(brought))) / PORTIONS_PER_MEAL,
     }),
@@ -76,7 +109,7 @@ function waterOf(holding, { daysPerMonth }) {
  * What there is to burn in the houses, the markets and the warehouses, where the wood cut all year waits for the cold, against what the months to come ask for. Out of the cold season only those without
  * filtered water light a fire.
  */
-function heatOf(holding, { daysPerMonth, left, monthIndex }) {
+function heatOf(rows, holding, { daysPerMonth, left, monthIndex }) {
   const need = houseNeedOf(CITY_NEEDS.heat);
   const { categories } = need;
   const houses = holding('consumer', categories).filter(isInhabited);
@@ -90,19 +123,36 @@ function heatOf(holding, { daysPerMonth, left, monthIndex }) {
   });
   const { perPerson } = burnOfDay(need, seasonIdOfMonth(monthIndex));
   const inHouses = unitsIn(houses, categories) + sum(tables.map(({ fire }) => fire.hearth)) / burnPerLog(daysPerMonth);
-  const inMarkets = unitsIn(holding('distributor', categories), categories);
+  const markets = holding('distributor', categories);
+  const closed = markets.filter((market) => !isOpen(market));
+  const marketOpen = closed.length < markets.length;
+  const inMarkets = unitsIn(markets, categories);
   const inHubs = unitsIn(holding('hub', categories), categories);
+  const outOfReach = unitsIn(closed, categories) + (marketOpen ? 0 : inHubs);
+  // Who brings its logs itself to a house around it: they are as good as in a market.
+  const deliverers = holding('producer', categories).filter((maker) => {
+    const own = categories.map((good) => ownDeliveryOf(maker.type, good)).find(Boolean);
+    return own && isOpen(maker) && houses.some((house) => Math.abs(house.x - maker.x) + Math.abs(house.y - maker.y) <= own.range);
+  });
+  const atMakers = unitsIn(deliverers, categories);
   const ofLastDay = (key) => sum(tables.map(({ fire }) => fire[key]));
+  const use = yearlyUseOfNature({ rows, logs: categories, yearlyLogs: sum(months.slice(0, MONTHS_PER_YEAR).map(({ asked }) => asked)), wood: WOOD_RESOURCE, woodPerLog: WOOD_PER_LOG });
+  const nature = Object.fromEntries(Object.entries(use).map(([kind, one]) => [kind, { ...one, monthsLeft: monthsLeftOf(leftInNature(rows, kind), one) }]));
   return {
     categories,
+    nature,
+    woodMonthsLeft: nature[WOOD_RESOURCE]?.monthsLeft ?? null,
     amountBySeason: need.amountBySeason,
     inHouses,
     inMarkets,
     inHubs,
+    atMakers,
+    outOfReach,
+    marketOpen,
     ...heatCoverOf({
       people,
       warmed: tables.length === 0 ? null : sum(tables.map(({ fire }) => warmedBy(fire, perPerson))),
-      held: inHouses + inMarkets + inHubs,
+      held: inHouses + inMarkets + inHubs + atMakers - outOfReach,
       gathered: ofLastDay('asked') > 0 ? ofLastDay('brought') / ofLastDay('asked') : 0,
       months,
       daysPerMonth,

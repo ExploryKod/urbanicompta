@@ -32,6 +32,7 @@ import { hungerByStage } from '../../../../../shared/population/HouseMealPolicy.
 import { buildingIconHtml, buildingName, circuitTexts, goodIcon, goodLabel, goodUnit, seasonalNeedText } from '../../../shell/CatalogVocabulary.js';
 import { HOUSE_SQUARES } from '../../../../../shared/stock-squares/StockSquarePolicy.js';
 import { squaresOfStock } from './stockGridFormat.js';
+import { stockLotsModel } from './stockLotsFormat.js';
 import {
   getConsumerEntries,
   getQuantityConsumerEntry,
@@ -41,7 +42,7 @@ import {
 import { getServiceCategories } from '../../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
 import { getSkillDisplay, skillNameInSentence } from '../../../../../shared/population/skillCatalog.js';
 import { STAFF_LEVEL_COLORS } from '../../../../three/assets/buildingAssets.js';
-import { groupGrantsSkill, houseEnterprises, housePaysServices, houseSeeksWork, houseSkillLevel,
+import { cityPaysGood, groupGrantsSkill, houseEnterprises, housePaysServices, houseSeeksWork, houseSkillLevel,
   houseSkillTier, houseUnemploymentCauses, upcomingHouseSkills } from '../../../../../shared/population/workforceQueries.js';
 import { formatEuro } from '../../../../../contexts/accounting/presentation/formatMoney.js';
 import { formatHousePopulationPresentation } from '../../population/formatHousePopulationPresentation.js';
@@ -50,6 +51,9 @@ import { getServiceCategoryDisplay } from './serviceCategoryPresentation.js';
 import { html, raw } from '../../../shell/safeHtml.js';
 import { LABOUR_SIGNS, UNEMPLOYED_SIGN_HTML } from '../../../shell/SignCatalog.js';
 
+/** The places a house really has: its level's, or the number the cheat MaxPop<n> holds every house at. @param {import('../../buildingInfoTypes.js').BuildingInfoViewModel} vm */
+export const housePlaces = (vm) => vm.populationCapOverride ?? maxPopulationForLevel(vm.houseLevel, residentialGroupForType(vm.buildingType));
+
 /**
  * @param {import('../../buildingInfoTypes.js').BuildingInfoViewModel} vm
  */
@@ -57,8 +61,7 @@ export function formatHouseLayoutHeader(vm) {
   const group = residentialGroupForType(vm.buildingType);
   const title = group ? getResidentialGroupTitle(group) : buildingName(vm.buildingType);
 
-  // The ceiling the house really has: the level's, or the number the cheat MaxPop<n> holds every house at.
-  const maxPop = vm.populationCapOverride ?? maxPopulationForLevel(vm.houseLevel, group);
+  const maxPop = housePlaces(vm);
   const dwellingLabel = getHouseDwellingLevelLabel(vm.houseLevel);
   const dwellingAria = getHouseDwellingLevelAriaLabel(vm.houseLevel);
   // The dwelling's name and its level in brackets: the level is the house's own (it moves as the house evolves).
@@ -259,7 +262,7 @@ export function formatHouseResourcesModel(vm) {
 
   const basicNeeds = entries
     .filter((entry) => !isService(entry))
-    .map((entry, index) => ({ squares: houseSquares(vm, entry), ...(
+    .map((entry, index) => ({ squares: houseSquares(vm, entry), lots: entry.mealByMeal ? stockLotsModel(vm.stockLots) : null, ...(
       entry.mealByMeal ? foodNeed(entry, vm) : entry.burntDaily ? fireNeed(entry, vm) : needOf(
         entry,
         index === 0 ? (vm.lastConsumption ?? null) : (vm.buildingRow?.[entry.outcomeField] ?? null),
@@ -319,7 +322,8 @@ function fireNeed(entry, vm) {
   const need = needOf(entry, vm.buildingRow?.[entry.outcomeField] ?? null, vm.buildingPop, vm.buildingRow?.supplyShortfall ?? null);
   const fire = vm.houseMeals?.fire;
   if (!fire) return need;
-  const kept = `Réserve : ${formatNumber(fire.units)} ${goodUnit(fire.good, fire.units)} · ${fire.days} jour${fire.days > 1 ? 's' : ''}`;
+  const paid = cityPaysGood(vm.buildingType, fire.good) ? '. Payées par la ville' : '';
+  const kept = `Réserve : ${formatNumber(fire.units)} ${goodUnit(fire.good, fire.units)} · ${fire.days} jour${fire.days > 1 ? 's' : ''}${paid}`;
   return { ...need, card: { ...need.card, detailText: `${kept}. ${need.card.detailText}`, ariaLabel: fire.heats && vm.houseMeals.table ? `${need.card.label} : ${fire.warmed} habitants chauffés au dernier jour. ${kept}` : `${need.card.label} : ${kept}` } };
 }
 

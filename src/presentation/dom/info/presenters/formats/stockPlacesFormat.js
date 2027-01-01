@@ -9,6 +9,7 @@ import { CIRCUITS } from '../../../../../shared/resource-catalog/CircuitCatalog.
 import { FREE_ACTIVITIES } from '../../../../../shared/population/FreeActivityCatalog.js';
 import { goodLabel, namesOfBuildings } from '../../../shell/CatalogVocabulary.js';
 import { stockIcon } from './stockGridFormat.js';
+import { soonLostCells } from './stockLotsFormat.js';
 
 /** A square that takes from any source. */
 export const OPEN = 'open';
@@ -58,9 +59,10 @@ export function withOneMore(squares, state, step) {
  * What each square shows of the stock: the good there is most of in it, and how full it is.
  * @param {PlacesZone} zone
  * @param {ReadonlyArray<string>} squares
- * @returns {Array<{ icon: string, color: string, fill: number } | null>} null for an empty square
+ * @param {Record<string, number>} [soon] the units of each good about to be lost
+ * @returns {Array<{ icon: string, color: string, fill: number, soon: boolean } | null>} null for an empty square
  */
-export function contentsOf(zone, squares) {
+export function contentsOf(zone, squares, soon = {}) {
   const size = zone.capacity / zone.squares;
   const contents = squares.map(() => ({ units: 0, goods: {} }));
   const pour = (item, takes) => {
@@ -78,10 +80,13 @@ export function contentsOf(zone, squares) {
   for (const item of items) pour(item, (state) => state === OPEN);
   // More than its squares and the open ones hold: it stays where it is until it is used up.
   for (const item of items) pour(item, () => true);
-  return contents.map(({ units, goods }) => {
+  const mostOf = ({ units, goods }) => (units === 0 ? null : Object.entries(goods).reduce((most, entry) => (entry[1] > most[1] ? entry : most))[0]);
+  const marked = soonLostCells(contents.map(mostOf), soon, (at) => contents[at].units);
+  return contents.map((content, at) => {
+    const { units } = content;
     if (units === 0) return null;
-    const [good] = Object.entries(goods).reduce((most, entry) => (entry[1] > most[1] ? entry : most));
-    return { icon: stockIcon(good), label: goodLabel(good), color: getResourceCategoryColors(good).pale, fill: Math.min(1, units / size) };
+    const good = mostOf(content);
+    return { icon: stockIcon(good), label: goodLabel(good), color: getResourceCategoryColors(good).pale, fill: Math.min(1, units / size), soon: marked[at] };
   });
 }
 

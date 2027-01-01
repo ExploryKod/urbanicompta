@@ -6,8 +6,8 @@ import { isCheatCodesAllowed, setCheatCodesAllowed } from '../../../config/cheat
 import { isWebGpuEnabled, isWebGpuExposed, setWebGpuEnabled } from '../../../config/renderBackend.js';
 import { isDesktopApp } from '../../../config/desktopApp.js';
 import { mountDesktopSection } from './desktopSection.js';
-import { serverState, switchServer } from '../../../composition/serverStatus.js';
-import { serverSwitch } from '../../dom/shell/serverSwitch.js';
+import { SERVER_STATES, serverState } from '../../../composition/serverStatus.js';
+import { serverIndicator } from '../../dom/shell/serverIndicator.js';
 import { bootSiteChrome } from '../site/bootSiteChrome.js';
 
 bootSiteChrome();
@@ -61,14 +61,15 @@ const cameraDpadToggle = document.getElementById('settings-camera-dpad');
 const cheatCodesToggle = document.getElementById('settings-cheat-codes');
 const webGpuToggle = document.getElementById('settings-webgpu');
 const webGpuNote = document.getElementById('settings-webgpu-note');
-const serverSwitchSlot = document.getElementById('settings-server-switch');
 const saveBtn = document.getElementById('settings-save-btn');
 
-/** The switch applies at once (it asks the server, once, when it is switched on); the other settings wait for « Enregistrer ». */
-const showServer = (state) => serverSwitchSlot.replaceChildren(serverSwitch({ state, onToggle: (on) => {
-  if (on) showServer('connecting');
-  void switchServer(on).then(showServer);
-} }));
+/** Whether the server works, asked as the page opens: an older answer may be wrong by now. */
+async function showServer() {
+  const slot = document.getElementById('settings-server');
+  if (!slot) throw new Error('[settings] #settings-server is missing from settings.html');
+  slot.replaceChildren(serverIndicator(SERVER_STATES.CONNECTING));
+  slot.replaceChildren(serverIndicator(await serverState({ again: true })));
+}
 
 const FROZEN_NOTE = 'Figé : une partie est en cours. Réinitialisez la partie pour le modifier.';
 const PREGAME_NOTE = 'Choisissez-le avant de lancer la partie : il sera figé à la création de la partie.';
@@ -95,11 +96,8 @@ async function loadCalendar() {
 }
 
 function loadValues() {
-  if (isDesktopApp()) {
-    void mountDesktopSection(document.getElementById('settings-panel-display'));
-  } else {
-    void serverState().then(showServer);
-  }
+  if (isDesktopApp()) void mountDesktopSection(document.getElementById('settings-panel-display'));
+  else void showServer();
   if (eventsToggle) {
     eventsToggle.checked = eventsConfig.isEventsEnabled();
   }

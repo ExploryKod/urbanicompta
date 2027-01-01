@@ -4,7 +4,7 @@
  */
 
 import db from '../core/persistence/dexie/db.js';
-import { isActiveHamletRow } from '../core/persistence/hamlet/hamletSession.js';
+import { getHamletNatureAtStart, isActiveHamletRow, requireActiveHamletId } from '../core/persistence/hamlet/hamletSession.js';
 import { getSuppliedCategories } from '../shared/building-catalog/resourceRoleQueries.js';
 import { depositKindsOf, listDepositKinds, listTileDeposits } from '../shared/building-catalog/depositQueries.js';
 import { hasResourceRole } from '../contexts/supply/domain/policies/ResourceRolePolicy.js';
@@ -156,6 +156,7 @@ export async function getHudResourceSnapshot() {
  * @param {{ city?: object | null }} [options]
  * @returns {Promise<{
  *   nature: Record<string, number>,
+ *   natureAtStart: Record<string, number> | null,
  *   natureCapacity: Record<string, number>,
  *   natureTotal: number,
  * }>}
@@ -167,6 +168,7 @@ export async function getHudNatureResourceSnapshot(options = {}) {
   for (const { kind } of listTileDeposits()) nature[kind] = countDepositTiles(options.city, kind);
   return {
     nature,
+    natureAtStart: await getHamletNatureAtStart(requireActiveHamletId()),
     natureCapacity: sumNatureCapacityFromRows(rows),
     natureTotal: sumStockValues(nature),
   };

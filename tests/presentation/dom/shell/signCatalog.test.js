@@ -1,9 +1,9 @@
 import { describe, test, expect } from '@jest/globals';
 import { readFileSync } from 'node:fs';
-import { GROUP_SIGNS, HEALTH_SIGNS, LABOUR_SIGNS } from '../../../../src/presentation/dom/shell/SignCatalog.js';
+import { GROUP_SIGNS, HEALTH_SIGNS, LABOUR_SIGNS, PEOPLE_SIGNS } from '../../../../src/presentation/dom/shell/SignCatalog.js';
 
 const page = readFileSync(new URL('../../../../game.html', import.meta.url), 'utf8');
-const signs = [GROUP_SIGNS, LABOUR_SIGNS, HEALTH_SIGNS].flatMap(Object.values);
+const signs = [PEOPLE_SIGNS, GROUP_SIGNS, LABOUR_SIGNS, HEALTH_SIGNS].flatMap(Object.values);
 
 describe('one sign for one thing', () => {
   test('no two things share a sign', () => {

@@ -15,6 +15,7 @@ use crate::choices::Choices;
 use crate::city_trade::{Duties, TradeLine, TradeState, Traded, Trading};
 use crate::city_prices::{Prices, calendar_of, open_prices, stock_value};
 use crate::health::{Month as HealthMonth, evolve_health};
+use crate::losses::{note_losses, note_unsold};
 use crate::meals::{MealsDay, feed_houses, forager_portions};
 use crate::housing::{Evolution, Pace, evolve_houses, run_daily_departures, run_monthly_departures, watch_wealthy};
 use crate::immigration::{Emigration, ExplorersDay, pay_explorers, populations, send_explorers, settle_emigration, welcome_groups};
@@ -25,10 +26,12 @@ use crate::price::PriceError;
 use crate::rates::MONTHS_PER_YEAR;
 use crate::rents::rent_arrears_months;
 use crate::collect::Sellers;
+use crate::distribute::own_delivery;
 use crate::employment::{SkillMarket, StaffingRule, distribute_workers, staffing_plan};
 use crate::mortgages::{Books, house_price, household_money, mortgage_missed_months, mortgages_of, property_company, seller_of};
 use crate::people::{Citizens, house_ids};
 use crate::rules::{WageMove, crop_harvest_factor, has_raw_water};
+use crate::goods_day::goods_of_day;
 use crate::harvest::Conditions;
 use crate::journal::Journal;
 use crate::ledger::{Chart, Date, Outcome, Request, cash_of, holder_of, record, state_cash};
@@ -326,6 +329,9 @@ impl Game {
             let economy = CityEconomy::new(&files, &world, &self.journal, month.given.clone(), prices)?.with_health(&self.citizens);
             let events = run(&prices.catalog, &mut world, &economy, &day).map_err(|error| format!("turn {turn}: {error:?}"))?;
             let rows = self.rows_of(&events, &economy, &world, date.year, date.month_index)?;
+            // What spoiled this morning goes with the reason of the evening before.
+            note_losses(&prices.catalog, &mut world, &events, &[], date.month_number()).map_err(|error| format!("turn {turn}: {error:?}"))?;
+            note_unsold(&prices.catalog, &mut world, &economy, &day).map_err(|error| format!("turn {turn}: {error:?}"))?;
             (events, rows)
         };
         let stamp = Date { turn: turn as u32, year: date.year as u32, month_index: date.month_index as u8 };
@@ -343,7 +349,9 @@ impl Game {
         let raw_water = has_raw_water(&prices.catalog, climate, &date.season).map_err(failed)?;
         let each = forager_portions(&prices.catalog, &month.difficulty).map_err(failed)?;
         let meal = MealsDay { plan: founder_plan, forager_portions: each, season: &date.season, month_number, turn, days_per_month: self.days_per_month, can_die: month.lose_mode, raw_water };
-        feed_houses(&prices.catalog, &mut world, &citizens, &meal).map_err(failed)?;
+        let wastes = feed_houses(&prices.catalog, &mut world, &citizens, &meal).map_err(failed)?;
+        note_losses(&prices.catalog, &mut world, &[], &wastes, month_number).map_err(failed)?;
+        let goods_row = goods_of_day(&prices.catalog, &world, &events, self.days_per_month, date.year, date.month_index).map_err(failed)?;
         // Those the water or the cold makes ill keep to their bed, and one may die of it.
         let outbreak_deaths =
             run_outbreaks(&prices.catalog, &mut world, &mut citizens, turn, self.days_per_month, month.lose_mode, &mut || chance.borrow_mut().draw()).map_err(failed)?;
@@ -545,6 +553,7 @@ impl Game {
         rows.extend(cut_offs);
         kept.extend(rows.iter().cloned());
         kept.extend(spoiled);
+        kept.push(goods_row);
         kept.extend(traded.rows);
         self.trade = trade;
         if let Some(opened) = opened {
@@ -582,6 +591,13 @@ impl Game {
     /// The deliveries of a day, as the game traces them.
     fn rows_of(&self, events: &[Event], economy: &CityEconomy, world: &World, year: i64, month: i64) -> Result<Vec<Value>, String> {
         let price = |seller: &str, good: &str| economy.selling_price(world, seller, good).map_err(|error| format!("{error:?}"));
+        // Who made what it delivers sold it for the first time: what the producers sold counts it too (`collected_over`, `sumChainFlows`).
+        let mut makers = BTreeSet::new();
+        for (id, building) in &world.buildings {
+            if own_delivery(&self.prices.catalog, &building.kind).map_err(|error| format!("{error:?}"))?.is_some() {
+                makers.insert(id.as_str());
+            }
+        }
         let mut rows = Vec::new();
         // The goods followed from their producer to the house say the circuit of their units.
         let mut row = |kind: &str, from: &str, to: &str, good: &str, quantity: i64, centimes: i64, circuits: Option<&Circuits>| {
@@ -591,6 +607,9 @@ impl Game {
             });
             if let Some(circuits) = circuits {
                 row["circuits"] = json!(circuits);
+            }
+            if kind == "distributor_to_consumer" && makers.contains(from) {
+                row["madeBySeller"] = json!(true);
             }
             rows.push(row);
         };
@@ -621,7 +640,7 @@ impl Game {
                         row("distributor_to_consumer", distributor_id, &t.consumer_id, &t.category, t.amount, unit, t.circuits.as_ref());
                     }
                 }
-                Event::Spoiled { .. } | Event::Consumed { .. } => {}
+                Event::Spoiled { .. } | Event::Made { .. } | Event::Consumed { .. } => {}
             }
         }
         Ok(rows)

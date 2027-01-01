@@ -598,17 +598,16 @@ export const HELP = Object.freeze({
       { label: 'Un loyer impayé', text: 'Une entreprise qui ne peut pas payer son loyer ne le perd pas : il devient une dette, réglée plus tard quand elle a l’argent.' },
     ],
   },
-  // The home page's "?" after the server switch: what the server does, and why the player may choose.
+  // The home page's "?" after the server's light: what the server does.
   'server.role': {
     about: 'le serveur',
     title: 'À quoi sert le serveur ?',
-    message: 'Le **serveur** est un programme lancé à part, qui aide le jeu.\n\nVous choisissez de l’utiliser **ou non**, avant une partie : le jeu reste **complet** dans les deux cas.',
+    message: 'Le **serveur** fait vivre votre ville : sans lui, on ne joue pas.',
     items: [
-      { label: 'Avec le serveur', text: 'Il **calcule les jours** de la ville (production, commerce, habitants, comptes) bien plus vite que le navigateur. Il **garde vos sauvegardes** sur votre compte, et vos **profils**.' },
-      { label: 'Sans le serveur', text: 'Tout se calcule **dans votre navigateur**, sans connexion : le jeu se joue partout, même hors ligne. C’est **plus lent** quand la ville grandit, et **la partie ne se sauvegarde pas** ; les profils créés restent dans ce navigateur.' },
-      { label: 'Pourquoi un choix', text: 'Le serveur demande d’être lancé et de se connecter. Certains joueurs veulent jouer simplement et tout de suite ; d’autres veulent une grande ville et des sauvegardes.' },
-      { label: 'Les voyants', text: '**Vert** : le serveur répond. **Orange** : il est activé mais ne répond pas (lancez-le, puis « Réessayer »). **Rond barré** : vous l’avez désactivé.' },
-      { label: 'Quand le changer', text: 'Le choix compte pour la **prochaine partie** ouverte. Il ne se change pas en pleine partie.' },
+      { label: 'Les jours', text: 'Il **calcule chaque jour** de la ville : production, commerce, habitants, comptes.' },
+      { label: 'Ce qu’il garde', text: 'Vos **sauvegardes** et vos **profils**, sur votre compte : vous les retrouvez sur un autre appareil.' },
+      { label: 'Le voyant', text: '**Vert** : le serveur répond. **Orange** : il ne répond pas.' },
+      { label: 'S’il s’arrête en pleine partie', text: 'Le jeu **attend**, se reconnecte seul et reprend au même jour.' },
     ],
   },
   // The "?" of the prestige, in its panel under the top bar (cityLevelsHud.js).
@@ -627,7 +626,7 @@ export const HELP = Object.freeze({
   'city.food': {
     about: 'la nourriture de la ville',
     title: 'La nourriture de la ville',
-    message: `La **longueur** de la barre dit combien d’habitants mangent. Le bout **rouge**, ce sont ceux qui n’ont rien.\n\nSa **couleur** dit combien de temps tient la réserve, toute la nourriture comprise, si plus rien ne rentre : **vert** à partir de **${RESERVE_SAFE_DAYS} jours**, ou quand la cueillette et la chasse suffisent chaque jour ; **orange** en dessous.`,
+    message: `La **longueur** de la barre dit combien d’habitants mangent. Le bout **rouge**, ce sont ceux qui n’ont rien.\n\nSa **couleur** dit combien de temps tient la réserve, si plus rien ne rentre. Elle compte toute la nourriture qui peut **arriver sur les tables** : les paniers d’un grenier ou d’un marché n’y comptent que si un marché **travaille** pour les distribuer. C’est **vert** à partir de **${RESERVE_SAFE_DAYS} jours**, ou quand la cueillette et la chasse suffisent chaque jour ; **orange** en dessous.`,
     figures: { inHouses: 'count', inMarkets: 'count', inHubs: 'count', atProducers: 'count', gathered: 'count', markets: 'text', hubs: 'text' },
     items: [
       { label: '🏠 Dans les maisons', text: '{inHouses} repas' },
@@ -647,13 +646,14 @@ export const HELP = Object.freeze({
     about: 'le chauffage de la ville',
     title: 'Se chauffer, et préparer l’hiver',
     message: 'Chaque maison, tente comprise, allume un **feu de bûches** chaque jour : il **bout l’eau** et, pendant la **saison froide**, il **chauffe**.\n\nPendant le froid, la barre dit combien d’habitants sont chauffés. Le reste de l’année, elle montre la **part du prochain froid** déjà en réserve.',
-    figures: { inHouses: 'count', inMarkets: 'count', inHubs: 'count', markets: 'text', hubs: 'text', bySeason: 'text', keeping: 'text' },
+    figures: { inHouses: 'count', inMarkets: 'count', inHubs: 'count', atMakers: 'count', markets: 'text', hubs: 'text', bySeason: 'text', keeping: 'text' },
     items: [
       { label: '🍂 Par habitant et par mois', text: '{bySeason} Hors saison froide, seuls ceux qui n’ont pas d’eau filtrée en brûlent.' },
-      { label: `${WOOD_GATHERING_WORDS.emoji} À la main, ou au ${buildingCatalog[FIREWOOD_MAKER].displayName}`, text: `Qui fait la corvée de bois abat les arbres sauvages autour de sa maison, pour **${PEOPLE_WARMED_BY_A_WOOD_GATHERER} habitants** seulement. Le ${buildingCatalog[FIREWOOD_MAKER].displayName} en fournit bien plus. Un arbre vidé de son bois **disparaît**.` },
+      { label: `${WOOD_GATHERING_WORDS.emoji} À la main, ou au ${buildingCatalog[FIREWOOD_MAKER].displayName}`, text: `Qui fait la corvée de bois abat les arbres sauvages autour de sa maison, pour **${PEOPLE_WARMED_BY_A_WOOD_GATHERER} habitants** seulement. Le ${buildingCatalog[FIREWOOD_MAKER].displayName} en fournit bien plus, et **livre lui-même** les maisons voisines. Un marché vend aux autres. La ville paie les bûches des **fondateurs**. Un arbre vidé de son bois **disparaît**.` },
       { label: '🤧 Sans feu, en automne et en hiver', text: coldIllnesses },
       { label: '🌧️ Dehors, la réserve pourrit', text: '{keeping}' },
       { label: '🏠 Dans les maisons', text: '{inHouses}' },
+      { label: `🔥 ${buildingCatalog[FIREWOOD_MAKER].displayName}`, text: '{atMakers}' },
       { label: '🛒 {markets}', text: '{inMarkets}' },
       { label: '📦 {hubs}', text: '{inHubs}' },
     ],
@@ -725,8 +725,7 @@ export const HELP = Object.freeze({
     items: [
       { label: 'Plusieurs profils', text: 'Un même compte peut en avoir plusieurs, un pour **chaque personne** qui joue, par exemple.' },
       PROFILE_PAGE_HELP,
-      { label: 'Avec le serveur', text: 'Le profil est gardé sur **votre compte** : vous le retrouvez sur un autre appareil. Lui seul a une page.' },
-      { label: 'Sans le serveur', text: 'Le profil reste dans **ce navigateur** : il sert à jouer, n’a pas de page, et disparaît si vous effacez les données du navigateur.' },
+      { label: 'Où il est gardé', text: 'Sur **votre compte** : vous le retrouvez sur un autre appareil.' },
     ],
   },
   // The same, in the desktop application: neither account nor server.

@@ -46,7 +46,7 @@ fn collects(catalog: &PriceCatalog, hub: &Building, calendar: &Calendar) -> Resu
     }
 }
 
-fn collector_range(catalog: &PriceCatalog, kind: &str) -> Result<i64, PriceError> {
+pub(crate) fn collector_range(catalog: &PriceCatalog, kind: &str) -> Result<i64, PriceError> {
     match collector_role(catalog, kind)? {
         Some(role) if !role["range"].is_null() => range_of(&role["range"]),
         _ => Ok(i64::MAX),
@@ -532,6 +532,7 @@ pub fn run_surplus(
             let marks = &mut world.buildings.get_mut(&id).expect("a producer").marks;
             marks.sales_to_hub.retain(|sale| sale.year == calendar.year);
             marks.sales_to_distributor.retain(|sale| sale.year == calendar.year);
+            marks.sales_to_houses.retain(|sale| sale.year == calendar.year);
         }
         reset_collected(catalog, world, calendar, false, false)?;
     }

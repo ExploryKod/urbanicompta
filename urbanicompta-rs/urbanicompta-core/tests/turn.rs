@@ -84,8 +84,10 @@ fn with_circuits(mut transfer: Value, circuits: Option<&Circuits>) -> Value {
     transfer
 }
 
-fn traced(event: &Event) -> Value {
-    match event {
+/// An event as the JS recorded it; none for what it did not tell.
+fn traced(event: &Event) -> Option<Value> {
+    Some(match event {
+        Event::Made { .. } => return None,
         Event::Spoiled { building_id, category, quantity } => {
             json!({"type": "spoiled", "building": building_id, "category": category, "quantity": quantity})
         }
@@ -108,7 +110,7 @@ fn traced(event: &Event) -> Value {
             .map(|t| with_circuits(json!({"consumerId": t.consumer_id, "category": t.category, "amount": t.amount, "unitPrice": t.unit_price}), t.circuits.as_ref()))
             .collect::<Vec<_>>()}),
         Event::Consumed { house_id, need } => json!({"type": "consumed", "house": house_id, "need": need}),
-    }
+    })
 }
 
 /// The goods whose yield or deal a turn is told about: all a producer makes.
@@ -130,7 +132,7 @@ fn names(value: &Value) -> Vec<String> {
 #[ignore = "needs the generated scenario and the catalogs"]
 fn a_turn_does_what_the_js_does() {
     let scenario = read(&format!("{ROOT}/tests/parity/reference/turn.json"));
-    let catalog = PriceCatalog::from_export(&catalogs()).expect("a complete catalog");
+    let catalog = PriceCatalog::from_export(&recorded_catalogs()).expect("a complete catalog");
     let mut world = World { buildings: list(&scenario["start"]).iter().map(building_of).collect() };
     let mut expected: BTreeMap<String, Building> = world.buildings.clone();
     let reach = names(&scenario["reachCategories"]);
@@ -211,7 +213,7 @@ fn a_turn_does_what_the_js_does() {
                 };
                 let economy = Drawn { turn: calendar.turn, external: &scenario["externalClients"] };
                 let events = run(&catalog, &mut world, &economy, &turn).unwrap_or_else(|error| panic!("{at}: {error:?}"));
-                let traced: Vec<Value> = events.iter().map(traced).collect();
+                let traced: Vec<Value> = events.iter().filter_map(traced).collect();
                 let wanted = list(&step["events"]);
                 for (nth, (mine, theirs)) in traced.iter().zip(wanted).enumerate() {
                     assert_eq!(mine, theirs, "event {nth}, {at}");

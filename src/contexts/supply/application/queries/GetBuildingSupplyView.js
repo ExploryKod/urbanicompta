@@ -109,6 +109,7 @@ export class GetBuildingSupplyView {
         ...base,
         salesToMarket: [...view.salesToDistributor],
         salesToHub: [...view.salesToHub],
+        salesToHouses: [...view.salesToHouses],
         soldToHub: view.collectedByHub,
       };
     }

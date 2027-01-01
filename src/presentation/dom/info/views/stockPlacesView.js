@@ -42,11 +42,12 @@ export function stockSquaresShown({ zone, label }) {
 /**
  * @param {object} params
  * @param {import('../presenters/formats/stockPlacesFormat.js').PlacesZone} params.zone its `places` follow what the player does
+ * @param {Record<string, number>} params.soon the units of each good about to be lost
  * @param {(places: Record<string, number>) => Promise<void>} params.save
  * @param {{ label: string, run: (places: Record<string, number>) => Promise<void> } | null} [params.spread] to give the same choice to other buildings
  * @returns {HTMLElement}
  */
-export function stockPlacesElement({ zone, save, spread = null }) {
+export function stockPlacesElement({ zone, soon, save, spread = null }) {
   const states = statesOf(zone);
   let squares = squaresOf(zone);
   const root = el('div', 'stock-squares');
@@ -87,14 +88,15 @@ export function stockPlacesElement({ zone, save, spread = null }) {
   }));
 
   function draw() {
-    const contents = contentsOf(zone, squares);
+    const contents = contentsOf(zone, squares, soon);
     buttons.forEach((button, at) => {
       const state = squares[at];
       const content = contents[at];
       button.className = `stock-square stock-square--${state}`;
+      button.classList.toggle('is-soon-lost', content?.soon === true);
       button.replaceChildren();
       if (content) button.append(...contentElements(content));
-      const words = `${stateLabel(zone, state)}${content ? ` · ${content.label}` : ''}`;
+      const words = `${stateLabel(zone, state)}${content ? ` · ${content.label}` : ''}${content?.soon ? ' · bientôt périmé' : ''}`;
       button.title = words;
       button.setAttribute('aria-label', `Carré ${at + 1} : ${words}`);
     });

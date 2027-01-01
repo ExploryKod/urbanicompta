@@ -57,6 +57,7 @@ import { SupplyTraceability } from '../contexts/supply/infrastructure/presentati
 import { GetBuildingSupplyView } from '../contexts/supply/application/queries/GetBuildingSupplyView.js';
 import { DescribeActivitySupplyAccess } from '../contexts/supply/application/queries/DescribeActivitySupplyAccess.js';
 import { DescribeCityNeeds } from '../contexts/supply/application/queries/DescribeCityNeeds.js';
+import { DescribeGoodsFlows } from '../contexts/supply/application/queries/DescribeGoodsFlows.js';
 import { DescribeFoodCycles } from '../contexts/supply/application/queries/DescribeFoodCycles.js';
 import { RecordFoodDay } from '../contexts/supply/application/commands/RecordFoodDay.js';
 import { DexieFoodSeasonRepository } from '../contexts/supply/infrastructure/dexie/DexieFoodSeasonRepository.js';
@@ -73,6 +74,7 @@ import { TimeManager } from '../shared/time/TimeManager.js';
 import { getOrCreateCitizenRegistry } from './citizenRegistry.js';
 import { getOrCreateEmploymentContext } from './createEmploymentContext.js';
 import { DescribeShelfLife } from '../contexts/supply/application/queries/DescribeShelfLife.js';
+import { DescribeStockLots } from '../contexts/supply/application/queries/DescribeStockLots.js';
 import { DescribeProduction } from '../contexts/supply/application/queries/DescribeProduction.js';
 import { supplyTimeContextAhead } from './supplyTimeLabels.js';
 import { ListSupplyMapBuildings } from '../contexts/supply/application/queries/ListSupplyMapBuildings.js';
@@ -447,6 +449,7 @@ export function createSupplyContext({
   const foodSeasons = new DexieFoodSeasonRepository();
   const recordFoodDay = new RecordFoodDay({ seasons: foodSeasons, buildings: supplyBuildingRepositoryImpl, feedHouses });
   const describeFoodCyclesQuery = new DescribeFoodCycles({ seasons: foodSeasons, buildings: supplyBuildingRepositoryImpl, yieldOf: climateYieldOf });
+  const describeGoodsFlows = new DescribeGoodsFlows(supplyBuildingRepositoryImpl, supplyTraceabilityRepositoryImpl);
   const describeSupplyBalanceQuery = new DescribeSupplyBalance(supplyBuildingRepositoryImpl, {
     readChainFlows: (range) => supplyTraceabilityRepositoryImpl.sumChainFlows(range),
     readWildMeals: async () => mealsOfHouses(await supplyBuildingRepositoryImpl.listAllBuildingRows()).wild,
@@ -769,9 +772,31 @@ export function createSupplyContext({
       return { ...needs, food: { ...needs.food, gathering } };
     },
 
+    /** What the city takes of nature in a year, and how long what is left lasts — see NatureUsePolicy.js. */
+    describeNatureUse() {
+      const { monthNumber, dayInMonth } = TimeManager.getTimeInfo(getSessionGameTime());
+      return new DescribeCityNeeds(supplyBuildingRepositoryImpl).natureUse({ daysPerMonth: TimeManager.DAYS_PER_MONTH, monthNumber, dayInMonth });
+    },
+
+    /** What the city has, made, needed and used up of its food, its water and its logs over a year — see DescribeGoodsFlows.js. */
+    describeGoodsFlows() {
+      const { year, monthIndex } = TimeManager.getTimeInfo(getSessionGameTime());
+      return describeGoodsFlows.ofCity({ year, monthIndex, daysPerMonth: TimeManager.DAYS_PER_MONTH });
+    },
+
+    /** The same for one house, on its last day. @param {string} houseId */
+    describeHouseGoodsFlows(houseId) {
+      return describeGoodsFlows.ofHouse({ houseId, daysPerMonth: TimeManager.DAYS_PER_MONTH });
+    },
+
     /** What the farms can expect in a year against the citizens' meals and the granaries' room — see DescribeFoodForecast.js. */
     async describeFoodForecast() {
       return describeFoodForecastQuery.execute();
+    },
+
+    /** What a building holds lot by lot, why it does not sell, and what was lost — see DescribeStockLots.js. @param {string} buildingId */
+    async describeStockLots(buildingId) {
+      return new DescribeStockLots(supplyBuildingRepositoryImpl).execute({ buildingId, turn: getSessionGameTime(), daysPerMonth: getDaysPerMonth() });
     },
 
     /** How long the stock of one building has left to live, good by good — see DescribeShelfLife.js. */

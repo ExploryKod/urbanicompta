@@ -1,5 +1,5 @@
 /**
- * The page of a profile: what it keeps from one game to the next. The server keeps it: without the server there is no page, only the words that say so.
+ * The page of a profile: what it keeps from one game to the next. The server keeps it: while it does not answer there is no page, only the words that say so.
  * The profile is the one last chosen, here or on the missions page.
  */
 import { SERVER_STATES } from '../../../composition/serverStatus.js';
@@ -34,19 +34,12 @@ const profile = createProfilePanel({ host: actionsEl, onItsPage: true, onChange:
 retryEl.append(button('Réessayer', () => void profile.load(), 'site-btn site-btn--inline'));
 
 function show() {
-  const unanswered = profile.state() === SERVER_STATES.OFFLINE;
-  const name = profile.inBrowser() ? '' : profile.selected();
+  const name = profile.selected();
   nameEl.textContent = name || 'Profil';
   // Without a name, the title is the word already.
   kindEl.hidden = !name;
   partsEl.hidden = !name;
-  retryEl.hidden = !(profile.inBrowser() && unanswered);
-  if (profile.inBrowser()) {
-    noteEl.textContent = unanswered
-      ? 'La page du profil a besoin du serveur, et il ne répond pas pour le moment.'
-      : 'La page du profil a besoin du serveur : activez-le depuis l’accueil.';
-    return;
-  }
+  retryEl.hidden = profile.state() !== SERVER_STATES.OFFLINE;
   noteEl.textContent = profile.missing();
 }
 

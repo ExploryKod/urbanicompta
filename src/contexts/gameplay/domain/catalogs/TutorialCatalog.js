@@ -86,7 +86,7 @@ export const TUTORIAL_STEPS = Object.freeze([
       title: 'Une eau qui ne rend pas malade',
       body: `Pour l'instant, on boit l'eau des **mares** et le jus des fruits. Cette eau n'est pas filtrée : tôt ou tard, elle rend **malade**.\n\n`
         + `« **{building:WaterTank}** » donne une eau **propre**. Elle demande la compétence {skillicon:hydraulique} « {skill:hydraulique} ».\n\n`
-        + `En attendant, un feu de bûches la **bout** : « **{building:Lumberjack}** » les fend, et elles vous chaufferont cet hiver.\n\n`
+        + `En attendant, un feu de bûches la **bout** : « **{building:Lumberjack}** » les fend et vous les apporte, s'il est bâti près du campement. Elles vous chaufferont cet hiver.\n\n`
         + `## Vos fondateurs la bâtissent\nMettez des fondateurs au poste « **{skill:construction-amateur}** ». Gardez assez de chasseurs-cueilleurs pour les nourrir.\n> administrator > work\n`
         + `**Cliquez sur un chantier** pour voir où il en est.\n\n`
         + `## Et l'un d'eux la fait tourner\nChaque fondateur a **un métier**, et l'un d'eux a celui-là. Une fois ce bâtiment debout, il peut y **travailler sans salaire**, tant que tous mangent et boivent assez.`,
@@ -403,7 +403,7 @@ export const TUTORIAL_DISPATCHES = Object.freeze([
         + `- 🔨 « **{building:BuildersYard}** » : ses salariés portent les planches au chantier\n\n`
         + `Les deux premiers embauchent des « {building:House-Red} » ({skillicon:bucheronnage} « {skill:bucheronnage} », {skillicon:travail-du-bois} « {skill:travail-du-bois} »), **même sous la tente**. Placez-les près l'un de l'autre, et près des arbres.\n\n`
         + `## Et pour l'hiver\n`
-        + `Toutes les maisons **se chauffent**, tentes comprises. « **{building:Lumberjack}** » fend les bûches, et « {building:Market-Stall-Red} » les lui achète toute l'année.`,
+        + `Toutes les maisons **se chauffent**, tentes comprises. « **{building:Lumberjack}** » fend les bûches et **livre les maisons voisines**. « {building:Market-Stall-Red} » lui en achète toute l'année pour les autres.`,
       teaser: 'On entend une hache au loin…',
       blocking: false,
       illustrations: ['Lumberjack-Industry', 'Sawmill'],

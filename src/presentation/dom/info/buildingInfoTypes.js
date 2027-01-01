@@ -65,6 +65,7 @@ import { levelOfRow } from '../../../shared/building-identity/houseLevel.js';
  * @property {string} buildingType
  * @property {string | null} uniqueId
  * @property {object | null} buildingRow
+ * @property {import('./presenters/formats/stockLotsFormat.js').StockLots} [stockLots] the stock lot by lot, for a building that keeps goods
  * @property {object} selectedObject
  * @property {number} anchorX
  * @property {number} anchorY
@@ -93,6 +94,8 @@ import { levelOfRow } from '../../../shared/building-identity/houseLevel.js';
  * @property {Record<string, object | null>} [outcomes] House group only — the latest record of each need the house consumes, by its outcomeField (water, energy, goods).
  * @property {boolean} [activityAccess] House group only — a warehouse is within reach of the house's business.
  * @property {ReadonlyArray<{ status: string, workplaceType: string | null }> | null} [residents] House group only — who works where (accounting.getHouseResidents); null when it could not be read.
+ * @property {{ people: number, away: number, onLeave: number, atWork: number, unemployed: number, living: number, elderly: number, children: number }} [presence] House group only — where its people are today (employment.getHouseholdPresence).
+ * @property {ReadonlyArray<import('../shell/goodsTable.js').NeedFlow> | null} [goodsFlows] House group only — what it had, got, needed and used up on the last day (supply.describeHouseGoodsFlows); null before its first day.
  * @property {ReadonlyArray<{ skill: string, level: number, vacancies: number }> | null} [labourVacancies] House group only — the vacant posts of the last distribution of workers; null before any.
  * @property {{ months: number, graceMonths: number, display: { icon: string, label: string }, debts: ReadonlyArray<{ label: string, amount: number }> } | null} [insolvency]
  *   A company (or a house's business): what it owes and has not paid, and for how many months in a row — see accounting.getInsolvency; null for a building that is no company.

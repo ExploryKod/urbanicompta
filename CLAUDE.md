@@ -16,10 +16,23 @@ the feature will end up using, a data shape, a layer), build it **on that target
 (a small separate logistics beside the supply chain, a virtual shortcut, a first version to be migrated later): it is a second thing to write, to test and then to
 tear down, and it hides the real problems of the target until late. Do not cut a feature into slices to offer one at a time either: lay out the order of the
 dependencies, then do the work in that order without asking for permission at each step. Example: if goods will travel on the supply chain, the construction sites
-take their goods from the supply chain from the first line, on the JS side and on the Rust side (the server plays the supply), not from a private delivery that is
-replaced later.
+take their goods from the supply chain from the first line, not from a private delivery that is replaced later.
 
 What stays allowed: cosmetic placeholders that the design itself names (a coloured plot until the 3D asset exists), and a decision the user has to take, asked once.
+
+## A rule of the game is written in Rust only
+
+Since 2027-01-01, whatever a day or a month computes (production, trade, meals, people, accounts) is written **once, in Rust** (`urbanicompta-rs/`), which plays the days on the server and in the desktop application.
+Commit `2fbd91b6` is the last one with the rules on both sides (JS and Rust): look there for what the JS did.
+
+- **JS and Three.js keep**: the screens, the 3D, the catalogs (written in JS, exported to Rust), buffers for speed, and for now the player's actions (build, set a rate), which change the browser's copy that is sent to the server.
+- **Never write the JS copy of a new or changed rule**, nor a comparing scenario for it (`tests/parity/`): a Rust test holds it. The scenarios already recorded in JS
+  stay as witnesses of what did not change: when a rule leaves one behind, it is played without the rule's new catalog fact (`recorded_catalogs`, one line), or removed if that is not enough; never record it again.
+- **A screen reads what Rust wrote** in the rows and the journal. When it needs a figure Rust computes and does not give, have Rust give it: do not compute it again in JS.
+- **A figure of a rule** (a price, a threshold, a duration) still lives in a catalog, so that both the rule and the wording read it.
+- The JS that computed the days is no longer kept up to date, and is wrong wherever Rust went on without it. Nothing may play with it. Its removal is planned (step A of `docs/plan/perf.language.plan.md`) and waits for the user's go.
+
+Where this file names a JS file as the home of a rule of the day, its Rust twin is the one to change.
 
 ## Player wording comes from the catalog
 
@@ -82,10 +95,8 @@ feature was removed, nor one per UI wording or per small change. A test is not a
 Long checks slow everything down: run each at its moment, not after every step.
 
 - **While working**: only the tests of what is being changed.
-- **A rule that changes on both sides (JS and Rust)**: the drawn scenario of that rule (`tests/parity/turn.test.js` and the like, well under a minute), recorded and replayed once.
-- **At the end of a feature**: the whole Jest suite, ESLint and the build, once.
-- **The whole months of the starter city** (`tests/parity/prefabMonth*.test.js`, several minutes each): only when the change touches the accounting or the month's settlement, or before
-  putting the game online. Record only the scenario that goes through the change. Never for a change of interface.
+- **A rule of the game (Rust)**: the Rust tests of that rule, with `cargo test --offline`. No comparison with JS.
+- **At the end of a feature**: the whole Jest suite, ESLint, the build and the Rust tests, once.
 
 Say which checks were not run, and why.
 
@@ -165,7 +176,7 @@ made by the computation of the settlement, never written. A wage paid late goes 
 A workplace buys its raw materials ahead (`reserveMonths` on a recipe's input, `materialStock.js`; 601, and 31/6031 for what is left) and stops when the room for what it makes is full (`outputRoom`; never on a field). Every
 stock a building is brought (hub, market, materials, house) is a zone with its possible sources, read from the catalog (`stockZonesOf`, `src/shared/stock-squares/`): the player keeps a **number of squares** for a source or closes some
 (`stockPlaces` on the row, the others open), and whatever fills a stock asks its room **for its source** (`StockRoomPolicy.js`; server: `stock_places.rs`). Nothing held is thrown away: the rule is for what comes in. A house's gathered food
-and its market baskets share one pantry of a month. Doc: `docs/gameplay/STOCK_SQUARES.md`.
+and its market baskets share one pantry of a month. What was lost since the last production and why a good does not sell are written by the day on the row (`losses`, `unsold`: `losses.rs`, words in `LossCauseCatalog.js`). Doc: `docs/gameplay/STOCK_SQUARES.md`.
 
 ## Prices follow the climate, supply and demand, and the world
 

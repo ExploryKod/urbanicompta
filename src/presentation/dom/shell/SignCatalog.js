@@ -44,6 +44,15 @@ export const LABOUR_SIGNS = Object.freeze({
   lackNoHands: { emoji: '🧍', name: 'Vide faute de bras', meaning: 'Un poste vide : plus personne n’est disponible.' },
 });
 
+/** The people of a house, with `LABOUR_SIGNS` for their work. @type {Readonly<Record<string, Sign>>} */
+export const PEOPLE_SIGNS = Object.freeze({
+  people: { image: '/icons/users.svg', name: 'Habitants', meaning: 'Les habitants d’une maison, sur les places qu’elle a. Seuls une mort ou un départ libèrent une place.' },
+  away: { image: '/icons/globe.svg', name: 'En voyage', meaning: 'Partis au loin : leur place les attend.' },
+  living: { emoji: '💰', name: 'Vivent de leur fortune', meaning: 'Les habitants d’un foyer riche qui n’ont pas de travail et n’en manquent pas.' },
+  elderly: { emoji: '👴', name: 'Personnes âgées', meaning: 'Personne ne vieillit encore dans le jeu.' },
+  children: { emoji: '🧒', name: 'Enfants', meaning: 'Personne ne naît encore dans le jeu.' },
+});
+
 /** @type {Readonly<Record<string, Sign>>} */
 export const HEALTH_SIGNS = Object.freeze({
   physicalMild: { emoji: '🤧', name: 'Malades physiques bénins', meaning: 'Malades du corps, sans gravité.' },
@@ -51,6 +60,8 @@ export const HEALTH_SIGNS = Object.freeze({
   mentalMild: { emoji: '😟', name: 'Malades psychiques bénins', meaning: 'Moral atteint, sans gravité.' },
   mentalSevere: { emoji: '😵', name: 'Malades psychiques graves', meaning: 'Moral très atteint, en danger.' },
   deaths: { image: '/icons/skull.svg', name: 'Morts de maladie', meaning: 'Depuis le début de la partie.' },
+  waterborneDeaths: { emoji: '🤢', name: 'Morts de dysenterie', meaning: 'Une eau non filtrée la donne. Depuis le début de la partie.' },
+  coldDeaths: { emoji: '🫁', name: 'Morts de pneumonie', meaning: 'Un hiver sans feu la donne. Depuis le début de la partie.' },
   suicides: { image: '/icons/skull-suicide.svg', name: 'Suicides', meaning: 'Depuis le début de la partie.' },
   accidents: { image: '/icons/skull-accident.svg', name: 'Accidents', meaning: 'Morts d’accident depuis le début de la partie.' },
 });

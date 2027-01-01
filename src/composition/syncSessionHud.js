@@ -4,6 +4,7 @@
 
 import { getOrCreateAccountingContext } from './createAccountingContext.js';
 import { getOrCreateHousingContext } from './createHousingContext.js';
+import { getOrCreateSupplyContext } from './createSupplyContext.js';
 import { getDeathsByCause } from './gameplayMortalityState.js';
 import {
   getHudPopulationSnapshot,
@@ -36,6 +37,7 @@ function workerCountsFromGroups(groups) {
  *   updateHungerRisk?: (risk: { disette: number, penurie: number }) => void,
  *   updateDeaths?: (n: number) => void,
  *   updateSickDeaths?: (n: number) => void,
+ *   updateOutbreakDeaths?: (deaths: { waterborne: number, cold: number }) => void,
  *   updateSuicides?: (n: number) => void,
  *   updateHungerStages?: (stages: Record<string, number>) => void,
  *   updateMeals?: (meals: import('../shared/population/HouseMealPolicy.js').MealCount) => void,
@@ -72,11 +74,13 @@ export async function syncPopRailHud(gameUI) {
   }
 
   try {
-    const [stored, ground] = await Promise.all([getHudResourceSnapshot(), getHudNatureResourceSnapshot({ city: getSessionCity() })]);
+    const [stored, ground, natureUse] = await Promise.all([getHudResourceSnapshot(), getHudNatureResourceSnapshot({ city: getSessionCity() }), getOrCreateSupplyContext().describeNatureUse()]);
     gameUI.updateResourcesHud?.({
       city: stored.city,
       nature: ground.nature,
       natureCapacity: ground.natureCapacity,
+      natureAtStart: ground.natureAtStart,
+      natureUse,
       season: SEASON_IDS[TimeManager.getTimeInfo(getSessionGameTime()).seasonIndex],
     });
   } catch (err) {
@@ -88,6 +92,7 @@ export async function syncPopRailHud(gameUI) {
     const byCause = getDeathsByCause();
     gameUI.updateDeaths?.(byCause.famine);
     gameUI.updateSickDeaths?.(byCause.health);
+    gameUI.updateOutbreakDeaths?.({ waterborne: byCause.waterborne, cold: byCause.cold });
     gameUI.updateSuicides?.(byCause.suicide);
     gameUI.updateAccidents?.(byCause.accident);
   } catch (err) {

@@ -929,6 +929,13 @@
   width: 100%;
 }
 
+/* Each row of the nature tab says more when pressed (natureRow.js): room for a finger */
+@media (pointer: coarse) {
+  .hud-pop-rail #hud-pop-panel-ressources-nature .pop-detail-metric {
+    min-height: 40px;
+  }
+}
+
 .hud-pop-rail .infos-pop-detail > * + *,
 .hud-pop-rail .infos-pop-detail > .pop-detail-pages > * + *,
 .hud-pop-rail .infos-pop-ressources > * + * {

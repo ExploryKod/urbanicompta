@@ -69,7 +69,8 @@ pub(crate) struct Purchased<'t> {
     pub vat: i64,
 }
 
-/// A delivery's purchases: one per house and good, whatever the prices of its units. A service is billed later, not on delivery.
+/// A delivery's purchases: one per house and good, whatever the prices of its units. A service, and what the city pays (no `unit_price`), are billed at the
+/// month's end, not on delivery.
 pub(crate) fn purchases_of<'t>(
     catalog: &PriceCatalog,
     vat_rates: &BTreeMap<String, f64>,
@@ -316,7 +317,7 @@ impl Economy for CityEconomy<'_> {
                     *spent.cash.entry(distributor_id.clone()).or_default() += bought.paid - bought.vat;
                 }
             }
-            Event::Spoiled { .. } | Event::Consumed { .. } => {}
+            Event::Spoiled { .. } | Event::Made { .. } | Event::Consumed { .. } => {}
         }
         Ok(())
     }

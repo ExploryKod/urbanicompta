@@ -1,3 +1,4 @@
+import { WILD_FOODS } from '../resource-catalog/WildFoodCatalog.js';
 import { buildingCatalog } from './buildingCatalog.js';
 
 /**
@@ -15,6 +16,19 @@ import { buildingCatalog } from './buildingCatalog.js';
 export function depositKindsOf(buildingType) {
   const definition = buildingCatalog[buildingType];
   return [...new Set([...(definition?.naturalResource ? [definition.naturalResource] : []), ...(definition?.deposits ?? [])])];
+}
+
+/**
+ * What the pieces of a map hold as a game begins, per kind: the wild food, which has its seasons, at its most.
+ * @param {ReadonlyArray<{ type: string, category?: string, stocks?: Record<string, number>, maxStocks?: Record<string, number> }>} rows
+ * @returns {Record<string, number>}
+ */
+export function natureAtStartOf(rows) {
+  const totals = Object.fromEntries(listBuildingDepositKinds().map((kind) => [kind, 0]));
+  for (const row of rows.filter(({ category }) => category === 'nature')) {
+    for (const kind of depositKindsOf(row.type)) totals[kind] += (Object.hasOwn(WILD_FOODS, kind) ? row.maxStocks?.[kind] : row.stocks?.[kind]) ?? 0;
+  }
+  return totals;
 }
 
 /**

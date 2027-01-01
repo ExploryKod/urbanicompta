@@ -1,7 +1,7 @@
 import { describe, expect, test, beforeEach } from '@jest/globals';
 import 'fake-indexeddb/auto';
 import db from '../../src/core/persistence/dexie/db.js';
-import { setActiveHamletId } from '../../src/core/persistence/hamlet/hamletSession.js';
+import { markHamletNatureSeeded, setActiveHamletId } from '../../src/core/persistence/hamlet/hamletSession.js';
 import {
   getHudResourceSnapshot,
   getHudNatureResourceSnapshot,
@@ -135,7 +135,11 @@ describe('hudResourceAggregates', () => {
       tiles: [[{ deposits: { clay: true } }]],
     };
 
+    // Before the nature is laid there is no first day to compare with; once it is, the count stays what it was.
+    expect((await getHudNatureResourceSnapshot({ city })).natureAtStart).toBeNull();
+    await markHamletNatureSeeded(H['eraanurbs'], { wood: 80 });
     const active = await getHudNatureResourceSnapshot({ city });
+    expect(active.natureAtStart).toEqual({ wood: 80 });
 
     const noFood = Object.fromEntries(Object.keys(WILD_FOODS).map((kind) => [kind, 0]));
     expect(active.nature).toEqual({ ...noFood, wood: 50, rock: 10, clay: 1, iron: 2, gold: 0 });

@@ -71,31 +71,15 @@ scp anoria-deploy:anoria-server/saves/copie.db ./anoria-$(date +%F).db
 
 Ne pas copier `anoria.db` avec `cp` pendant que le serveur tourne : les dernières écritures sont dans un fichier à côté (`anoria.db-wal`).
 
-## Changer de mode
+## Pas de jeu sans serveur
 
-Deux modes calculent les jours de jeu :
-
-| Mode | Qui calcule | Quand l'utiliser |
-|---|---|---|
-| `server` (par défaut) | le serveur Rust | le VPS fait tourner le serveur |
-| `js` | le navigateur | hébergement qui ne sert que des fichiers (Vercel, Netlify…) |
-
-**Le mode publié** se règle dans `.env` (modèle : `.env.example`), puis demande une nouvelle publication :
-
-```bash
-VITE_SIMULATION_MODE=server   # ou js
-```
-
-La valeur est obligatoire. Sur Vercel ou Netlify, la déclarer dans les variables d'environnement du projet.
-
-**Le joueur** peut aussi changer de mode dans les paramètres de l'accueil, avant d'ouvrir une partie. Son choix est gardé dans son navigateur et passe avant le mode publié.
-
-En mode `server` :
+Le serveur calcule tous les jours, depuis le 2027-01-01 :
 
 - il faut être connecté pour jouer ;
-- si la connexion tombe, le jeu attend, se reconnecte et reprend ; il ne bascule pas seul en `js`.
+- si la connexion tombe, le jeu attend, se reconnecte et reprend ;
+- un voyant dit s'il répond : sur l'accueil (avec « Réessayer »), dans les paramètres, dans la fenêtre des profils, et pendant la partie.
 
-Sur un hébergement sans serveur, il n'y a ni comptes ni sauvegardes en ligne.
+Un hébergement qui ne sert que des fichiers ne suffit donc plus. L'éditeur de cartes, lui, n'utilise pas le serveur.
 
 ## Ce qui change par rapport à un site classique
 

@@ -368,14 +368,37 @@ export class DexieSupplyTraceabilityRepository {
         // What a market bought from a hub was counted when the hub collected it: only what came straight from its producer is a producer's sale.
         else if (row.transactionType === 'source_to_distributor') {
           if (row.circuits?.direct > 0) add(flows.collected, row.foodType, row.circuits.direct);
-        } else if (row.transactionType === 'distributor_to_consumer') add(flows.sold, row.foodType, row.quantity);
-        else if (row.transactionType === 'game_event' && row.event === 'goods_spoiled') {
+        } else if (row.transactionType === 'distributor_to_consumer') {
+          add(flows.sold, row.foodType, row.quantity);
+          // Brought to the house by who made it: a producer's sale as well.
+          if (row.madeBySeller) add(flows.collected, row.foodType, row.quantity);
+        } else if (row.transactionType === 'game_event' && row.event === 'goods_spoiled') {
           if (!row.details?.good) throw new Error(`[traceability] spoilage ${row.id} names no good`);
           add(flows.spoiled, row.details.good, row.quantity);
         }
       }
     }
     return flows;
+  }
+
+  /**
+   * What the city made, needed and used up over a range of months, added up from the row the server writes each day (`goods_day`, goods_day.rs), in what the player counts it in: meals, cubic metres, logs.
+   * @param {{ fromKey: number, toKey: number }} range
+   * @returns {Promise<{ days: number, made: Record<string, number>, asked: Record<string, number>, used: Record<string, number>, drunk: Record<string, number> }>} `days`: how many days were played in the range
+   */
+  async sumGoodsDays({ fromKey, toKey }) {
+    const sums = { made: {}, asked: {}, used: {}, drunk: {}, byHand: {} };
+    let days = 0;
+    for (let key = fromKey; key <= toKey; key += 1) {
+      const rows = await this.#rowsOfMonth(Math.floor(key / MONTHS_PER_YEAR), key % MONTHS_PER_YEAR, ['game_event']);
+      for (const { details } of rows.filter(({ event }) => event === 'goods_day')) {
+        days += 1;
+        for (const [what, sum] of Object.entries(sums)) {
+          for (const [name, amount] of Object.entries(details[what])) sum[name] = (sum[name] ?? 0) + amount;
+        }
+      }
+    }
+    return { days, ...sums };
   }
 
   /**

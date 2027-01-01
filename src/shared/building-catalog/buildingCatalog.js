@@ -204,6 +204,8 @@
  *   follows, in catalog order — a type is never left out by omission, unless `clientsOnly` is set.
  * @property {boolean} [clientsOnly] On a 'producer' with `clients`: the listed types are the ONLY ones that may draw these
  *   goods (no other buyer, no trade city), instead of just the first in line. Every listed type must buy the good.
+ * @property {{ categories: string[], totalKey: string, range: number, schedule: object }} [deliversToHouses] On a 'producer': it brings its output itself to the houses within `range`, before
+ *   anybody else buys, and sells the rest as usual. The shape of a 'distributor' entry; the rule is the server's (`distribute.rs`).
  * @property {'hub' | 'house'} [deliversTo] On a 'producer': where its output structurally ends up.
  *   Omitted (default) means 'hub' — collected by a 'hub'-role building elsewhere, the chain every
  *   producer used until 2026-10-10. 'house' means it never reaches a hub at all: the SAME building's own

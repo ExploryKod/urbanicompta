@@ -884,10 +884,11 @@ pub fn settle_producer_charges(
             table.get(&flow.service).copied().ok_or_else(|| LedgerError::Catalog { what: format!("{what} for {}", flow.service) })
         };
         let gross = to_centimes(f64::from(flow.units) * flow.unit_price);
-        let percent = percent_of(&month.subsidies, "subsidy")?;
-        let subsidy = scale(gross, &[if flow.house_pays { percent } else { 100.0 } / 100.0]);
+        // What the city pays whole needs no subsidy rate: a good has none.
+        let percent = if flow.house_pays { percent_of(&month.subsidies, "subsidy")? } else { 100.0 };
+        let subsidy = scale(gross, &[percent / 100.0]);
         let ht = gross - subsidy;
-        let vat = scale(ht, &[percent_of(&month.vat_rates, "VAT rate")? / 100.0]);
+        let vat = if ht > 0 { scale(ht, &[percent_of(&month.vat_rates, "VAT rate")? / 100.0]) } else { 0 };
         bills.push(Bill { flow, ttc: ht + vat, ht, vat, subsidy });
     }
     let personal = |journal: &Journal, house: &str| cash_of(journal, hamlet, &format!("{house}/{PERSONAL_ACCOUNT}"));

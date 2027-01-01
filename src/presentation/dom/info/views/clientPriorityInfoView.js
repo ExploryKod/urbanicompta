@@ -119,7 +119,7 @@ function renderGoodBoard(model, good, rerender) {
 
   const hint = document.createElement('p');
   hint.className = 'clients-hint';
-  hint.textContent = 'Ce bâtiment sert ses clients dans cet ordre : 1 = servi en premier. La croix arrête de servir un client.';
+  hint.textContent = `${good.servesHousesFirst ? 'Les maisons voisines sont livrées d’abord. ' : ''}Ce bâtiment sert ses clients dans cet ordre : 1 = servi en premier. La croix arrête de servir un client.`;
   section.appendChild(hint);
 
   // ClientsOnly: unchecked, the good goes to every buyer by the priorities below; checked, to one buyer type alone, chosen in

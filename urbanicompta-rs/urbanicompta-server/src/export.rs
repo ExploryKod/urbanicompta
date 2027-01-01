@@ -119,6 +119,8 @@ fn fields(building: &Building, is_house: bool) -> Map<String, Value> {
         map(clients, |demand| json!({ "turn": demand.turn, "wanted": demand.wanted, "served": demand.served, "streak": demand.streak }))
     }));
     put("stockAges", map(&building.stock_ages, |batches| batches.iter().map(|(turn, units)| json!([turn, units])).collect()));
+    put("losses", building.losses.iter().map(|loss| json!({ "good": loss.good, "month": loss.month, "units": loss.units, "cause": loss.cause, "unsold": loss.unsold })).collect());
+    put("unsold", json!(building.unsold));
     put("unpaidByHub", json!(building.unpaid_by_hub));
     for (field, value) in &building.outcomes {
         put(field, outcome(value));
@@ -156,6 +158,7 @@ fn fields(building: &Building, is_house: bool) -> Map<String, Value> {
     for (field, sales, buyer) in [("salesToHub", &marks.sales_to_hub, "hubId"), ("salesToDistributor", &marks.sales_to_distributor, "distributorId")] {
         put(field, sales.iter().map(|sale| json!({ "year": sale.year, "productType": sale.category, "quantity": sale.quantity, "count": sale.count, buyer: sale.buyer_id })).collect());
     }
+    put("salesToHouses", marks.sales_to_houses.iter().map(|sale| json!({ "year": sale.year, "productType": sale.category, "quantity": sale.quantity, "count": sale.count })).collect());
     // A tent is a house of level 0.
     if is_house {
         put("level", json!(building.level));

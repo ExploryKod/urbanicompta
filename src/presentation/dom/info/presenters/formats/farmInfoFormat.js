@@ -83,13 +83,14 @@ export function formatFarmTradeModel(vm) {
   const salesToHub = supplyView?.salesToHub || [];
   const currentYearMarketSales = salesToMarket.filter((s) => s.year === currentYear);
   const currentYearHubSales = salesToHub.filter((s) => s.year === currentYear);
+  const currentYearHouseSales = (supplyView?.salesToHouses ?? []).filter((s) => s.year === currentYear);
   // Who buys this building's goods, named as the catalog names those buildings.
   const goods = producedCategories(buildingType);
   // Looked up only for the sales shown: a good no distributor sells to the houses (it feeds a recipe) has no buyers to name.
   const buyers = () => namesOfBuildings('distributor', goods).join(', ');
   const collectors = () => namesOfBuildings('hub', goods).join(', ');
 
-  if (currentYearMarketSales.length === 0 && currentYearHubSales.length === 0) {
+  if (currentYearMarketSales.length === 0 && currentYearHubSales.length === 0 && currentYearHouseSales.length === 0) {
     return {
       sections: [{
         title: 'Ventes de l\'année',
@@ -101,6 +102,12 @@ export function formatFarmTradeModel(vm) {
 
   /** @type {import('../../buildingInfoTypes.js').InfoKvRow[]} */
   const saleRows = [];
+  if (currentYearHouseSales.length > 0) {
+    saleRows.push({ label: `${CIRCUITS.direct.label} · Maisons voisines`, value: `${currentYearHouseSales.length} type(s) de produit` });
+    for (const sale of currentYearHouseSales) {
+      saleRows.push({ label: `  → ${productLabel(sale.productType)}`, value: goodAmount(sale.productType, sale.quantity), subtext: `${sale.count} livraison(s) cette année` });
+    }
+  }
   if (currentYearMarketSales.length > 0) {
     // A line is one good sold to one buyer: the player reads the good, whoever bought it.
     const sold = [...new Set(currentYearMarketSales.map((sale) => sale.productType))];
