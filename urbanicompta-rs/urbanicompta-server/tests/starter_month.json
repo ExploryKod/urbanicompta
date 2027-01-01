@@ -98,6 +98,13 @@
    "frozen": false
   },
   "payoutRate": 0.5,
+  "aidPolicy": {
+   "workingCapitalShare": 0.2,
+   "loanShare": 0,
+   "shareholderShare": 0,
+   "loanInterestRate": 0,
+   "interestStartsAfterMonths": 12
+  },
   "operatingAids": {},
   "rentControl": {
    "enabled": false,

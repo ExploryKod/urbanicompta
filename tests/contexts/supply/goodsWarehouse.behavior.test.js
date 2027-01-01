@@ -316,6 +316,7 @@ describe('Supply — goods warehouse', () => {
         sumInflowCosts: async ({ toKey }) => (toKey === 18 ? [{ buyerId: id.target, category: 'pot', stage: 'hub', quantity: 10, amount: 30 }] : []),
         loadProducerCosting: async () => ({}),
         loadScarcity: async () => new Map(),
+        loadMoneyStart: async () => 0,
       });
       const quote = await new QuoteHubTransfer(repo, { priceBook, purchasingPower: async () => 100, cashOf: async () => 80 })
         .execute({ hubId: id.source, move: { good: 'pot', units: 30, hubs: [{ id: id.target }] }, period });

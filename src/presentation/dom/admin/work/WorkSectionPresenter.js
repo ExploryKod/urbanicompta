@@ -9,7 +9,7 @@ import { LABOUR_SIGNS, signElement } from '../../shell/SignCatalog.js';
 import { sitePercent } from '../../../../contexts/construction/application/queries/ReadConstructionSite.js';
 import { SITE_PRIORITY_BOXES } from '../../../../shared/construction-catalog/ConstructionSiteCatalog.js';
 import { GATHERING_ACTIVITIES } from '../../../../shared/accounting-catalog/GatheringAidCatalog.js';
-import { EXPLORER_POST, FORAGER_POST } from '../../../../shared/population/FounderPostCatalog.js';
+import { EXPLORER_POST, FORAGER_POST, TAX_COLLECTOR_POST } from '../../../../shared/population/FounderPostCatalog.js';
 import { foundersHouseOf } from '../../../../shared/population/workforceQueries.js';
 import { gatheringSentence } from '../../shell/gatheringWords.js';
 import { explorerWords } from '../../info/presenters/formats/houseMovesFormat.js';
@@ -22,6 +22,8 @@ const SHARED_TAB_LABEL = 'Commun';
 const SITES_TAB_LABEL = 'Chantiers';
 const SITES_HINT = 'Chaque jour, la priorité 1 reçoit ses bâtisseurs d’abord ; dans une même priorité, le plus ancien passe avant.';
 
+const GIFT_HINT = 'La ville vit de dons : chacun travaille sans salaire, et tout ce qui est produit est donné.';
+const AGREED_HINT = 'La ville vit encore de dons. Les salaires commencent le 1er du mois prochain.';
 const WORKPLACE_HINT = 'Un bâtiment dont vous fermez des postes produit moins, mais libère des bras pour les autres. Bâtir en amateur est libre et sans salaire ; cueillir aussi, sauf si la ville partage son trésor.';
 const FOUNDERS_HINT = 'La priorité 1 est servie d’abord. Chaque fondateur a un métier : lui seul peut tenir le poste libre d’un bâtiment qui le demande, sans salaire, tant qu’ils mangent et boivent assez. Qui n’a pas de poste cueille et chasse.';
 
@@ -129,9 +131,9 @@ export class WorkSectionPresenter {
 
   /** Reads the board and draws it. Nothing is drawn under a pressed pointer: the change it ends on, or the next day, loads again. */
   async load() {
-    const [board, summary, hamlets, sites, states, { gatheringAid }] = await Promise.all([
+    const [board, summary, hamlets, sites, states, { gatheringAid, administratorStipend }, stage] = await Promise.all([
       this.employment.getStaffingBoard(), this.employment.getCityEmploymentSummary(), listHamlets(), this.construction.listOpenSites(), this.#foundersStates(),
-      this.accounting.getSalarySettings(),
+      this.accounting.getSalarySettings(), this.accounting.getMoneyStage(),
     ]);
     if (this.#drag.held()) return;
     const hamlet = hamlets.find(({ id }) => id === requireActiveHamletId());
@@ -142,13 +144,27 @@ export class WorkSectionPresenter {
     required('work-unemployed').textContent = `${summary.unemployed} (${summary.unemploymentPercentage} %)`;
 
     const withStates = (tab) => (tab.founders ? { ...tab, blocks: tab.blocks.map((block) => (block.workers > 0 && states[block.type] ? { ...block, state: states[block.type] } : block)) } : tab);
-    // What the city pays those who gather, when it shares its treasure.
-    const withPay = (tab) => ({ ...tab, blocks: tab.blocks.map((block) => (GATHERING_ACTIVITIES.includes(block.activity) ? { ...block, pay: gatheringAid } : block)) });
-    this.#board = { ...board, tabs: [...board.tabs.map(withStates).map(withPay), sitesTab(sites)] };
+    const aids = { gatheringAid, stipend: stage === 'money' ? administratorStipend : 0 };
+    const withPay = async (tab) => ({ ...tab, blocks: await Promise.all(tab.blocks.map(async (block) => ({ ...block, pay: await this.#payOf(block, tab, aids) }))) });
+    const tabsWithPay = await Promise.all(board.tabs.map(withStates).map(withPay));
+    if (this.#drag.held()) return;
+    this.#board = { ...board, stage, tabs: [...tabsWithPay, sitesTab(sites)] };
     showOnLeave('work-on-leave', board.onLeave);
     const { tabs } = this.#board;
     if (!tabs.some((tab) => tab.id === this.#tabId)) this.#tabId = (tabs.find((tab) => tab.blocks.length > 0) ?? tabs[0]).id;
     this.#render();
+  }
+
+  /**
+   * What each who works there is paid a month, in euros, the lowest first; empty for work given for nothing: the founders' (but who collects the taxes, for the city), the free activities the
+   * player does not pay, and everybody's while the city lives on gifts.
+   */
+  async #payOf({ type, activity, buildings }, { founders }, { gatheringAid, stipend }) {
+    if (founders) return type === TAX_COLLECTOR_POST && stipend > 0 ? [stipend] : [];
+    if (buildings === null) return GATHERING_ACTIVITIES.includes(activity) && gatheringAid > 0 ? [gatheringAid] : [];
+    const byTrade = await this.accounting.getWagesByTrade(type);
+    const wages = byTrade ? Object.values(byTrade) : [await this.accounting.getWagePerWorkerOf(type)];
+    return wages.filter((wage) => wage > 0).sort((a, b) => a - b);
   }
 
   /** How the work goes at the founders' posts that can come to a stop. @returns {Promise<Record<string, string>>} by post */
@@ -178,7 +194,8 @@ export class WorkSectionPresenter {
     }));
     const { blocks, figures, founders, boxes = this.#board.boxes } = this.#board.tabs.find((tab) => tab.id === this.#tabId);
     const kind = this.#tabId === SITES_TAB ? 'sites' : founders ? 'founders' : 'workplaces';
-    required('staffing-hint').textContent = { sites: SITES_HINT, founders: FOUNDERS_HINT, workplaces: WORKPLACE_HINT }[kind];
+    const workplaceHint = { gift: GIFT_HINT, agreed: AGREED_HINT, money: WORKPLACE_HINT }[this.#board.stage];
+    required('staffing-hint').textContent = { sites: SITES_HINT, founders: FOUNDERS_HINT, workplaces: workplaceHint }[kind];
     renderStaffingBoard(required('staffing-board'), { boxes, blocks, kind }, {
       onMove: (type, priority) => this.#move(type, priority),
       onLimit: (type, limit) => this.#change(type, { limit }),

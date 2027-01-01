@@ -322,7 +322,7 @@ fn sell(
         return Ok(0);
     }
     let unit_price = economy.selling_price(world, source_id, category)?;
-    if unit_price <= 0 {
+    if unit_price < 0 {
         return Err(error(format!("{source_id} sells {category} at {unit_price}: {} cannot buy it", stall.id)));
     }
     // Read once a day: what it buys here is not in its books yet.
@@ -331,7 +331,8 @@ fn sell(
         None => economy.purchasing_power(&stall.id)?,
     };
     *purse = Some(budget);
-    let amount = wanted.min(budget.div_euclid(unit_price));
+    // A price of nothing: the good is given.
+    let amount = if unit_price == 0 { wanted } else { wanted.min(budget.div_euclid(unit_price)) };
     if amount <= 0 {
         return Ok(0);
     }

@@ -136,7 +136,7 @@ describe('Employment — GetCityEmploymentSummary', () => {
       const summary = summaryOf([workplace('farm', { workerNeed: 3, sector: 1, worker: 1 })], { 'Farm-Wheat': { priority: 3, limit: 2 } });
       expect(summary.lack).toBe(1);
       expect(summary.closedPostsById).toEqual({ farm: 1 });
-      expect(summary.byType['Farm-Wheat']).toEqual({ buildings: 1, workerNeed: 3, open: 2, workers: 1 });
+      expect(summary.byType['Farm-Wheat']).toEqual({ buildings: 1, waiting: 0, workerNeed: 3, open: 2, workers: 1 });
     });
 
     test('new farm without road absorbs unemployed workers', () => {

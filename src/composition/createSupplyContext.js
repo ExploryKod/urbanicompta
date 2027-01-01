@@ -224,6 +224,7 @@ export function createSupplyContext({
   const priceBook = new PriceBook({
     sumInflowCosts: (range) => supplyTraceabilityRepositoryImpl.sumInflowCosts(range),
     loadProducerCosting: () => consumerMoney.producerCosting(),
+    loadMoneyStart: () => consumerMoney.moneyStart(),
     // Every good has its factor: the scarce needs' (food) from the city's stock, 1 for the goods the catalog does not make scarce (ScarcityCatalog.js), said here and not guessed by the book.
     loadScarcity: async () => {
       const factors = new Map(getGoodCategories().map((category) => [category, 1]));

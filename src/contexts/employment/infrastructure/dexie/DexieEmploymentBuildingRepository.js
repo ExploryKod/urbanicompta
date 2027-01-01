@@ -39,6 +39,7 @@ export class DexieEmploymentBuildingRepository {
       outbreak: house.outbreak ?? null,
       mealTable: house.mealTable ?? null,
       wealthy: house.wealthy === true,
+      waitsForCapital: house.waitsForCapital === true,
       ...(crewFactsOf(house.type) ? { crews: crewsOfRow(house), crewFloor: employees.crewFloor } : {}),
     });
   }

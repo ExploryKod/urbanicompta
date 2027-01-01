@@ -112,10 +112,12 @@ export function computeCityEmploymentSummary(buildings, openPosts, invalidsByHou
     totalAssigned += worker;
     totalNeed += need;
     lack += vacant;
-    if (open < need) closedPostsById[building.id] = need - open;
+    // Closed by the player, which a company that waits for its capital is not.
+    if (open < need && !building.waitsForCapital) closedPostsById[building.id] = need - open;
 
-    byType[building.type] ??= { buildings: 0, workerNeed: 0, open: 0, workers: 0 };
+    byType[building.type] ??= { buildings: 0, waiting: 0, workerNeed: 0, open: 0, workers: 0 };
     byType[building.type].buildings += 1;
+    if (building.waitsForCapital) byType[building.type].waiting += 1;
     byType[building.type].workerNeed += need;
     byType[building.type].open += open;
     byType[building.type].workers += worker;

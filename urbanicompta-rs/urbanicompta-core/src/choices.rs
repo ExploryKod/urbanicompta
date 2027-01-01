@@ -8,6 +8,7 @@ use serde_json::Value;
 
 use crate::employment::{FreeRule, StaffingRule, free_time_plan, staffing_plan};
 use crate::founders::{founders_in_office, taxes_levied};
+use crate::gift::money_since;
 use crate::journal::{Journal, Line};
 use crate::people::{skill_level, somebody_earns_a_wage};
 use crate::price::{PriceCatalog, PriceError};
@@ -210,7 +211,11 @@ impl Choices {
 
     /// The values in force on the city as it stands, its books as written so far.
     pub fn in_force(&self, catalog: &PriceCatalog, world: &World, journal: &Journal) -> Result<InForce, PriceError> {
-        let tax_collection = self.tax_collection(catalog, world)?;
+        let mut tax_collection = self.tax_collection(catalog, world)?;
+        // Nothing is sold nor earned while the city lives on gifts: there is nothing to tax.
+        if money_since(journal).is_none() {
+            tax_collection.values_mut().for_each(|percent| *percent = 0.0);
+        }
         let collected = |tax: &str| {
             tax_collection.get(tax).copied().ok_or_else(|| PriceError::new(format!("no skill collects the {tax} tax")))
         };

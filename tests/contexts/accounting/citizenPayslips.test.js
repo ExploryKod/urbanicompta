@@ -57,7 +57,7 @@ describe('the payslips of a citizen', () => {
   test('the estimate of a month is what the settlement then pays: at work, sick, invalid, unemployed', async () => {
     const journal = [];
     const deps = townWith(journal);
-    const payslips = new GetCitizenPayslips(deps);
+    const payslips = new GetCitizenPayslips({ ...deps, isMoneyStarted: async () => true });
     const june = (citizenId, monthIndex) => payslips.execute({ citizenId, houseId: HOUSE, period: { year: 1, monthIndex } }).then(({ years }) => years[0].months[5]);
     const citizens = Array.from({ length: 6 }, (_, index) => residentId(HOUSE, index));
     const estimates = await Promise.all(citizens.map((id) => june(id, 5)));

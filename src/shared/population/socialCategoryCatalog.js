@@ -1,3 +1,5 @@
+import { HOUSEHOLD_CONSUMPTION_GROUPS } from '../resource-catalog/ResourceCategoryCatalog.js';
+
 /**
  * Population ceiling of a house at each tier — declared ONCE and referenced by
  * every category's tier (`maxPopulation`), so the numbers live nowhere else.
@@ -322,8 +324,9 @@ export const SOCIAL_CATEGORY = Object.freeze({
     outsideHealth: true,
     // They pay for no service (water, energy, the doctor...): the city pays all of theirs to whoever gives it. They are the only ones, and most of them have no pay.
     paysServices: false,
-    // Nor for the wood they burn, which also makes their water safe to drink: billed to the city with their services, at the month's end.
-    cityPaidGoods: Object.freeze(['firewood']),
+    // Nor for the wood they burn, which also makes their water safe to drink, nor for what they eat: they work for nothing and most have no pay. Billed to the city with their
+    // services, at the month's end.
+    cityPaidGoods: Object.freeze(['firewood', ...HOUSEHOLD_CONSUMPTION_GROUPS.find((group) => group.id === 'food').categories]),
     tiers: Object.freeze({
       1: Object.freeze({
         maxPopulation: ADMINISTRATORS_MAX,

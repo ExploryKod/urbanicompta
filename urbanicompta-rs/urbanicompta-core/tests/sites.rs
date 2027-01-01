@@ -58,6 +58,7 @@ fn the_sites_go_up_as_in_js() {
                     price: &|_: &World, _: &str, good: &str| Ok(whole(&game["prices"][good]) * 100),
                     founder_plan: &plan,
                     date: Date { turn: turn as u32, year: 0, month_index: 0 },
+                    gift: false,
                     cash,
                     loans: &loans,
                     lenders: &BTreeMap::new(),

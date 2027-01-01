@@ -15,6 +15,8 @@ use crate::bank::Banking;
 use crate::choices::InForce;
 use crate::debts::Payables;
 use crate::employment::{SkillMarket, named_people};
+use crate::founding::AidPolicy;
+use crate::gift::keep_up;
 use crate::journal::Journal;
 use crate::ledger::{Chart, Date, LedgerError, Request, must_record};
 use crate::month_closing::{ClosingCatalog, Month as ClosedMonth, StockWorth, close_month};
@@ -59,6 +61,8 @@ pub struct MonthSettings {
     housing_tax_percent: f64,
     /// The share of its profit the property company keeps, a fraction.
     owner_retention_rate: f64,
+    /// What the city puts in the companies it founds.
+    aid_policy: AidPolicy,
 }
 
 impl MonthSettings {
@@ -124,6 +128,13 @@ impl MonthSettings {
             housing_tax_rate: number(recorded, "housingTaxRate")?,
             housing_tax_percent: number(collection, "housing")?,
             owner_retention_rate: number(recorded, "ownerRetentionRate")?,
+            aid_policy: AidPolicy {
+                working_capital_share: number(&recorded["aidPolicy"], "workingCapitalShare")?,
+                loan_share: number(&recorded["aidPolicy"], "loanShare")?,
+                shareholder_share: number(&recorded["aidPolicy"], "shareholderShare")?,
+                loan_interest_rate: number(&recorded["aidPolicy"], "loanInterestRate")?,
+                interest_starts_after_months: number(&recorded["aidPolicy"], "interestStartsAfterMonths")? as u32,
+            },
         })
     }
 }
@@ -132,6 +143,18 @@ impl MonthSettings {
     /// The hamlet's pay settings, with the wages the market has moved.
     pub fn pay(&self) -> &Settings {
         &self.pay
+    }
+
+    pub fn aid_policy(&self) -> AidPolicy {
+        self.aid_policy
+    }
+
+    /// What is left of them in a month of gifts: the city pays nobody, but those who gather when the player shares them the Treasury.
+    fn of_gifts(&self) -> Self {
+        let mut given = self.clone();
+        (given.pay.stipend, given.pay.unemployment_rate, given.pay.income_tax_percent, given.housing_tax_percent) = (0.0, 0.0, 0.0, 0.0);
+        given.operating_aids.clear();
+        given
     }
 
     /// Takes the values in force in the month, in place of those it holds.
@@ -185,6 +208,8 @@ pub struct Closing<'a> {
     /// The name and year of the month settled.
     pub delivered_label: &'a str,
     pub days_per_month: i64,
+    /// The month settled was one of gifts (`gift.rs`).
+    pub gift: bool,
 }
 
 /// Whether a house pays for what it was given; one that is gone is billed nothing anyway (`producer.rs`).
@@ -260,6 +285,9 @@ pub fn play_month(
     prices: &dyn MonthPrices,
 ) -> Result<MonthOutcome, String> {
     let (date, delivered) = (month.written, month.delivered);
+    let mut given = month.gift.then(|| settings.of_gifts());
+    let moves_wages = !month.gift;
+    let settings = given.as_mut().unwrap_or(settings);
     let chart = Chart::from_json(catalogs).map_err(ledger)?;
     let catalog = PriceCatalog::from_export(catalogs).map_err(|error| format!("{error:?}"))?;
     let arrears = ArrearsCatalog::from_json(catalogs).map_err(ledger)?;
@@ -268,8 +296,15 @@ pub fn play_month(
     let rules = BankRules::from_json(catalogs).map_err(|error| format!("{error:?}"))?;
 
     // Everything read from the city, before anything is written.
-    let pay = pay_inputs(&catalog, rows, world, &settings.pay)?;
-    let owner_rentals = rentals(&catalog, rows, world, pay.owner.as_ref(), settings.house_subsidy_rate, settings.rent_cap_rate, &not_the_companys(journal))?;
+    let mut pay = pay_inputs(&catalog, rows, world, &settings.pay)?;
+    // Nobody lets nor rents in a month of gifts.
+    if month.gift {
+        pay.owner = None;
+    }
+    let owner_rentals = match month.gift {
+        true => None,
+        false => rentals(&catalog, rows, world, pay.owner.as_ref(), settings.house_subsidy_rate, settings.rent_cap_rate, &not_the_companys(journal))?,
+    };
     let standing: BTreeSet<&str> = pay.workplaces.iter().map(|workplace| workplace.id.as_str()).collect();
     // What a building that is gone threw away costs nobody.
     let thrown: Vec<Value> = deliveries
@@ -282,7 +317,7 @@ pub fn play_month(
     let companies: Vec<Company> = pay
         .workplaces
         .iter()
-        .filter(|workplace| workplace.nature == Nature::Company)
+        .filter(|workplace| workplace.nature == Nature::Company && !month.gift)
         .map(|workplace| Company { id: workplace.id.clone(), name: workplace.name.clone() })
         .collect();
     let savers: Vec<String> = pay.households.iter().filter(|house| world.buildings[&house.id].inhabitants >= 1).map(|house| house.id.clone()).collect();
@@ -306,7 +341,7 @@ pub fn play_month(
         .map_err(ledger)?;
 
     let needs = pay.workplaces.iter().filter_map(|workplace| Some((workplace.id.clone(), workplace.monthly_need?))).collect();
-    let buildings = pay
+    let mut buildings: Vec<Building> = pay
         .workplaces
         .into_iter()
         .map(|workplace| Building {
@@ -331,6 +366,10 @@ pub fn play_month(
                 .collect(),
         })
         .collect();
+    let kept = match month.gift {
+        true => Some(keep_up(journal, &chart, month.hamlet_id, date, month.delivered_label, rates.yard_upkeep(), &mut buildings).map_err(ledger)?),
+        false => None,
+    };
     let producers = ProducerMonth {
         written: date,
         delivered,
@@ -367,6 +406,12 @@ pub fn play_month(
     let mut settlement =
         settle_producer_charges(journal, &chart, &payables, &rates, month.hamlet_id, &producers, &mut treasurer).map_err(|error| format!("{error:?}"))?;
 
+    if let Some(kept) = kept {
+        settlement.neglected.extend(kept.neglected);
+        if kept.unpaid > 0 {
+            *settlement.state_unpaid.entry("maintenance".to_owned()).or_default() += kept.unpaid;
+        }
+    }
     if aid_unpaid > 0 {
         *settlement.state_unpaid.entry("operating_aid".to_owned()).or_default() += aid_unpaid;
     }
@@ -412,5 +457,6 @@ pub fn play_month(
     let held = owner_rentals.as_ref().map(|rentals| holdings(&catalog, rows, journal, &rentals.owner_id, &rentals.owner_account)).transpose()?;
     let closing_catalog = ClosingCatalog::from_json(catalogs)?;
     close_month(journal, &closing_catalog, &closed, &stocks, held.as_ref()).map_err(|error| error.to_string())?;
-    Ok(MonthOutcome { wages: settings.move_wages(&catalog, market)?, settlement, tax_uncollected })
+    let wages = if moves_wages { settings.move_wages(&catalog, market)? } else { Vec::new() };
+    Ok(MonthOutcome { wages, settlement, tax_uncollected: tax_uncollected && moves_wages })
 }

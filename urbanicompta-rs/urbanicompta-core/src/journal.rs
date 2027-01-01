@@ -164,11 +164,18 @@ impl Journal {
         let held = self.lines.len();
         let result = work(self);
         if result.is_err() {
+            self.take_back(held);
+        }
+        result
+    }
+
+    /// Takes back every line written after the first `held` ones: what wrote them failed.
+    pub fn take_back(&mut self, held: usize) {
+        if self.lines.len() > held {
             let mut lines = std::mem::take(&mut self.lines);
             lines.truncate(held);
             self.rebuild(lines);
         }
-        result
     }
 
     fn rebuild(&mut self, lines: Vec<Line>) {

@@ -33,6 +33,10 @@ use crate::people::{Citizens, house_ids};
 use crate::rules::{WageMove, crop_harvest_factor, has_raw_water};
 use crate::goods_day::goods_of_day;
 use crate::harvest::Conditions;
+use crate::founding::fund_new_companies;
+use crate::gift::{agree, founding_needs, is_agreed, money_since, newcomers_take_part, not_founded, start_money};
+use crate::month_end_inputs::stock_accounts;
+use crate::producer_inputs::pay_inputs;
 use crate::journal::Journal;
 use crate::ledger::{Chart, Date, Outcome, Request, cash_of, holder_of, record, state_cash};
 use crate::month_play::{Closing, MonthPrices, MonthSettings, play_month};
@@ -110,7 +114,10 @@ struct Booked<'a> {
 impl Booked<'_> {
     fn price(&self, building: &str, category: &str) -> Result<f64, String> {
         let found = self.world.buildings.get(building).ok_or_else(|| format!("no building {building} to price {category}"))?;
-        let Prices { catalog, book, period } = self.prices;
+        let Prices { catalog, book, period, free } = self.prices;
+        if *free {
+            return Ok(0.0);
+        }
         let centimes = book.selling_price(catalog, building, &found.kind, category, *period).map_err(|error| format!("{error:?}"))?;
         Ok(centimes as f64 / 100.0)
     }
@@ -188,7 +195,7 @@ impl Game {
         let (turn, days_per_month) = (figure("turn")?, figure("daysPerMonth")?);
         let catalog = PriceCatalog::from_export(&catalogs).map_err(|error| format!("{error:?}"))?;
         let world = world_from_export(&city, &catalog)?;
-        let prices = open_prices(&catalogs, &world, &transactions, turn, days_per_month, None)?;
+        let prices = open_prices(&catalogs, &world, &transactions, turn, days_per_month, None, money_since(&journal))?;
         let chart = Chart::from_json(&catalogs).map_err(|error| format!("{error:?}"))?;
         let hamlet_id = city["config"]["hamletId"].as_str().ok_or("the city names no hamlet")?.to_owned();
         let citizens = citizens_from_export(&city)?;
@@ -205,7 +212,7 @@ impl Game {
         self.journal.mortgage_fund = recorded["mortgageFund"].as_f64().map(|euros| (euros * 100.0).round() as i64).ok_or("the month's settings give no mortgageFund")?;
         // The book of the running month, at the wages the market has moved.
         let pay = self.standing.as_ref().map(|standing| standing.settings.pay());
-        self.prices = open_prices(&self.catalogs, &self.world, &self.transactions, self.turn, self.days_per_month, pay)?;
+        self.prices = open_prices(&self.catalogs, &self.world, &self.transactions, self.turn, self.days_per_month, pay, money_since(&self.journal))?;
         Ok(self)
     }
 
@@ -250,8 +257,17 @@ impl Game {
         name.ok_or_else(|| format!("the catalogs name no month {month_index}"))
     }
 
-    /// Plays the next day; returns the rows of its deliveries.
+    /// Plays the next day; returns the rows of its deliveries. A day that fails leaves the game as it was.
     pub fn play_day(&mut self) -> Result<Vec<Value>, String> {
+        let held = self.journal.lines().len();
+        let played = self.play_the_day();
+        if played.is_err() {
+            self.journal.take_back(held);
+        }
+        played
+    }
+
+    fn play_the_day(&mut self) -> Result<Vec<Value>, String> {
         let turn = self.turn + 1;
         (self.wage_moves, self.wage_market) = (Vec::new(), Vec::new());
         self.partners.clear();
@@ -261,14 +277,38 @@ impl Game {
         if opens && self.standing.is_none() {
             return Err(format!("turn {turn} opens a month and the hamlet's choices were not recorded: the server cannot play it"));
         }
+        let stamp = Date { turn: turn as u32, year: date.year as u32, month_index: date.month_index as u8 };
+        // Money starts on the first day of the month that follows the agreement.
+        let held_since = money_since(&self.journal);
+        let starts = opens && held_since.is_none() && is_agreed(&self.journal);
+        let since = if starts { Some(date.year * 12 + date.month_index) } else { held_since };
         // The month that opens has its own price book; the one being left still prices what is settled.
         let pay = self.standing.as_ref().map(|standing| standing.settings.pay());
         let opened = if opens {
-            Some(open_prices(&self.catalogs, &self.world, &self.transactions, turn, self.days_per_month, pay)?)
+            Some(open_prices(&self.catalogs, &self.world, &self.transactions, turn, self.days_per_month, pay, since)?)
         } else {
             None
         };
         let prices = opened.as_ref().unwrap_or(&self.prices);
+        // Each company gets its capital from the Treasury as soon as it can pay it whole, in the order the player ranks them; before, it hires nobody.
+        let mut waiting = BTreeMap::new();
+        if let (Some(_), Some(standing)) = (since, &self.standing) {
+            let failed = |error: PriceError| format!("turn {turn}: {error:?}");
+            let missing = not_founded(&prices.catalog, &self.world, &self.journal).map_err(failed)?;
+            if starts || !missing.is_empty() {
+                let rows = self.city["buildings"].as_array().ok_or("the city's buildings are not a list")?;
+                let workplaces = pay_inputs(&prices.catalog, rows, &self.world, standing.settings.pay())?.workplaces;
+                let worth = |id: &str| stock_value(prices, &self.world, id);
+                if starts {
+                    let stocks = stock_accounts(&prices.catalog, rows, &workplaces, worth)?;
+                    start_money(&mut self.journal, &self.chart, &self.hamlet_id, stamp, &stocks).map_err(|error| format!("{error:?}"))?;
+                }
+                let needs = founding_needs(&prices.catalog, &missing, &self.world, &workplaces, &self.month.staffing, date.month_index, worth)?;
+                let label = format!("{} {}", self.month_name(date.month_index)?, date.year);
+                waiting = fund_new_companies(&mut self.journal, &self.chart, &self.hamlet_id, stamp, &label, standing.settings.aid_policy(), &needs)
+                    .map_err(|error| format!("{error:?}"))?;
+            }
+        }
         // The taxes in force follow the city; the world's prices move when a month opens.
         let mut month = self.month.clone();
         let mut choices = self.standing.as_ref().map(|standing| standing.choices.clone());
@@ -324,6 +364,9 @@ impl Game {
         };
         // Played on a copy: a day that fails leaves the city as it was.
         let mut world = self.world.clone();
+        for (id, building) in world.buildings.iter_mut() {
+            building.waits_for_capital = waiting.contains_key(id);
+        }
         let (events, rows) = {
             let files = CityFiles { catalogs: &self.catalogs, city: &self.city, transactions: &self.transactions };
             let economy = CityEconomy::new(&files, &world, &self.journal, month.given.clone(), prices)?.with_health(&self.citizens);
@@ -334,7 +377,6 @@ impl Game {
             note_unsold(&prices.catalog, &mut world, &economy, &day).map_err(|error| format!("turn {turn}: {error:?}"))?;
             (events, rows)
         };
-        let stamp = Date { turn: turn as u32, year: date.year as u32, month_index: date.month_index as u8 };
         let spoiled = spoiled_rows(&events, date.year, date.month_index);
 
         // Once the day's supply is done, as in the game: people arrive, houses change tier, on the month's last day health is judged,
@@ -374,6 +416,7 @@ impl Game {
                 price: &|world: &World, hub: &str, good: &str| economy.selling_price(world, hub, good),
                 founder_plan,
                 date: stamp,
+                gift: prices.free,
                 cash: state_holds,
                 loans: &loans,
                 lenders: &lenders,
@@ -385,7 +428,7 @@ impl Game {
         let mut arrive = |house: &str| chance.borrow_mut().newcomer(&prices.catalog, house, turn);
         // Those who lost patience leave with their money, those who had booked arrive, the explorers go and come.
         let (Some(standing), Some(chosen)) = (&self.standing, &choices) else { return Err(format!("turn {turn}: the hamlet's settings were not recorded: what the benefits are is not known")) };
-        let benefits = if chosen.benefits_are_paid(&prices.catalog, &world).map_err(failed)? { standing.settings.pay().unemployment_rate } else { 0.0 };
+        let benefits = if !prices.free && chosen.benefits_are_paid(&prices.catalog, &world).map_err(failed)? { standing.settings.pay().unemployment_rate } else { 0.0 };
         let patience = &self.catalogs["departureCauses"]["PATIENCE_BY_DIFFICULTY"][&month.difficulty];
         let pace = Pace {
             days_per_month: self.days_per_month,
@@ -393,6 +436,12 @@ impl Game {
             benefit_percent: (benefits * 100.0).round() as i64,
             gathering_paid: standing.settings.pay().gathering_aid > 0.0,
         };
+        // Nobody lacks an income where everything is given.
+        if prices.free {
+            for house in world.buildings.values_mut().filter(|building| building.inhabitants > 0) {
+                house.income_on = Some(turn);
+            }
+        }
         let leavers = run_daily_departures(&prices.catalog, &mut world, &mut citizens, turn, &pace, &mut arrive).map_err(failed)?;
         let lived_in = populations(&prices.catalog, &world).map_err(failed)?;
         // What the houses they emptied still owe is read on the city as they left it.
@@ -449,7 +498,8 @@ impl Game {
                 state.open_new_relations(&self.catalogs, &grounds, date.month_index, turn).map_err(failed)?;
             }
         }
-        if let (true, Some(state), Some(duties)) = (day.day_in_month == self.days_per_month, trade.as_mut(), &duties) {
+        // A partner city sells and buys, it gives nothing: the trade waits for money.
+        if let (true, Some(state), Some(duties)) = (day.day_in_month == self.days_per_month && !prices.free, trade.as_mut(), &duties) {
             let files = CityFiles { catalogs: &self.catalogs, city: &self.city, transactions: &self.transactions };
             let economy = CityEconomy::new(&files, &world, &self.journal, month.given.clone(), prices)?;
             let trading = Trading {
@@ -485,6 +535,7 @@ impl Game {
                 month_name: self.month_name(date.month_index)?,
                 delivered_label: &format!("{} {}", self.month_name(left.month_index)?, left.year),
                 days_per_month: self.days_per_month,
+                gift: self.prices.free,
             };
             let rows = self.city["buildings"].as_array().ok_or("the city's buildings are not a list")?;
             let gone = Emigration { stage: "day", leavers: &leavers, populations: &lived_in };
@@ -513,6 +564,9 @@ impl Game {
             }
             pay_explorers(journal, &self.catalogs, &self.chart, &self.hamlet_id, stamp, &journeys)?;
             partners = self.book_trade(journal, &traded.lines, stamp)?;
+            if prices.free && !is_agreed(journal) && newcomers_take_part(&prices.catalog, &world).map_err(failed)? {
+                agree(journal, &self.chart, &self.hamlet_id, stamp).map_err(|error| format!("{error:?}"))?;
+            }
             let (true, Some(standing), Some(choices)) = (opens, &self.standing, &choices) else { return Ok::<_, String>(None) };
             let deliveries = self.transactions.as_array().ok_or("the deliveries are not a list")?;
             let mut settings = standing.settings.clone();
@@ -545,6 +599,10 @@ impl Game {
         if let Some((outcome, settings)) = written? {
             self.neglected = outcome.settlement.neglected;
             self.state_unpaid = outcome.settlement.state_unpaid;
+            let owed: i64 = waiting.values().sum();
+            if owed > 0 {
+                self.state_unpaid.insert("company_capital_paid".to_owned(), owed);
+            }
             self.tax_uncollected = outcome.tax_uncollected.then_some(date.year);
             // A house that did not pay its bill is not served that month.
             for (house, service) in outcome.settlement.cut_offs {

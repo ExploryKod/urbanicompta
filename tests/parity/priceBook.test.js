@@ -52,6 +52,7 @@ const answer = (ask) => {
         employerContributionRate: costing.employerContributionRate,
       }),
       loadScarcity: async () => new Map(Object.entries(scarcity)),
+      loadMoneyStart: async () => 0,
     });
     const period = { year: 3, monthIndex: 4 };
     await book.ensure(period);

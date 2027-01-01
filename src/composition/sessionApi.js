@@ -136,6 +136,7 @@ export function createAccountingSessionApi(accounting, cityAssets = null) {
     businessAccountOfHouse: (houseId, activity) => accounting.businessAccountOfHouse(houseId, activity),
     getTaxCollection: () => accounting.getTaxCollection(),
     getSocialRates: () => accounting.getSocialRates(),
+    getMoneyStage: () => accounting.getMoneyStage(),
     revalueMinimumWage: () => accounting.revalueMinimumWage(),
     getWagePerWorkerOf: (buildingType) => accounting.getWagePerWorkerOf(buildingType),
     getWagesByTrade: (buildingType) => accounting.getWagesByTrade(buildingType),

@@ -119,6 +119,22 @@ export async function processGameTurnBudget({ city, buildings, time, totalPop, h
   const result = hosted
     ? await getOrCreateAccountingContext().processHostedTurn({ time, day: hosted.day })
     : await getOrCreateAccountingContext().processTurnBudget({ time, totalPop });
+  // The newcomers asked to be paid: the player is told what was agreed, he has nothing to decide (docs/gameplay/GIFT_TO_MONEY.md).
+  if (result?.moneyAgreed) await getOrCreateIntelligenceContext().announceMilestone({ milestoneId: 'money-agreed', turn: time });
+  // The first house whose business received its capital: the player reads why money left the Treasury, once in the game.
+  if (result?.cooperative) {
+    const { houseType, capital } = result.cooperative;
+    await getOrCreateIntelligenceContext().announceMilestone({
+      milestoneId: 'first-cooperative',
+      turn: time,
+      params: {
+        houseType,
+        capitalLabel: formatEuro(capital),
+        upkeepLabel: formatEuro(getBuildingDefinition(houseType).accounting.maintenance),
+        cityPercent: Math.round((await getOrCreateAccountingContext().getHouseMaintenanceSubsidyRate()) * 100),
+      },
+    });
+  }
   // The month's accounts are closed: inhabitants leave the houses whose distress the catalog names (a rent they cannot pay, ...).
   if (result?.monthSettled === true) {
     const afterMonthStartedAt = performance.now();
@@ -138,20 +154,6 @@ export async function processGameTurnBudget({ city, buildings, time, totalPop, h
       departuresMs = performance.now() - afterMonthStartedAt - rentArrearsMs;
       // The houses left empty owe nothing any more: the owner knows it will not be paid (no prosecution in the game).
       await getOrCreateAccountingContext().writeOffVacantRentDebts({ time });
-    }
-    // The first house whose business received its capital: the player reads why money left the Treasury, once in the game.
-    if (result.cooperative) {
-      const { houseType, capital } = result.cooperative;
-      await getOrCreateIntelligenceContext().announceMilestone({
-        milestoneId: 'first-cooperative',
-        turn: time,
-        params: {
-          houseType,
-          capitalLabel: formatEuro(capital),
-          upkeepLabel: formatEuro(getBuildingDefinition(houseType).accounting.maintenance),
-          cityPercent: Math.round((await getOrCreateAccountingContext().getHouseMaintenanceSubsidyRate()) * 100),
-        },
-      });
     }
     // A city with no money left, that trades with a partner city, is offered a gift by it (once per game): the player is told and answers from the dépêche.
     const partnerIds = (await new DexieCityTradeRepository().getActiveRelations()).map((relation) => relation.cityId);

@@ -1,4 +1,5 @@
 import { WagesSectionPresenter } from './WagesSectionPresenter.js';
+import { showGiftNoticeIn } from '../giftNotice.js';
 
 /** @param {{ accounting: object, employment?: object }} deps */
 export function initWagesSection(deps) {
@@ -7,7 +8,10 @@ export function initWagesSection(deps) {
   if (!section) return;
 
   const presenter = new WagesSectionPresenter(deps);
-  const open = () => presenter.refresh();
+  const open = async () => {
+    await showGiftNoticeIn(section, deps.accounting);
+    await presenter.refresh();
+  };
 
   new MutationObserver(() => {
     if (section.classList.contains('active')) void open();

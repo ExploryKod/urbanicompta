@@ -38,7 +38,7 @@ export function formatSiteCompanyStaffModel(vm) {
         ...(rule ? [{ label: 'Priorité', value: `${rule.priority}` }] : []),
         ...crews.map((crew) => ({
           label: `${ROLES[crew.role]} · ${getSkillDisplay(crew.skill).label}`,
-          value: `${hiredIn(crew)}/${crew.posts}, à ${formatEuro(wageOf(vm, crew.skill))} chacun par mois`,
+          value: `${hiredIn(crew)}/${crew.posts}, ${wageOf(vm, crew.skill) > 0 ? `à ${formatEuro(wageOf(vm, crew.skill))} chacun par mois` : 'par don'}`,
         })),
         ...(founders > 0 ? [{ label: 'Fondateurs, sans salaire', value: `${founders}` }] : []),
         ...(absent > 0 ? [{ label: HEALTH_LABELS.absentWorkers, value: `${absent}` }] : []),

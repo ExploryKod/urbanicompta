@@ -78,6 +78,8 @@ export const INFO_JOURNAL_TYPE_LABELS = {
   od_ground_sold: 'Terrain d’une maison vendue : il sort du patrimoine de la SCI (OD)',
   od_house_delivered: 'Maison terminée : elle entre dans le patrimoine de la SCI (OD)',
   // The city's loans to the households for their house, and who owns it (MortgageBook.js).
+  info_money_agreed: 'Accord pour passer à la monnaie (informatif)',
+  info_money_started: 'Début de la monnaie (informatif)',
   info_house_title: 'Titre de propriété d’une maison (informatif)',
   info_mortgage_signed: 'Prêt immobilier signé (informatif)',
   info_mortgage_started: 'Première mensualité fixée (informatif)',
@@ -101,6 +103,9 @@ export const INFO_JOURNAL_TYPE_LABELS = {
   od_bad_debt_premises_rent: 'Loyer du local dû à la SCI : créance perdue (OD)',
   od_holding_written_off: 'Capital de la ville dans une entreprise liquidée : perte (OD)',
   od_receivable_premises_rent: 'Loyer du local à encaisser (OD)',
+  od_stock_given_merchandise: 'Marchandises du temps du don, apportées (OD)',
+  od_stock_given_production: 'Production du temps du don, apportée (OD)',
+  od_stock_given_material: 'Matières premières du temps du don, apportées (OD)',
   od_asset_contribution: 'Apport de constructions par la ville (OD)',
   od_asset_disposal_amortization: 'Sortie d’actif : amortissement soldé (OD)',
   od_asset_disposal_loss: 'Sortie d’actif : valeur nette perdue (OD)',

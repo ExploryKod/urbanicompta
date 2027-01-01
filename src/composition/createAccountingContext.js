@@ -91,6 +91,7 @@ import { rentalValueOf } from '../shared/population/rentalValue.js';
 import { OWNER_SKILL, TAX_COLLECTION_SKILLS } from '../shared/population/socialCategoryCatalog.js';
 import { TAX_COLLECTOR_POST } from '../shared/population/FounderPostCatalog.js';
 import { workPercentOf } from '../shared/population/HouseMealPolicy.js';
+import { moneyStageOf, moneyStartOf } from '../contexts/accounting/domain/policies/MoneyStagePolicy.js';
 import { founderPlanOf, foundersByPost, foundersInOffice } from '../contexts/employment/domain/policies/FounderPostPolicy.js';
 import { premisesRentOf, rentArrearsMonthsByHouse, rentDebtsOf, rentQuoteOf } from '../contexts/accounting/domain/policies/RentPolicy.js';
 import { legalFormOf } from '../shared/accounting-catalog/LegalFormCatalog.js';
@@ -603,7 +604,7 @@ export function createAccountingContext(deps = {}) {
     getNamedPeople: async () => namedPeopleOf((await dexieDb.houses.toArray()).filter(isActiveHamletRow), await getOrCreateCitizenRegistry().forHamlet(requireActiveHamletId())),
     getJournalEntries: () => journalRepository.getJournalEntries(),
   };
-  const citizenPayslips = new GetCitizenPayslips(householdPayFacts);
+  const citizenPayslips = new GetCitizenPayslips({ ...householdPayFacts, isMoneyStarted: async () => moneyStageOf(await journalRepository.getJournalEntries()) === 'money' });
   // A company's charges are read from its goods and service flows and its upkeep, once per delivered month.
   const settleProducerCharges = new SettleProducerCharges({
     ...householdPayFacts,
@@ -2919,6 +2920,16 @@ export function createAccountingContext(deps = {}) {
       };
     },
 
+    /** Where the city stands between gifts and money. @returns {Promise<'gift' | 'agreed' | 'money'>} */
+    async getMoneyStage() {
+      return moneyStageOf(await journalRepository.getJournalEntries());
+    },
+
+    /** @returns {Promise<number | null>} the key of the month money started in, null while the city lives on gifts */
+    async getMoneyStart() {
+      return moneyStartOf(await journalRepository.getJournalEntries());
+    },
+
     /**
      * The monthly gross wage of each trade a construction company employs, as the labour market stands.
      * @param {string} buildingType
@@ -2926,17 +2937,18 @@ export function createAccountingContext(deps = {}) {
      */
     async getWagesByTrade(buildingType) {
       if (crewFactsOf(buildingType) === null) return null;
-      const wageRateOf = await marketWageRateOf();
+      const wageRateOf = (await this.getMoneyStage()) === 'money' ? await marketWageRateOf() : () => 0;
       return Object.fromEntries(skillsAskedBy(buildingType).map((skill) => [skill, wageRateOf(skill, 1)]));
     },
 
     /**
      * The monthly gross wage of one worker of a building type, as the labour market stands: what its Personnel tab shows.
      * @param {string} buildingType
-     * @returns {Promise<number | null>} null for a building that pays no wage (a house, a road)
+     * @returns {Promise<number | null>} null for a building that pays no wage (a house, a road); 0 while the city lives on gifts
      */
     async getWagePerWorkerOf(buildingType) {
       if (!isLucrativeBuilding(buildingType)) return null;
+      if ((await this.getMoneyStage()) !== 'money') return 0;
       return wagePerWorkerOf({ type: buildingType, wageRateOf: await marketWageRateOf() });
     },
 
@@ -3231,18 +3243,11 @@ export function createAccountingContext(deps = {}) {
       return processTurnBudget.execute(params);
     },
 
-    /** The capital of the companies created since the last month, written to the database: what the server reads before it settles their first one. */
-    async fundNewCompanies({ time }) {
-      const founding = await fundNewCompanies.execute({ time });
-      await flushJournalSession.execute();
-      return founding;
-    },
-
     /**
      * The turn of a day the Rust server computed: what it leaves to the game (the city's loan instalments, the compaction of the month's movements, the
      * revaluation of an indexed minimum wage, the purge of old years), and what its month left to act on. `day` is what `serverMode.playDay` returned,
      * null for a turn the server did not compute.
-     * @param {{ time: number, day: { neglected: string[], stateUnpaid: Record<string, number>, taxUncollectedYear: number | null, cooperative: { houseType: string, capital: number } | null } | null }} params
+     * @param {{ time: number, day: { neglected: string[], stateUnpaid: Record<string, number>, taxUncollectedYear: number | null, cooperative: { houseType: string, capital: number } | null, moneyAgreed: boolean } | null }} params
      */
     async processHostedTurn({ time, day }) {
       await processLoanPayments();
@@ -3250,7 +3255,8 @@ export function createAccountingContext(deps = {}) {
       if (monthSettled) {
         const settled = gameTimePort.getTimeInfo(time - 1);
         await supplyTraceabilityRepository.compactFlowsOfMonth(settled.year, settled.monthIndex);
-        if (gameTimePort.getTimeInfo(time).monthIndex === 0) await revalueMinimumWage.execute();
+        // While everything is given, living costs nothing: no wage may follow that.
+        if (gameTimePort.getTimeInfo(time).monthIndex === 0 && (await this.getMoneyStage()) === 'money') await revalueMinimumWage.execute();
       }
       if (time % 3 === 0 && time > 0) await sessionJournalStoreInstance.cleanupOldJournalYears(JOURNAL_KEPT_FULL_YEARS);
       await flushJournalSession.execute();
@@ -3259,6 +3265,7 @@ export function createAccountingContext(deps = {}) {
         monthSettled,
         neglectedBuildings: day.neglected,
         cooperative: day.cooperative,
+        moneyAgreed: day.moneyAgreed,
         stateUnpaid: Object.keys(day.stateUnpaid).length > 0 ? day.stateUnpaid : undefined,
         housingTaxUncollectedYear: day.taxUncollectedYear,
       };

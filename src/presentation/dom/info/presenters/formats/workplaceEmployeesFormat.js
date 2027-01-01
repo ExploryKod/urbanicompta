@@ -72,8 +72,8 @@ export function formatWorkplaceEmployeesPanel(buildingData, employment, staffing
         ...(weakenedWorkers > 0 ? [{ label: MEAL_LABELS.weakenedWorkers, value: `${weakenedWorkers} sur ${workers} aujourd’hui` }] : []),
         ...(wagePerWorker !== null
           ? [
-              { label: 'Salaire (marché du travail)', value: `${formatEuro(wagePerWorker)} par ouvrier et par mois` },
-              ...(paid > 0
+              { label: 'Salaire (marché du travail)', value: wagePerWorker > 0 ? `${formatEuro(wagePerWorker)} par ouvrier et par mois` : 'Par don, la ville ne connaît pas encore la monnaie' },
+              ...(paid > 0 && wagePerWorker > 0
                 ? [{
                   label: 'Coût des salariés',
                   value: `${formatEuro(wagePerWorker * paid)} de salaires + ${formatEuro(wagePerWorker * paid * employerContributionRate)} de cotisations patronales par mois, dus même sans vente`,

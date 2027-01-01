@@ -173,9 +173,13 @@ pub struct Prices {
     pub catalog: PriceCatalog,
     pub book: PriceBook,
     pub period: Period,
+    /// The city lives on gifts: nothing has a price.
+    pub free: bool,
 }
 
-/// The price book of a city, opened for the month of a turn on the city as it stands.
+/// The price book of a city, opened for the month of a turn on the city as it stands. `money_since`: the month money started in, none while all is given
+/// (`gift.rs`); what was given before costs nobody anything, and says nothing of what a good costs.
+#[allow(clippy::too_many_arguments)]
 pub fn open_prices(
     catalogs: &Value,
     world: &World,
@@ -183,12 +187,15 @@ pub fn open_prices(
     turn: i64,
     days_per_month: i64,
     pay: Option<&Settings>,
+    money_since: Option<i64>,
 ) -> Result<Prices, String> {
     let rows = transactions.as_array().ok_or("the deliveries are not a list")?;
     let catalog = PriceCatalog::from_export(catalogs).map_err(|error| format!("{error:?}"))?;
     let date = calendar_of(catalogs, turn, days_per_month)?;
     let period = Period { year: date.year as u32, month_index: date.month_index as u32 };
-    let window = PriceBook::window(&catalog, period).map_err(|error| format!("{error:?}"))?;
+    let bought = money_since.map_or(u32::MAX, |month| month as u32);
+    let (first, last) = PriceBook::window(&catalog, period).map_err(|error| format!("{error:?}"))?;
+    let window = (first.max(bought), last);
     let mut book = PriceBook::default();
     let harvest = months_to_harvest(catalogs, world, turn, days_per_month)?;
     book.open(
@@ -197,16 +204,19 @@ pub fn open_prices(
         costing(catalogs, &catalog, pay)?,
         scarcity(catalogs, &catalog, world, harvest)?,
     );
-    let now = (period.key(), period.key());
+    let now = (period.key().max(bought), period.key());
     for bought in inflows(rows, &goods(catalogs)?, now)?.iter().filter(|bought| bought.stage == Stage::Distributor) {
         book.note_delivery(period, &bought.buyer_id, &bought.category, bought.quantity, bought.amount).map_err(|error| format!("{error:?}"))?;
     }
-    Ok(Prices { catalog, book, period })
+    Ok(Prices { catalog, book, period, free: money_since.is_none() })
 }
 
 /// What a building's stock is worth at cost, in centimes (`valueStockOf`): the goods it sells, and the raw materials it keeps.
 pub fn stock_value(prices: &Prices, world: &World, building_id: &str) -> Result<StockWorth, String> {
-    let Prices { catalog, book, period } = prices;
+    let Prices { catalog, book, period, free } = prices;
+    if *free {
+        return Ok(StockWorth { goods: 0, materials: 0 });
+    }
     let building = world.buildings.get(building_id).ok_or_else(|| format!("no building {building_id} to value the stock of"))?;
     let roles = catalog.roles(&building.kind).map_err(|error| format!("{error:?}"))?;
     let categories: BTreeSet<&str> = roles
@@ -238,7 +248,7 @@ pub fn stock_value(prices: &Prices, world: &World, building_id: &str) -> Result<
 
 /// The price of every good with a value and every service, seller by seller.
 pub fn city_prices(catalogs: &Value, world: &World, transactions: &Value, turn: i64, days_per_month: i64) -> Result<Vec<SellerPrice>, String> {
-    let Prices { catalog, book, period } = open_prices(catalogs, world, transactions, turn, days_per_month, None)?;
+    let Prices { catalog, book, period, .. } = open_prices(catalogs, world, transactions, turn, days_per_month, None, Some(0))?;
 
     let mut prices = Vec::new();
     for stage in ["producer", "hub", "distributor"] {

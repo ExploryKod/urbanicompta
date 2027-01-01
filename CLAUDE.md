@@ -141,6 +141,12 @@ while a founder collects the taxes **and** somebody earns a wage. Gathering is f
 As long as somebody is put to build for nothing those sites are free; once nobody is, the construction company takes them over by itself, bills them and hires (`companyMayWork`). The granary has 6 posts from the start and each worker present opens a sixth of its room (`roomByStaff`, `stockRoomOf`; it keeps what it holds when one leaves). Doc: `docs/gameplay/FIRST_STAGES.md`. The city pays a share of every rent, the **housing aid** (`housingAidRate`, 100 % at first, `SettleHouseRents`): the house owes the rest only, and an empty Treasury makes the city
 the debtor, never the house. Design and reasons: `docs/gameplay/PLAN_SETTLERS.plan.md`.
 
+## A city begins with gifts, then passes to money once
+
+While nobody but the founders works, nothing has a price, nobody is paid or taxed, no company has a capital and every building's account stays at 0; only what comes from outside costs the Treasury something. The day a resident first holds a post, the newcomers ask for a pay: an **event** the
+player witnesses (dépêche `money-agreed`), never a choice. Money starts for the whole city on the 1st of the next month. The stage is read from two informative lines (`info_money_agreed`, `info_money_started`: `gift.rs`, `MoneyStagePolicy.js`), never stored apart. From then on only the
+founders work for nothing, and the city pays their food too. The founding capital is paid in Rust (`founding.rs`), every day, in the order of the player's priorities; a company the Treasury cannot fund yet has `waitsForCapital` and hires no resident. Doc: `docs/gameplay/GIFT_TO_MONEY.md`.
+
 ## Nobody comes to a city nobody knows, and who leaves takes the money along
 
 A group settles only once it has heard of the city: an **explorer** (a founders' post, or a free activity of the citizens without a job) goes and tells it, with provisions and a pay from the city (`SendExplorers`), **when the player says so** (`OrderExplorer`: his bag, `explorerBag`, takes a meal a day off his house's table, as long as everybody there eats enough; among the founders the one whose trade is missed least leaves, and his post of explorer closes on his return, which the player is told), or
@@ -254,7 +260,7 @@ entry in `PcgJournalCatalog`, not a new rule.
 A company that cannot pay a charge that is due to a creditor (wages, social contributions, tax, the rent of its premises) books it all
 the same as an écriture against the debt it owes (the charge debited, the debt credited: 421, 431, 444, 401), and pays the debt,
 oldest first, when it has the money (`PayableCatalog`, `DebtPolicy`). The debt is derived from those lines, never stored. A company starts with a founding capital the city pays it
-once (`FOUNDING_CAPITAL_MONTHS` months of its charges at full staffing, `FundNewCompanies`): the company's equity (101) against the
+once (`FOUNDING_CAPITAL_MONTHS` months of its charges at full staffing, `founding.rs`): the company's equity (101) against the
 city's holding in it (261), never repaid, an investment of the city rather than a running expense. A company that carries a stock also
 gets a working capital, the share of its full stock the player's aid policy sets (`CompanyAidCatalog`, the "Règles des aides" tab of the admin panel's "Bâtiments et ville"), in three
 forms the player splits: **participation** (capital with no return, as the founding capital), **loan** (274 for the city, 164 for the company; interest from a
@@ -275,7 +281,7 @@ its deposits, never its cash. What the central bank issued and the public holds 
 one); the difference is money that came from or went abroad, converted against its foreign reserves (2761), once a month (`BankRefinancing.centraliseExternal`). The
 starter prefab's city lines are on 515 in its JSON, its private flows (customers' money) on 512. The State may not spend more than its account at its central bank holds: `RecordLedgerEntry` refuses a payment of the State (an écriture with no account) that would take
 the Treasury below nothing, with the reason `treasury_insufficient`, after the idempotence check (`stateCanAfford`). A refusal is no defect, and whoever pays decides
-what it means: the player is told (`insufficient_funds` on screen), a company waits for its whole founding capital (`FundNewCompanies`, all or nothing), and in the month's
+what it means: the player is told (`insufficient_funds` on screen), a company waits for its whole founding capital (`founding.rs`, all or nothing), and in the month's
 settlement the State leaves the payment unpaid and its other side unwritten (`SettleProducerCharges` writes the State's line of a flow first, `stateFirst`), which is
 announced once a month (`state-unpaid`). A payment that must be made (a liquidation's guarantees) stops with a sentence the player reads. The starter city's opening
 capital is the founder's treasure (the State's dotation, 1021, money its own central bank created). A later gift is a partner city's: once per hamlet and only in its first `firstYears` years, when the city has no

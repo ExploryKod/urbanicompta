@@ -102,6 +102,7 @@ export async function followHouseMoves(time) {
   const homes = await construction.housingDesk.describeHomesToBuild();
   await guideFirstStages({
     founderWorkplaces: getOrCreateEmploymentContext().listFounderWorkplaces(),
+    moneyStarted: (await getOrCreateAccountingContext().getMoneyStage()) === 'money',
     houses, rows, time, tutorial: isTutorialMode(), taxesCollected, tradeOpening, gathering: { aid, treasury, homes: { count: homes.count, cost: homes.cost / 100 } }, month: dayInMonth === 1 ? await monthFigures({ year, monthIndex }) : null, announce,
   });
 

@@ -262,6 +262,8 @@ pub struct SiteDay<'a, M: Market> {
     pub price: &'a dyn Fn(&World, &str, &str) -> Result<i64, PriceError>,
     pub founder_plan: &'a [StaffingRule],
     pub date: Date,
+    /// The city lives on gifts (`gift.rs`): nobody bills anything, and what is built has no cost.
+    pub gift: bool,
     /// The city's money, in centimes.
     pub cash: i64,
     /// What each household that borrowed has still to draw of its loan, in centimes.
@@ -480,7 +482,7 @@ impl<M: Market> Materials<'_, '_, M> {
             }
         }
         // What a company takes from the map costs it nothing: its bill is the city's cost.
-        let amount = if gathered > 0 { gathered * self.figures.value_of(good)? } else { 0 };
+        let amount = if gathered > 0 && !self.day.gift { gathered * self.figures.value_of(good)? } else { 0 };
         if amount > 0 && buyer.is_none() {
             lines.push(Request {
                 kind: "od_site_materials".to_owned(),
@@ -698,10 +700,10 @@ pub fn work_sites<M: Market>(catalog: &PriceCatalog, world: &mut World, sites: &
             }
             let fetched = work_day(&figures, &needs, &mut worked, figures.daily_work * coming, &found);
             worked.company_work += points_done(&figures, &worked) - points_done(&figures, site);
-            let bill = billed(&figures, &needs, &worked) - billed(&figures, &needs, site);
+            let bill = if day.gift { 0 } else { billed(&figures, &needs, &worked) - billed(&figures, &needs, site) };
             // A household whose loan is closed is gone: the city pays its works.
             let payer = site.payer.clone().filter(|(building, account)| account != PERSONAL_ACCOUNT || day.loans.contains_key(building));
-            let subsidy = if payer.is_some() { subsidised(&figures, &needs, &worked) - subsidised(&figures, &needs, site) } else { 0 };
+            let subsidy = if payer.is_some() && !day.gift { subsidised(&figures, &needs, &worked) - subsidised(&figures, &needs, site) } else { 0 };
             let own = payer.as_ref().map(|payer| {
                 *payers.entry(payer.clone()).or_insert_with(|| if payer.1 == PERSONAL_ACCOUNT { day.loans[&payer.0] } else { (day.payer_cash)(&payer.0, &payer.1) })
             });

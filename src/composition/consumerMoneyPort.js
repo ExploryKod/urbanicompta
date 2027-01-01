@@ -11,5 +11,6 @@ export function createConsumerMoneyPort(accounting) {
     companyFundsOf: (buildingId) => accounting.getBuildingAccountBalance(buildingId),
     isServiceCutOff: (params) => accounting.isServiceCutOff(params),
     producerCosting: () => accounting.getProducerCosting(),
+    moneyStart: () => accounting.getMoneyStart(),
   };
 }

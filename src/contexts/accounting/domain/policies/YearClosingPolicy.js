@@ -11,6 +11,7 @@
  * Deposit lines too: a house's savings at a bank outlive the year they were put there (DepositBalancePolicy.js).
  */
 import { HOUSE_TITLE_TYPE } from './HouseTitlePolicy.js';
+import { MONEY_AGREED_TYPE, MONEY_STARTED_TYPE } from './MoneyStagePolicy.js';
 import { MORTGAGE_TYPES } from './MortgagePolicy.js';
 import { DEPOSIT_TYPES } from './DepositBalancePolicy.js';
 import { AID_TYPES } from './CompanyAidLedgerPolicy.js';
@@ -45,6 +46,12 @@ export const KEPT_BY_PURGE_TYPES = Object.freeze(new Set([
   // The ground of the property company's houses: what each is worth is read from its own lines when it is sold (HouseSales.js).
   'land_purchase',
   'od_ground_sold',
+  // Whether the city lives on gifts or on money, and the stock the companies started with: it is no capital the city paid (MoneyStagePolicy.js).
+  MONEY_AGREED_TYPE,
+  MONEY_STARTED_TYPE,
+  'od_stock_given_merchandise',
+  'od_stock_given_production',
+  'od_stock_given_material',
   // Who owns the houses, and the loans the households repay over years (HouseTitlePolicy.js, MortgagePolicy.js).
   HOUSE_TITLE_TYPE,
   ...MORTGAGE_TYPES,

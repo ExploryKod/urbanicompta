@@ -82,7 +82,7 @@ describe('prefab urbanicompta-tour-107 — its money centralises at the first mo
   }
 
   test('the city\'s money is on its account at the central bank, none of it on a bank account', () => {
-    const cityLines = prefab.journal.filter((line) => !line.accountBuildingId);
+    const cityLines = prefab.journal.filter((line) => line.legs && !line.accountBuildingId);
     expect(cityLines.length).toBeGreaterThan(0);
     for (const line of cityLines) expect(line.legs.some((leg) => leg.account === '512')).toBe(false);
   });

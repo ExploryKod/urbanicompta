@@ -115,6 +115,9 @@ export function staffingStatusLine(vm) {
   const missing = workerNeed - staffFigureOf(row, 'worker');
   if (missing <= 0) return 'Emploi complètement pourvu';
 
+  // The Treasury funds the companies in the order of the player's priorities (docs/gameplay/GIFT_TO_MONEY.md).
+  if (row.waitsForCapital === true) return 'Attend son capital : le trésor ne peut pas encore lancer cette entreprise';
+
   const closed = closedPosts(vm);
   const closedLine = closed > 0 ? `${closed} poste${closed > 1 ? 's' : ''} fermé${closed > 1 ? 's' : ''} par vous (panneau Travail)` : null;
   if (closed >= missing) return closedLine;

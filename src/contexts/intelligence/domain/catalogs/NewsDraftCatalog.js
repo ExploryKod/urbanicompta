@@ -220,10 +220,10 @@ const MILESTONE_DRAFTS = {
     return told('guidance', {
       title: 'Vous décidez de rester',
       body: [
-        `Vos **${founders} fondateurs** ont dressé leur campement. Le trésor trouvé en chemin, **${amountLabel}**, est tout l’argent de la ville.`,
+        `Vos **${founders} fondateurs** ont dressé leur campement. Le trésor trouvé en chemin, **${amountLabel}**, est tout l’argent de la ville. Entre vous, **tout est donné** : seul ce qui vient du dehors se paie.`,
         `## 1. Partager le travail\nTous cherchent à manger. Gardez au moins **${gatherers} cueilleurs**${everybodyGathers ? ', au prix d’une petite faim' : ''}, et mettez ${founders - gatherers > 1 ? 'les autres' : 'le dernier'} à bâtir.\n- ${forager.emoji} **${forager.plural}**\n- ${builder.emoji} **${builder.plural}**\n> work : Décider qui fait quoi`,
         `## 2. À chacun son métier\nChaque fondateur a **un métier**. Lui seul peut tenir, sans salaire, le poste qui le demande :\n${FOUNDER_TRADES.map((trade) => `- ${SKILL_CATALOG[trade].emoji} **${SKILL_CATALOG[trade].label}**`).join('\n')}`,
-        `## 3. Choisir votre départ\n- 🏕️ **L’économie d’abord** : « ${nameOf(FIRST_TANK)} », « ${nameOf(FIRST_CHAIN.field)} » et « ${nameOf(FIRST_CHAIN.market)} », tenus par vos fondateurs. Les habitants arrivent plus tard, avec des réserves.\n- ${EXPLORER_WORDS.emoji} **Les habitants d’abord** : une maison libre et un **explorateur**. La ville grandit vite, mais il faut vite nourrir et payer tout ce monde.\n\nUn bâtiment de trop vide le trésor.`,
+        `## 3. Choisir votre départ\n- 🏕️ **L’économie d’abord** : « ${nameOf(FIRST_TANK)} », « ${nameOf(FIRST_CHAIN.field)} » et « ${nameOf(FIRST_CHAIN.market)} », tenus par vos fondateurs. Les habitants arrivent plus tard, avec des réserves.\n- ${EXPLORER_WORDS.emoji} **Les habitants d’abord** : une maison libre et un **explorateur**. La ville grandit vite, mais il faut vite nourrir et payer tout ce monde.\n\nUn bâtiment de trop videra le trésor : un jour, il faudra payer ceux qui y travaillent.`,
         '## 4. Garder vos habitants\nLa fiche d’une maison dit ce qu’elle attend :\n- 👁️ **Résumé** : ce qui va, ce qui manque\n- 👥 **Habitants** : ce qui les ferait partir\n- 🌱 **Évolution** : ce qui la fait grandir',
         '## Votre premier but\nUne **ville stable** : une récolte rentrée, de quoi manger jusqu’à la suivante, et personne qui parte.',
       ],
@@ -426,6 +426,21 @@ const MILESTONE_DRAFTS = {
       reliability: 'trusted',
       revelation: 'free',
     };
+  },
+  // The first resident took a post (gift.rs): an event the player witnesses, nothing is asked of him. Money starts on the first of the next month.
+  'money-agreed': () => {
+    const collector = FOUNDER_POSTS[TAX_COLLECTOR_POST].label.toLowerCase();
+    return told('guidance', {
+      title: 'Vos habitants veulent être payés',
+      body: [
+        'Ils sont **heureux de tout recevoir** sans rien payer. Mais s’ils travaillent, ils veulent un **salaire** : ils n’ont pas l’idéal désintéressé de vos fondateurs.',
+        'Les fondateurs ont accepté, à deux conditions : que les biens soient **vendus**, et que des **impôts** puissent être perçus.',
+        `## Dès le 1er du mois prochain\n- 💶 **Salaires** : tout habitant qui tient un poste est payé\n- 🏷️ **Prix** : les biens ne sont plus donnés, ils s’achètent\n- 🏛️ **Impôts** : perçus dès qu’un fondateur est **${collector}**\n- 🪙 **Capital** : le trésor lance chaque entreprise, et ce qu’elle a en stock compte dans sa mise\n- 🍞 **Fondateurs** : ils travaillent toujours par don, et la ville paie leurs repas, leur eau et leurs bûches`,
+        '## Si le trésor est trop maigre\nLes entreprises sont lancées **une à une**, dans l’ordre de vos priorités. Celles qui attendent n’embauchent personne, mais un fondateur du métier peut y travailler.',
+        '> work : Choisir qui passe d’abord\n> taxes : Régler les impôts',
+      ],
+      teaser: 'On parle de paie autour du feu…',
+    });
   },
   // The first stages of the city (cityStages.js): each says what happens, why it will not last, and the next step.
   'first-wages': () => told('guidance', {

@@ -1,11 +1,11 @@
 /** Writes a day the Rust server played into the game's database (`urbanicompta-server/src/export.rs`): all of it, or nothing. */
 import db from '../core/persistence/dexie/db.js';
+import { MONEY_AGREED_TYPE } from '../contexts/accounting/domain/policies/MoneyStagePolicy.js';
 import sessionJournalStore from '../contexts/accounting/infrastructure/session/SessionJournalStore.js';
 import { sessionLedgerBuffer } from '../contexts/accounting/infrastructure/session/SessionLedgerBuffer.js';
 import { journalCodeOf } from '../shared/accounting-catalog/PcgJournalCatalog.js';
 import { getOrCreateCitizenRegistry } from './citizenRegistry.js';
 import { requireActiveHamletId } from '../core/persistence/hamlet/hamletSession.js';
-import { getOrCreateAccountingContext } from './createAccountingContext.js';
 import { WorldMarketRepository } from '../contexts/geography/infrastructure/dexie/WorldMarketRepository.js';
 import { getOrCreateSupplyContext } from './createSupplyContext.js';
 import { recordDeaths } from './gameplayMortalityState.js';
@@ -117,7 +117,18 @@ export async function applyServerDay(day) {
   for (const [cause, count] of Object.entries(day.deaths)) if (count > 0) recordDeaths(count, cause);
 }
 
-/** Before the server settles a month: the companies created since the last one receive their founding capital. */
-export async function fundCompaniesBeforeMonth(turn) {
-  return getOrCreateAccountingContext().fundNewCompanies({ time: turn });
+/** Whether the newcomers and the founders agreed on a day that money starts next month. @returns {boolean} */
+export const moneyAgreedOn = (day) => day.lines.some(({ type }) => type === MONEY_AGREED_TYPE);
+
+const CAPITAL_RECEIVED_TYPES = ['company_capital_received', 'shareholder_capital_received', 'aid_loan_received'];
+
+/** The first house whose business the city gave its capital to on a day, and how much, in euros; null when it founded none. @returns {Promise<{ houseType: string, capital: number } | null>} */
+export async function cooperativeFoundedOn(day) {
+  const received = day.lines.filter(({ type, accountKind }) => CAPITAL_RECEIVED_TYPES.includes(type) && accountKind);
+  if (received.length === 0) return null;
+  const { accountBuildingId, accountKind } = received[0];
+  const house = await db.houses.get(accountBuildingId);
+  if (!house) throw new Error(`[server day] the city founded the business of ${accountBuildingId}, a house that is not in the game`);
+  const lines = received.filter((line) => line.accountBuildingId === accountBuildingId && line.accountKind === accountKind);
+  return { houseType: house.type, capital: lines.reduce((sum, { amount }) => sum + amount, 0) };
 }

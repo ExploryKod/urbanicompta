@@ -1,4 +1,5 @@
 import { TaxesSectionPresenter } from './TaxesSectionPresenter.js';
+import { showGiftNoticeIn } from '../giftNotice.js';
 import { showActiveHamletNameIn } from '../hamletLabel.js';
 
 /** @param {{ accounting: object }} deps */
@@ -15,6 +16,7 @@ export function initTaxesSection(deps) {
       presenter.bind();
     }
     await showActiveHamletNameIn(section);
+    await showGiftNoticeIn(section, deps.accounting);
     await presenter.refresh();
   };
 

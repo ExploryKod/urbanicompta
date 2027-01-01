@@ -86,7 +86,7 @@ fn a_month_books_what_the_js_books() {
         };
         let label = format!("{} {}", text(&month["written"], "month"), date.year);
         let waiting = fund_new_companies(&mut journal, &chart, "h1", date, &label, policy, &needs).expect("founding");
-        assert_eq!(waiting, centimes(&month["waiting"]), "waiting in month {turn}");
+        assert_eq!(waiting.values().sum::<i64>(), centimes(&month["waiting"]), "waiting in month {turn}");
 
         let settled = &month["settled"];
         let settled = Settled {

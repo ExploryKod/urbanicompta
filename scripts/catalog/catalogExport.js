@@ -4,13 +4,18 @@
  */
 import * as buildings from '../../src/shared/building-catalog/buildingCatalog.js';
 import * as openPosts from '../../src/shared/building-catalog/openPosts.js';
-import { costedPostsOf } from '../../src/shared/building-catalog/openPosts.js';
+import { costedPostsOf, harvestMonthOf, monthsToFirstSaleOf } from '../../src/shared/building-catalog/openPosts.js';
+import { stockValueAtCapacity } from '../../src/shared/resource-catalog/ValueChainCatalog.js';
+import { houseEnterprises } from '../../src/shared/population/workforceQueries.js';
+import { isLucrativeBuilding } from '../../src/contexts/accounting/domain/policies/ProducerChargePolicy.js';
+import { businessAccountOf } from '../../src/contexts/accounting/domain/policies/AccountKeyPolicy.js';
+import { houseBusinessMonthlyNeedOf } from '../../src/contexts/accounting/domain/policies/FoundingCapitalPolicy.js';
 import { goodsBoughtToBeMade, materialsOf } from '../../src/shared/building-catalog/materialStock.js';
 import { stockZonesOf } from '../../src/shared/stock-squares/StockPlacesPolicy.js';
 import { harvestScheduleOf, salesNatureOf } from '../../src/shared/building-catalog/resourceRoleQueries.js';
 import { buildingMaintenanceCost, maintenanceCategoryOf } from '../../src/contexts/accounting/domain/policies/BuildingMaintenanceBreakdownPolicy.js';
 import { kindHasSolidity, monthlyWearOf } from '../../src/shared/solidity/SolidityPolicy.js';
-import { resolveBuildingKind } from '../../src/shared/building-identity/index.js';
+import { BUILDING_KIND_HOUSE, resolveBuildingKind } from '../../src/shared/building-identity/index.js';
 import { wageFloorOf } from '../../src/contexts/accounting/domain/policies/WageRatePolicy.js';
 import { createWorldReferencePrices } from '../../src/composition/createWorldReferencePrices.js';
 import { MONTHS, MONTH_IDS, SEASON_IDS, getTimeInfo } from '../../src/shared/time/TimeCalendar.js';
@@ -90,6 +95,19 @@ const ledgerTypes = Object.freeze({
 });
 
 /** What the price book reads that the catalogs keep behind functions, for a city with its default settings. */
+/** @param {string} type @returns {{ accountKind: string | null, monthlyNeed: number | null, months: number[], stockValue: number } | null} null for a building the city does not fund */
+function foundingOf(type) {
+  const everyMonth = MONTH_IDS.map(() => payables.FOUNDING_CAPITAL_MONTHS);
+  if (resolveBuildingKind(type) === BUILDING_KIND_HOUSE) {
+    const business = houseEnterprises(type).enterprises.find((enterprise) => enterprise.activity === 'recipes');
+    const monthlyNeed = houseBusinessMonthlyNeedOf(type);
+    return business && monthlyNeed > 0 ? { accountKind: businessAccountOf(business.id), monthlyNeed, months: everyMonth, stockValue: 0 } : null;
+  }
+  if (!isLucrativeBuilding(type)) return null;
+  const months = harvestMonthOf(type) === null ? everyMonth : MONTH_IDS.map((_, month) => monthsToFirstSaleOf(type, month));
+  return { accountKind: null, monthlyNeed: null, months, stockValue: stockValueAtCapacity(type) };
+}
+
 const derived = Object.freeze({
   // The goods that cross a border, in the order the world market draws them.
   tradedGoods: trade.listTradedGoodIds(),
@@ -110,6 +128,9 @@ const derived = Object.freeze({
   harvestScheduleByType: Object.fromEntries(Object.keys(buildings.buildingCatalog).map((type) => [type, harvestScheduleOf([type])]).filter(([, schedule]) => schedule.values.length > 0)),
   // The posts a company's month, and the unit it makes, are costed on.
   costedPosts: Object.fromEntries(Object.keys(buildings.buildingCatalog).filter((type) => buildings.buildingCatalog[type].employment?.workerNeed).map((type) => [type, costedPostsOf(type)])),
+  // What the city puts in a company, or in the business of a house, to start it: the months it must hold without a sale (by month of the year it starts in) and what its stock is
+  // worth when full. `monthlyNeed` is a house's only: a company's month is its wages and its upkeep.
+  founding: Object.fromEntries(Object.keys(buildings.buildingCatalog).map((type) => [type, foundingOf(type)]).filter(([, founding]) => founding)),
   // What the world sells each good a city trades at, read from the catalogs alone.
   worldReferencePrices: Object.fromEntries(
     trade.TRADE_CATALOG.flatMap((city) => [...city.offers, ...city.wants.filter((want) => want.merchantGood)])

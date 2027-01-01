@@ -66,16 +66,17 @@ const byId = (a, b) => (a.id < b.id ? -1 : 1);
 
 /**
  * How many posts of each workplace are open under the plan: a type's limit fills its buildings one after the other.
- * @param {ReadonlyArray<{ id: string, type: string, workerNeed: number }>} workplaces the workplaces of ONE hamlet that can employ (road met), none appointed
+ * @param {ReadonlyArray<{ id: string, type: string, workerNeed: number, waitsForCapital: boolean }>} workplaces the workplaces of ONE hamlet that can employ (road met), none appointed
  * @param {ReadonlyArray<StaffingRule>} plan
  * @returns {Map<string, number>}
  */
 export function openPostsOf(workplaces, plan) {
   const left = new Map(plan.map((rule) => [rule.type, rule.limit ?? Infinity]));
   const open = new Map();
-  for (const { id, type, workerNeed } of [...workplaces].sort(byId)) {
+  for (const { id, type, workerNeed, waitsForCapital } of [...workplaces].sort(byId)) {
     if (!left.has(type)) throw new Error(`[staffing] ${id} (${type}) has no rule in the staffing plan`);
-    const posts = Math.min(workerNeed, left.get(type));
+    // A company without its capital cannot pay anybody: it hires nobody, and takes nothing of the limit.
+    const posts = waitsForCapital ? 0 : Math.min(workerNeed, left.get(type));
     left.set(type, left.get(type) - posts);
     open.set(id, posts);
   }

@@ -39,6 +39,17 @@
     color: #5b6470;
 }
 
+/* The city lives on gifts: what this screen sets is not in force yet. */
+.gift-notice {
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #dff1e2;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--primary);
+}
+
 /* A card: white on the board tone, a hairline shadow, the same inner rhythm for every row. */
 .taxes-board .taxes-row {
     background: #fff;

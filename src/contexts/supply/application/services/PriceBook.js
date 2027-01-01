@@ -40,6 +40,8 @@ const monthKeyOf = (period) => (period.year || 0) * MONTHS_PER_YEAR + (period.mo
  * What has no cost to read yet keeps the reference chain: a building with no delivery at all values its stock at the opening cost, a producer
  * with no workforce declared (a house's own business, until it pays a wage) or a good with no reference value sells at the reference chain's price.
  *
+ * While the city lives on gifts nothing has a price nor a cost (docs/gameplay/GIFT_TO_MONEY.md), and what was given then counts in no average afterwards.
+ *
  * A month's costs are read once, when the month opens (`ensure(period)`); `sellingPrice(building, category, period)` is then a plain lookup of that
  * month, so a price can be asked in the middle of a distribution loop, and a settlement can price the month it settles.
  */
@@ -50,15 +52,18 @@ export class PriceBook {
    *   the deliveries logged over a range of months (a month's key is `year × MONTHS_PER_YEAR + monthIndex`), summed per buyer and good
    * @param {() => Promise<{ wageRateOf: (skill: string, level: number) => number, maintenanceCostOf: (buildingType: string) => number, employerContributionRate: number }>} deps.loadProducerCosting
    *   what a producer's month costs apart from its inputs: the labour market's wages, the employer's contribution on them and the buildings' upkeep (accounting's)
+   * @param {() => Promise<number | null>} deps.loadMoneyStart the key of the month money started in, null while the city lives on gifts
    */
-  constructor({ sumInflowCosts, loadProducerCosting, loadScarcity }) {
+  constructor({ sumInflowCosts, loadProducerCosting, loadScarcity, loadMoneyStart }) {
+    if (typeof loadMoneyStart !== 'function') throw new Error('[supply] the price book needs the month money started in (loadMoneyStart): without it what is given would have a price');
+    this.loadMoneyStart = loadMoneyStart;
     if (typeof loadScarcity !== 'function') throw new Error('[supply] the price book needs the scarcity of the goods (loadScarcity): without it the price ignores supply and demand');
     this.loadScarcity = loadScarcity;
     if (typeof sumInflowCosts !== 'function') throw new Error('[supply] the price book needs the deliveries logged (sumInflowCosts)');
     if (typeof loadProducerCosting !== 'function') throw new Error('[supply] the price book needs the producers\' costing (loadProducerCosting): without wages and upkeep a producer\'s price is not its cost');
     this.sumInflowCosts = sumInflowCosts;
     this.loadProducerCosting = loadProducerCosting;
-    /** @type {Map<number, { averageCosts: Map<string, number>, boughtNow: Map<string, { quantity: number, amount: number }>, hubCostByGood: Map<string, number>, costing: object, standardCosts: Map<string, number | null>, scarcity: Map<string, number> }>} */
+    /** A month of gifts is `{ free: true }` alone. @type {Map<number, { free?: boolean, averageCosts: Map<string, number>, boughtNow: Map<string, { quantity: number, amount: number }>, hubCostByGood: Map<string, number>, costing: object, standardCosts: Map<string, number | null>, scarcity: Map<string, number> }>} */
     this.months = new Map();
   }
 
@@ -68,8 +73,15 @@ export class PriceBook {
    */
   async ensure(period) {
     const key = monthKeyOf(period);
-    if (this.months.has(key)) return;
-    const rows = await this.sumInflowCosts({ fromKey: key - COST_WINDOW_MONTHS, toKey: key - 1 });
+    // A month found free is read again: money may have started since, on its first day.
+    if (this.months.has(key) && !this.months.get(key).free) return;
+    const moneyStart = await this.loadMoneyStart();
+    if (moneyStart === null || key < moneyStart) {
+      this.months.set(key, { free: true });
+      this.#dropOldMonths(key);
+      return;
+    }
+    const rows = await this.sumInflowCosts({ fromKey: Math.max(key - COST_WINDOW_MONTHS, moneyStart), toKey: key - 1 });
     const averageCosts = new Map();
     const hubTotals = new Map();
     for (const row of rows) {
@@ -87,6 +99,10 @@ export class PriceBook {
       .filter((row) => row.stage === 'distributor')
       .map((row) => [`${row.buyerId}|${row.category}`, { quantity: row.quantity, amount: row.amount }]));
     this.months.set(key, { averageCosts, boughtNow, hubCostByGood, costing: await this.loadProducerCosting(), standardCosts: new Map(), scarcity: await this.loadScarcity(period) });
+    this.#dropOldMonths(key);
+  }
+
+  #dropOldMonths(key) {
     // Only the latest months are kept, but never the one just prepared: a past month asked for (a year read back) is older than the kept ones and would delete itself,
     // leaving `sellingPrice` to find it missing right after `ensure` returned.
     for (const dropped of [...this.months.keys()].sort((a, b) => a - b).slice(0, -MONTHS_KEPT)) {
@@ -100,7 +116,8 @@ export class PriceBook {
    * @param {{ buyerId: string, category: string, quantity: number, amount: number }} delivery `amount` in euros
    */
   noteDelivery(period, { buyerId, category, quantity, amount }) {
-    const { boughtNow } = this.#stateOf(period, 'the delivery of a market');
+    const { free, boughtNow } = this.#stateOf(period, 'the delivery of a market');
+    if (free) return;
     const key = `${buyerId}|${category}`;
     const before = boughtNow.get(key) ?? { quantity: 0, amount: 0 };
     boughtNow.set(key, { quantity: before.quantity + quantity, amount: before.amount + amount });
@@ -176,6 +193,7 @@ export class PriceBook {
    */
   stockUnitCost(building, category, period) {
     const state = this.#stateOf(period, `${building.type}'s stock cost`);
+    if (state.free) return 0;
     const stage = stageOfBuildingType(building.type);
     const makesIt = getResourceRoles(building.type).some((entry) => entry.role === 'producer' && entry.categories.includes(category));
     if (stage === 'producer' || makesIt) {
@@ -187,7 +205,8 @@ export class PriceBook {
 
   /** What a unit of a raw material a workplace keeps cost it: what it buys it at now, the price its own product is costed on. @param {{ category: string, from: { buysFromProducers?: boolean } }} material */
   materialUnitCost({ category, from }, period) {
-    return this.#inputPriceOf(this.#stateOf(period, `the cost of ${category} kept by a workplace`), category, from.buysFromProducers === true);
+    const state = this.#stateOf(period, `the cost of ${category} kept by a workplace`);
+    return state.free ? 0 : this.#inputPriceOf(state, category, from.buysFromProducers === true);
   }
 
   /**
@@ -200,7 +219,9 @@ export class PriceBook {
    */
   async nextPriceOf(hub, category, period) {
     const key = monthKeyOf(period);
-    const rows = await this.sumInflowCosts({ fromKey: key + 1 - COST_WINDOW_MONTHS, toKey: key });
+    const moneyStart = await this.loadMoneyStart();
+    if (moneyStart === null) return () => 0;
+    const rows = await this.sumInflowCosts({ fromKey: Math.max(key + 1 - COST_WINDOW_MONTHS, moneyStart), toKey: key });
     const before = rows.find((row) => row.buyerId === hub.id && row.category === category) ?? { quantity: 0, amount: 0 };
     const stage = stageOfBuildingType(hub.type);
     return ({ quantity, amount }) => {
@@ -224,6 +245,7 @@ export class PriceBook {
    */
   sellingPrice(building, category, period) {
     const state = this.#stateOf(period, `${building.type}'s price`);
+    if (state.free) return 0;
     const stage = stageOfBuildingType(building.type);
     const makesIt = getResourceRoles(building.type).some((entry) => entry.role === 'producer' && entry.categories.includes(category));
     if (getServiceCategories().includes(category) && !makesIt) return unitPriceAtStage(stage, category);

@@ -87,6 +87,77 @@ fn an_opened_game_is_answered_by_a_diff_or_a_refusal() {
     assert_eq!(citizens, held);
 }
 
+/// The starter city as if it had lived on gifts until now: nothing in its books but the founders' treasure.
+fn given_city(catalogs: &Value, treasure: f64) -> Value {
+    let mut message = opening(catalogs);
+    let mut capital = message["entries"].as_array().expect("the journal").iter().find(|line| line["type"] == "capital_funds").expect("the treasure").clone();
+    capital["amount"] = treasure.into();
+    let centimes = (treasure * 100.0) as i64;
+    (capital["legs"][0]["debit"], capital["legs"][1]["credit"]) = (centimes.into(), centimes.into());
+    message["entries"] = json!([capital]);
+    message["transactions"] = json!([]);
+    message
+}
+
+#[test]
+#[ignore = "needs the catalogs"]
+fn a_city_passes_from_gifts_to_money_on_the_first_of_the_month_after_somebody_takes_a_post() {
+    let catalogs = file("catalogs/urbanicompta-catalogs.json")["catalogs"].take();
+    let message = given_city(&catalogs, 200_000.0);
+    let days_per_month = message["city"]["config"]["daysPerMonth"].as_i64().expect("the days of a month");
+    let mut game = open(&catalogs, &message.to_string(), &mut Seeded::new(3)).expect("the city opens");
+    let kinds = |day: &Value| -> Vec<String> { day["lines"].as_array().expect("the lines").iter().map(|line| line["type"].as_str().expect("a type").to_owned()).collect() };
+
+    // Everything is given: no price, no wage, no tax, no company has an account.
+    let mut agreed_on = None;
+    let started_on = loop {
+        let day = answer(&mut game, ADVANCE);
+        assert_eq!(day["type"], "day", "{day}");
+        let written = kinds(&day);
+        if written.iter().any(|kind| kind == "info_money_started") {
+            let lines = day["lines"].as_array().expect("the lines");
+            let given = lines.iter().filter(|line| line["type"].as_str().is_some_and(|kind| kind.starts_with("od_stock_given"))).count();
+            assert!(given > 0, "what the companies held is their first capital");
+            assert!(written.iter().any(|kind| kind == "company_capital_received"));
+            assert!(!written.iter().any(|kind| kind.contains("wage") || kind == "house_rent" || kind == "vat"), "the month of gifts is not billed: {written:?}");
+            break game.turn;
+        }
+        if written.iter().any(|kind| kind == "info_money_agreed") {
+            assert!(agreed_on.replace(game.turn).is_none(), "said once");
+        }
+        for line in day["lines"].as_array().expect("the lines") {
+            assert!(line["accountBuildingId"].is_null() || line["accountKind"] == "particulier", "no company has an account yet: {line}");
+        }
+        for delivery in day["deliveries"].as_array().expect("the deliveries") {
+            assert!(delivery["price"].is_null() || delivery["price"] == 0.0, "nothing has a price yet: {delivery}");
+        }
+        assert!(game.turn < 1000, "money never starts");
+    };
+    assert!(agreed_on.is_some_and(|turn| turn < started_on));
+    assert_eq!(started_on % days_per_month, 0, "the first day of a month");
+
+    // Then the goods are sold, and the month that closes pays its workers.
+    let mut after = Vec::new();
+    for _ in 0..3 * days_per_month {
+        let day = answer(&mut game, ADVANCE);
+        assert_eq!(day["type"], "day", "{day}");
+        after.extend(kinds(&day));
+    }
+    for kind in ["producer_revenue", "consumer_purchase", "producer_wage"] {
+        assert!(after.iter().any(|written| written == kind), "no {kind} in {after:?}");
+    }
+    assert!(!after.iter().any(|kind| kind.starts_with("info_money") || kind.starts_with("od_stock_given")), "it happens once");
+
+    // A Treasury that cannot fund a company: it hires nobody, and opens the day the money is there.
+    let mut poor = open(&catalogs, &given_city(&catalogs, 10.0).to_string(), &mut Seeded::new(3)).expect("the city opens");
+    while poor.turn < started_on {
+        assert_eq!(answer(&mut poor, ADVANCE)["type"], "day");
+    }
+    let waiting: Vec<_> = poor.world.buildings.values().filter(|building| building.waits_for_capital).collect();
+    assert!(!waiting.is_empty() && poor.state_unpaid["company_capital_paid"] > 0);
+    assert!(waiting.iter().all(|building| building.worker_sources.is_empty()));
+}
+
 /// Lays a day on a city as the client does (`applyServerDay.js`).
 fn apply(city: &mut Value, day: &Value) {
     let removed: Vec<&Value> = day["removed"].as_array().expect("the removed").iter().collect();

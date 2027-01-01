@@ -21,6 +21,7 @@ export function createEmploymentBuildingSnapshot({
   outbreak = null,
   mealTable = null,
   wealthy = false,
+  waitsForCapital = false,
 } = {}) {
   if (!id || typeof id !== 'string') {
     throw new Error('EmploymentBuildingSnapshot: id is required');
@@ -62,5 +63,7 @@ export function createEmploymentBuildingSnapshot({
     mealTable,
     // Its household came rich and takes only the noble trades (`wouldWorkAs`).
     wealthy,
+    // The Treasury could not pay its company's capital yet: no resident is hired there, a founder may hold a post for nothing (docs/gameplay/GIFT_TO_MONEY.md).
+    waitsForCapital,
   });
 }

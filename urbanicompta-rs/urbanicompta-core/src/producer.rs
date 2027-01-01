@@ -95,6 +95,10 @@ pub struct Rates {
 }
 
 impl Rates {
+    pub fn yard_upkeep(&self) -> i64 {
+        self.yard_upkeep
+    }
+
     pub fn from_json(catalogs: &Value) -> Result<Self, LedgerError> {
         let figure = |module: &str, name: &str| {
             catalogs[module][name].as_f64().ok_or_else(|| LedgerError::Catalog { what: format!("{module}.{name}") })

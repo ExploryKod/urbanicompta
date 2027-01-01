@@ -318,6 +318,7 @@ pub fn building_of(row: &Value) -> (String, Building) {
         wealthy: row["wealthy"] == true,
         awaiting: row.get("awaiting").filter(|wait| !wait.is_null()).map(|wait| Awaiting { stage: wait["stage"].as_str().unwrap_or_else(|| panic!("a rich household waits for nothing named: {wait}")).to_owned(), since: whole(&wait["since"]) }),
         jobless_since: row["joblessSince"].as_i64(),
+        waits_for_capital: row["waitsForCapital"] == true,
         income_on: row["incomeOn"].as_i64(),
         outbreak: row.get("outbreak").filter(|outbreak| !outbreak.is_null()).map(|outbreak| Outbreak {
             illness: named(&outbreak["illness"]),

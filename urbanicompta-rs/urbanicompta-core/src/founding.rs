@@ -1,7 +1,7 @@
 //! The founding capital of the companies (`FundNewCompanies.js`, `FoundingCapitalPolicy.js`): before a month is settled, a company not funded
 //! yet gets its capital from the State, all of it or nothing. Whether it was is read from the journal.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::entry::account_key;
 use crate::journal::{Journal, Line, LoanTerms};
@@ -44,7 +44,7 @@ pub fn founded_accounts<'l>(lines: impl IntoIterator<Item = &'l Line>) -> BTreeS
         .collect()
 }
 
-/// Funds every company not funded yet. Returns what those the Treasury could not fund whole are owed, in centimes.
+/// Funds every company not funded yet, in the order given. Returns what those the Treasury could not fund whole are owed, by account, in centimes.
 #[allow(clippy::too_many_arguments)]
 pub fn fund_new_companies(
     journal: &mut Journal,
@@ -54,9 +54,9 @@ pub fn fund_new_companies(
     month_label: &str,
     policy: AidPolicy,
     needs: &[Need],
-) -> Result<i64, LedgerError> {
+) -> Result<BTreeMap<String, i64>, LedgerError> {
     let founded = founded_accounts(journal.lines());
-    let mut waiting = 0;
+    let mut waiting = BTreeMap::new();
     for need in needs {
         let account = account_key(Some(&need.building_id), need.account_kind.as_deref())?.expect("a building's account");
         if founded.contains(&account) {
@@ -70,7 +70,7 @@ pub fn fund_new_companies(
         let owed = capital + shareholder + loan;
         // The Treasury is read again for each company: each one funded lowers it.
         if owed > state_cash(journal, hamlet_id) {
-            waiting += owed;
+            *waiting.entry(account).or_default() += owed;
             continue;
         }
 

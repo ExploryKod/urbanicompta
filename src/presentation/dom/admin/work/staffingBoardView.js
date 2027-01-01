@@ -1,5 +1,6 @@
 import { freeActivityOf } from '../../../../shared/population/FreeActivityCatalog.js';
-import { FOUNDER_POSTS } from '../../../../shared/population/FounderPostCatalog.js';
+import { EXPLORER_POST, FOUNDER_POSTS } from '../../../../shared/population/FounderPostCatalog.js';
+import { EXPEDITION_PAY } from '../../../../shared/population/ImmigrationCatalog.js';
 import { skillNameInSentence } from '../../../../shared/population/skillCatalog.js';
 import { SITE_WAITS } from '../../../../shared/construction-catalog/ConstructionSiteCatalog.js';
 import { formatEuro } from '../../../../contexts/accounting/presentation/formatMoney.js';
@@ -15,12 +16,15 @@ import { html, raw } from '../../shell/safeHtml.js';
  * The founders' tab has their posts in place of the types of workplace: same blocks, named by FounderPostCatalog.js, then the workplaces where they can hold a free post for nothing. The sites' tab has the construction sites, which have no
  * posts to open: how far each is stands there instead.
  *
+ * A card of work done for nothing (a gift) and a card of paid work have two clearly different backgrounds, and each says which it is (docs/gameplay/GIFT_TO_MONEY.md).
+ *
  * @typedef {'workplaces' | 'founders' | 'sites'} BoardKind
  * @typedef {{ type: string, priority: number, buildingType: string, percent: number, builders: number, waiting: string | null }} SiteBlock `type`: the id of the site
- * @typedef {{ type: string, priority: number, limit: number | null, buildings: number | null, workerNeed: number, open: number, workers: number, state?: string, pay?: number, workplace?: string | null, canWork?: boolean, residents?: number }} StaffingBlock `state`: how the work of a founders' post goes, when somebody holds it;
+ * @typedef {{ type: string, priority: number, limit: number | null, buildings: number | null, workerNeed: number, open: number, workers: number, state?: string, pay?: ReadonlyArray<number>, workplace?: string | null, canWork?: boolean, residents?: number, waiting?: number }} StaffingBlock `state`: how the work of a founders' post goes, when somebody holds it;
  *   `workplace`: the type of building a founders' post is in, null for one of their own; `canWork`: whether they eat and drink enough to hold it; `residents`: the residents who hold posts there;
  *   `trade`: the one a founder needs there, and `holder` who has it, null once he is dead;
- *   `pay`: what the city pays each of those who gather, in euros a month (0: nothing)
+ *   `waiting`: how many of the buildings wait for the capital of their company;
+ *   `pay`: what each who works there is paid, in euros a month, the lowest trade's first (empty: nothing, it is a gift)
  */
 
 /** The tab of the construction sites: who builds them is shared out by their boxes, as the workers are by the workplaces'. */
@@ -75,23 +79,40 @@ function foundersAtWorkplace({ canWork, open, workers, residents, trade, holder 
   return !canWork && open > 0 ? 'Ils ont faim ou soif : partis cueillir' : `Pour ${who}`;
 }
 
+const GIFT = 'par don';
+
+/** What the work of a block brings who does it, null when it is given; a journey is paid by the journey. @param {StaffingBlock} block @returns {string | null} */
+function payOf({ type, activity, pay }) {
+  if (type === EXPLORER_POST || activity === 'explore') return `${formatEuro(EXPEDITION_PAY)} par voyage`;
+  if (pay.length === 0) return null;
+  const [lowest, highest] = [pay[0], pay[pay.length - 1]];
+  return `${lowest === highest ? formatEuro(lowest) : `${formatEuro(lowest)} à ${formatEuro(highest)}`}/mois`;
+}
+
+/** The buildings of a type, and those of them nobody can be hired in yet. */
+function buildingsOf({ buildings, waiting }) {
+  const all = `${buildings} bâtiment${plural(buildings)}`;
+  if (waiting === 0) return all;
+  if (waiting === buildings) return `${all}, sans capital pour l’instant`;
+  return `${all}, dont ${waiting} sans capital`;
+}
+
 /** What a block says of itself: a founders' post, a construction site, or the buildings of a type. */
 function wordsOf(block, kind) {
   if (kind === 'sites') return { name: buildingName(block.buildingType), icon: html`${raw(buildingIconHtml(block.buildingType))}`, need: `${block.percent} %`, detail: siteState(block) };
   if (kind === 'founders' && block.workplace) {
-    return { name: buildingName(block.workplace), icon: html`${raw(buildingIconHtml(block.workplace))}`, need: 'sans salaire', detail: foundersAtWorkplace(block) };
+    return { name: buildingName(block.workplace), icon: html`${raw(buildingIconHtml(block.workplace))}`, need: GIFT, detail: foundersAtWorkplace(block) };
   }
   if (kind === 'founders') {
     const post = FOUNDER_POSTS[block.type];
     if (!post) throw new Error(`[staffing] ${block.type} is not a founders' post of the catalog`);
-    return { name: post.label, icon: html`${post.emoji}`, need: `${block.workerNeed} au plus`, detail: block.state ?? post.detail };
+    return { name: post.label, icon: html`${post.emoji}`, need: payOf(block) ?? GIFT, detail: block.state ?? post.detail };
   }
   const activity = freeActivityOf(block.type);
   if (activity) {
-    const paid = block.pay > 0;
-    return { name: activity.label, icon: html`${activity.emoji}`, need: paid ? `${formatEuro(block.pay)}/mois` : 'sans salaire', detail: paid ? activity.paidDetail : activity.detail };
+    return { name: activity.label, icon: html`${activity.emoji}`, need: payOf(block) ?? GIFT, detail: block.pay.length > 0 ? activity.paidDetail : activity.detail };
   }
-  return { name: buildingName(block.type), icon: html`${raw(buildingIconHtml(block.type))}`, need: `${block.workerNeed} requis`, detail: `${block.buildings} bâtiment${plural(block.buildings)}` };
+  return { name: buildingName(block.type), icon: html`${raw(buildingIconHtml(block.type))}`, need: payOf(block) ?? GIFT, detail: `${block.workerNeed} requis · ${buildingsOf(block)}` };
 }
 
 /**
@@ -102,7 +123,7 @@ function blockElement(block, actions, boxes, kind) {
   const { name, icon: iconMarkup, need, detail } = wordsOf(block, kind);
   // Nobody is missing at a post that is no job.
   const unpaid = kind === 'founders' || block.buildings === null;
-  const node = element('div', 'staffing-block');
+  const node = element('div', `staffing-block${kind === 'sites' ? '' : payOf(block) === null ? ' is-gift' : ' is-paid'}`);
   node.dataset.type = block.type;
 
   const grip = button('staffing-block__grip', '⠿', `${name}, priorité ${block.priority} : glisser, ou flèches haut et bas, pour changer de priorité`, `${block.type}:grip`);

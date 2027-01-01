@@ -136,6 +136,7 @@ fn fields(building: &Building, is_house: bool) -> Map<String, Value> {
     put("linkedDistributors", building.linked.iter().map(|link| json!({ "distributorId": link.distributor_id, "x": link.x, "y": link.y, "allocatedStocks": link.allocated })).collect());
     put("isCollecting", json!(marks.is_collecting));
     put("collectedByHub", json!(marks.collected_by_hub));
+    put("waitsForCapital", json!(building.waits_for_capital));
     put("distributorTooFar", json!(marks.distributor_too_far));
     put("noSourcesNearby", json!(marks.no_sources_nearby));
     put("saleWindowOpen", json!(marks.sale_window_open));

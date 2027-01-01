@@ -209,6 +209,9 @@ impl<'a> CityEconomy<'a> {
 
 impl Sellers for CityEconomy<'_> {
     fn selling_price(&self, world: &World, source_id: &str, category: &str) -> Result<i64, PriceError> {
+        if self.prices.free {
+            return Ok(0);
+        }
         let source = world.buildings.get(source_id).ok_or_else(|| error(format!("no building {source_id} to sell {category}")))?;
         self.prices.book.selling_price(&self.prices.catalog, source_id, &source.kind, category, self.prices.period)
     }
@@ -270,6 +273,10 @@ impl Households for CityEconomy<'_> {
 
 impl Economy for CityEconomy<'_> {
     fn purchasing_power(&self, buyer_id: &str) -> Result<i64, PriceError> {
+        // What is given asks for no money.
+        if self.prices.free {
+            return Ok(i64::MAX);
+        }
         let kind = self.kinds.get(buyer_id).ok_or_else(|| error(format!("the purchasing power of {buyer_id} was asked, but no such building stands")))?;
         let unlimited = self.prices.catalog.roles(kind)?.iter().any(|role| role["role"] == "hub" && role["unlimitedSupplierCredit"] == true);
         if unlimited {

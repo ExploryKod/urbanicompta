@@ -74,6 +74,7 @@ export async function readSettings() {
   const accounting = getOrCreateAccountingContext();
   const policy = await accounting.getPolicyRate();
   const housing = await accounting.housing.getSettings();
+  const aid = (await accounting.getCompanyAid()).policy;
   return {
     housingTaxRate: await accounting.getHousingTaxRate(),
     // The share of each tax that is levied, in percent.
@@ -95,7 +96,9 @@ export async function readSettings() {
       refinancingAvailable: policy.refinancingAvailable,
       frozen: ['frozen', 'insolvent'].includes((await accounting.getBankSolvency())?.capitalStatus),
     },
-    payoutRate: (await accounting.getCompanyAid()).policy.dividendPayoutRate,
+    payoutRate: aid.dividendPayoutRate,
+    // What the city puts in the companies it founds.
+    aidPolicy: aid,
     // The monthly aids to the companies, by building id.
     operatingAids: await accounting.getOperatingAids(),
     rentControl: await accounting.getRentControl(),

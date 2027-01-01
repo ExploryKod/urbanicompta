@@ -193,6 +193,7 @@ function toEmploymentSnapshot(row) {
     sector: employees.sector ?? 0,
     workerSources: employees.workerSources ?? {},
     appointedFrom: employees.appointedFrom ?? {},
+    waitsForCapital: row.waitsForCapital === true,
     ...(crewFactsOf(row.type) ? { crews: crewsOfRow(row) } : {}),
   });
 }

@@ -12,7 +12,7 @@ const PUBLIC_LINES = Object.freeze({ benefit: 'household_benefit', gathering: 'h
  * The estimate is never written, and does not know what the days left will change: an illness, a rate, a company that runs out of money.
  */
 export class GetCitizenPayslips {
-  /** @param {object} deps the ones SettleProducerCharges reads the households' pays with: `listBuildings`, `listHouses`, `getPublicPay`, `getSalaryTax`, `getWageRateOf`, `getNamedPeople`, `getJournalEntries` */
+  /** @param {object} deps the ones SettleProducerCharges reads the households' pays with: `listBuildings`, `listHouses`, `getPublicPay`, `getSalaryTax`, `getWageRateOf`, `getNamedPeople`, `getJournalEntries`, and `isMoneyStarted` */
   constructor(deps) {
     this.deps = deps;
   }
@@ -24,7 +24,8 @@ export class GetCitizenPayslips {
    */
   async execute({ citizenId, houseId, period }) {
     const paid = payslipYearsOf(await this.deps.getJournalEntries(), { citizenId, houseId });
-    const running = await this.#estimate(citizenId, houseId);
+    // Nobody is paid while the city lives on gifts: the running month has no payslip.
+    const running = (await this.deps.isMoneyStarted()) ? await this.#estimate(citizenId, houseId) : null;
     if (paid[0]?.year !== period.year) paid.unshift({ year: period.year, months: Array(12).fill(null), regularisation: 0 });
     return {
       years: paid.map(({ year, months, regularisation }) => ({

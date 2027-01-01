@@ -131,6 +131,8 @@ pub struct Building {
     pub awaiting: Option<Awaiting>,
     /// The day nobody there had a paid job any more, and who moved last.
     pub jobless_since: Option<i64>,
+    /// A company the Treasury cannot fund yet: it hires nobody, a founder may hold it meanwhile.
+    pub waits_for_capital: bool,
     /// The day money last came into the household.
     pub income_on: Option<i64>,
     pub outbreak: Option<Outbreak>,

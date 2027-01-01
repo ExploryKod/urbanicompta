@@ -325,7 +325,8 @@ pub fn distribute_workers(
         let Some(limit) = left.get_mut(workplace.kind.as_str()) else {
             return Err(error(format!("{} ({}) has no rule in the staffing plan", workplace.id, workplace.kind)));
         };
-        let posts = limit.map_or(workplace.need, |left| workplace.need.min(left));
+        let need = if world.buildings[&workplace.id].waits_for_capital { 0 } else { workplace.need };
+        let posts = limit.map_or(need, |left| need.min(left));
         if let Some(left) = limit {
             *left -= posts;
         }

@@ -37,6 +37,7 @@ pub mod entry;
 pub mod fold;
 pub mod founders;
 pub mod founding;
+pub mod gift;
 pub mod goods_day;
 pub mod harvest;
 pub mod journal;

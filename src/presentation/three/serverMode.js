@@ -2,7 +2,7 @@
 import { DayGivenUp, ServerRefusal, createRemoteSimulation } from '../../composition/remoteSimulation.js';
 import { noticeModal } from '../dom/shell/ConfirmModal.js';
 import { readGame } from '../../composition/rustGameInputs.js';
-import { applyServerDay, fundCompaniesBeforeMonth } from '../../composition/applyServerDay.js';
+import { applyServerDay, cooperativeFoundedOn, moneyAgreedOn } from '../../composition/applyServerDay.js';
 import { watchGame } from '../../composition/serverGameWatch.js';
 import { ServerUnreachable, inMegabytes, reportReachability, serverSession } from '../../composition/savesApi.js';
 import { openLocalConnection } from '../../composition/localConnection.js';
@@ -154,16 +154,15 @@ export function createServerMode() {
      */
     async playDay(turn) {
       const opensMonth = TimeManager.getTimeInfo(turn).dayInMonth === 1;
-      // A company created since the last month receives its founding capital before the server settles its first one.
-      const { waiting, cooperative } = opensMonth ? await fundCompaniesBeforeMonth(turn) : { waiting: 0, cooperative: null };
       const { serverMs, day } = await asked(() => remote.advance({ turn, hamletId: requireActiveHamletId(), opensMonth }));
       failures = 0;
       tell(true, `jour ${turn} calculé en ${Math.round(serverMs)} ms`);
       return {
         neglected: day.neglected,
-        stateUnpaid: waiting > 0 ? { ...day.stateUnpaid, company_capital_paid: waiting } : day.stateUnpaid,
+        stateUnpaid: day.stateUnpaid,
         taxUncollectedYear: day.taxUncollectedYear,
-        cooperative,
+        cooperative: await cooperativeFoundedOn(day),
+        moneyAgreed: moneyAgreedOn(day),
       };
     },
   };

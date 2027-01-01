@@ -411,6 +411,10 @@ export const OPERATIONS_DIVERSES = Object.freeze({
   od_site_sold: Object.freeze({ debit: '675', credit: '231', label: 'Valeurs comptables des éléments d’actif cédés', tone: 'external', detail: 'La maison vendue avant d’être bâtie est debout : ce qu’elle a coûté à la ville sort de ses comptes' }),
   od_mortgage_lost: Object.freeze({ debit: '6542', credit: '2748', label: 'Créances éteintes', tone: 'external', detail: 'Un prêt immobilier ne sera jamais remboursé à la ville' }),
   // The owner holds the buildings the city paid for: they enter its books as fixed assets (213) against the city's contribution in kind (capital, 101).
+  // What a company holds the day money starts was made and given for nothing: it is its first capital (docs/gameplay/GIFT_TO_MONEY.md).
+  od_stock_given_merchandise: Object.freeze({ debit: '37', credit: '101', label: 'Stock apporté à l’entreprise', tone: 'capital', detail: 'Marchandises reçues du temps du don' }),
+  od_stock_given_production: Object.freeze({ debit: '35', credit: '101', label: 'Stock apporté à l’entreprise', tone: 'capital', detail: 'Production du temps du don' }),
+  od_stock_given_material: Object.freeze({ debit: '31', credit: '101', label: 'Stock apporté à l’entreprise', tone: 'capital', detail: 'Matières premières reçues du temps du don' }),
   od_asset_contribution: Object.freeze({ debit: '213', credit: '101', label: 'Constructions apportées par la ville', tone: 'fixed-asset', detail: 'Un bâtiment payé par la ville entre dans le patrimoine de la SCI' }),
   // A building that is gone leaves the owner's books: its depreciation so far is released, and what it was still worth is a loss (675).
   od_asset_disposal_amortization: Object.freeze({ debit: '281', credit: '213', label: 'Amortissements des constructions démolies', tone: 'fixed-asset', detail: 'Un bâtiment démoli sort du patrimoine : son amortissement est soldé' }),

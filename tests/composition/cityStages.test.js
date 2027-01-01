@@ -4,7 +4,7 @@ import { readCityStages } from '../../src/composition/cityStages.js';
 
 // The dépêches of the first stages (docs/gameplay/FIRST_STAGES.md): what the city is told depends on who works, who does not, and what stands.
 const tent = (id, type, more = {}) => ({ id, type, level: 0, pop: 6, mealTable: { hunger: {} }, departures: {}, ...more });
-const stagesOf = (city) => readCityStages({ time: 9, tutorial: false, taxesCollected: false, rows: [], tradeOpening: null, month: null, gathering: { aid: 0, treasury: 1000, homes: { count: 2, cost: 400 } }, founderWorkplaces: [], ...city });
+const stagesOf = (city) => readCityStages({ time: 9, moneyStarted: true, tutorial: false, taxesCollected: false, rows: [], tradeOpening: null, month: null, gathering: { aid: 0, treasury: 1000, homes: { count: 2, cost: 400 } }, founderWorkplaces: [], ...city });
 const told = (city) => stagesOf(city).map(({ milestoneId }) => milestoneId);
 
 describe('the first stages of a city', () => {

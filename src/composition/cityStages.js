@@ -134,6 +134,7 @@ function readFoundersWork({ houses, rows, founderWorkplaces }) {
  * @param {ReadonlyArray<object>} city.houses the dwellings of the hamlet, the founders' included, after the moves of the day
  * @param {ReadonlyArray<{ type: string, employees?: object }>} city.rows the buildings that stand
  * @param {number} city.time
+ * @param {boolean} city.moneyStarted whether who works is paid: false while the city lives on gifts
  * @param {boolean} city.tutorial whether the tutorial guides this game
  * @param {boolean} city.taxesCollected whether a founder collects the taxes
  * @param {object | null} city.tradeOpening the cities that start to trade today (readGoals), null when none does
@@ -143,7 +144,7 @@ function readFoundersWork({ houses, rows, founderWorkplaces }) {
  * @param {ReadonlyArray<string>} city.founderWorkplaces the types of workplace the player opened to the founders
  * @returns {Array<{ milestoneId: string, occurrence?: string | number, params?: object }>}
  */
-export function readCityStages({ houses, rows, time, tutorial, taxesCollected, tradeOpening, month, gathering, founderWorkplaces }) {
+export function readCityStages({ houses, rows, time, moneyStarted, tutorial, taxesCollected, tradeOpening, month, gathering, founderWorkplaces }) {
   const told = [...readGoals({ houses, rows, time, tradeOpening, month }), ...readFoundersWork({ houses, rows, founderWorkplaces })];
   const stands = (type) => rows.some((row) => row.type === type);
   const ill = houses.filter(({ outbreak }) => outbreak?.since === time);
@@ -182,7 +183,7 @@ export function readCityStages({ houses, rows, time, tutorial, taxesCollected, t
       },
     });
   }
-  if (earners.size === 0) return told;
+  if (earners.size === 0 || !moneyStarted) return told;
   told.push({ milestoneId: 'first-wages' });
 
   if (homes.some(({ id, departures }) => !earners.has(id) && complains({ departures }))) told.push({ milestoneId: 'homes-without-wage' });
