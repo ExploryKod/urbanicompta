@@ -72,7 +72,7 @@ L'état vient de l'en-tête du document ou de ce que décrivent les [règles du 
 | [Passer par l'habitant](plan/passbycitizen.plan.md) | L'habitant devient un acteur du jeu | fait |
 | [Prix du marché et péremption](plan/PLAN_MARCHE_PRIX_PEREMPTION.md) | Achats du marché et budget | étapes 1 et 2 |
 | [Reprise de l'économie](plan/ECONOMIE_REPRISE.md) | Principes du règlement mensuel, des achats et de l'impôt | document de reprise |
-| [Cartes stratégiques](gameplay/map_pages.plan.md) | Pages monde et hameaux en hexagones | premières étapes livrées |
+| [Cartes stratégiques](gameplay/map_pages.plan.md) | Pages monde et hameaux en hexagones | dépassé : la carte s'ouvre dans le jeu |
 | [Constellation de hameaux](gameplay/multiple_hamlet.plan.md) | Voyage et persistance entre hameaux | en cours à l'écriture |
 | [Nouvelles et dépêches](../src/contexts/intelligence/docs/gameplay.plan.md) | Conception des dépêches | conception |
 

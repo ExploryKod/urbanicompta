@@ -8,7 +8,6 @@ export const PAGE_OPENINGS = Object.freeze({
   '/profile': Object.freeze({ sentence: 'Ouverture du profil…', filled: true }),
   '/editor': Object.freeze({ sentence: 'Ouverture de l’éditeur…', filled: true }),
   '/settings': Object.freeze({ sentence: 'Ouverture des paramètres…', filled: true }),
-  '/world': Object.freeze({ sentence: 'Ouverture de la carte du monde…', filled: true }),
   '/download': Object.freeze({ sentence: 'Ouverture de la page d’installation…', filled: true }),
   '/assets': Object.freeze({ sentence: 'Ouverture de la galerie…', filled: true }),
   '/credits': Object.freeze({ sentence: 'Ouverture des crédits…', filled: false }),

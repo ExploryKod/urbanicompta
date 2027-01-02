@@ -32,6 +32,7 @@ import {
   exitConstructionMode,
   isConstructionModeActive,
 } from '../tools/ConstructionMode.js';
+import { initWorldMapScreen } from '../maps/WorldMapScreen.js';
 import { initHamletSwitcher } from '../hamlets/hamletSwitcher.js';
 import { initBottomModeRadio } from '../tools/BottomModeRadio.js';
 import { initBuildToolHoverPreview } from '../tools/BuildToolHoverPreview.js';
@@ -96,6 +97,7 @@ export async function initAppBoot() {
     },
   });
   initHamletSwitcher({ getGame: getSessionGame });
+  initWorldMapScreen({ getScene: getSessionScene });
   initBottomModeRadio({ getGame: getSessionGame });
   initBuildToolHoverPreview();
   initEditorNatureToolbar({ invokeSetActiveTool });

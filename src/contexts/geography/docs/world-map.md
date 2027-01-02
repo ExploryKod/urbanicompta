@@ -6,6 +6,14 @@ Phaser is gone from the code (steps 3 and 4 of section 6, done together and with
 to do: the **port**, the scene description and the catalogs (step 1), then the world events (step 5). Decided with the project's owner: the map stays 2D, keeps its look (the Kenney hexagons), and is first drawn
 on a **Canvas** by an adapter; Phaser (or Pixi, SVG, Three.js) can come back later as another adapter. The game's rules never depend on a renderer.
 
+## 0. Where it opens
+
+The map is a screen of the game's page, over the city (`presentation/dom/maps/WorldMapScreen.js`), not a page of its own: a page would throw the city away and build it again on the way back. So:
+
+- **The city stays in memory** and is found again as it was (its camera, the tool in hand). The days stop as under any panel (`PopupManager.js`), and the city is not drawn while the map covers it.
+- **The map is kept from one opening to the next** (its pictures, its zoom, what is picked); what it says of the world is read again each time.
+- Another renderer would sit in the same place, in a canvas of its own: nothing is shared with the city's Three.js canvas.
+
 ## 1. Principles
 
 - **The business speaks in hexagons, not in pixels.** A tile (axial coordinates), a terrain kind, a place (hamlet, city) and its state, a marker (a thing

@@ -26,7 +26,9 @@ import { WORLD_MAP_THEME as THEME } from './worldMapTheme.js';
  *   selectedHamletId?: string | null,
  *   onCitySelected?: (cityId: string) => void,
  *   onHamletSelected?: (hamletId: string) => void,
- * }} WorldMapOptions `view` is what `getWorldMapView()` answers: the hamlets and the cities, each with its hex and its sprite key
+ *   onReady: () => void,
+ *   onFailed: (error: Error) => void,
+ * }} WorldMapOptions `view` is what `getWorldMapView()` answers: the hamlets and the cities, each with its hex and its sprite key; `onReady` once the map's pictures are in, `onFailed` if they cannot be
  *
  * @typedef {{ atlasId: string, frame: string }} FrameRef
  */
@@ -54,7 +56,7 @@ class CanvasWorldMap {
    * @param {HTMLElement} host
    * @param {WorldMapOptions} options
    */
-  constructor(host, { view, selectedCityId = null, selectedHamletId = null, onCitySelected, onHamletSelected }) {
+  constructor(host, { view, selectedCityId = null, selectedHamletId = null, onCitySelected, onHamletSelected, onReady, onFailed }) {
     this.host = host;
     this.view = view;
     this.selectedCityId = selectedCityId;
@@ -105,7 +107,10 @@ class CanvasWorldMap {
     this.#resize();
 
     this.canvas.setAttribute('aria-busy', 'true');
-    this.#loadAtlases().catch((error) => console.error('[world-map] the map cannot be drawn:', error));
+    this.#loadAtlases().then(() => { if (!this.destroyed) onReady(); }, (error) => {
+      console.error('[world-map] the map cannot be drawn:', error);
+      if (!this.destroyed) onFailed(error);
+    });
   }
 
   /**

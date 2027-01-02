@@ -92,11 +92,12 @@ export function renderWorldMapShell(view, selection = {}) {
   };
 
   return html`
-    <div class="map-page-body">
-      <div class="map-page-canvas trade-map-canvas world-map-host" id="world-map-host">
+    <div class="world-map-body">
+      <div class="world-map-host" id="world-map-host">
         <div id="world-map-view" class="world-map-view" aria-label="Carte hexagonale du monde"></div>
+        <p id="world-map-waiting" class="world-map-waiting" role="status" hidden></p>
       </div>
-      <div class="map-page-panel trade-map-panel" id="world-map-panel">
+      <div class="trade-map-panel" id="world-map-panel">
         ${renderWorldMapPanel(view, panelSelection)}
       </div>
     </div>`;

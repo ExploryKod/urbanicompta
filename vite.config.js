@@ -39,8 +39,6 @@ export default defineConfig(({ mode }) => {
       input: {
         main: resolve(__dirname, 'index.html'),
         game: resolve(__dirname, 'game.html'),
-        hamlets: resolve(__dirname, 'hamlets.html'),
-        world: resolve(__dirname, 'world.html'),
         missions: resolve(__dirname, 'missions.html'),
         profile: resolve(__dirname, 'profile.html'),
         editor: resolve(__dirname, 'editor.html'),

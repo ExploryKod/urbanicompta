@@ -67,6 +67,9 @@ class PopupManager {
             this.popupConfigs.set(id, { ...blocking });
         }
 
+        // (its own canvas is the map: only the city's is put out of reach)
+        this.popupConfigs.set('world-map-screen', { ...blocking, canvasSelectors: ['#game-window canvas'] });
+
         // Popups de sélection d'objets (ne pas bloquer les événements clavier / souris jeu)
         this.popupConfigs.set('panel-layout', {
             shouldBlockEvents: false,

@@ -3,22 +3,18 @@ import { mountWorldMap } from '../../world-map/canvas/CanvasWorldMap.js';
 import { CityExchangeModal } from './CityExchangeModal.js';
 import { html } from '../shell/safeHtml.js';
 
-/**
- * @param {HTMLElement} root
- * @param {{ mapApi: object }} deps
- */
+/** What the map shows, what is picked on it and the panel beside it. */
 export class WorldMapController {
   /**
    * @param {HTMLElement} root
-   * @param {{ mapApi: object }} deps
+   * @param {{ mapApi: object, hamletId: string }} deps `hamletId`: the hamlet the player comes from, picked when the map first opens
    */
-  constructor(root, { mapApi }) {
+  constructor(root, { mapApi, hamletId }) {
     this.root = root;
     this.mapApi = mapApi;
     this.view = null;
-    this.selectedCityId = 'urbanicompta';
-    this.selectedHamletId = null;
-    this.messageTimeout = null;
+    this.selectedCityId = null;
+    this.selectedHamletId = hamletId;
     /** @type {ReturnType<typeof mountWorldMap> | null} */
     this.mapHandle = null;
     /** @type {HTMLElement | null} */
@@ -29,20 +25,14 @@ export class WorldMapController {
     this.exchangeModal = new CityExchangeModal();
   }
 
-  async init() {
+  /** Shows the map as the world is now: its first time, or again. */
+  async show() {
     this.view = await this.mapApi.getWorldMapView();
-    const params = new URLSearchParams(window.location.search);
-    const hamletFromUrl = params.get('hamlet');
-    const validHamlet = hamletFromUrl
-      && this.view.hamlets.some((hamlet) => hamlet.id === hamletFromUrl);
-    if (validHamlet) {
-      this.selectedHamletId = hamletFromUrl;
-      this.selectedCityId = null;
-    }
-    this.mountLayout();
+    if (!this.mapHost) this.mountLayout();
     this.updateStats();
     await this.updatePanel();
-    this.mountMap();
+    if (this.mapHandle) this.mapHandle.refresh(this.view, this.getSelection());
+    else this.mountMap();
   }
 
   getSelection() {
@@ -56,18 +46,27 @@ export class WorldMapController {
     if (!this.view) return;
     this.root.innerHTML = html`${renderWorldMapShell(this.view, this.getSelection())}`;
     this.mapHost = this.root.querySelector('#world-map-view');
+    this.waitingEl = this.root.querySelector('#world-map-waiting');
   }
 
   mountMap() {
     if (!this.mapHost || !this.view) return;
 
-    this.mapHandle?.destroy();
+    this.waitingEl.textContent = 'Chargement de la carte…';
+    this.waitingEl.hidden = false;
     this.mapHandle = mountWorldMap(this.mapHost, {
       view: this.view,
       selectedCityId: this.selectedCityId,
       selectedHamletId: this.selectedHamletId,
       onCitySelected: (cityId) => this.handleCitySelected(cityId),
       onHamletSelected: (hamletId) => this.handleHamletSelected(hamletId),
+      onReady: () => { this.waitingEl.hidden = true; },
+      // Its pictures did not come: the next opening asks for them again.
+      onFailed: () => {
+        this.mapHandle.destroy();
+        this.mapHandle = null;
+        this.waitingEl.textContent = 'Les images de la carte n’ont pas pu être chargées. Rouvrez la carte pour réessayer.';
+      },
     });
   }
 
@@ -88,13 +87,6 @@ export class WorldMapController {
     this.selectedHamletId = hamletId;
     this.selectedCityId = null;
     this.updatePanel();
-    this.mapHandle?.refresh(this.view, this.getSelection());
-  }
-
-  async refresh() {
-    this.view = await this.mapApi.getWorldMapView();
-    this.updateStats();
-    await this.updatePanel();
     this.mapHandle?.refresh(this.view, this.getSelection());
   }
 
@@ -133,36 +125,5 @@ export class WorldMapController {
         entry: this.currentTradeInfo?.entry ?? null,
       });
     });
-  }
-
-  showMessage(message, type = 'info') {
-    let container = document.getElementById('world-map-message');
-    if (!container) {
-      container = document.createElement('div');
-      container.id = 'world-map-message';
-      container.className = 'world-map-message';
-      document.body.appendChild(container);
-    }
-
-    container.textContent = message;
-    container.dataset.type = type;
-    container.hidden = false;
-
-    if (this.messageTimeout) {
-      clearTimeout(this.messageTimeout);
-    }
-    this.messageTimeout = setTimeout(() => {
-      container.hidden = true;
-    }, 5000);
-  }
-
-
-  destroy() {
-    this.exchangeModal.close();
-    this.mapHandle?.destroy();
-    this.mapHandle = null;
-    if (this.messageTimeout) {
-      clearTimeout(this.messageTimeout);
-    }
   }
 }

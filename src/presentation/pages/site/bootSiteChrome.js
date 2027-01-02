@@ -15,13 +15,12 @@ import { mountCookieConsent } from './mountCookieBanner.js';
  *
  * `infoLines` : lignes d'information de la page, dans le même pied de page.
  *
- * `opensLater` : la page attend encore des données avant de montrer quelque chose ; elle dit elle-même qu'elle est ouverte (`pageIsOpen`).
  *
- * @param {{ cookieAutoOpen?: boolean, legalFooter?: boolean, beforeCookies?: Promise<void>, infoLines?: string[], opensLater?: boolean }} [options]
+ * @param {{ cookieAutoOpen?: boolean, legalFooter?: boolean, beforeCookies?: Promise<void>, infoLines?: string[] }} [options]
  */
-export function bootSiteChrome({ cookieAutoOpen = false, legalFooter = true, beforeCookies = Promise.resolve(), infoLines, opensLater = false } = {}) {
+export function bootSiteChrome({ cookieAutoOpen = false, legalFooter = true, beforeCookies = Promise.resolve(), infoLines } = {}) {
   watchLinks();
-  if (!opensLater) pageIsOpen();
+  pageIsOpen();
   dropMarkupOfOtherPlace();
   initUpdateNotice();
   if (legalFooter) {

@@ -7,7 +7,7 @@ import { html } from '../shell/safeHtml.js';
  * (see SupplyTraceability.recordMerchantSale). Separate from the building-info-panel system on
  * purpose (a city is not a building — no buildingRow/supplyView/construction context to fake), but
  * it reuses the same shared bits that were never building-specific to begin with: modalFocus.js's
- * focus trap, and the same tab-strip markup shape (see world.html) so a later tab (diplomacy…) is
+ * focus trap, and the same tab-strip markup shape (see game.html) so a later tab (diplomacy…) is
  * just another button + panel, same as the building panel's own tabs.
  */
 

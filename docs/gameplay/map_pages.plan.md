@@ -2,7 +2,9 @@
 
 Document de conception et feuille de route pour les pages **`/world`** (monde extérieur) et **`/hamlets`** (royaume interne), rendues en **grille hexagonale** avec le pack **Kenney Hexagon** et **Phaser 4**, tout en conservant l’architecture Urbanicompta (BC + `mapApi`, pas de Dexie dans les scènes).
 
-**Statut :** S1–S2 livrés (view models + pages statiques SVG/DOM) — S2.5+ à faire (hex + Phaser)  
+**À jour :** la carte n'est plus une page et Phaser n'est plus dans le projet : elle est dessinée sur un canvas et s'ouvre par-dessus la ville. Ce qui suit est gardé pour l'historique ; l'état présent est dans [`world-map.md`](../../src/contexts/geography/docs/world-map.md).
+
+**Statut à l'écriture :** S1–S2 livrés (view models + pages statiques SVG/DOM) — S2.5+ à faire (hex + Phaser)  
 **Branche :** `feature/hamlets-rule` (ou dérivée cartes)  
 **Références :** [`hex_plan_kenney_hexagon.md`](../../../hex_plan_kenney_hexagon.md), [`map.md`](../../../map.md), [`phaser_three.md`](../../../phaser_three.md), [`multiple_hamlet.plan.md`](multiple_hamlet.plan.md), [`commerce/docs/gameplay.plan.md`](../../src/contexts/commerce/docs/gameplay.plan.md)
 

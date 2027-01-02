@@ -852,9 +852,6 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
       activeChip.title = `Hameau actif : ${activeHamlet.name}`;
       activeChip.hidden = false;
     }
-    for (const link of document.querySelectorAll('a[href="/world"]')) {
-      link.href = `/world?hamlet=${getActiveHamletId()}`;
-    }
     const rows = await constructionApi.listAllBuildingRows();
     await loaderManager.step('rows');
     const mapLayoutId = getMissionMapLayoutId();

@@ -49,7 +49,7 @@
     <link rel="stylesheet" href="/src/presentation/dom/styles/modals/work-section.css" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="/src/presentation/dom/styles/modals/storage-section.css" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="/src/presentation/dom/styles/modals/clients-section.css" media="print" onload="this.media='all'">
-    <link rel="stylesheet" href="/src/presentation/dom/styles/modals/trade-map.css" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="/src/presentation/dom/styles/modals/world-map.css" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="/src/presentation/dom/styles/modals/health-section.css" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="/src/presentation/dom/styles/modals/archives-panel.css" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="/src/presentation/dom/styles/modals/commerce-section.css" media="print" onload="this.media='all'">
@@ -70,7 +70,7 @@
         <link rel="stylesheet" href="/src/presentation/dom/styles/modals/work-section.css">
         <link rel="stylesheet" href="/src/presentation/dom/styles/modals/storage-section.css">
         <link rel="stylesheet" href="/src/presentation/dom/styles/modals/clients-section.css">
-        <link rel="stylesheet" href="/src/presentation/dom/styles/modals/trade-map.css">
+        <link rel="stylesheet" href="/src/presentation/dom/styles/modals/world-map.css">
         <link rel="stylesheet" href="/src/presentation/dom/styles/modals/health-section.css">
         <link rel="stylesheet" href="/src/presentation/dom/styles/modals/archives-panel.css">
         <link rel="stylesheet" href="/src/presentation/dom/styles/modals/commerce-section.css">
@@ -391,12 +391,13 @@
 
         <div id="hud-build-row" class="legend-btns-container legend-btns-container--mobile">
               <div class="legend-btns world-map-link">
-                <a
-                  href="/world"
+                <button
+                  type="button"
                   id="world-map-link-btn"
                   class="toolbar-toggle-btn world-map-link__btn"
                   title="Carte du monde"
                   aria-label="Ouvrir la carte du monde"
+                  aria-haspopup="dialog"
                 >
                   <span class="toolbar-toggle-icon world-map-link__icon" aria-hidden="true">
                     <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -408,7 +409,7 @@
                     </svg>
                   </span>
                   <span class="sr-only">Carte du monde</span>
-                </a>
+                </button>
               </div>
               <div class="legend-btns hamlet-switcher-link">
                 <button
@@ -3938,6 +3939,44 @@
         <button id="cheat-code-submit" type="submit">OK</button>
     </form>
     <p id="cheat-code-feedback" hidden></p>
+</div>
+
+<!-- The map of the world, over the city (WorldMapScreen.js) -->
+<div id="world-map-screen" class="world-map-screen" role="dialog" aria-modal="true" aria-labelledby="world-map-title" aria-hidden="true" hidden>
+    <header class="world-map-header">
+        <button type="button" id="world-map-close-btn" class="world-map-exit-btn" title="Retour à la ville" aria-label="Retour à la ville">
+            <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-house">
+                <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/>
+                <path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+            </svg>
+        </button>
+        <h2 id="world-map-title">Monde</h2>
+        <p id="world-map-stats" class="world-map-stats" aria-live="polite"></p>
+    </header>
+    <div id="world-map-root" class="world-map-root"></div>
+    <div id="city-exchange-overlay" class="city-exchange-overlay" role="dialog" aria-modal="true" aria-labelledby="city-exchange-title" aria-hidden="true" inert>
+        <div class="city-exchange-backdrop" aria-hidden="true"></div>
+        <div class="city-exchange-panel">
+            <header class="city-exchange__header">
+                <h2 id="city-exchange-title">Échanges</h2>
+                <button type="button" class="panel-close-btn" id="city-exchange-close-btn" title="Fermer" aria-label="Fermer les échanges">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle-x" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10"/>
+                        <path d="m15 9-6 6"/>
+                        <path d="m9 9 6 6"/>
+                    </svg>
+                </button>
+            </header>
+            <div class="city-exchange__tabs" role="tablist" aria-label="Sections des échanges">
+                <button type="button" role="tab" id="city-exchange-tab-commerce" data-tab="commerce" aria-controls="city-exchange-panel-commerce" aria-selected="true" tabindex="0">💰 Commerce</button>
+                <button type="button" role="tab" id="city-exchange-tab-culture" data-tab="culture" aria-controls="city-exchange-panel-culture" aria-selected="false" tabindex="-1">🏛 Culture</button>
+            </div>
+            <div class="city-exchange__body">
+                <div id="city-exchange-panel-commerce" role="tabpanel" class="city-exchange__tabpanel is-active" aria-labelledby="city-exchange-tab-commerce" tabindex="0"></div>
+                <div id="city-exchange-panel-culture" role="tabpanel" class="city-exchange__tabpanel" aria-labelledby="city-exchange-tab-culture" tabindex="0"></div>
+            </div>
+        </div>
+    </div>
 </div>
 
 <script type="module" src="/src/main.js"></script>

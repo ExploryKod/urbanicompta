@@ -1,14 +1,10 @@
 import { buildWorldMapView } from '../contexts/geography/application/queries/buildWorldMapView.js';
 import { listHamletsWithAccess } from '../core/persistence/hamlet/hamletAccess.js';
 import { getActiveHamletId } from '../core/persistence/hamlet/hamletSession.js';
+import { getOrCreateTradeContext } from './createTradeContext.js';
 
-/**
- * @param {object} [deps]
- * @param {{ getCityTradeInfo: (cityId: string) => Promise<object> }} [deps.trade]
- */
-export function createMapSessionApi(deps = {}) {
-  const { trade } = deps;
-
+/** What the map of the world reads, from the game that is running. */
+export function createMapSessionApi() {
   return Object.freeze({
     async getWorldMapView() {
       return buildWorldMapView({ listHamletsWithAccess, getActiveHamletId });
@@ -20,8 +16,7 @@ export function createMapSessionApi(deps = {}) {
      * @param {string} cityId
      */
     async getCityTradeInfo(cityId) {
-      if (!trade) throw new Error('[mapSessionApi] getCityTradeInfo needs the trade context: none was given');
-      return trade.getCityTradeInfo(cityId);
+      return getOrCreateTradeContext().getCityTradeInfo(cityId);
     },
   });
 }

@@ -2508,6 +2508,8 @@ export function createScene(_gameStore, assetManager, deps) {
     }
 
     function start() {
+        // Time has passed while nothing was drawn: nobody walks all of it in one step.
+        lastFrameTime = performance.now();
         renderer.setAnimationLoop(draw);
     }
 

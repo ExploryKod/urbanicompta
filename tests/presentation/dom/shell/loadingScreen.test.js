@@ -41,12 +41,11 @@ describe('the loading screen', () => {
   });
 
   test('every page a player goes to says it is opening', () => {
-    // (/hamlets only sends on to the map of the world)
-    for (const page of ['', ...PAGES.filter((name) => name !== 'hamlets')]) expect(pageOpeningHtml(`/${page}`)).toContain('id="page-opening"');
+    for (const page of ['', ...PAGES]) expect(pageOpeningHtml(`/${page}`)).toContain('id="page-opening"');
   });
 
   test('each page that has the screen leaves its place for it, and loads its sheet', () => {
-    for (const page of ['game', 'index', 'missions', 'editor', 'world']) {
+    for (const page of ['game', 'index', 'missions', 'editor']) {
       const html = fs.readFileSync(`${page}.html`, 'utf8');
       expect(html).toContain(`<!-- loading-screen: ${page === 'game' ? 'shown' : 'hidden'} -->`);
       expect(html).toContain('/src/presentation/dom/styles/loading-screen.css');

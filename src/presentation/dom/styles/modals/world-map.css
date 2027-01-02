@@ -1,0 +1,239 @@
+@import './trade-map.css';
+@import './city-exchange.css';
+
+/*
+ * The map of the world, over the whole game (WorldMapScreen.js). At the layer of the panels: a dépêche or a question that comes is over it.
+ * It comes from nearer and settles, as if one stepped back from the city.
+ */
+.world-map-screen {
+  --trade-map-bg: #fafafa;
+  --trade-map-surface: #fff6f0;
+  --trade-map-border: #dee2e6;
+  --trade-map-text: var(--primary);
+  --trade-map-muted: #5c6570;
+  --trade-map-cta: var(--cta);
+  --trade-map-cta-soft: rgba(251, 129, 34, 0.18);
+  --trade-map-danger: #9c2939;
+  --trade-map-success: #28a745;
+
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-index-modal);
+  display: flex;
+  flex-direction: column;
+  padding:
+    env(safe-area-inset-top, 0px)
+    env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px)
+    env(safe-area-inset-left, 0px);
+  background: var(--trade-map-bg);
+  color: var(--trade-map-text);
+  text-align: left;
+  opacity: 0;
+  transform: scale(1.12);
+  transition: opacity 0.25s ease-out, transform 0.25s ease-out;
+}
+
+.world-map-screen.active {
+  opacity: 1;
+  transform: none;
+}
+
+.world-map-screen[hidden] {
+  display: none !important;
+}
+
+.world-map-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 8px 16px;
+}
+
+.world-map-header h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.world-map-stats {
+  margin: 0;
+  font-size: 13px;
+  color: var(--trade-map-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.world-map-exit-btn {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: var(--border-radius-small);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.world-map-exit-btn:hover {
+  background: #fff6f0;
+  color: var(--cta);
+}
+
+.world-map-exit-btn:focus-visible {
+  outline: 3px solid var(--cta);
+  outline-offset: 2px;
+}
+
+.world-map-root {
+  flex: 1;
+  min-height: 0;
+}
+
+.world-map-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(260px, 28vw, 340px);
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
+}
+
+.world-map-host {
+  position: relative;
+  min-height: 0;
+  background: #1a3a5c;
+}
+
+.world-map-view {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.world-map-waiting {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  margin: 0;
+  padding: 24px;
+  color: #fff;
+  font-size: 16px;
+  pointer-events: none;
+}
+
+.world-map-waiting[hidden] {
+  display: none;
+}
+
+/* The place picked, beside the map */
+.world-map-screen .trade-map-panel {
+  min-height: 0;
+  max-height: none;
+  padding: 16px 20px;
+  border-top: none;
+}
+
+.world-map-screen .trade-map-panel-category {
+  background: #fff;
+}
+
+.world-map-screen .trade-map-panel-route.potential {
+  background: #f8f9fa;
+}
+
+.world-map-screen .trade-map-trade-block {
+  padding: 12px 0 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+}
+
+/* The canvas fills its view without giving it a size of its own (no feedback between the two). A finger drags the map: the page does not scroll under it. */
+.world-map-view .world-map-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* (a panel that opens over the map takes the clicks of every canvas away: this one has its own) */
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The names of the places, over the canvas: sharp text whatever the zoom, placed by the adapter. */
+.world-map-labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.world-map-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  white-space: nowrap;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  line-height: 1.2;
+  /* an outline in the sea's dark, as the names were drawn */
+  text-shadow:
+    -1.5px 0 #1d2228, 1.5px 0 #1d2228, 0 -1.5px #1d2228, 0 1.5px #1d2228,
+    -1.5px -1.5px #1d2228, 1.5px -1.5px #1d2228, -1.5px 1.5px #1d2228, 1.5px 1.5px #1d2228;
+  will-change: transform;
+}
+
+.world-map-label--city {
+  font-size: 13px;
+  color: #f4f5f6;
+}
+
+.world-map-label--hamlet {
+  font-size: 11px;
+  color: #e8edf2;
+}
+
+.world-map-label--locked {
+  font-style: italic;
+  color: #c9bba8;
+  opacity: 0.82;
+}
+
+.world-map-label--selected {
+  font-weight: 600;
+}
+
+.world-map-label--locked.world-map-label--selected {
+  opacity: 0.95;
+}
+
+@media (max-width: 700px) {
+  .world-map-label--city {
+    font-size: 14px;
+  }
+
+  .world-map-label--hamlet {
+    font-size: 12px;
+  }
+}
+
+/* A phone held upright: the place picked goes under the map, at a height that does not change with what it says */
+@media (max-width: 860px) and (orientation: portrait) {
+  .world-map-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) 38%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .world-map-screen {
+    transition: none;
+  }
+}
