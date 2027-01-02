@@ -2,6 +2,7 @@ import { listHamlets } from '../../../../core/persistence/hamlet/hamletSession.j
 import { renderCityLedger, renderCityLedgerMessage } from '../../compta/livret/CityLedgerPresenter.js';
 import { renderBalanceSheet, renderIncomeStatement, renderTrialBalance } from '../../compta/cityStatements/CityStatementsPresenter.js';
 import { getSessionGameTime } from '../../../../composition/sessionRuntime.js';
+import { isBeforeFounding } from '../../../../shared/time/TimeCalendar.js';
 import { TimeManager } from '../../../../shared/time/TimeManager.js';
 import { buildingName } from '../../shell/CatalogVocabulary.js';
 import { formatEuro } from '../../../../contexts/accounting/presentation/formatMoney.js';
@@ -192,14 +193,14 @@ export class FinancesSectionPresenter {
 
   /**
    * The month before the current one — the current month's own lines are still open (see loadProducerRanking).
-   * Null in the game's very first month (year 0, January): there is no earlier month to show.
+   * Null in the game's very first month: there is no earlier month to show.
    */
   #lastSettledMonth() {
     const now = TimeManager.getTimeInfo(getSessionGameTime());
-    if (now.year === 0 && now.monthIndex === 0) return null;
-    return now.monthIndex === 0
+    const settled = now.monthIndex === 0
       ? { year: now.year - 1, monthIndex: TimeManager.MONTHS.length - 1 }
       : { year: now.year, monthIndex: now.monthIndex - 1 };
+    return isBeforeFounding(settled) ? null : settled;
   }
 
   /** Until the journal is read, no figure is shown: each one reads "…", never a stale or a zero value. */

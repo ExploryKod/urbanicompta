@@ -1,3 +1,4 @@
+import { playSound } from '../../audio/SoundPlayer.js';
 import { createModalFocusSession } from './modalFocus.js';
 import { PATH_TAKEN_EVENT } from './interfacePath.js';
 import { renderRichText } from './richText.js';
@@ -107,6 +108,7 @@ export function confirmModal({ title, message, items = [], content: picker = nul
     });
 
     document.body.appendChild(modal);
+    playSound(cancelLabel === null ? 'panelOpen' : 'question');
     onOpen?.({ confirm });
     // Focus starts on "no": a stray Enter must not destroy anything.
     session = createModalFocusSession({ panel: modal, onEscape: () => answer(false), initialFocus: cancelLabel === null ? confirm : cancel });

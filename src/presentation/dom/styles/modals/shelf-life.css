@@ -49,6 +49,21 @@
 .shelf-life-bar--solidity-sound .shelf-life-bar__fill { background: #4a9d5b; }
 .shelf-life-bar--solidity-warning .shelf-life-bar__fill { background: #e08a1e; }
 .shelf-life-bar--solidity-at-risk .shelf-life-bar__fill { background: #cf3d2e; }
+.building-state-fire__causes {
+  display: grid;
+  gap: 6px;
+  max-width: 420px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+.building-state-fire__causes li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.building-state-fire__causes strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .building-state-solidity__text {
   margin: 6px 0 0;
   font-size: 0.9rem;

@@ -1,5 +1,5 @@
 import { describe, test, expect } from '@jest/globals';
-import { EXPLORER_POST, FOUNDER_POSTS,FOUNDER_POST_SEATS, founderWorkPost, TAX_COLLECTOR_POST, WOOD_GATHERER_POST, workplaceOfPost } from '../../../src/shared/population/FounderPostCatalog.js';
+import { DIGGER_POST, EXPLORER_POST, FOUNDER_POSTS,FOUNDER_POST_SEATS, founderWorkPost, TAX_COLLECTOR_POST, WOOD_GATHERER_POST, workplaceOfPost } from '../../../src/shared/population/FounderPostCatalog.js';
 import { getFoundingCamp } from '../../../src/shared/gameplay/foundingCamp.js';
 import { FOUNDER_TRADES } from '../../../src/shared/population/FounderTradeCatalog.js';
 import { travellerAmong } from '../../../src/shared/population/founderTrades.js';
@@ -13,22 +13,22 @@ const shared = (choices, away = 0) => Object.fromEntries(Object.entries(founders
 
 describe('Employment — the founders\' posts', () => {
   test('a new game has every founder gathering, and each post can hold them all', () => {
-    expect(shared({})).toEqual({ 'founder-forager': founders, [WOOD_GATHERER_POST]: 0, 'founder-builder': 0, [TAX_COLLECTOR_POST]: 0, [EXPLORER_POST]: 0 });
+    expect(shared({})).toEqual({ 'founder-forager': founders, [WOOD_GATHERER_POST]: 0, 'founder-builder': 0, [TAX_COLLECTOR_POST]: 0, [EXPLORER_POST]: 0, [DIGGER_POST]: 0 });
     expect(FOUNDER_POST_SEATS).toBe(founders);
   });
 
   test('a founder on a journey holds the explorer\'s post until he is back, whatever the plan becomes', () => {
-    expect(shared({}, 1)).toEqual({ 'founder-forager': founders - 1, [WOOD_GATHERER_POST]: 0, 'founder-builder': 0, [TAX_COLLECTOR_POST]: 0, [EXPLORER_POST]: 1 });
+    expect(shared({}, 1)).toEqual({ 'founder-forager': founders - 1, [WOOD_GATHERER_POST]: 0, 'founder-builder': 0, [TAX_COLLECTOR_POST]: 0, [EXPLORER_POST]: 1, [DIGGER_POST]: 0 });
     expect(shared(withStaffingRule({}, EXPLORER_POST, { priority: 1, limit: 1 }), 1)[EXPLORER_POST]).toBe(1);
   });
 
   test('the boxes are served in order, a box in turn, up to the open posts', () => {
     const collector = withStaffingRule({}, TAX_COLLECTOR_POST, { priority: 1 });
-    expect(shared(collector)).toEqual({ 'founder-forager': 3, [WOOD_GATHERER_POST]: 0, 'founder-builder': 0, [TAX_COLLECTOR_POST]: 3, [EXPLORER_POST]: 0 });
-    expect(shared(withStaffingRule(collector, TAX_COLLECTOR_POST, { limit: 1 }))).toEqual({ 'founder-forager': 5, [WOOD_GATHERER_POST]: 0, 'founder-builder': 0, [TAX_COLLECTOR_POST]: 1, [EXPLORER_POST]: 0 });
+    expect(shared(collector)).toEqual({ 'founder-forager': 3, [WOOD_GATHERER_POST]: 0, 'founder-builder': 0, [TAX_COLLECTOR_POST]: 3, [EXPLORER_POST]: 0, [DIGGER_POST]: 0 });
+    expect(shared(withStaffingRule(collector, TAX_COLLECTOR_POST, { limit: 1 }))).toEqual({ 'founder-forager': 5, [WOOD_GATHERER_POST]: 0, 'founder-builder': 0, [TAX_COLLECTOR_POST]: 1, [EXPLORER_POST]: 0, [DIGGER_POST]: 0 });
     const closed = Object.keys(FOUNDER_POSTS).reduce((choices, post) => withStaffingRule(choices, post, { limit: 0 }), {});
     // Whoever has nothing else to do gathers.
-    expect(Object.values(shared(closed))).toEqual([founders, 0, 0, 0, 0]);
+    expect(Object.values(shared(closed))).toEqual([founders, 0, 0, 0, 0, 0]);
   });
 
   test('those named to a workplace are at its post, and the others share out the rest', () => {

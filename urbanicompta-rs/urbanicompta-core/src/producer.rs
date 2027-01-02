@@ -490,6 +490,7 @@ impl<'a> Run<'a> {
             legs,
             loan: None,
             shares: None,
+            days: None,
             loan_id: None,
             payslip,
         };

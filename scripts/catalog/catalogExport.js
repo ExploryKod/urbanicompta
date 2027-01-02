@@ -31,6 +31,8 @@ import * as payables from '../../src/contexts/accounting/domain/catalogs/Payable
 import * as producerCharges from '../../src/contexts/accounting/domain/catalogs/ProducerChargeCatalog.js';
 import * as treasury from '../../src/contexts/accounting/domain/catalogs/TreasuryCatalog.js';
 import * as yearClosing from '../../src/contexts/accounting/domain/policies/YearClosingPolicy.js';
+import * as equipment from '../../src/shared/equipment/EquipmentCatalog.js';
+import * as fires from '../../src/shared/fire/FireCatalog.js';
 import * as employmentSectors from '../../src/contexts/employment/domain/catalogs/EmploymentSectorCatalog.js';
 import * as disasters from '../../src/contexts/gameplay/domain/catalogs/DisasterEventCatalog.js';
 import * as worldCities from '../../src/contexts/geography/domain/catalogs/WorldCityCatalog.js';
@@ -154,7 +156,7 @@ export const CATALOG_MODULES = Object.freeze({
   buildings, bank, benefactorGift, companyAid, depreciation, externalLenders, fiscalRates, labourMarket, objectives, payables, producerCharges, treasury,
   employmentSectors, disasters, worldCities, demographics, insurance, legalForms, pcgJournal, sicknessCover, socialFunds, stateArrears, climate, hamlets, landUses, citizens,
   citizenStatuses, departureCauses, outbreaks, householdIncome, houseMoves, feats, immigration, development, castle, constructionSites, housingFinance, founderPosts, founderTrades, meals, wildFoods, healthFactors, hungerCauses, skills, socialCategories, collectionRefusals, resourceCategories, scarcity, valueChain,
-  vatCategories, solidity, terrain, trade, yearClosing,
+  vatCategories, solidity, equipment, fires, terrain, trade, yearClosing,
 });
 
 /**

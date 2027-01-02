@@ -45,9 +45,9 @@ function describeEnvironment(base, factors, house, periodKey, around) {
       const levels = Math.min(workplaceExposure, factor.maxUnits);
       points = levels === 0 ? 0 : factor.pointsPerUnit * levels;
     } else if (factor.measure === 'proximity') {
-      // Takes points off, in proportion to the share of sick neighbours, less where the house is covered by a doctor or a hospital.
+      // Takes points off, in proportion to the share of sick neighbours, less where the house is covered by a doctor or a hospital, and where its equipment washes the people and the linen.
       const covered = factor.protection.requirements.some((requirement) => describeTierRequirements([requirement], context)[0].met);
-      const taken = factor.pointsAtFull * neighbourSickShare * (covered ? 1 - factor.protection.reducesBy : 1);
+      const taken = factor.pointsAtFull * neighbourSickShare * (covered ? 1 - factor.protection.reducesBy : 1) * ((house.equipped?.contagionPercent ?? 100) / 100);
       points = taken === 0 ? 0 : taken;
     } else if (factor.measure === 'unemployment') {
       // Takes points off, in proportion to the share of the job seekers who have none.
@@ -55,6 +55,9 @@ function describeEnvironment(base, factors, house, periodKey, around) {
     } else if (factor.measure === 'hunger') {
       // Takes its points off when the house went hungry at its last consumption.
       points = didHouseGoHungryLastConsumption(house.lastConsumption) ? factor.points : 0;
+    } else if (factor.measure === 'comfort') {
+      // What its equipment gives, as the day wrote it; a house without any has nothing.
+      points = house.equipped?.mindPoints ?? 0;
     } else if (factor.measure === 'unmet') {
       // Takes its points off as long as the requirement does not hold.
       points = describeTierRequirements([factor.requirement], context)[0].met ? 0 : factor.points;

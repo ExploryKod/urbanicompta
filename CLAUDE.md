@@ -130,6 +130,13 @@ The upkeep paid goes to the construction yards, each up to what its paid workers
 the city. Whether a city can live is read from what enters and leaves it (`ExternalBalancePolicy`, from the journal: a new type of écriture with no other side must be put in one of its groups), not from its Treasury alone:
 `docs/gameplay/PLAN_CITY_ECONOMY.plan.md`.
 
+## A building may catch fire, and a real house is equipped
+
+Fires (`fires.rs`, `FireCatalog.js`): every building with a solidity bar has a risk, and a fire is a bar that grows by the day (`blaze` on the row). Firefighters at work put it out at no other cost; without enough of them the neighbours leave their work for
+the day (`atFire`) and need water nearby. The page only takes down what the day says is lost (`SettleFires.js`). Doc: `docs/gameplay/FIRES.md`.
+Equipment (`equipment.rs`, `EquipmentCatalog.js`): one workshop makes it all, the player orders it house by house or for all, the household pays. A dwelling of canvas (`canvasLevel`: tents, and the founders' camp at its first level) takes none and has the
+fire outside. What a house burns always follows its own fire (`hearth_of`, `houseHearth.js`): never read the wood need without it. A game begins in March (`FOUNDING_MONTH`). Doc: `docs/gameplay/HOUSE_EQUIPMENT.md`.
+
 ## Settlers live on what they find, then on their work
 
 Every resident eats a meal a day (`HouseMealPolicy`): what the house gathered first, then the market's baskets. What a gatherer brings back in a day depends on the difficulty (`FORAGER_PORTIONS_BY_DIFFICULTY`, read strictly). What the houses gather beyond the day's meals goes to the granary's common reserve while somebody works there

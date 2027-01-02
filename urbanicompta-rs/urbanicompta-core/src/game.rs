@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use crate::city::{citizens_from_export, world_from_export};
 use crate::city_economy::{CityEconomy, CityFiles, Given, Purchased, purchases_of};
-use crate::castle::{CastleDay, is_kept};
+use crate::castle::{CastleDay, castle_facts, is_kept};
 use crate::chance::Chance;
 use crate::choices::Choices;
 use crate::city_trade::{Duties, TradeLine, TradeState, Traded, Trading};
@@ -34,6 +34,8 @@ use crate::people::{Citizens, house_ids};
 use crate::rules::{WageMove, crop_harvest_factor, has_raw_water};
 use crate::goods_day::goods_of_day;
 use crate::harvest::Conditions;
+use crate::equipment::{equipment_facts, switch_on};
+use crate::fires::{FireDay, fires_of_day};
 use crate::founding::fund_new_companies;
 use crate::gift::{agree, founding_needs, is_agreed, money_since, newcomers_take_part, not_founded, start_money};
 use crate::month_end_inputs::stock_accounts;
@@ -170,6 +172,11 @@ pub struct Game {
     pub partners: BTreeMap<usize, String>,
     /// How well the city is known at the end of the last day played (`prestige_of`), for the screens; null before one.
     pub prestige: Value,
+    /// What the abandoned castle gives the city at the end of the last day played (`castle_facts`), for the screens; null before one.
+    pub castle: Value,
+    /// What the houses may buy to equip themselves (`equipment_facts`), and the fires of the last day (`Fires`), for the screens; null before one.
+    pub equipment: Value,
+    pub fires: Value,
     /// What the last day's month left for the game: the buildings whose upkeep was not paid, what the State left unpaid (centimes),
     /// and the year the housing tax had no collector.
     pub neglected: Vec<String>,
@@ -204,7 +211,7 @@ impl Game {
         let citizens = citizens_from_export(&city)?;
         let sites = Vec::new();
         let wage_moves = Vec::new();
-        Ok(Self { catalogs, city, transactions, month, standing: None, trade: None, prices, chart, hamlet_id, days_per_month, world, citizens, sites, chance: RefCell::new(chance), journal, wage_moves, wage_market: Vec::new(), health_deaths: 0, suicides: 0, outbreak_deaths: BTreeMap::new(), partners: BTreeMap::new(), prestige: Value::Null, neglected: Vec::new(), state_unpaid: BTreeMap::new(), tax_uncollected: None, turn })
+        Ok(Self { catalogs, city, transactions, month, standing: None, trade: None, prices, chart, hamlet_id, days_per_month, world, citizens, sites, chance: RefCell::new(chance), journal, wage_moves, wage_market: Vec::new(), health_deaths: 0, suicides: 0, outbreak_deaths: BTreeMap::new(), partners: BTreeMap::new(), prestige: Value::Null, castle: Value::Null, equipment: Value::Null, fires: Value::Null, neglected: Vec::new(), state_unpaid: BTreeMap::new(), tax_uncollected: None, turn })
     }
 
     /// Takes what the game recorded of the hamlet at a month's opening (`tests/parity/prefabMonth.test.js`), so that the game can leave
@@ -370,6 +377,7 @@ impl Game {
         for (id, building) in world.buildings.iter_mut() {
             building.waits_for_capital = waiting.contains_key(id);
         }
+        switch_on(&prices.catalog, &mut world, date.month_number()).map_err(|error| format!("turn {turn}: {error:?}"))?;
         let (events, rows) = {
             let files = CityFiles { catalogs: &self.catalogs, city: &self.city, transactions: &self.transactions };
             let economy = CityEconomy::new(&files, &world, &self.journal, month.given.clone(), prices)?.with_health(&self.citizens);
@@ -401,7 +409,7 @@ impl Game {
         let goods_row = goods_of_day(&prices.catalog, &world, &events, self.days_per_month, date.year, date.month_index).map_err(failed)?;
         // Those the water or the cold makes ill keep to their bed, and one may die of it.
         let outbreak_deaths =
-            run_outbreaks(&prices.catalog, &mut world, &mut citizens, turn, self.days_per_month, month.lose_mode, &castle, &mut || chance.borrow_mut().draw()).map_err(failed)?;
+            run_outbreaks(&prices.catalog, &mut world, &mut citizens, turn, self.days_per_month, month.lose_mode, &castle, &date.season, &mut || chance.borrow_mut().draw()).map_err(failed)?;
         // The free builders work on the sites, before the day's people arrive.
         let mut sites = self.sites.clone();
         // The day's sales are booked by then, and the State has their VAT.
@@ -421,6 +429,7 @@ impl Game {
                 price: &|world: &World, hub: &str, good: &str| economy.selling_price(world, hub, good),
                 founder_plan,
                 date: stamp,
+                days_per_month: self.days_per_month,
                 gift: prices.free,
                 cash: state_holds,
                 loans: &loans,
@@ -478,6 +487,9 @@ impl Game {
             let found = evolve_health(&prices.catalog, &mut world, &mut citizens, &judged, &mut || Ok(chance.borrow_mut().draw())).map_err(failed)?;
             (health_deaths, suicides) = (found.deaths, found.suicides);
         }
+        // The fires, last: who fights one tomorrow is missing where he works.
+        let fire_day = FireDay { turn, days_per_month: self.days_per_month, drought: !raw_water };
+        let fires = fires_of_day(&prices.catalog, &mut world, &citizens, &fire_day, &mut || chance.borrow_mut().draw()).map_err(failed)?;
         let share_out = |world: &mut World, citizens: &mut Citizens| {
             let demands = site_demands(&prices.catalog, world, founder_plan, &sites).map_err(failed)?;
             let distribution = distribute_workers(&prices.catalog, world, citizens, &month.staffing, founder_plan, free_time, &demands, &date.month, day.day_in_month == 1, turn).map_err(failed)?;
@@ -600,7 +612,16 @@ impl Game {
             Ok(Some((outcome, settings)))
         });
         let prestige = prestige_of(&prices.catalog, &world, &citizens, commercial_partners, castle_kept).map_err(failed)?.to_json();
+        let castle_told = castle_facts(&journal, turn, &castle).map_err(failed);
+        let equipment = equipment_facts(
+            &prices.catalog,
+            &world,
+            |house| cash_of(&journal, &self.hamlet_id, &format!("{house}/particulier")),
+            |id, kind, good| if prices.free { Ok(0) } else { prices.book.selling_price(&prices.catalog, id, kind, good, prices.period) },
+        )
+        .map_err(failed);
         self.journal = journal;
+        let (castle_told, equipment) = (castle_told?, equipment?);
         let mut cut_offs = Vec::new();
         if let Some((outcome, settings)) = written? {
             self.neglected = outcome.settlement.neglected;
@@ -627,6 +648,8 @@ impl Game {
             standing.choices = choices;
         }
         self.prestige = prestige;
+        self.castle = castle_told;
+        (self.equipment, self.fires) = (equipment, fires.to_json());
         self.partners = partners;
         self.citizens = citizens;
         self.sites = sites;

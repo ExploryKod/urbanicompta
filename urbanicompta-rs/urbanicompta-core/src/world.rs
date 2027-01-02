@@ -148,6 +148,56 @@ pub struct Building {
     pub wild_reserve: Option<Fresh>,
     /// A construction company's staff, crew by crew; none in another building.
     pub depot: Option<DepotStaff>,
+    /// What a household bought for its house, by the day each came, and what it ordered, by what the delivery waits for (`equipment.rs`).
+    pub equipment: BTreeMap<String, i64>,
+    pub equipment_orders: BTreeMap<String, String>,
+    /// What that equipment does today; none in a house that has none.
+    pub equipped: Option<Equipped>,
+    /// Its walls, from 0 to 100; none for what does not wear (a road, the nature).
+    pub solidity: Option<i64>,
+    /// The fire it is burning with, and what makes the risk of one (`fires.rs`).
+    pub blaze: Option<Blaze>,
+    pub fire_risk: Option<FireRisk>,
+    /// Who of a house fights a fire today, and does nothing else.
+    pub at_fire: Vec<String>,
+}
+
+/// What the equipment of a house does on a day (`EquipmentCatalog.js`): what runs on water or energy does nothing without.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Equipped {
+    pub working: Vec<String>,
+    /// The fire that takes the place of the house's own.
+    pub hearth: Option<String>,
+    /// What is left of the chance to catch each illness, of its days and of the chance to die of it, in percent.
+    pub illness_percent: BTreeMap<String, i64>,
+    pub sick_days_percent: i64,
+    pub death_percent: i64,
+    pub contagion_percent: i64,
+    pub mind_points: i64,
+    /// How many times longer what was gathered keeps, and over how many months the kinds of food eaten are counted.
+    pub gathered_life_factor: i64,
+    pub variety_months: i64,
+    /// A fire is seen sooner.
+    pub alarm: bool,
+}
+
+/// A fire, from 0 to 100, and who fights it today: what they take off it together.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Blaze {
+    pub strength: i64,
+    pub since: i64,
+    pub firefighters: i64,
+    pub neighbours: i64,
+    /// What the distance of the water leaves of the neighbours' work, in percent.
+    pub water: i64,
+    pub power: i64,
+}
+
+/// The chance a building has to catch fire in a month, out of 10 000, and what makes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FireRisk {
+    pub monthly: i64,
+    pub causes: BTreeMap<String, i64>,
 }
 
 /// What a rich household came for and does not have yet: its house's level (`level`), then a noble trade (`job`).
@@ -300,8 +350,20 @@ impl Building {
         self.outbreak.as_ref().filter(|outbreak| outbreak.work_percent == 0).map_or(&[], |outbreak| &outbreak.sick)
     }
 
-    /// What an illness that does not keep someone in bed leaves of his work, in percent (`workWhenAiling`): the bedridden are counted apart.
+    /// How many of its people can do nothing else today: an illness keeps them in bed, or they fight a fire.
+    pub fn taken_up(&self) -> i64 {
+        (self.bedridden().len() + self.at_fire.iter().filter(|id| !self.bedridden().contains(id)).count()) as i64
+    }
+
+    pub fn is_taken_up(&self, id: &String) -> bool {
+        self.bedridden().contains(id) || self.at_fire.contains(id)
+    }
+
+    /// What an illness that does not keep someone in bed leaves of his work, in percent (`workWhenAiling`): the bedridden are counted apart. Nothing for who fights a fire.
     pub fn work_when_ailing(&self, id: &str) -> i64 {
+        if self.at_fire.iter().any(|one| one == id) {
+            return 0;
+        }
         self.outbreak.as_ref().filter(|outbreak| outbreak.work_percent > 0 && outbreak.sick.iter().any(|sick| sick == id)).map_or(100, |outbreak| outbreak.work_percent)
     }
 }

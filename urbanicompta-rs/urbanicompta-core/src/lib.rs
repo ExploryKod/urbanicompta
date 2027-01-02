@@ -35,6 +35,8 @@ pub mod month_play;
 pub mod people;
 pub mod producer_inputs;
 pub mod entry;
+pub mod equipment;
+pub mod fires;
 pub mod fold;
 pub mod founders;
 pub mod founding;

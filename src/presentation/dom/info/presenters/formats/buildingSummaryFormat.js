@@ -7,6 +7,7 @@ import { staffFigureOf } from '../../../../../shared/building-catalog/staffingFi
 import { HEALTH_LABELS } from '../../../../../shared/population/HealthFactorCatalog.js';
 import { MEAL_LABELS } from '../../../../../shared/population/MealCatalog.js';
 import { BUILDING_INFO_TAB_IDS } from '../../buildingInfoTabCatalog.js';
+import { formatFireModel } from './fireFormat.js';
 import { formatMessagesModel } from './messagesInfoFormat.js';
 import { formatProblemsModel } from './problemsInfoFormat.js';
 import { formatProductionBlocks } from './productionFormat.js';
@@ -51,6 +52,13 @@ function solidityCard(vm) {
   return { icon: '🧱', label: solidity.title, value: `${solidity.percent} %`, note: null, tone: SOLIDITY_TONES[solidity.status], fill: null, tabId: BUILDING_INFO_TAB_IDS.state };
 }
 
+/** How strong it burns, or a risk of fire that is worth a look; nothing for an ordinary one. */
+function fireCard(vm) {
+  const fire = formatFireModel(vm);
+  if (!fire || fire.status === 'sound') return null;
+  return { icon: '🔥', label: fire.title, value: fire.burning ? `${fire.percent} %` : fire.text, note: null, tone: SOLIDITY_TONES[fire.status], fill: null, tabId: BUILDING_INFO_TAB_IDS.state };
+}
+
 /** The first line: all is well, or what is not. Messages alone are not a problem, but they are not silence either. */
 export function summaryVerdict({ problems, moreProblems, messages }) {
   const count = problems.length + moreProblems;
@@ -70,6 +78,7 @@ export function formatBuildingSummaryModel(vm, stock) {
   const cards = [
     staffCard(vm),
     solidityCard(vm),
+    fireCard(vm),
     ...(stock?.stocks ?? []).map(({ title, total, capacity }) => ({ icon: '', label: title, value: null, note: null, tone: 'ok', fill: { total, capacity }, tabId: stock.tabId })),
     messages > 0
       ? { icon: '💬', label: messages > 1 ? 'Messages' : 'Message', value: String(messages), note: null, tone: 'warning', fill: null, tabId: BUILDING_INFO_TAB_IDS.messages }

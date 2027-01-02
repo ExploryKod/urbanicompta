@@ -8,6 +8,7 @@ import {
   CITY_MEAL_WORDS, DAYS_A_MEAL_ERASES, DRINK_WORDS, FORAGER_PORTIONS_BY_DIFFICULTY, FORAGING_DAYS_AHEAD, FORAGING_MIN_WORK_PERCENT, HUNGER_STAGES, HUNGER_WINDOW_DAYS, PEOPLE_WARMED_BY_A_WOOD_GATHERER, PORTIONS_PER_MEAL, STARVATION_DAYS, WILD_RESERVE_DAYS, WOOD_GATHERING_WORDS,
 } from '../population/MealCatalog.js';
 import { HEALTH_MAX } from '../population/CitizenCatalog.js';
+import { HEARTHS } from '../equipment/EquipmentCatalog.js';
 import { HEALTH_SEVERE_BELOW, HEALTH_SICK_BELOW, INVALIDITY_MONTHS } from '../population/HealthFactorCatalog.js';
 import { COLD_RISKS, outbreakOf, WATER_RISKS } from '../population/OutbreakCatalog.js';
 import { RESOURCE_CATEGORY_PRESENTATION } from '../resource-catalog/ResourceCategoryCatalog.js';
@@ -548,6 +549,22 @@ export const HELP = Object.freeze({
       { when: 'at-risk', label: 'À faire maintenant', text: 'Payer l’entretien : la barre remonte de {repair} par mois, et le risque disparaît au-dessus de {riskBelow}.' },
     ],
   },
+  'building.fire': {
+    about: 'l’incendie',
+    title: 'Le feu',
+    message: {
+      risk: 'Plus la barre est pleine, plus ce bâtiment **risque de prendre feu**.',
+      burning: 'La barre est la **force du feu**. Pleine, le bâtiment est **perdu**. Vide, le feu est **éteint**.',
+    },
+    figures: {},
+    states: ['risk', 'burning'],
+    items: [
+      { when: 'risk', label: 'Ce qui le fait baisser', text: 'Un bâtiment bien **entretenu**, un **poêle** à la place de la cheminée, et des **pompiers** qui font leurs rondes.' },
+      { label: 'Les pompiers', text: 'Ceux d’une caserne qui fonctionne arrivent les premiers et éteignent vite. Personne d’autre ne quitte son travail. Trop de feux à la fois les débordent.' },
+      { label: 'Les voisins', text: 'Sans assez de pompiers, des **habitants laissent leur travail** pour la journée. Ils sont bien moins efficaces, et ne peuvent rien **sans eau** proche : une mare, une rivière ou une citerne.' },
+      { label: 'La propagation', text: 'Un feu fort peut passer aux bâtiments **voisins**.' },
+    ],
+  },
   // The same bar on a farm, said as land that is kept (solidityFormat.js).
   'farm.solidity': {
     about: 'l’entretien de l’exploitation',
@@ -657,6 +674,7 @@ export const HELP = Object.freeze({
     figures: { inHouses: 'count', inMarkets: 'count', inHubs: 'count', atMakers: 'count', markets: 'text', hubs: 'text', bySeason: 'text', keeping: 'text' },
     items: [
       { label: '🍂 Par habitant et par mois', text: '{bySeason} Hors saison froide, seuls ceux qui n’ont pas d’eau filtrée en brûlent.' },
+      { label: '🔥 Selon le feu de la maison', text: `${Object.values(HEARTHS).map(({ label, woodPercent }) => `${label} : ${woodPercent === 0 ? 'aucune bûche' : `${woodPercent} % de ce bois`}`).join('. ')}.` },
       { label: `${WOOD_GATHERING_WORDS.emoji} À la main, ou au ${buildingCatalog[FIREWOOD_MAKER].displayName}`, text: `Qui fait la corvée de bois abat les arbres sauvages autour de sa maison, pour **${PEOPLE_WARMED_BY_A_WOOD_GATHERER} habitants** seulement. Le ${buildingCatalog[FIREWOOD_MAKER].displayName} en fournit bien plus, et **livre lui-même** les maisons voisines. Un marché vend aux autres. La ville paie les bûches des **fondateurs**. Un arbre vidé de son bois **disparaît**.` },
       { label: '🤧 Sans feu, en automne et en hiver', text: coldIllnesses },
       { label: '🌧️ Dehors, la réserve pourrit', text: '{keeping}' },

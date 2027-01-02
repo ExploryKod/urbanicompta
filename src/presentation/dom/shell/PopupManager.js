@@ -3,6 +3,7 @@
  * Utilise pointer-events CSS + EventBlocker pour désactiver les interactions jeu / canvas 3D
  */
 import { registerAppService } from '../../../composition/appServices.js';
+import { playSound } from '../../audio/SoundPlayer.js';
 import EventBlocker from './EventBlocker.js';
 
 /** @type {{ pauseGame?: () => void, playGame?: () => void } | null} */
@@ -14,6 +15,9 @@ let deps = null;
 export function bindPopupManagerDeps(panelDeps) {
     deps = panelDeps;
 }
+
+/** The windows that are heard: the others have a sound of their own (a building's door, a dépêche), or only show what was picked. */
+const PANELS = new Set(['pause-overlay', 'loans-panel', 'administrator-panel', 'archives-panel', 'city-map-panel', 'journal-panel', 'supply-balance-panel', 'economy-panel', 'world-map-screen']);
 
 const DEFAULT_BLOCK_EVENTS = ['mousedown', 'mouseup', 'mousemove', 'keydown', 'keyup'];
 
@@ -241,6 +245,7 @@ class PopupManager {
         // Si le popup est actif dans le DOM mais pas dans notre Set, on le synchronise
         if (isActuallyActive && !this.activePopups.has(popupId)) {
             this.activePopups.add(popupId);
+            if (PANELS.has(popupId)) playSound('panelOpen');
 
             const config = this.popupConfigs.get(popupId);
             if (config) {
@@ -291,6 +296,7 @@ class PopupManager {
         if (!config) return;
 
         this.activePopups.delete(popupId);
+        if (PANELS.has(popupId)) playSound('panelClose');
 
         // Ne réactiver le canvas que si plus aucune popup ne le demande
         if (!this.anyActivePopupNeedsCanvasBlock()) {

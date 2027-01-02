@@ -6,6 +6,7 @@
 
 import { buildingName, goodAmount, goodLabel } from '../../../shell/CatalogVocabulary.js';
 import { getCollectionRefusalReason, isMoneyRefusal } from '../../../../../shared/resource-catalog/CollectionRefusalCatalog.js';
+import { fireMeaning } from './fireFormat.js';
 import { formatSolidityModel } from './solidityFormat.js';
 import { hubRoomStateOf, isRoadNeedMet } from '../../../../../shared/building-catalog/resourceRoleQueries.js';
 import { TimeManager } from '../../../../../shared/time/TimeManager.js';
@@ -95,6 +96,9 @@ function iconAlertGroups(vm) {
  */
 export function formatProblemsModel(vm) {
   const groups = [];
+
+  const fire = vm.buildingRow ? fireMeaning(vm.buildingRow) : null;
+  if (fire) groups.push({ title: 'Incendie', lines: [{ emoji: '🔥', text: fire, kind: 'problem' }] });
 
   // People about to leave the house (the bars of its Habitants tab): what only hurries them is not a reason by itself.
   const reasons = (vm.leaving?.reasons ?? []).filter(({ elapsed }) => elapsed !== null);

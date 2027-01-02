@@ -6,7 +6,7 @@ import { gatheringOf } from '../../../../shared/population/GatheringPolicy.js';
 import { bedriddenOf } from '../../../../shared/population/OutbreakCatalog.js';
 import { residentsCountOf } from '../../../../shared/population/residentsCount.js';
 import {
-  aged, burnOfDay, burnPerLog, consumptionOfHeat, consumptionOfMeals, consumptionOfWater, drinkPerUnit, filteredWaterOf, fireDaysOf, freshPortions, hungerStagesOf, mealDay, mealsOfHouses, packProvisions,
+  aged, burnOfDay, burnPerLog, burntByEach, consumptionOfHeat, consumptionOfMeals, consumptionOfWater, drinkPerUnit, filteredWaterOf, fireDaysOf, freshPortions, hungerStagesOf, mealDay, mealsOfHouses, packProvisions,
   portionsIn, warmedBy,
 } from '../../../../shared/population/HouseMealPolicy.js';
 import { houseIsOutsideHealth } from '../../../../shared/population/workforceQueries.js';
@@ -17,6 +17,7 @@ import { compareIds } from '../../../../shared/ordering/compareIds.js';
 import { MONTHS_PER_YEAR } from '../../../../shared/time/TimeCalendar.js';
 import { lotsOnceUsedUp } from '../../domain/policies/HubLotsPolicy.js';
 import { isWithinRange, manhattanDistance } from '../../domain/policies/ResourceRangePolicy.js';
+import { woodPercentOf } from '../../../../shared/equipment/houseHearth.js';
 import { computeConsumerDemand, hasResourceRole } from '../../domain/policies/ResourceRolePolicy.js';
 import { gatheredRoomInHouse } from '../../domain/policies/StockRoomPolicy.js';
 import { takeCategoryAmount } from '../../domain/value-objects/ResourceStock.js';
@@ -232,9 +233,12 @@ export class FeedHouses {
     const burn = burnOfDay(heat, season);
     const perLog = burnPerLog(daysPerMonth);
     const [hearth, held] = [table?.fire.hearth ?? 0, house.row.stocks[log] ?? 0];
-    const fire = {
-      good: log, units: held + hearth / perLog, days: fireDaysOf({ hearth, held, perLog, perPerson: burn.perPerson, people: toFeed }), heats: burn.heats,
-      warmed: table ? warmedBy(table.fire, burn.perPerson) : 0, cold: table?.fire.cold ?? 0, gatherers: (await this.woodGatherersByHouse(rows)).get(houseId) ?? 0,
+    const woodPercent = woodPercentOf(house.row);
+    const perPerson = burntByEach(burn.perPerson, woodPercent);
+    // An electric fire burns nothing: there is no wood to speak of.
+    const fire = woodPercent === 0 ? null : {
+      good: log, units: held + hearth / perLog, days: fireDaysOf({ hearth, held, perLog, perPerson, people: toFeed }), heats: burn.heats,
+      warmed: table ? warmedBy(table.fire, perPerson) : 0, cold: table?.fire.cold ?? 0, gatherers: (await this.woodGatherersByHouse(rows)).get(houseId) ?? 0,
     };
     const outbreak = house.row.outbreak ?? null;
     return { table, filteredWater, fire, outbreak, foragers: foragers.get(houseId) ?? 0, inReach, gathering: gatheringOf({ table, outbreak, foragers: foragers.get(houseId) ?? 0, toFeed, inReach, foragerPortions: await this.foragerPortions() }) };

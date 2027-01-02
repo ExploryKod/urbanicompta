@@ -15,6 +15,8 @@ Les bâtiments, routes, arbres, rochers et champs cultivés proviennent des pack
 - [Castle Kit](https://kenney.nl/assets/castle-kit) — le château en ruine du premier hameau
 - [Mini Characters](https://kenney.nl/assets/mini-characters) — les personnages qui parcourent les routes (modèles animés)
 
+Les sons du jeu viennent aussi de Kenney (CC0 1.0), convertis en MP3 : [Interface Sounds](https://kenney.nl/assets/interface-sounds), [UI Audio](https://kenney.nl/assets/ui-audio), [Impact Sounds](https://kenney.nl/assets/impact-sounds), [RPG Audio](https://kenney.nl/assets/rpg-audio).
+
 Soutien Kenney : [kenney.nl/donate](https://kenney.nl/donate)
 
 ### Historique — les modèles du village d'origine

@@ -64,6 +64,7 @@ export const ASSET_IDS_BY_CATEGORY = Object.freeze({
     'Sawmill',
     'Mine',
     'Factory-Furniture',
+    'Factory-Equipment',
     'BuildersYard',
     'Factory-Network',
     'CoalPlant',

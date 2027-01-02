@@ -45,6 +45,9 @@ pub fn line_json(line: &Line) -> Value {
     if let Some(shares) = line.shares {
         row["shares"] = (shares as f64 / 1_000_000.0).into();
     }
+    if let Some(days) = line.days {
+        row["days"] = days.into();
+    }
     if let Some(loan) = line.loan {
         row["loan"] = json!({ "interestRate": loan.interest_rate, "interestStartsAfterMonths": loan.interest_starts_after_months });
     }
@@ -160,8 +163,21 @@ fn fields(building: &Building, is_house: bool) -> Map<String, Value> {
         put(field, sales.iter().map(|sale| json!({ "year": sale.year, "productType": sale.category, "quantity": sale.quantity, "count": sale.count, buyer: sale.buyer_id })).collect());
     }
     put("salesToHouses", marks.sales_to_houses.iter().map(|sale| json!({ "year": sale.year, "productType": sale.category, "quantity": sale.quantity, "count": sale.count })).collect());
+    if let Some(solidity) = building.solidity {
+        put("solidity", json!(solidity));
+    }
+    put("blaze", building.blaze.as_ref().map_or(Value::Null, |fire| {
+        json!({ "strength": fire.strength, "since": fire.since, "firefighters": fire.firefighters, "neighbours": fire.neighbours, "water": fire.water, "power": fire.power })
+    }));
+    put("fireRisk", building.fire_risk.as_ref().map_or(Value::Null, |risk| json!({ "monthly": risk.monthly, "causes": risk.causes })));
     // A tent is a house of level 0.
     if is_house {
+        put("equipment", json!(building.equipment));
+        put("equipmentOrders", json!(building.equipment_orders));
+        put("equipped", building.equipped.as_ref().map_or(Value::Null, |equipped| {
+            json!({ "working": equipped.working, "hearth": equipped.hearth, "mindPoints": equipped.mind_points, "contagionPercent": equipped.contagion_percent })
+        }));
+        put("atFire", json!(building.at_fire));
         put("level", json!(building.level));
         put("sickCount", json!(building.sick_count));
         put("invalidCount", json!(building.invalid_count));

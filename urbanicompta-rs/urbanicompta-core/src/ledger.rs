@@ -173,6 +173,8 @@ pub struct Request {
     pub resource: Option<String>,
     /// In millionths of a share.
     pub shares: Option<i64>,
+    /// The days a part of the castle feeds the city.
+    pub days: Option<i64>,
     pub loan_id: Option<String>,
     /// Which citizens a pay is for.
     pub payslip: Option<Payslip>,
@@ -231,7 +233,7 @@ fn default_key(kind: &str, date: Date, hamlet_id: &str) -> Option<String> {
 /// Writes one line in the hamlet's books, or says why it is not written.
 pub fn record(journal: &mut Journal, chart: &Chart, hamlet_id: &str, date: Date, request: Request) -> Result<Outcome, LedgerError> {
     let Request {
-        kind, amount, description, business_key, building_instance_id, account_building_id, account_kind, counterparty, transaction_id, loan, resource, shares, loan_id, payslip, legs,
+        kind, amount, description, business_key, building_instance_id, account_building_id, account_kind, counterparty, transaction_id, loan, resource, shares, days, loan_id, payslip, legs,
     } = request;
     if amount < 0 {
         return Err(LedgerError::BadAmount { kind, amount });
@@ -283,6 +285,7 @@ pub fn record(journal: &mut Journal, chart: &Chart, hamlet_id: &str, date: Date,
         loan,
         resource,
         shares,
+        days,
         loan_id,
         payslip,
         body,

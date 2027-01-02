@@ -1,10 +1,11 @@
 import { billedOf, needsOfSite, sitePercent, subsidyOf, tradesOnSite } from '../../../contexts/construction/application/queries/ReadConstructionSite.js';
 import { formatEuro } from '../../../contexts/accounting/presentation/formatMoney.js';
 import { siteCompanyTypes } from '../../../shared/building-catalog/siteCrewQueries.js';
-import { CASTLE_SITE_KIND } from '../../../shared/construction-catalog/CastleCatalog.js';
+import { CASTLE_SITE_KIND, CASTLE_STAGES, CASTLE_STAGE_WORK } from '../../../shared/construction-catalog/CastleCatalog.js';
 import { DEFAULT_SITE_PRIORITY, TENT_SITE_KIND, SITE_GATHERING_RANGE, SITE_GOOD_VALUES, SITE_WAITS } from '../../../shared/construction-catalog/ConstructionSiteCatalog.js';
+import { CASTLE_REGRET_WORDS, castlePace } from '../../../shared/construction-catalog/castleStory.js';
 import { companyCanBuild, kindOfSite } from '../../../shared/construction-catalog/constructionSiteQueries.js';
-import { BUILDER_POST, FOUNDER_POSTS } from '../../../shared/population/FounderPostCatalog.js';
+import { BUILDER_POST, DIGGER_POST, FOUNDER_POSTS } from '../../../shared/population/FounderPostCatalog.js';
 import { getSkillDisplay } from '../../../shared/population/skillCatalog.js';
 import { FIRST_HOUSES_SKILL } from '../../../shared/population/socialCategoryCatalog.js';
 import { howToHoldSkill } from '../shell/BuildingNotifications.js';
@@ -33,8 +34,12 @@ function howToFind(skill) {
   ].join('\n');
 }
 
+const DIGGERS = FOUNDER_POSTS[DIGGER_POST].plural.toLowerCase();
+const HOW_TO_DIG = `Il faut au moins **${CASTLE_STAGES.builders} ${DIGGERS}**, choisis parmi vos **fondateurs**.\n> administrator > work`;
+
 /** How a site finds its builders: a part of a modal's text for each trade that can build it. @param {ConstructionSite} site @param {number} freeBuilders how many build for nothing in the hamlet */
 export function howToFindBuilders(site, freeBuilders) {
+  if (kindOfSite(site) === CASTLE_SITE_KIND) return HOW_TO_DIG;
   if (freeBuilders > 0 && !site.withCompany && companyCanJoin(kindOfSite(site))) return `${howToFind(FIRST_HOUSES_SKILL)}\n\n## Avec l’entreprise\nElle peut venir si vous l’autorisez sur la **fiche du chantier**. Elle facture son travail.`;
   return tradesOnSite(site, freeBuilders).map(howToFind).join('\n\n');
 }
@@ -43,8 +48,10 @@ function stateOf(site, { goods }, freeBuilders) {
   if (site.workedTurn === site.orderedTurn) return 'Les travaux commencent **demain**.';
   switch (site.waiting) {
     case null:
+      if (kindOfSite(site) === CASTLE_SITE_KIND) return `**${site.builders} ${DIGGERS}** au travail aujourd’hui.`;
       return `**${site.builders} bâtisseur${site.builders > 1 ? 's' : ''}** au travail aujourd’hui.`;
     case SITE_WAITS.builders:
+      if (kindOfSite(site) === CASTLE_SITE_KIND) return `**Pas assez de bras.** ${HOW_TO_DIG}`;
       return `**Personne pour bâtir.**\n\n${howToFindBuilders(site, freeBuilders)}`;
     case SITE_WAITS.goods: {
       const missing = Object.keys(goods).filter((good) => (site.goods[good] ?? 0) < goods[good]);
@@ -87,19 +94,24 @@ function costOf(site, freeBuilders) {
   return ['## Prix des travaux', ...works, ...(capital ? ['## Capital de départ', `${capital} Il est versé **une seule fois**, quand le bâtiment est debout.`] : [])];
 }
 
-/** @param {ConstructionSite} site @param {number} freeBuilders */
-function textOf(site, freeBuilders) {
+/** @param {ConstructionSite} site @param {number} freeBuilders @param {boolean} canKeep */
+function textOf(site, freeBuilders, canKeep) {
   const needs = needsOfSite(site);
   const goods = Object.entries(needs.goods).map(([good, wanted]) => `- ${goodIcon(good)} ${goodLabel(good)} : ${site.goods[good] ?? 0} sur ${wanted}`);
-  const builders = tradesOnSite(site, freeBuilders).map((skill) => (skill === FIRST_HOUSES_SKILL
+  const isCastle = kindOfSite(site) === CASTLE_SITE_KIND;
+  const builders = isCastle ? 'Des **fondateurs** seulement, sans salaire. Qui a faim travaille moins.' : tradesOnSite(site, freeBuilders).map((skill) => (skill === FIRST_HOUSES_SKILL
     ? 'Les **fondateurs** et les habitants **sans emploi** bâtissent sans salaire, si vous les y mettez. Qui a faim travaille moins.'
     : `« **${getSkillDisplay(skill).label}** » : les salariés de l’entreprise de chantier.`)).join('\n\n');
   // A site that takes something down brings nothing and costs nothing: it gives.
-  const works = kindOfSite(site) === CASTLE_SITE_KIND
-    ? ['**Gratuit**. Chaque mur tombé laisse de la **pierre** et du **bois** : vos autres chantiers les prennent avant ceux de la nature.']
+  const works = isCastle
+    ? [
+      `## Palier ${Math.floor(site.workDone / CASTLE_STAGE_WORK) + 1} sur ${CASTLE_STAGES.count}`,
+      'Chaque palier donne des **vivres** et de l’**eau** à toute la ville. Ses murs laissent de la **pierre** et du **bois** : vos autres chantiers les prennent avant ceux de la nature.',
+      `## Ce que donne tout le château\n${castlePace()}`,
+    ]
     : [...costOf(site, freeBuilders), '## Matériaux apportés', goods.join('\n')];
   return [
-    stateOf(site, needs, freeBuilders), ...works, `## Bâtisseurs (${needs.maxBuilders} au plus)`, builders,
+    stateOf(site, needs, freeBuilders), ...works, `## ${isCastle ? FOUNDER_POSTS[DIGGER_POST].plural : 'Bâtisseurs'} (${needs.maxBuilders} au plus)`, builders, ...(canKeep ? [CASTLE_REGRET_WORDS] : []),
   ].join('\n\n');
 }
 
@@ -120,21 +132,24 @@ function progressBar(percent) {
  * The sheet of a construction site: how far it is, what it lacks, and what the player can ask.
  * @param {ConstructionSite} site
  * @param {number} freeBuilders how many build for nothing in the hamlet
- * @returns {Promise<'first' | 'company' | 'all' | 'cancel' | null>} what was asked: to put it in the first box (or back in the usual one), to call the company in (or keep it out), to see them all, to give it up
+ * @param {{ canKeep: boolean }} options `canKeep`: what it takes down (the castle) still stands whole, and the player may keep it after all
+ * @returns {Promise<'first' | 'company' | 'all' | 'diggers' | 'keep' | 'cancel' | null>} what was asked: to put it in the first box (or back in the usual one), to call the company in (or keep it out), to see them all, to choose who digs, to keep what it takes down, to give it up
  */
-export async function showConstructionSite(site, freeBuilders) {
+export async function showConstructionSite(site, freeBuilders, { canKeep }) {
   let asked = null;
   const content = document.createElement('div');
   content.className = 'construction-site';
   const actions = document.createElement('div');
   actions.className = 'construction-site-actions';
   const buttons = [
-    { action: 'first', label: site.priority === 1 ? `Remettre en priorité ${DEFAULT_SITE_PRIORITY}` : 'Mettre en priorité 1' },
+    // The castle has its own people: no other site waits for it, nor it for another
+    ...(kindOfSite(site) === CASTLE_SITE_KIND ? [{ action: 'diggers', label: `Choisir les ${DIGGERS}` }] : [{ action: 'first', label: site.priority === 1 ? `Remettre en priorité ${DEFAULT_SITE_PRIORITY}` : 'Mettre en priorité 1' }]),
     // With nobody building for nothing there is nothing to choose: the company comes by itself
     ...(freeBuilders > 0 && site.amateurs && companyCanBuild(kindOfSite(site)) && (site.withCompany || companyCanJoin(kindOfSite(site)))
       ? [{ action: 'company', label: site.withCompany ? 'Fondateurs seulement (gratuit)' : 'Faire venir l’entreprise (payant)' }]
       : []),
-    { action: 'all', label: 'Ordonner les chantiers' },
+    ...(kindOfSite(site) === CASTLE_SITE_KIND ? [] : [{ action: 'all', label: 'Ordonner les chantiers' }]),
+    ...(canKeep ? [{ action: 'keep', label: 'Garder le château' }] : []),
     { action: 'cancel', label: 'Annuler le chantier' },
   ].map(({ action, label }) => {
     const button = document.createElement('button');
@@ -148,7 +163,7 @@ export async function showConstructionSite(site, freeBuilders) {
   content.append(progressBar(sitePercent(site)), actions);
   await confirmModal({
     title: `Chantier : ${siteName(site)}`,
-    message: textOf(site, freeBuilders),
+    message: textOf(site, freeBuilders, canKeep),
     content,
     confirmLabel: 'Fermer',
     cancelLabel: null,
@@ -173,7 +188,7 @@ export function confirmSiteCancellation(sites) {
   const takesDown = sites.every((site) => kindOfSite(site) === CASTLE_SITE_KIND);
   return confirmModal({
     title: sites.length > 1 ? `Annuler ${sites.length} chantiers ?` : 'Annuler ce chantier ?',
-    message: takesDown ? 'Les murs déjà tombés ne se relèvent pas. Vous pourrez **reprendre** ce chantier depuis la fiche du château.' : siteLossText(billed),
+    message: takesDown ? 'Les murs déjà tombés ne se relèvent pas, et le travail du palier commencé est **perdu**. Vous pourrez **reprendre** ce chantier depuis la fiche du château.' : siteLossText(billed),
     items: sites.length > 1 ? sites.map((site) => `${siteName(site)} (${sitePercent(site)} %)`) : [],
     confirmLabel: 'Annuler le chantier',
     cancelLabel: 'Continuer les travaux',

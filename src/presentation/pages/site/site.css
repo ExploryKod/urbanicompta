@@ -585,6 +585,13 @@ a {
   font-size: 0.9rem;
 }
 
+.site-field input[type='range'] {
+  flex: 0 1 180px;
+  min-width: 0;
+  height: 40px;
+  accent-color: var(--cta);
+}
+
 .site-switch {
   width: 44px;
   height: 24px;

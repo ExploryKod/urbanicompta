@@ -1,3 +1,4 @@
+import { playSound } from '../../audio/SoundPlayer.js';
 import { renderWorldMapPanel, renderWorldMapShell, renderWorldMapStats } from './renderWorldMap.js';
 import { mountWorldMap } from '../../world-map/canvas/CanvasWorldMap.js';
 import { CityExchangeModal } from './CityExchangeModal.js';
@@ -42,6 +43,12 @@ export class WorldMapController {
     return { cityId: this.selectedCityId, hamletId: this.selectedHamletId, hex: this.selectedHex };
   }
 
+  /** The player picks a place on the map, which is no button. @param {{ cityId?: string, hamletId?: string, hex?: { q: number, r: number } }} picked */
+  #press(picked) {
+    playSound('click');
+    void this.#pick(picked);
+  }
+
   /** @param {{ cityId?: string, hamletId?: string, hex?: { q: number, r: number } }} picked one of the three */
   async #pick({ cityId = null, hamletId = null, hex = null }) {
     this.selectedCityId = cityId;
@@ -68,9 +75,9 @@ export class WorldMapController {
       selectedCityId: this.selectedCityId,
       selectedHamletId: this.selectedHamletId,
       selectedHex: this.selectedHex,
-      onCitySelected: (cityId) => void this.#pick({ cityId }),
-      onHamletSelected: (hamletId) => void this.#pick({ hamletId }),
-      onHexSelected: (hex) => void this.#pick({ hex }),
+      onCitySelected: (cityId) => this.#press({ cityId }),
+      onHamletSelected: (hamletId) => this.#press({ hamletId }),
+      onHexSelected: (hex) => this.#press({ hex }),
       onReady: () => { this.waitingEl.hidden = true; },
       // Its pictures did not come: the next opening asks for them again.
       onFailed: () => {

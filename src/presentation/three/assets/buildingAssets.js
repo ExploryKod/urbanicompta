@@ -2907,6 +2907,38 @@ export const BUILDING_ASSETS = Object.freeze({
     },
     tags: ['industry', 'building'],
   },
+  // Atelier d'équipement des maisons — Kenney Industrial building-q.
+  'Factory-Equipment': {
+    source: 'kenneyCityKit',
+    geometry: {
+      glb: null,
+      sourceKey: null,
+      aliases: [],
+      kit: 'industrial',
+      buildingId: 'Kenney-Industrial-building-q',
+    },
+    transform: {
+      rotationDeg: null,
+      positionOffsetY: 0.2,
+      scale: null,
+    },
+    presentation: {
+      mode: 'lit',
+      castShadow: true,
+      receiveShadow: true,
+      renderOrder: null,
+      frustumCulled: true,
+      displayColor: null,
+    },
+    button: {
+      theme: 'wood',
+      editorGroup: null,
+      label: 'Atelier d’équipement',
+      tooltip: 'Atelier d’équipement',
+      icon: { kind: 'png', value: '/resources/kenney_city-kit-industrial_2.0/Previews/building-q.png' },
+    },
+    tags: ['industry', 'building'],
+  },
   // Entrepôt commercial — Kenney Industrial building-h (a 2×2 hangar, distinct from the regular
   // warehouse building-a with its loading bays).
   'TradeWarehouse': {

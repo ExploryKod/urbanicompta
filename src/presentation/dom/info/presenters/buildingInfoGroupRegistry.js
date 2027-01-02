@@ -15,6 +15,7 @@ import {
   CONTEXT_MESSAGES_TAB_SPECS,
   WORKPLACE_CONTEXT_TAB_SPECS,
 } from '../buildingInfoSharedTabs.js';
+import { formatFireModel } from './formats/fireFormat.js';
 import { formatSolidityModel } from './formats/solidityFormat.js';
 import { formatServicesModel } from './formats/servicesInfoFormat.js';
 import { renderBuildingStateView } from '../views/buildingStateTabView.js';
@@ -117,7 +118,7 @@ const PROBLEMS_TAB_SPEC = Object.freeze({
  */
 const stateTabSpec = ({ state, staff }) => ({
   id: BUILDING_INFO_TAB_IDS.state,
-  format: (vm) => ({ state: state(vm), staff: staff(vm), services: formatServicesModel(vm), solidity: formatSolidityModel(vm) }),
+  format: (vm) => ({ state: state(vm), staff: staff(vm), services: formatServicesModel(vm), solidity: formatSolidityModel(vm), fire: formatFireModel(vm) }),
   render: (container, model) => renderBuildingStateView(container, model),
 });
 
@@ -158,11 +159,11 @@ const producerStockSummary = (vm) => ({
 const hubStockSummary = (vm) =>
   vm.hubView ? { tabId: BUILDING_INFO_TAB_IDS.foyer, stocks: [{ title: '📦 Stock', total: vm.hubView.currentTotal, capacity: vm.hubView.totalCapacity + vm.hubView.closedCapacity }], missing: [] } : null;
 
-/** The État tab of a building that has nothing but its solidity to say about its state (a house, a generic building): hidden for one with no bar. */
+/** The État tab of a building that has nothing but its solidity and its fire to say about its state (a house, a generic building): hidden for one with no bar. */
 const SOLIDITY_ONLY_STATE_TAB_SPEC = Object.freeze({
   id: BUILDING_INFO_TAB_IDS.state,
   isVisible: (vm) => formatSolidityModel(vm) !== null,
-  format: (vm) => ({ state: null, staff: null, services: null, solidity: formatSolidityModel(vm) }),
+  format: (vm) => ({ state: null, staff: null, services: null, solidity: formatSolidityModel(vm), fire: formatFireModel(vm) }),
   render: (container, model) => renderBuildingStateView(container, model),
 });
 

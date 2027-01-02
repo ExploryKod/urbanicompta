@@ -4,6 +4,7 @@ import { isTouchModeEnabled, setTouchModeEnabled } from '../../../config/touchMo
 import { isCameraDpadEnabled, setCameraDpadEnabled } from '../../../config/cameraDpad.js';
 import { isCheatCodesAllowed, setCheatCodesAllowed } from '../../../config/cheatCodes.js';
 import { isWebGpuEnabled, isWebGpuExposed, setWebGpuEnabled } from '../../../config/renderBackend.js';
+import { setSoundSettings, soundSettings } from '../../../config/sound.js';
 import { isDesktopApp } from '../../../config/desktopApp.js';
 import { mountDesktopSection } from './desktopSection.js';
 import { SERVER_STATES, serverState } from '../../../composition/serverStatus.js';
@@ -56,6 +57,8 @@ const daysPerMonthNote = document.getElementById('settings-days-per-month-note')
 const loseModeToggle = document.getElementById('settings-lose-mode');
 const loseModeNote = document.getElementById('settings-lose-mode-note');
 const tileGridToggle = document.getElementById('settings-tile-grid');
+const soundToggle = document.getElementById('settings-sound');
+const soundVolume = document.getElementById('settings-sound-volume');
 const touchModeToggle = document.getElementById('settings-touch-mode');
 const cameraDpadToggle = document.getElementById('settings-camera-dpad');
 const cheatCodesToggle = document.getElementById('settings-cheat-codes');
@@ -98,6 +101,9 @@ async function loadCalendar() {
 function loadValues() {
   if (isDesktopApp()) void mountDesktopSection(document.getElementById('settings-panel-display'));
   else void showServer();
+  const { enabled, volume } = soundSettings();
+  soundToggle.checked = enabled;
+  soundVolume.value = String(volume);
   if (eventsToggle) {
     eventsToggle.checked = eventsConfig.isEventsEnabled();
   }
@@ -139,6 +145,7 @@ function loadValues() {
 }
 
 function saveValues() {
+  setSoundSettings({ enabled: soundToggle.checked, volume: Number(soundVolume.value) });
   if (eventsToggle) {
     eventsConfig.setEventsEnabled(eventsToggle.checked);
   }

@@ -6,7 +6,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::ages;
 use crate::collect::{Sellers, Transfer};
 use crate::stall::{Buyer, note_sale};
-use crate::distribute::{Handed, Households, consume, deficit, distribute, own_delivery};
+use crate::distribute::{Handed, Households, consume, deficit, distribute, kept_at_home, own_delivery};
+use crate::equipment::deliver_orders;
 use crate::harvest::{self, Conditions, Purchase, is_operational};
 use crate::links::{self, entries, goods, holds, range_of, road_met, with_role};
 use crate::price::{PriceCatalog, PriceError};
@@ -94,6 +95,31 @@ fn age_stocks(
                         }
                     }
                 }
+            }
+        }
+    }
+    age_at_home(catalog, world, turn, events)
+}
+
+/// The logs a house keeps for the winter rot, sooner under canvas than in a shed.
+fn age_at_home(catalog: &PriceCatalog, world: &mut World, turn: &Turn, events: &mut Vec<Event>) -> Result<(), PriceError> {
+    let now = turn.calendar.turn as u32;
+    for (id, house) in world.buildings.iter_mut() {
+        for (good, factor) in kept_at_home(catalog, house)? {
+            let held = amount_of(&house.stocks, good);
+            let months = catalog.shelf_life_months_at(&house.kind, good)? * factor;
+            if months.is_infinite() || (held <= 0 && !house.stock_ages.contains_key(good)) {
+                continue;
+            }
+            let before = house.stock_ages.get(good).map_or(&[][..], Vec::as_slice);
+            let (kept, lost) = ages::expire(&ages::reconcile(before, held, now), now, months * f64::from(turn.days_per_month));
+            if kept != before {
+                house.stock_ages.insert(good.to_owned(), kept);
+            }
+            if lost > 0 {
+                let (categories, total_key) = catalog.stock_shape(good, None)?;
+                take(&mut house.stocks, good, lost, &categories, total_key);
+                events.push(Event::Spoiled { building_id: id.clone(), category: good.to_owned(), quantity: lost });
             }
         }
     }
@@ -264,6 +290,7 @@ pub fn run(catalog: &PriceCatalog, world: &mut World, economy: &impl Economy, tu
         record(world, economy, &mut events, Event::Collected { hub_id, transfers })?;
     }
     run_city(catalog, world, economy, turn, &mut events)?;
+    deliver_orders(catalog, world, economy, turn, &mut events)?;
     update_reach(catalog, world, turn.reach_categories)?;
     for need in turn.needs {
         let wanted: Vec<&str> = need.iter().map(String::as_str).collect();

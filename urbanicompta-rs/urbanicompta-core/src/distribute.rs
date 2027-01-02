@@ -7,6 +7,7 @@ use serde_json::Value;
 
 use crate::book::PriceBook;
 use crate::collect::Sellers;
+use crate::equipment::{hearth_of, under_canvas};
 use crate::harvest::is_operational;
 use crate::housing::TENT_LEVEL;
 use crate::price::{PriceCatalog, PriceError};
@@ -84,30 +85,78 @@ fn consumer_role<'c>(catalog: &'c PriceCatalog, kind: &str, category: Option<&st
 
 /// What a consumer uses in the month: its inhabitants times the amount of its need, that of the season for a need that follows the seasons (`monthlyAmountOf`).
 /// None for a need that waits for walls, under a tent (`hasNeed`).
-pub(crate) fn demand_of(building: &Building, need: &Value, season: &str) -> Result<f64, PriceError> {
+pub(crate) fn demand_of(catalog: &PriceCatalog, building: &Building, need: &Value, season: &str) -> Result<f64, PriceError> {
     if need["needsWalls"] == true && building.level == TENT_LEVEL {
         return Ok(0.0);
     }
     let amount = if need["amountBySeason"].is_null() { &need["amount"] } else { &need["amountBySeason"][season] };
     let amount = amount.as_f64().ok_or_else(|| error(format!("a need of \"{}\" gives no amount for \"{season}\"", building.kind)))?;
     // Without the noise of decimals: three times 0.15 is 0.45 (`monthlyDemandOf`).
-    Ok((building.inhabitants.max(0) as f64 * amount * 1e6).round() / 1e6)
+    Ok((building.inhabitants.max(0) as f64 * amount * wood_percent(catalog, building, need)? as f64 * 1e4).round() / 1e6)
 }
 
-/// What a consumer can still take to hold its stock target.
-pub(crate) fn deficit(catalog: &PriceCatalog, consumer: &Building, category: &str, calendar: &Calendar) -> Result<i64, PriceError> {
+/// What a house's fire burns of the logs an open fire asks for, in percent (`woodPercent`); everything for a need that is no fire.
+pub(crate) fn wood_percent(catalog: &PriceCatalog, building: &Building, need: &Value) -> Result<i64, PriceError> {
+    if need["burntDaily"] != true {
+        return Ok(100);
+    }
+    let hearth = hearth_of(catalog, building)?;
+    need["woodPercent"][hearth].as_i64().ok_or_else(|| error(format!("the fire \"{hearth}\" of a \"{}\" does not say what it burns (woodPercent)", building.kind)))
+}
+
+/// What a dwelling changes of a need, under canvas or between walls: `field` gives a figure for a tent and one for a house.
+fn by_shelter(catalog: &PriceCatalog, building: &Building, need: &Value, field: &str) -> Result<f64, PriceError> {
+    let shelter = if under_canvas(catalog, building)? { "tent" } else { "house" };
+    let given = &need[field][shelter];
+    if given == "Infinity" { Ok(f64::INFINITY) } else { given.as_f64().ok_or_else(|| error(format!("a need of \"{}\" gives no {field} for a {shelter}", building.kind))) }
+}
+
+/// The goods a house keeps of a need that goes bad there, and how many times longer than in the open (`shelterFactor`).
+pub(crate) fn kept_at_home<'c>(catalog: &'c PriceCatalog, house: &Building) -> Result<Vec<(&'c str, f64)>, PriceError> {
+    let mut kept = Vec::new();
+    for need in catalog.roles(&house.kind)?.iter().filter(|role| role["role"] == "consumer" && !role["shelterFactor"].is_null()) {
+        let factor = by_shelter(catalog, house, need, "shelterFactor")?;
+        kept.extend(goods(need).into_iter().map(|good| (good, factor)));
+    }
+    Ok(kept)
+}
+
+/// What a consumer still asks for: what the month needs, then what it puts aside as long as it has room (`stockRoom`) and keeps so many centimes.
+struct Wants {
+    month: i64,
+    ahead: i64,
+    kept: i64,
+}
+
+fn wants(catalog: &PriceCatalog, consumer: &Building, category: &str, calendar: &Calendar) -> Result<Wants, PriceError> {
     let need = consumer_role(catalog, &consumer.kind, Some(category), "quantity")?;
     let target = need.and_then(|need| Some((need, need["stockTarget"]["periods"].as_f64()?)));
     let Some((need, periods)) = target else {
         return Err(error(format!("\"{}\" holds no stock target for {category}: an unlimited consumer is not ported", consumer.kind)));
     };
-    let wanted = (demand_of(consumer, need, &calendar.season)? * periods).ceil() as i64;
-    // A house shares its pantry between the baskets and what its people gathered, and takes nothing for the squares closed or kept for the gathering.
-    if let Some(room) = market_room_in_house(catalog, consumer, category, wanted, calendar.days_per_month)? {
-        return Ok(room);
+    let month = (demand_of(catalog, consumer, need, &calendar.season)? * periods).ceil() as i64;
+    let lacking = |wanted: i64| -> Result<i64, PriceError> {
+        // A house shares its pantry between the baskets and what its people gathered, and takes nothing for the squares closed or kept for the gathering.
+        if let Some(room) = market_room_in_house(catalog, consumer, category, wanted, calendar.days_per_month)? {
+            return Ok(room);
+        }
+        let held = amount_of(&consumer.stocks, total_key_of(need, &consumer.kind)?).max(0);
+        Ok((wanted - held).max(0))
+    };
+    let needed = lacking(month)?;
+    // Who burns nothing keeps no logs.
+    if need["stockRoom"].is_null() || month == 0 {
+        return Ok(Wants { month: needed, ahead: 0, kept: 0 });
     }
-    let held = amount_of(&consumer.stocks, total_key_of(need, &consumer.kind)?).max(0);
-    Ok((wanted - held).max(0))
+    let room = by_shelter(catalog, consumer, need, "stockRoom")? as i64;
+    let kept = need["stockRoom"]["keptPerPerson"].as_i64().ok_or_else(|| error(format!("a \"{}\" does not say what it keeps when it stocks up (keptPerPerson)", consumer.kind)))?;
+    Ok(Wants { month: needed, ahead: lacking(month.max(room))? - needed, kept: kept * 100 * consumer.inhabitants.max(0) })
+}
+
+/// What a consumer can still take to hold its stock target, what it puts aside included.
+pub(crate) fn deficit(catalog: &PriceCatalog, consumer: &Building, category: &str, calendar: &Calendar) -> Result<i64, PriceError> {
+    let wants = wants(catalog, consumer, category, calendar)?;
+    Ok(wants.month + wants.ahead)
 }
 
 /// The small needs are filled fully, what is left is shared equally between the others.
@@ -144,7 +193,7 @@ fn handing<'c>(catalog: &'c PriceCatalog, kind: &str, category: Option<&str>) ->
 
 struct Taker {
     id: String,
-    cap: i64,
+    wants: Wants,
     /// What it can spend now; `None` when the city pays for it.
     funds: Option<i64>,
 }
@@ -238,9 +287,11 @@ pub fn distribute(
         }
         // What the city pays for is never short of money (the founders'). One entry holds goods of one need: paid by the city for all or for none.
         let funds = if catalog.house_pays_for(&consumer.kind, first)? { Some(households.funds_of(id)?) } else { None };
-        takers.push(Taker { id: id.to_owned(), cap: deficit(catalog, consumer, first, calendar)?, funds });
+        takers.push(Taker { id: id.to_owned(), wants: wants(catalog, consumer, first, calendar)?, funds });
     }
-    let shares = fair_shares(&takers.iter().map(|taker| taker.cap).collect::<Vec<_>>(), available);
+    // Everybody's month comes before anybody's reserve.
+    let months = fair_shares(&takers.iter().map(|taker| taker.wants.month).collect::<Vec<_>>(), available);
+    let ahead = fair_shares(&takers.iter().map(|taker| taker.wants.ahead).collect::<Vec<_>>(), available - months.iter().sum::<i64>());
 
     // The price and the ages of each good, read once: the units of a stall go oldest first, and a stale one costs less.
     let mut pricing: BTreeMap<&str, (i64, crate::ages::Batches)> = BTreeMap::new();
@@ -248,7 +299,7 @@ pub fn distribute(
     let mut result = Distribution::default();
     let mut unmet = Vec::new();
     for (index, taker) in takers.iter().enumerate() {
-        let mut units = shares[index];
+        let mut units = months[index] + ahead[index];
         let mut funds = taker.funds;
         // From a good that changes each day, so that a house that takes a basket now and then does not always get the same one.
         let mut cursor = index + calendar.turn as usize;
@@ -275,8 +326,10 @@ pub fn distribute(
             if price < 0 {
                 return Err(error(format!("\"{category}\" has no price to be paid: got {price}")));
             }
-            if funds.is_some_and(|funds| funds < price) {
-                blocked_by_money = true;
+            // What is put aside is bought with the money nobody needs this month, and its lack is no shortage.
+            let for_later = taken >= months[index];
+            if funds.is_some_and(|funds| funds < price + if for_later && price > 0 { taker.wants.kept } else { 0 }) {
+                blocked_by_money |= !for_later;
                 misses += 1;
                 continue;
             }
@@ -298,7 +351,7 @@ pub fn distribute(
             units -= 1;
             taken += 1;
         }
-        let missing = (taker.cap - taken).max(0);
+        let missing = (taker.wants.month - taken).max(0);
         unmet.push(Unmet {
             consumer_id: taker.id.clone(),
             unpaid: if blocked_by_money { missing } else { 0 },
@@ -491,7 +544,7 @@ pub fn consume(
     }
     let categories = goods(need);
     let total_key = total_key_of(need, &building.kind)?;
-    let demand = demand_of(building, need, &calendar.season)?;
+    let demand = demand_of(catalog, building, need, &calendar.season)?;
     // Units are opened whole, and what is left of the last one serves the next months (`MonthlyNeedPolicy.js`).
     let ahead = match building.outcomes.get(outcome_field) {
         None => 0.0,

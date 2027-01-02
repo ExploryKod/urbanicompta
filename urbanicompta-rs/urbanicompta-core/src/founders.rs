@@ -103,13 +103,13 @@ pub(crate) fn founders_away(catalog: &PriceCatalog, world: &World) -> Result<i64
 }
 
 /// The founders at the post the catalog names: the residents of the founders' house are shared out, less those named to a post (the central bank's, a workplace's)
-/// and those an illness keeps in bed.
+/// and those an illness keeps in bed, or who fight a fire.
 fn founders_at(catalog: &PriceCatalog, world: &World, plan: &[StaffingRule], name: &str) -> Result<i64, PriceError> {
     let post = post_of(catalog, name)?;
     let mut founders = 0;
     for building in world.buildings.values() {
         if catalog.definition(&building.kind)?["residentialGroup"] == FOUNDERS_GROUP {
-            founders += building.inhabitants - building.bedridden().len() as i64;
+            founders += building.inhabitants - building.taken_up();
         }
         founders -= building.appointed_from.values().sum::<i64>();
     }
@@ -181,6 +181,11 @@ pub fn wood_gatherers_among_founders(catalog: &PriceCatalog, world: &World, plan
 /// The founders ready to leave for an explorer's journey, those already away left out.
 pub fn explorers_among_founders(catalog: &PriceCatalog, world: &World, plan: &[StaffingRule]) -> Result<i64, PriceError> {
     Ok(founders_at(catalog, world, plan, "EXPLORER_POST")? - founders_away(catalog, world)?)
+}
+
+/// The founders who take the abandoned castle down.
+pub fn diggers_among_founders(catalog: &PriceCatalog, world: &World, plan: &[StaffingRule]) -> Result<i64, PriceError> {
+    founders_at(catalog, world, plan, "DIGGER_POST")
 }
 
 /// What hunger leaves of the founders' work, on average and in percent.

@@ -33,6 +33,7 @@ fn a_business_key_is_written_once() {
         resource: None,
         shares: None,
         loan_id: None,
+        days: None,
         payslip: None,
         body: Body::Posted(entry(1, vec![leg("607", 400, 0), leg("515", 0, 400)]).unwrap()),
     };

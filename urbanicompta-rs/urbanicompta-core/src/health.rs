@@ -65,7 +65,9 @@ fn environment(
                     covered |= met(rule)?.0;
                 }
                 let kept = if covered { 1.0 - number(&protection["reducesBy"], "protection")? } else { 1.0 };
-                let taken = number(&factor["pointsAtFull"], "points")? * around.sick_share * kept;
+                // What washes the people and their linen stops a part of it.
+                let passes = house.equipped.as_ref().map_or(1.0, |equipped| equipped.contagion_percent as f64 / 100.0);
+                let taken = number(&factor["pointsAtFull"], "points")? * around.sick_share * kept * passes;
                 if taken == 0.0 { 0.0 } else { taken }
             }
             "unemployment" => {
@@ -75,6 +77,7 @@ fn environment(
                 let hungry = house.outcomes.get("lastConsumption").is_some_and(|outcome| outcome.total_unfed > 0);
                 if hungry { number(&factor["points"], "points")? } else { 0.0 }
             }
+            "comfort" => house.equipped.as_ref().map_or(0.0, |equipped| equipped.mind_points as f64),
             "unmet" => {
                 if met(&factor["requirement"])?.0 { 0.0 } else { number(&factor["points"], "points")? }
             }

@@ -3909,16 +3909,7 @@ button.building-info-metric-card[aria-pressed="true"] {
 }
 
 .nature-story__answers {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
     margin-top: 24px;
-}
-
-.nature-story__answers .modal-btn {
-    flex: 1 1 180px;
-    min-height: 44px;
-    font-size: 14px;
 }
 
 @media (max-width: 600px) {

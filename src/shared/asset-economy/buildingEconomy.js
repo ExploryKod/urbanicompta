@@ -1,5 +1,6 @@
 import { KENNEY_BUILDING_CATALOG_ENTRIES } from '../building-catalog/kenneyCityKitRegistry.generated.js';
 import { WOOD_PER_LOG, WOOD_RESOURCE } from '../resource-catalog/ResourceCategoryCatalog.js';
+import { EQUIPMENT, HEARTHS, KEPT_PER_PERSON } from '../equipment/EquipmentCatalog.js';
 import { INSURANCE_COMPANIES } from './insuranceCompanies.js';
 
 /**
@@ -132,6 +133,24 @@ const FIELD_EMPLOYMENT = { sector: 1, workerNeed: 3, permanentPosts: 1, required
  */
 const MATERIAL_RESERVE_MONTHS = 3;
 const OUTPUT_ROOM_MONTHS = 6;
+/** What each equipment of a house is made of, and how many of each the workshop keeps ready. */
+const EQUIPMENT_RECIPES = Object.freeze({
+  stove: { iron: 4 },
+  washstand: { iron: 1, rock: 1 },
+  medicineCabinet: { plank: 2, iron: 1 },
+  larder: { plank: 4 },
+  bed: { plank: 5 },
+  smokeDetector: { iron: 1 },
+  shower: { iron: 2, rock: 2 },
+  washingMachine: { iron: 5 },
+  fridge: { iron: 5 },
+  television: { iron: 2, gold: 1 },
+  heater: { iron: 5, gold: 1 },
+});
+for (const good of Object.keys(EQUIPMENT)) {
+  if (!EQUIPMENT_RECIPES[good]) throw new Error(`[economy] the equipment "${good}" has no recipe in EQUIPMENT_RECIPES`);
+}
+const EQUIPMENT_ROOM = 2;
 /** What two months of a `twoMonthCycle` make in the workshops, a month. */
 const WORKSHOP_MONTHLY_OUTPUT = 5;
 
@@ -470,7 +489,12 @@ const HOUSE_HEAT_CONSUMER = {
   amount: CITIZEN_MONTHLY_HEAT_NEED,
   amountBySeason: CITIZEN_HEAT_BY_SEASON,
   boiling: CITIZEN_MONTHLY_BOILING_NEED,
+  // What each fire burns of it, and the logs kept ahead for the winter: as many as there is room for, under the canvas or in the shed, once a household has enough left to live a month (`keptPerPerson`).
+  woodPercent: Object.freeze(Object.fromEntries(Object.entries(HEARTHS).map(([id, { woodPercent }]) => [id, woodPercent]))),
   stockTarget: { periods: 1 },
+  stockRoom: Object.freeze({ tent: 5, house: 10, keptPerPerson: KEPT_PER_PERSON }),
+  // Under a tent they rot as they do outside; a shed keeps them as a warehouse does.
+  shelterFactor: Object.freeze({ tent: 1, house: SHELTERED_LIFE_FACTORS.firewood }),
   burntDaily: true,
   outcomeField: 'lastHeatConsumption',
 };
@@ -726,6 +750,8 @@ export const BUILDING_ECONOMY = {
     maxPerHamlet: 1,
     // It holds the property company that owns every other building: it cannot be demolished (to be moved one day, as in Anno).
     undemolishable: true,
+    // The level up to which a dwelling is of canvas: its fire is outside and it takes no equipment. The camp is three tents until it becomes a house.
+    canvasLevel: 1,
     // A new game starts with this one standing, for free, and its founders in it: a camp of tents until it evolves (see shared/gameplay/foundingCamp.js).
     foundingCamp: Object.freeze({ founders: 6 }),
     resourceRoles: HOUSE_RESOURCE_ROLES,
@@ -735,6 +761,7 @@ export const BUILDING_ECONOMY = {
     construction: { price: 10, category: 'houses' },
     accounting: { maintenance: 6 },
     residentialGroup: 'merchants',
+    canvasLevel: 0,
     requiresPlaced: ['House-Mayor'],
     // Their own business, on top of the household needs every house shares (see MERCHANT_ACTIVITY_ROLES above).
     resourceRoles: [...HOUSE_RESOURCE_ROLES, ...MERCHANT_ACTIVITY_ROLES],
@@ -744,6 +771,7 @@ export const BUILDING_ECONOMY = {
     construction: { price: 10, category: 'houses' },
     accounting: { maintenance: 6 },
     residentialGroup: 'artisans',
+    canvasLevel: 0,
     requiresPlaced: ['House-Mayor'],
     resourceRoles: [...HOUSE_RESOURCE_ROLES, ...ARTISAN_ACTIVITY_ROLES],
   },
@@ -752,6 +780,7 @@ export const BUILDING_ECONOMY = {
     construction: { price: 10, category: 'houses' },
     accounting: { maintenance: 6 },
     residentialGroup: 'scholars',
+    canvasLevel: 0,
     requiresPlaced: ['House-Mayor'],
     resourceRoles: [...HOUSE_RESOURCE_ROLES, ...SAVANT_ACTIVITY_ROLES],
   },
@@ -1043,6 +1072,28 @@ export const BUILDING_ECONOMY = {
         inputs: [{ category: 'plank', amount: 10, from: { role: 'hub', range: WAREHOUSE_RANGE, buysFromProducers: true, reserveMonths: MATERIAL_RESERVE_MONTHS } }],
       }),
     }],
+  },
+
+  // The equipment workshop: everything a household equips its house with (EquipmentCatalog.js), a recipe each. It keeps one or two of each ready, makes another when one is sold, and brings them
+  // itself to the houses whose household ordered one (`soldToOrder`, equipment.rs): neither a market nor a warehouse ever holds any.
+  'Factory-Equipment': {
+    displayName: 'Atelier d’équipement',
+    placementNotice: true,
+    construction: { price: 70, category: 'industry' },
+    employment: { sector: 3, workerNeed: 3, requiredSkill: 'artisanat', pollution: 2 },
+    resourceRoles: Object.entries(EQUIPMENT_RECIPES).map(([good, inputs]) => ({
+      role: 'producer',
+      categories: [good],
+      schedule: { unit: 'always' },
+      amount: 1,
+      outputRoom: EQUIPMENT_ROOM,
+      inputs: Object.entries(inputs).map(([category, amount]) => ({ category, amount, from: { role: 'hub', range: WAREHOUSE_RANGE, buysFromProducers: true, reserveMonths: 1 } })),
+      clients: [],
+      clientsOnly: true,
+      soldToOrder: true,
+      // No `field`: the lock is kept per good, as the mine's.
+      periodLock: { unit: 'month' },
+    })),
   },
 
   // Trade warehouse (2026-09-27): a classic hub — same collector mechanism as the regular warehouse,

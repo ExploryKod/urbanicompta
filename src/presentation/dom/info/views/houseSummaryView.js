@@ -2,6 +2,7 @@
  * The Résumé tab of a house — view layer (DOM only): the verdict, what happens to the house, the figures to know, then its needs.
  */
 
+import { equipmentSection } from '../../housing/equipmentSection.js';
 import { noticeModal } from '../../shell/ConfirmModal.js';
 import { glossaryButton } from '../../shell/glossary.js';
 import { goodsTable } from '../../shell/goodsTable.js';
@@ -74,6 +75,7 @@ export async function renderHouseSummaryView(container, model) {
     needs.append(title, summaryCards(model.needs), ...model.goods.map((flow) => goodsTable(flow, 'Hier')));
     root.append(needs);
   }
+  if (model.equipment) root.append(await equipmentSection(model.equipment));
   container.append(root);
   if (model.history) {
     addInfoAction(container, { icon: '📜', label: 'Historique', title: 'qui a habité ici, et pourquoi ils sont partis', run: () => { void noticeModal(model.history); } });

@@ -65,6 +65,8 @@ export const BUILDING_FOOTPRINT = Object.freeze({
   // Furniture workshop / Warehouse reassign to Kenney industrial building-f (2x2) / building-a (3x2).
   BuildersYard: Object.freeze({ width: 2, depth: 2 }),
   'Factory-Furniture': Object.freeze({ width: 2, depth: 2 }),
+  // The equipment workshop wears Kenney industrial building-q (3x2).
+  'Factory-Equipment': Object.freeze({ width: 3, depth: 2 }),
   'Warehouse': Object.freeze({ width: 3, depth: 2 }),
   'TradeWarehouse': Object.freeze({ width: 2, depth: 2 }), // industrial building-h
   // Bank reassigns its geometry to Kenney commercial building-skyscraper-a (see buildingAssets.js) — 2x2 there.

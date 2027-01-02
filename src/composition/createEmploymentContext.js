@@ -20,13 +20,14 @@ import { SITE_WAITS } from '../shared/construction-catalog/ConstructionSiteCatal
 import { DexieConstructionSiteRepository } from '../contexts/construction/infrastructure/dexie/DexieConstructionSiteRepository.js';
 import { buildingMaintenanceCost } from '../contexts/accounting/domain/policies/BuildingMaintenanceBreakdownPolicy.js';
 import { companyMayWork, isSiteFinished, needsOfSite, tradesOnSite } from '../contexts/construction/domain/policies/SiteWorkPolicy.js';
+import { CASTLE_SITE_TYPE } from '../shared/construction-catalog/CastleCatalog.js';
 import { getSessionGameTime } from './sessionRuntime.js';
 import { getDaysPerMonth } from '../config/events.js';
 import { foundersAtWorkplaces, tradeAskedBy } from '../shared/population/founderTrades.js';
 import { freeActivityTypeOf, WOOD_ACTIVITY } from '../shared/population/FreeActivityCatalog.js';
 import { awayFrom, travellerOf } from '../shared/population/ExpeditionPolicy.js';
 import { bedriddenOf } from '../shared/population/OutbreakCatalog.js';
-import { BUILDER_POST, EXPLORER_POST, FORAGER_POST, FOUNDER_POSTS, FOUNDER_POST_SEATS, WOOD_GATHERER_POST, workplaceOfPost } from '../shared/population/FounderPostCatalog.js';
+import { BUILDER_POST, DIGGER_POST, EXPLORER_POST, FORAGER_POST, FOUNDER_POSTS, FOUNDER_POST_SEATS, WOOD_GATHERER_POST, workplaceOfPost } from '../shared/population/FounderPostCatalog.js';
 import { getEmploymentSectorName } from '../contexts/employment/domain/catalogs/EmploymentSectorCatalog.js';
 import {
   allPriorityTabs,
@@ -84,7 +85,8 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
       const founder = founderNames.find((one) => one.trade === trade);
       return { trade, holder: founder ? { firstName: founder.firstName, away: travellerOf(camp) === founder.id, ill: bedriddenOf(camp).includes(founder.id), worksAt: atWork.get(trade)?.type ?? null } : null };
     };
-    const plan = founderPlan().filter(({ type }) => workplaceOfPost(type) === null || posts[workplaceOfPost(type)] > 0);
+    const digs = (await sitesOfHamlet()).some((site) => site.type === CASTLE_SITE_TYPE && !isSiteFinished(site));
+    const plan = founderPlan().filter(({ type }) => (type === DIGGER_POST ? digs : workplaceOfPost(type) === null || posts[workplaceOfPost(type)] > 0));
     const founders = foundersToShare(buildings) + plan.reduce((sum, { type }) => sum + (workplaceOfPost(type) ? at[type] : 0), 0);
     const workers = Object.values(at).reduce((sum, count) => sum + count, 0);
     return {
@@ -252,6 +254,12 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
       return [...founders, ...rows.filter(({ freeTime }) => freeTime?.build > 0).map(({ instanceId, freeTime }) => ({ houseId: instanceId, count: freeTime.build }))];
     },
 
+    /** The founders who take the castle down, by house. @param {ReadonlyArray<object>} rows the hamlet's buildings */
+    async diggersByHouse(rows) {
+      const camp = foundersHouseOf(rows);
+      return camp ? [{ houseId: camp.instanceId, count: (await this.getFoundersByPost())[DIGGER_POST] }] : [];
+    },
+
     /**
      * The people of each house who gather wild food: the founders at that post, the citizens who do it of their free time.
      * @param {ReadonlyArray<object>} rows the hamlet's buildings
@@ -303,6 +311,13 @@ export function createEmploymentContext({ employmentBuildingRepository, citizenP
         if (group === FOUNDERS_GROUP) this.changeStaffingRule(type, { limit: 0 });
         else if (limit !== null) this.changeStaffingRule(type, { limit: Math.max(0, limit - 1) });
       }
+      await this.applyStaffingPlan();
+    },
+
+    /** The castle is down, or stays up: its diggers take back what they did. */
+    async closeDiggerPost() {
+      if (founderPlan().find(({ type }) => type === DIGGER_POST).limit === 0) return;
+      this.changeStaffingRule(DIGGER_POST, { limit: 0 });
       await this.applyStaffingPlan();
     },
 

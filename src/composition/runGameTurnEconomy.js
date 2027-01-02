@@ -119,6 +119,12 @@ export async function processGameTurnBudget({ city, buildings, time, totalPop, h
   const result = hosted
     ? await getOrCreateAccountingContext().processHostedTurn({ time, day: hosted.day })
     : await getOrCreateAccountingContext().processTurnBudget({ time, totalPop });
+  // What burnt that day is taken down before anything reads the city again; the posts are shared out once more without those who died (docs/gameplay/FIRES.md).
+  if (hosted) {
+    const { lost, broke } = await getOrCreateGameplayContext().settleFires.execute({ fires: hosted.day.fires, turn: time });
+    if (lost > 0) await getOrCreateEmploymentContext().distributeCityWorkers();
+    if (broke > 0) await getOrCreateIntelligenceContext().announceMilestone({ milestoneId: 'first-fire', turn: time });
+  }
   // The newcomers asked to be paid: the player is told what was agreed, he has nothing to decide (docs/gameplay/GIFT_TO_MONEY.md).
   if (result?.moneyAgreed) await getOrCreateIntelligenceContext().announceMilestone({ milestoneId: 'money-agreed', turn: time });
   // The first house whose business received its capital: the player reads why money left the Treasury, once in the game.

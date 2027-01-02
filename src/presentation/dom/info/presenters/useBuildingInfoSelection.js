@@ -48,7 +48,7 @@ import {
 } from '../layout/buildingInfoLayout.js';
 import { addSitesAction, addWorkAction } from '../views/workButton.js';
 import { crewFactsOf } from '../../../../shared/building-catalog/siteCrewQueries.js';
-import { playDoorOpenSound } from '../../../audio/SoundEffects.js';
+import { playSound } from '../../../audio/SoundPlayer.js';
 
 /**
  * @param {import('../buildingInfoTypes.js').BuildingInfoGroupId} groupId
@@ -88,7 +88,7 @@ async function enrichBuildingInfoViewModel(groupId, vm, housing, construction) {
       extra.stocks = await vm.construction.getBuildingField(vm.uniqueId, 'stocks');
     }
     // The abandoned castle: what the player decided of it, and how far it is.
-    if (vm.buildingType === CASTLE_RUIN_TYPE) extra.castle = await vm.construction.castle.describe({ turn: (await vm.accounting.getTreasurySnapshot()).turn });
+    if (vm.buildingType === CASTLE_RUIN_TYPE) extra.castle = await vm.construction.castle.describe();
   }
 
   // What a workplace makes and how far it is (the Résumé tab); a house says it in its Entreprises tab.
@@ -160,6 +160,7 @@ async function enrichBuildingInfoViewModel(groupId, vm, housing, construction) {
     extra.leaving = formatLeaving({ ...vm, daysPerMonth: getDaysPerMonth() });
     extra.houseMoves = await housing.listHouseMoves(vm.uniqueId);
     extra.housingDesk = construction.housingDesk;
+    extra.equipmentDesk = construction.equipmentDesk;
     extra.houseMeals = await vm.supply.describeHouseMeals(vm.uniqueId);
     extra.goodsFlows = await vm.supply.describeHouseGoodsFlows(vm.uniqueId);
     if (houseIsOutsideHealth(vm.buildingType)) {
@@ -308,7 +309,7 @@ export async function useBuildingInfoSelection(selectedObject, ctx, { keptTab = 
   if (keptTab === null) setBuildingInfoSiblings(null);
 
   if (shouldOpenInfo && keptTab === null) {
-    playDoorOpenSound();
+    playSound(holdsResource ? 'natureOpen' : 'buildingOpen');
     openBuildingInfoOverlay(infoObjectOverlay);
     const canvas = document.querySelector('canvas');
     if (canvas) canvas.classList.add('pointer-events-disabled');

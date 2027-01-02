@@ -29,8 +29,16 @@ pub fn recorded_catalogs() -> Value {
     fn forget(value: &mut Value) {
         match value {
             Value::Object(fields) => {
-                for since in ["deliversToHouses", "cityPaidGoods"] {
+                for since in ["deliversToHouses", "cityPaidGoods", "stockRoom", "shelterFactor"] {
                     fields.remove(since);
+                }
+                // Every fire burnt as much wood, let no illness through and set nothing on fire.
+                for (field, was) in [("woodPercent", json!(100)), ("fireRisk", json!(0)), ("illnesses", json!([])), ("FIRE_RISK_BASE", json!(0)), ("FIRE_RISK_WORN", json!(0)), ("FIRE_RISK_BY_TYPE", json!({}))] {
+                    match fields.get_mut(field) {
+                        Some(Value::Object(by_hearth)) if field == "woodPercent" => by_hearth.values_mut().for_each(|percent| *percent = was.clone()),
+                        Some(held) => *held = was,
+                        None => {}
+                    }
                 }
                 fields.values_mut().for_each(forget);
             }
@@ -40,6 +48,8 @@ pub fn recorded_catalogs() -> Value {
     }
     let mut catalogs = catalogs();
     forget(&mut catalogs);
+    // Nobody made anything to equip a house with.
+    catalogs["buildings"]["buildingCatalog"].as_object_mut().expect("the buildings").remove("Factory-Equipment").expect("the workshop");
     // A level of prestige asked for every factor it named, and there was neither a feat nor a minimum.
     let asked = [
         json!({ "inhabitants": 24, "food": 50 }),

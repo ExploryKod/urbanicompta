@@ -30,6 +30,7 @@ export const UNSOLD_REASONS = Object.freeze({
   no_road: words('🛣️', 'Pas de route', 'Sans route, personne ne vient l’acheter.'),
   sale_closed: words('📅', 'Hors période de vente', 'Il ne se vend pas en cette saison.'),
   no_buyer: words('🔎', 'Pas d’acheteur', 'Personne à portée n’en achète.'),
+  not_ordered: words('🏠', 'Prêt à vendre', 'Il attend qu’une maison le commande.'),
   refused: words('✋', 'Acheteurs écartés', 'Tous ceux qui pourraient l’acheter ont été retirés de ses clients.'),
   closed: words('⛔', 'Vendeur à l’arrêt', 'Le bâtiment qui le vend ne fonctionne pas, faute de route ou de personnel.'),
   buyer_closed: words('⛔', 'Acheteurs à l’arrêt', 'Ceux qui l’achètent ne fonctionnent pas, faute de route ou de personnel.'),

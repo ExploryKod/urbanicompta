@@ -17,12 +17,17 @@ import { companyMayWork, isSiteFinished, siteOrder, stampSite, tradesOnSite } fr
 import { getDaysPerMonth } from '../config/events.js';
 import { crewFactsOf } from '../shared/building-catalog/siteCrewQueries.js';
 import { resolveFootprint } from '../shared/asset-footprint/resolveFootprint.js';
+import { CASTLE_SITE_TYPE, CASTLE_STAGES } from '../shared/construction-catalog/CastleCatalog.js';
+import { DIGGER_POST } from '../shared/population/FounderPostCatalog.js';
 import { FIRST_HOUSES_SKILL } from '../shared/population/socialCategoryCatalog.js';
 import { getFoundingCamp } from '../shared/gameplay/foundingCamp.js';
 import { createCastleDesk } from './castleDesk.js';
+import { createEquipmentDesk } from './equipmentDesk.js';
 import { createHousingDesk } from './housingDesk.js';
 import { createHousingWorks } from './housingWorks.js';
 import { visibleTasksOf } from './visibleTasks.js';
+import { readHamletEquipment } from '../core/persistence/hamlet/hamletEquipment.js';
+import { readHamletCastle } from '../core/persistence/hamlet/hamletCastle.js';
 import { requireActiveHamletId } from '../core/persistence/hamlet/hamletSession.js';
 import { getSessionGameTime, updateSessionDisplayedFunds } from './sessionRuntime.js';
 import { getOrCreateHousingContext } from './createHousingContext.js';
@@ -115,10 +120,17 @@ export function createConstructionContext({
     shareWorkers: async () => { await getOrCreateEmploymentContext().distributeCityWorkers(); },
     showFunds: async () => updateSessionDisplayedFunds((await getOrCreateAccountingContext().getSpendableFunds()).funds),
   });
+  /** Gives a site up; the castle's has diggers, who take back what they did. */
+  const giveUpSite = async (params) => {
+    const isCastle = (await sites.findById(params.id))?.type === CASTLE_SITE_TYPE;
+    await cancelConstructionSite.execute(params);
+    if (isCastle) await getOrCreateEmploymentContext().closeDiggerPost();
+  };
   const castle = createCastleDesk({
     accounting: getOrCreateAccountingContext, intelligence: getOrCreateIntelligenceContext, sites, orderSite: (params) => orderConstructionSite.execute(params),
-    listRows: () => repository.listAllRows(), daysPerMonth: getDaysPerMonth,
+    cancelSite: (params) => giveUpSite(params), listRows: () => repository.listAllRows(), readFacts: readHamletCastle,
   });
+  const equipmentDesk = createEquipmentDesk({ listRows: () => repository.listAllRows(), updateFields: (houseId, fields) => repository.updateFields(houseId, fields), readFacts: readHamletEquipment });
   const deliverFinishedSites = new DeliverFinishedSites({
     sites,
     buildings: repository,
@@ -207,14 +219,18 @@ export function createConstructionContext({
     /** The abandoned castle, and what the player makes of it (castleDesk.js). */
     castle,
 
+    /** What the houses are equipped with, and what the player has them buy (equipmentDesk.js). */
+    equipmentDesk,
+
     /** The construction sites of the active hamlet (SiteWorkPolicy.js). */
     listSites: () => sites.list(),
 
     /** How many build for nothing in the hamlet: with none, the companies come by themselves (companyMayWork). */
     countFreeBuilders: async () => (await readWorkforce()).amateurs.builders,
 
-    /** Whether somebody can be sent to a site as things stand: people who build for nothing, or a construction company that has an organiser and does this kind of work. */
+    /** Whether somebody can be sent to a site as things stand: people who build for nothing, or a construction company that has an organiser and does this kind of work; enough diggers for the castle. */
     async canWorkOnSite(site) {
+      if (site.type === CASTLE_SITE_TYPE) return (await getOrCreateEmploymentContext().getFoundersByPost())[DIGGER_POST] >= CASTLE_STAGES.builders;
       const { amateurs, depots } = await readWorkforce();
       const skills = tradesOnSite(site, amateurs.builders);
       if (amateurs.builders > 0 && skills.includes(FIRST_HOUSES_SKILL)) return true;
@@ -228,7 +244,7 @@ export function createConstructionContext({
     deliverFinishedSites: (params) => deliverFinishedSites.execute(params),
 
     /** @param {{ city: object, id: string, turn: number }} params */
-    cancelSite: (params) => cancelConstructionSite.execute(params),
+    cancelSite: giveUpSite,
 
     /** The sites not finished yet, in the order they are served. */
     listOpenSites: async () => (await sites.list()).filter((site) => !isSiteFinished(site)).sort(siteOrder),
@@ -272,6 +288,7 @@ export function createConstructionContext({
         homes: houses.filter((house) => house.pop > 0).map((house) => ({ ...house, who: house.type === camp ? 'founder' : 'citizen' })),
         gathering: await getOrCreateSupplyContext().listGatheringPlaces(),
         amateurs: await getOrCreateEmploymentContext().amateursByHouse(rows),
+        diggers: await getOrCreateEmploymentContext().diggersByHouse(rows),
         sites: (await sites.list()).sort(siteOrder),
         companies: rows.filter((row) => crewFactsOf(row.type)).map(({ instanceId, type, x, y }) => {
           const { width, depth } = resolveFootprint(type);

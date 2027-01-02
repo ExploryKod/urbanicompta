@@ -263,6 +263,13 @@
     transition: all 0.2s ease;
 }
 
+.parameters-range {
+    flex: 0 1 180px;
+    min-width: 0;
+    height: 40px;
+    accent-color: var(--cta);
+}
+
 .parameters-number-input:focus {
     border-color: var(--cta-05);
     box-shadow: 0 0 0 3px rgba(251, 129, 24, 0.1);

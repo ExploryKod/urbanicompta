@@ -261,6 +261,7 @@ fn write(journal: &mut Journal, catalog: &ClosingCatalog, month: &Month, operati
         resource: None,
         shares: None,
         loan_id: None,
+        days: None,
         payslip: None,
         body: Body::Posted(entry),
         kind,

@@ -22,6 +22,8 @@ import { loadEditorMapLayout } from '../../contexts/world-layout/application/que
 import { generateNaturePieces, markDepositTiles } from './managers/ResourceManager.js';
 import { natureSharesOf } from '../../composition/geographyCatalog.js';
 import { landmarkOf } from '../../shared/hamlet-catalog/hamletCatalog.js';
+import { CASTLE_SITE_KIND, CASTLE_STAGES } from '../../shared/construction-catalog/CastleCatalog.js';
+import { kindOfSite } from '../../shared/construction-catalog/constructionSiteQueries.js';
 import { shownAssetOf } from '../../shared/editor-catalog/castleRuin.js';
 import { natureAtStartOf } from '../../shared/building-catalog/depositQueries.js';
 import { getGroundSurface } from '../../shared/editor-catalog/kenneyPlacementProfile.js';
@@ -132,9 +134,8 @@ import gameUI, {
   bindGameUIDeps,
 } from '../dom/shell/GameUI.js';
 import {
-  playBulldozeSound,
-  playPlaceBuildingSound,
-} from '../audio/SoundEffects.js';
+  playSound,
+} from '../audio/SoundPlayer.js';
 import { logGameOpened, logPlay } from '../dom/shell/playLog.js';
 import { popupManager } from '../dom/shell/PopupManager.js';
 import {
@@ -217,6 +218,8 @@ let stopCompanyLiquidations = null;
 let stopSiteDeliveries = null;
 let stopBuildingCollapses = null;
 let stopBuildingCollapseFailures = null;
+let stopBuildingFires = null;
+let stopBuildingFireFailures = null;
 let stopCompanyLiquidationFailures = null;
 let stopPlotsChanged = null;
 
@@ -524,7 +527,7 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
     // Paid and written: show the building now, not after the history, the news and the sweep of the whole city below
     await scene.update(city, time, { meshAt: { x: placeX, y: placeY } });
     if (!isRoadBuildingType(buildingType)) {
-      playPlaceBuildingSound();
+      playSound('place');
     }
     await recordBuildingHistory('placed', { id: result.instanceId, type: buildingType, x: placeX, y: placeY });
 
@@ -590,7 +593,7 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
   /** Buildings were ordered: their ground is marked; a circle says which ones have nobody to build them (sitesWithoutBuildersAlerts). */
   async function followOrderedSites(ids) {
     await showSites();
-    playPlaceBuildingSound();
+    playSound('place');
     const ordered = shownSites.filter((site) => ids.includes(site.id));
     if (ordered.some((site) => isLimitedBuilding(site.type))) syncLimitedBuildingButtons();
     await refreshPlacementPresentation();
@@ -604,11 +607,14 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
   async function openSite(id) {
     const site = (await constructionApi.listSites()).find((one) => one.id === id);
     if (!site) throw new Error(`[game] the tile names a construction site that is not in the hamlet: ${id}`);
-    const asked = await showConstructionSite(site, await constructionApi.countFreeBuilders());
+    const canKeep = kindOfSite(site) === CASTLE_SITE_KIND && (await constructionApi.castle.describe()).stage === 0;
+    const asked = await showConstructionSite(site, await constructionApi.countFreeBuilders(), { canKeep });
     // (a site finished while the player was reading takes neither: its building stands)
     if (asked === 'first') await constructionApi.setSitePriority({ id, priority: site.priority === 1 ? DEFAULT_SITE_PRIORITY : 1 });
     if (asked === 'company') await constructionApi.setSiteCompany({ id, withCompany: !site.withCompany });
     if (asked === 'all') getAppService('workSectionPresenter').open(SITES_TAB);
+    if (asked === 'diggers') getAppService('workSectionPresenter').open(employment.getStaffingTab(getFoundingCamp().buildingType));
+    if (asked === 'keep') await getAppService('castleChoice').keep();
     if (asked === 'cancel') await cancelSites([id]);
   }
 
@@ -625,9 +631,14 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
       // (a site may have been finished while the player was reading)
       if ((await constructionApi.listSites()).some((site) => site.id === id)) await constructionApi.cancelSite({ city, id, turn: time });
     }
-    playBulldozeSound();
-    await showSites();
+    playSound('demolish');
     if (sites.some((site) => isLimitedBuilding(site.type))) syncLimitedBuildingButtons();
+    await showSitesGivenUp();
+  }
+
+  /** Sites are gone: their ground, the HUD and the tutorial follow. */
+  async function showSitesGivenUp() {
+    await showSites();
     await refreshPlacementPresentation();
     await syncSessionHud({ housing, employment, gameUI });
     void advanceTutorialAfterPlacement();
@@ -641,12 +652,14 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
    * @param {string} kind (CityEventCatalog.js) @param {string} text @param {ReadonlyArray<{ instanceId: string, type: string }>} [buildings] the ones it speaks of that still stand
    */
   function tellCityEvent(kind, text, buildings = []) {
-    const { label, icon, tone, circle, pressing, quiet } = cityEventOf(kind);
+    const { label, icon, tone, circle, pressing, quiet, sound } = cityEventOf(kind);
     const turn = getSessionGameTime();
     cityEventWrites = cityEventWrites
       .then(() => sessionApi.intelligence.recordCityEvent({ kind, text, buildings, turn }))
       .catch((error) => console.error('[game] An event of the city could not be written:', error));
-    if (!circle || (quiet && isNewsGroupSilenced(QUIET_EVENTS_ID))) return;
+    if (quiet && isNewsGroupSilenced(QUIET_EVENTS_ID)) return;
+    playSound(sound);
+    if (!circle) return;
     alertCircles.addEvent({ id: `event-${kind}`, title: label, icon, tone, pressing, seconds: pressing ? null : EVENT_SECONDS, line: { text, buildings } });
   }
 
@@ -707,6 +720,9 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
     'housing.placeBooked': (event) => tellCityEvent('booking', placeBookedText(event), event.buildings),
     'housing.explorerReady': (event) => tellCityEvent('explorerReady', explorerReadyText(event), event.buildings),
     'housing.explorerBack': (event) => tellCityEvent('explorerBack', explorerBackText(event), event.buildings),
+    'construction.castleStage': ({ stage, days }) => tellCityEvent('castleStage', `Palier ${stage} sur ${CASTLE_STAGES.count} : ${days} jours de vivres et d’eau pour toute la ville, de la pierre et du bois pour vos chantiers.${stage === CASTLE_STAGES.count ? ' Il ne reste rien à fouiller : vos fouilleurs sont libres.' : ''}`),
+    'gameplay.fireStarted': ({ name, from, instanceId, buildingType }) => tellCityEvent('fireStarted', from === null ? `${name} a pris feu.` : `${name} a pris feu, venu de : ${from}.`, [{ instanceId, type: buildingType }]),
+    'gameplay.fireOut': ({ name, instanceId, buildingType }) => tellCityEvent('fireOut', `Le feu est éteint : ${name}.`, [{ instanceId, type: buildingType }]),
     'gameplay.disasterStruck': ({ name, description, cost }) => tellCityEvent('disaster', `${name} : une maison détruite. ${description} Réparation : ${formatEuro(cost)}.`),
   }).map(([type, tell]) => getSharedEventBus().subscribe(type, tell));
   // A company liquidated for its debts: the map follows (see onCompanyLiquidated)
@@ -723,6 +739,14 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
   stopBuildingCollapses?.();
   stopBuildingCollapses = getSharedEventBus().subscribe('gameplay.buildingCollapsed', (event) => {
     onBuildingCollapsed(event).catch((error) => console.error('[game] The screen could not follow a collapsed building:', error));
+  });
+  stopBuildingFires?.();
+  stopBuildingFires = getSharedEventBus().subscribe('gameplay.buildingBurnt', (event) => {
+    onBuildingBurnt(event).catch((error) => console.error('[game] The screen could not follow a building lost to a fire:', error));
+  });
+  stopBuildingFireFailures?.();
+  stopBuildingFireFailures = getSharedEventBus().subscribe('gameplay.buildingBurntFailed', (failure) => {
+    tellPlayer('error', `${failure.name} a brûlé mais n'a pas pu être retiré de la carte : ${failure.reason}. Nouvel essai demain.`);
   });
   stopBuildingCollapseFailures?.();
   stopBuildingCollapseFailures = getSharedEventBus().subscribe('gameplay.buildingCollapseFailed', (failure) => {
@@ -753,10 +777,10 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
   bootTreasuryHud({
     gameUI,
     freshGame: foundsHamlet,
-    // The hamlet is found again at the day it was left; one that begins starts at day 0.
+    // The hamlet is found again at the day it was left; one that begins starts in the spring.
     restoreClock: async () => {
       const hamletId = requireActiveHamletId();
-      if (foundsHamlet) await writeHamletClock(hamletId, 0);
+      if (foundsHamlet) await writeHamletClock(hamletId, TimeManager.foundingTurn());
       const clock = await readHamletClock(hamletId);
       time = clock.turn;
       for (const [cause, count] of Object.entries(clock.deaths)) recordDeaths(count, cause);
@@ -1814,6 +1838,7 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
       if (placed <= 0) {
         return;
       }
+      playSound('road');
       if (constructionPause) {
         void requestRoadSweep().catch((error) => console.error('[game] the sweep after a road failed', error));
         await noteChangesInConstructionMode([{ event: 'placed', buildingType: activeToolId, instanceId: null }]);
@@ -1995,7 +2020,7 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
       if (placed.length === 0) {
         return;
       }
-      playPlaceBuildingSound();
+      playSound('place');
       // The houses are drawn already (`meshAt` above). In construction mode the sweep of the whole city waits for the end of the mode (`settlePendingChanges`).
       if (!constructionPause) {
         await scene.update(city, time);
@@ -2041,9 +2066,20 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
 
   /** A building collapsed for want of upkeep (WearBuildings.js, `gameplay.buildingCollapsed`): the player is told, and the map and the HUD follow as after a demolition. */
   async function onBuildingCollapsed(event) {
-    const victims = event.deaths > 0 ? ` : ${event.deaths} mort${event.deaths > 1 ? 's' : ''}` : ', sans victime';
     const lost = resolveBuildingKind(event.buildingType) === BUILDING_KIND_FARM ? 'est perdue faute d\'entretien' : 's\'est effondré';
-    tellCityEvent('collapse', `${event.name} ${lost}${victims}.`);
+    tellCityEvent('collapse', `${event.name} ${lost}${victimsOf(event)}.`);
+    await followLostBuilding(event);
+  }
+
+  /** A building was lost to a fire (SettleFires.js). */
+  async function onBuildingBurnt(event) {
+    tellCityEvent('burnt', `${event.name} a brûlé${victimsOf(event)}.`);
+    await followLostBuilding(event);
+  }
+
+  const victimsOf = ({ deaths }) => (deaths > 0 ? ` : ${deaths} mort${deaths > 1 ? 's' : ''}` : ', sans victime');
+
+  async function followLostBuilding(event) {
     await scene.update(city, time);
     if (isLimitedBuilding(event.buildingType)) syncLimitedBuildingButtons();
     await syncEmploymentAfterBuildingChange(scene, city, event.buildingType);
@@ -2248,7 +2284,7 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
       }
     }
     if (clearedProps > 0) {
-      playBulldozeSound();
+      playSound('clearNature');
       await refreshPlacementPresentation();
     }
     if (clearedRecords > 0) {
@@ -2329,7 +2365,7 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
     if (demolished === 0) {
       return;
     }
-    playBulldozeSound();
+    playSound('demolish');
     await scene.update(city, time);
     if (limitedDemolished) syncLimitedBuildingButtons();
     if (constructionPause) {
@@ -3088,6 +3124,13 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
     /** The player has the abandoned castle taken down: a site like the others, on its own ground. */
     async dismantleCastle() {
       await followOrderedSites([await constructionApi.castle.dismantle({ city, turn: time })]);
+    },
+
+    /** The player keeps it after all. @returns {Promise<boolean>} false when a wall has fallen: it is too late */
+    async keepCastle() {
+      const kept = await constructionApi.castle.keep({ city, turn: time });
+      if (kept) await showSitesGivenUp();
+      return kept;
     },
 
     /** Resolves when the hamlet's scene is loaded and the loader is gone: what a new game's opening waits for. */

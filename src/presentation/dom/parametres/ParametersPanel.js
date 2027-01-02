@@ -5,6 +5,8 @@ import * as eventsConfig from '../../../config/events.js';
 import { isTouchModeEnabled, setTouchModeEnabled } from '../../../config/touchMode.js';
 import { isCameraDpadEnabled, setCameraDpadEnabled } from '../../../config/cameraDpad.js';
 import { isConstructionPauseEnabled, setConstructionPauseEnabled } from '../../../config/constructionPause.js';
+import { setSoundSettings, soundSettings } from '../../../config/sound.js';
+import { playSound } from '../../audio/SoundPlayer.js';
 import { drawNewsGroupSwitches } from './newsGroupSwitches.js';
 import { readStoredTileGridVisibility } from '../../three/managers/TileGridOverlay.js';
 import { DEFAULT_TICK_MS, TICK_MS_MIN, TICK_MS_MAX, clampTickMs } from '../../../shared/gameplay/SimulationDefaults.js';
@@ -75,6 +77,9 @@ class ParametersPanel {
         this.touchModeToggle = this.panel.querySelector('#touch-mode-toggle');
         this.cameraDpadToggle = this.panel.querySelector('#camera-dpad-toggle');
         this.constructionPauseToggle = this.panel.querySelector('#construction-pause-toggle');
+
+        this.soundToggle = this.panel.querySelector('#sound-toggle');
+        this.soundVolume = this.panel.querySelector('#sound-volume');
 
         drawNewsGroupSwitches(this.panel.querySelector('#news-group-switches'));
 
@@ -182,6 +187,15 @@ class ParametersPanel {
             });
         }
 
+        // Heard as it is set: the player judges it by ear.
+        const keepSound = (moment) => {
+            setSoundSettings({ enabled: this.soundToggle.checked, volume: Number(this.soundVolume.value) });
+            this.soundVolume.disabled = !this.soundToggle.checked;
+            playSound(moment);
+        };
+        this.soundToggle.addEventListener('change', () => keepSound('toggle'));
+        this.soundVolume.addEventListener('change', () => keepSound('place'));
+
         const cookiesBtn = document.getElementById('parameters-cookies-btn');
         if (cookiesBtn) {
             cookiesBtn.addEventListener('click', (event) => {
@@ -202,6 +216,11 @@ class ParametersPanel {
 
     async loadValues() {
         try {
+            const { enabled, volume } = soundSettings();
+            this.soundToggle.checked = enabled;
+            this.soundVolume.value = String(volume);
+            this.soundVolume.disabled = !enabled;
+
             if (this.eventsEnabledToggle) {
                 this.eventsEnabledToggle.checked = eventsConfig.isEventsEnabled();
             }
@@ -404,6 +423,7 @@ class ParametersPanel {
 
         this.loadValues();
 
+        playSound('panelOpen');
         this.panel.classList.add('visible');
         this.panel.removeAttribute('inert');
         this.panel.setAttribute('aria-hidden', 'false');
@@ -425,6 +445,7 @@ class ParametersPanel {
         if (!this.isVisible) return;
 
         this.isVisible = false;
+        playSound('panelClose');
         this.panel.classList.remove('visible');
         this.panel.setAttribute('inert', '');
         this.panel.setAttribute('aria-hidden', 'true');

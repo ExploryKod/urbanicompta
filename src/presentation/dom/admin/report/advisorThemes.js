@@ -126,7 +126,7 @@ const serviceTheme = ({ id, label, mood }) => ({
   ],
 });
 
-const WAITS = Object.freeze({ builders: 'personne pour y travailler', goods: 'il manque des matériaux', money: 'il manque de l’argent' });
+const WAITS = Object.freeze({ builders: 'pas assez de monde pour y travailler', goods: 'il manque des matériaux', money: 'il manque de l’argent' });
 const stoppedSites = ({ sites }) => sites.filter(({ waiting }) => waiting !== null);
 /** Up to two names of the buildings concerned. */
 const names = (list) => [...new Set(list.map(({ type }) => buildingName(type)))].slice(0, 2).join(', ');

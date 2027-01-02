@@ -124,7 +124,7 @@ export const MEAL_LABELS = Object.freeze({
   inReach: 'Paniers sauvages à portée',
   nothingInReach: 'Rien en cette saison',
   work: 'Forme au travail',
-  weakenedWorkers: 'Absents (faim ou soif)',
+  weakenedWorkers: 'Absents (faim, soif ou incendie)',
   days: 'Sans manger',
   drink: 'Boisson',
   filteredWater: 'Eau filtrée en réserve',

@@ -5,7 +5,7 @@
 import { isTent } from '../shared/building-identity/houseLevel.js';
 import { skillsAskedBy } from '../shared/building-catalog/siteCrewQueries.js';
 import { COLD_RISKS, WATER_RISKS } from '../shared/population/OutbreakCatalog.js';
-import { CASTLE_ILLNESSES, CASTLE_STORES_WARNING_MONTHS, CASTLE_SUPPLY_MONTHS } from '../shared/construction-catalog/CastleCatalog.js';
+import { CASTLE_STORES_WARNING_MONTHS } from '../shared/construction-catalog/CastleCatalog.js';
 import { FIREWOOD_MAKER, FIRST_CHAIN, FIRST_TANK, FIRST_WORKPLACES } from '../shared/construction-catalog/ConstructionSiteCatalog.js';
 import { formatEuro } from '../contexts/accounting/presentation/formatMoney.js';
 import { gatherersIn, SUGGESTED_GATHERING_AID } from '../shared/accounting-catalog/GatheringAidCatalog.js';
@@ -143,21 +143,23 @@ function readFoundersWork({ houses, rows, founderWorkplaces }) {
  * @param {{ aid: number, treasury: number, homes: { count: number, cost: number } }} city.gathering what the city pays those who gather, in euros a month for each, what its Treasury holds, and what the real
  *   houses in the place of its tents would take out of it
  * @param {ReadonlyArray<string>} city.founderWorkplaces the types of workplace the player opened to the founders
- * @param {null | { days: number, daysPerMonth: number }} city.castle the days since the player had the castle taken down, null when it was not
+ * @param {{ stage: number, daysLeft: number, illness: string | null, worked: boolean, daysPerMonth: number }} city.castle what the castle gives the city (castleDesk.js, `today`)
  * @returns {Array<{ milestoneId: string, occurrence?: string | number, params?: object }>}
  */
 export function readCityStages({ houses, rows, time, moneyStarted, tutorial, taxesCollected, tradeOpening, month, gathering, founderWorkplaces, castle }) {
   const told = [...readGoals({ houses, rows, time, tradeOpening, month }), ...readFoundersWork({ houses, rows, founderWorkplaces })];
   const stands = (type) => rows.some((row) => row.type === type);
   // The city drinks from the castle's well: its illnesses come on their own days, and have their own story.
-  const sinceCastle = (months) => castle !== null && castle.days === months * castle.daysPerMonth;
-  const fromWell = (house) => CASTLE_ILLNESSES.some(({ afterMonths, illness }) => sinceCastle(afterMonths) && house.outbreak.illness === illness);
+  const fromWell = (house) => castle.illness !== null && house.outbreak.illness === castle.illness;
   const caughtToday = houses.filter(({ outbreak }) => outbreak?.since === time);
   const poisoned = caughtToday.filter(fromWell);
   if (poisoned.length > 0) {
     told.push({ milestoneId: 'castle-water-illness', occurrence: time, params: { illness: poisoned[0].outbreak.illness, houses: poisoned.length, people: poisoned.reduce((sum, { outbreak }) => sum + outbreak.sick.length, 0) } });
   }
-  if (sinceCastle(CASTLE_SUPPLY_MONTHS - CASTLE_STORES_WARNING_MONTHS)) told.push({ milestoneId: 'castle-stores-low', params: { months: CASTLE_STORES_WARNING_MONTHS } });
+  // As long as somebody takes it down, another stage comes.
+  if (!castle.worked && castle.daysLeft > 0 && castle.daysLeft <= CASTLE_STORES_WARNING_MONTHS * castle.daysPerMonth) {
+    told.push({ milestoneId: 'castle-stores-low', occurrence: castle.stage, params: { days: castle.daysLeft } });
+  }
   const ill = caughtToday.filter((house) => !fromWell(house));
   const caught = (milestoneId, illnesses, params) => {
     const homes = ill.filter(({ outbreak }) => illnesses.includes(outbreak.illness));

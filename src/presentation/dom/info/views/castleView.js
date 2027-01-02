@@ -22,11 +22,11 @@ export function renderCastleView(container, model) {
   });
   if (answers.length > 0) {
     const row = document.createElement('div');
-    row.className = 'nature-story__answers';
-    row.append(...answers.map(({ label, answer, main }) => {
+    row.className = 'equal-answers nature-story__answers';
+    row.append(...answers.map(({ label, answer }) => {
       const button = document.createElement('button');
       button.type = 'button';
-      button.className = main ? 'modal-btn' : 'modal-btn secondary';
+      button.className = 'modal-btn secondary';
       button.textContent = label;
       button.addEventListener('click', () => {
         closeSheet(box);

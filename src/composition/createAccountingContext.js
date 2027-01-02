@@ -80,7 +80,8 @@ import { travellerOf } from '../shared/population/ExpeditionPolicy.js';
 import { payslipViewOf } from '../contexts/accounting/domain/policies/PayslipReadingPolicy.js';
 import { GetCitizenPayslips } from '../contexts/accounting/application/queries/GetCitizenPayslips.js';
 import { namedPeopleOf } from './namedPeople.js';
-import { MONTHS_PER_YEAR } from '../shared/time/TimeCalendar.js';
+import { MONTHS_PER_YEAR, isBeforeFounding } from '../shared/time/TimeCalendar.js';
+import { TimeManager } from '../shared/time/TimeManager.js';
 import { balanceSheetOf } from '../contexts/accounting/domain/policies/BalanceSheetPolicy.js';
 import { accountLedgerOf, trialBalanceOf } from '../contexts/accounting/domain/policies/AccountLedgerPolicy.js';
 import { isLucrativeBuilding, payrollOf } from '../contexts/accounting/domain/policies/ProducerChargePolicy.js';
@@ -356,7 +357,8 @@ export function createAccountingContext(deps = {}) {
   const initializeTreasury = new InitializeTreasury(
     recordCapitalFundsIncome,
     readStartingFunds,
-    { hasAnyEntry: async () => (await journalRepository.getJournalEntries()).length > 0 }
+    { hasAnyEntry: async () => (await journalRepository.getJournalEntries()).length > 0 },
+    () => TimeManager.foundingTurn()
   );
   const getTreasurySnapshotQuery = new GetTreasurySnapshot(
     initializeTreasury,
@@ -2624,7 +2626,7 @@ export function createAccountingContext(deps = {}) {
           : monthToDate,
         monthToDate,
         // The first month of the game has none before it.
-        hasMonthBefore: previous.year >= 0,
+        hasMonthBefore: !isBeforeFounding({ year: previous.year, monthIndex: previous.month - 1 }),
         year: { ...buildingFinanceFigures(entries, buildingId, { year: now.year, accountKind, salesNature }), spoilage: await spoilageOf(now.year) },
         cash: snapshot.funds,
         month: viewedMonth,
@@ -2927,7 +2929,7 @@ export function createAccountingContext(deps = {}) {
       return castleDecisionOf(await journalRepository.getJournalEntries());
     },
 
-    /** Writes it, once. @param {{ turn: number, choice: 'dismantled' | 'kept' }} params */
+    /** Writes it, unless it is what stands decided already. @param {{ turn: number, choice: 'dismantled' | 'kept' }} params */
     async recordCastleDecision({ turn, choice }) {
       const lines = {
         dismantled: { type: CASTLE_DISMANTLED_TYPE, words: 'Le château est déconstruit' },
@@ -2935,8 +2937,11 @@ export function createAccountingContext(deps = {}) {
       };
       if (!Object.hasOwn(lines, choice)) throw new Error(`[castle] "${choice}" is not a choice: ${Object.keys(lines).join(', ')}`);
       const { type, words } = lines[choice];
-      const result = await recordLedgerEntryCommand.execute({ turn, type, amount: 0, description: `[Informatif] ${words}`, businessKey: `info:castle_${choice}:${requireActiveHamletId()}` });
-      if (!result.recorded && result.reason !== 'duplicate_business_key') throw new Error(`[castle] the choice "${choice}" was not written: ${result.reason}`);
+      const entries = await journalRepository.getJournalEntries();
+      if (castleDecisionOf(entries).choice === choice) return;
+      const before = entries.filter((entry) => Object.values(lines).some((line) => line.type === entry.type)).length;
+      const result = await recordLedgerEntryCommand.execute({ turn, type, amount: 0, description: `[Informatif] ${words}`, businessKey: `info:castle_decision:${requireActiveHamletId()}:${before + 1}` });
+      if (!result.recorded) throw new Error(`[castle] the choice "${choice}" was not written: ${result.reason}`);
     },
 
     /** Where the city stands between gifts and money. @returns {Promise<'gift' | 'agreed' | 'money'>} */

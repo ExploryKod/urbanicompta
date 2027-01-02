@@ -173,7 +173,7 @@ pub(crate) fn stalls<'c>(catalog: &'c PriceCatalog, world: &World, calendar: &Ca
                 let need = catalog.role_entry(&house.kind, "consumer", Some(first), Some("quantity"))?;
                 if let Some(need) = need {
                     for (ahead, total) in monthly_needs.iter_mut().enumerate() {
-                        *total += demand_of(house, need, seasons[(calendar.month_index as usize + ahead) % seasons.len()])?;
+                        *total += demand_of(catalog, house, need, seasons[(calendar.month_index as usize + ahead) % seasons.len()])?;
                     }
                 }
             }

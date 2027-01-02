@@ -39,11 +39,25 @@ export function materialsOf(buildingType) {
         months: input.when?.values ?? null,
         from: input.from,
       }));
-    const goods = materials.map(({ category }) => category);
-    if (new Set(goods).size !== goods.length) throw new Error(`[materials] two recipes of "${buildingType}" keep the same good: say which one buys it (${goods.join(', ')})`);
-    materialsByType.set(buildingType, Object.freeze(materials));
+    materialsByType.set(buildingType, Object.freeze(sharedBetweenRecipes(buildingType, materials)));
   }
   return materialsByType.get(buildingType);
+}
+
+/** A good several recipes use is bought once for all of them: the room is the sum of theirs, and the least to hold is what the neediest takes. */
+function sharedBetweenRecipes(buildingType, materials) {
+  const byGood = new Map();
+  for (const material of materials) {
+    const other = byGood.get(material.category);
+    if (!other) {
+      byGood.set(material.category, material);
+      continue;
+    }
+    const sameTerms = other.months === null && material.months === null && other.reserveMonths === material.reserveMonths && JSON.stringify(other.from) === JSON.stringify(material.from);
+    if (!sameTerms) throw new Error(`[materials] two recipes of "${buildingType}" do not buy ${material.category} on the same terms (from, reserveMonths, months)`);
+    byGood.set(material.category, Object.freeze({ ...other, amount: Math.max(other.amount, material.amount), room: other.room + material.room }));
+  }
+  return [...byGood.values()];
 }
 
 /** What a workplace wants to hold of a material now: what its recipe uses over the months to come, this one included. @param {Material} material @param {number} monthIndex */

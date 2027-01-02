@@ -239,7 +239,7 @@ fn the_town_does_what_the_js_does() {
         let run = |result: Result<(), PriceError>| result.unwrap_or_else(|error| panic!("{at}: {error}"));
 
         let mut draws: VecDeque<f64> = list(&step["draws"]).iter().map(exact).collect();
-        let plague = run_outbreaks(&catalog, &mut world, &mut citizens, month_key, 5, true, &CastleDay::default(), &mut || draws.pop_front().expect("drawn too"));
+        let plague = run_outbreaks(&catalog, &mut world, &mut citizens, month_key, 5, true, &CastleDay::default(), "spring", &mut || draws.pop_front().expect("drawn too"));
         assert_eq!(serde_json::json!(plague.expect("a day of the illnesses")), expected["plague"], "{at}: the dead of the water and of the cold");
         let pace = Pace {
             days_per_month: 5,

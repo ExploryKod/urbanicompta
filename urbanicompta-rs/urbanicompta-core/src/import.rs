@@ -112,6 +112,7 @@ pub fn line_from_json(line: &Value) -> Result<Line, String> {
         transaction_id: optional("transactionId")?,
         resource: optional("resource")?,
         shares: line["shares"].as_f64().map(|shares| (shares * 1_000_000.0).round() as i64),
+        days: line["days"].as_i64(),
         loan_id: optional("loanId")?,
         payslip: payslip_from_json(&line["payslip"])?,
         loan,

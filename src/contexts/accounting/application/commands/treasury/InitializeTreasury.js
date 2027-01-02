@@ -7,13 +7,16 @@ export class InitializeTreasury {
    * @param {{ execute: Function }} recordCapitalFundsIncome
    * @param {() => Promise<number>} readStartingFunds the capital of the game's difficulty
    * @param {{ hasAnyEntry: () => Promise<boolean> }} journal Says whether the journal already holds a line (or a year closing).
+   * @param {() => number} foundingTurn the hamlet's first day, which dates the capital
    */
-  constructor(recordCapitalFundsIncome, readStartingFunds, journal) {
+  constructor(recordCapitalFundsIncome, readStartingFunds, journal, foundingTurn) {
     if (typeof readStartingFunds !== 'function') throw new Error('[treasury] InitializeTreasury needs readStartingFunds');
     if (!journal?.hasAnyEntry) throw new Error('[treasury] InitializeTreasury needs the journal port (hasAnyEntry)');
+    if (typeof foundingTurn !== 'function') throw new Error('[treasury] InitializeTreasury needs foundingTurn: the day the capital is dated');
     this.recordCapitalFundsIncome = recordCapitalFundsIncome;
     this.readStartingFunds = readStartingFunds;
     this.journal = journal;
+    this.foundingTurn = foundingTurn;
   }
 
   /**
@@ -26,7 +29,7 @@ export class InitializeTreasury {
     if (await this.journal.hasAnyEntry()) return { recorded: false, skipped: true, reason: 'journal_not_empty' };
     const funds = startingFunds ?? (await this.readStartingFunds());
     return this.recordCapitalFundsIncome.execute({
-      turn: 0,
+      turn: this.foundingTurn(),
       amount: funds,
       description: `Capital de départ: ${funds}€`,
     });

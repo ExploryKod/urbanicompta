@@ -1,5 +1,6 @@
 import { buildingCatalog } from '../../../../shared/building-catalog/buildingCatalog.js';
 import { hasNeed } from '../../../../shared/building-identity/houseLevel.js';
+import { woodPercentOf } from '../../../../shared/equipment/houseHearth.js';
 import { getShelfLifeMonths } from '../../../../shared/resource-catalog/ResourceCategoryCatalog.js';
 import { shelfLifeTurnsOf } from './StockAgingPolicy.js';
 import { matchesSchedule } from './ResourceSchedulePolicy.js';
@@ -380,12 +381,14 @@ export function getStockTargetForRole(buildingType, role, category, consumption)
  * @param {{ type: string, pop?: number, level?: number }} building
  * @param {string | undefined} category Any good the need covers, to pick which of the building's needs (undefined: its primary one).
  * @param {number} monthIndex the month, 0 (January) to 11
- * @returns {number} none for a need that waits for walls, under a tent
+ * @returns {number} none for a need that waits for walls, under a tent; what it burns follows its own fire (houseHearth.js)
  */
 export function computeConsumerDemand(building, category, monthIndex) {
   const pop = Number.isFinite(building.pop) ? Math.max(0, Math.floor(building.pop)) : 0;
   const need = findRoleEntry(building.type, 'consumer', { category, consumption: 'quantity' });
-  return need && hasNeed(building, need) ? monthlyDemandOf(pop, monthlyAmountOf(need, monthIndex)) : 0;
+  if (!need || !hasNeed(building, need)) return 0;
+  const demand = monthlyDemandOf(pop, monthlyAmountOf(need, monthIndex));
+  return need.burntDaily ? (demand * woodPercentOf(building)) / 100 : demand;
 }
 
 /**

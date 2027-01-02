@@ -129,6 +129,16 @@ fn unsold_by_producer<E: Economy>(catalog: &PriceCatalog, world: &World, id: &st
     if serving::sellable(producer, good) <= 0 {
         return Ok(None);
     }
+    if entries(catalog, &producer.kind, "producer")?.into_iter().any(|entry| entry["soldToOrder"] == true && goods(entry).contains(&good)) {
+        let ordered = world.buildings.values().any(|house| house.equipment_orders.contains_key(good));
+        return Ok(Some(if producer.road_count <= 0 {
+            "no_road"
+        } else if ordered {
+            "waiting"
+        } else {
+            "not_ordered"
+        }));
+    }
     match sale_block(catalog, producer, good, turn.calendar)? {
         Some("source_no_road") => return Ok(Some("no_road")),
         Some(_) => return Ok(Some("sale_closed")),

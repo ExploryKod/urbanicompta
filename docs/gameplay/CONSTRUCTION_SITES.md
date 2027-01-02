@@ -81,7 +81,7 @@ fiche d'un dépôt et par celle d'un chantier.
 
 ## Un chantier qui ne bâtit rien
 
-Déconstruire le château abandonné est un chantier (`dismantling`) : mêmes bras, mêmes priorités, même fiche. Il n'apporte ni ne facture rien, et ne livre aucun bâtiment : ses murs tombent avec le travail (`bringsDown`, `workPerPiece`) et
+Déconstruire le château abandonné est un chantier (`dismantling`) avec ses propres bras, les **fouilleurs** (des fondateurs seulement), et sans priorité. Il n'apporte ni ne facture rien, et ne livre aucun bâtiment : ses murs tombent palier par palier (`bringsDown`, `CASTLE_STAGES`), à deux fouilleurs au moins, et
 laissent des matériaux que les autres chantiers prennent d'abord (`salvage`). Règle et raisons : `FIRST_STAGES.md`.
 
 ## Limites à lever

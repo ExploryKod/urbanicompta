@@ -9,6 +9,7 @@ const PICTURES = '/resources/textures/status';
  * @type {Readonly<Record<string, Readonly<{ title: string, icon: string, tone: 'urgent' | 'warning', pressing: boolean }>>>} by the name of the map's icon
  */
 const BUILDING_PROBLEMS = Object.freeze({
+  'on-fire': Object.freeze({ title: 'Incendie', icon: '🔥', tone: 'urgent', pressing: true }),
   'collapse-risk': Object.freeze({ title: 'Manque d’entretien', icon: `${PICTURES}/collapse-risk.svg`, tone: 'urgent', pressing: true }),
   'unpaid-debts': Object.freeze({ title: 'Dettes impayées', icon: '/icons/lock.svg', tone: 'urgent', pressing: true }),
   'no-road': Object.freeze({ title: 'Sans route', icon: `${PICTURES}/no-road.png`, tone: 'warning', pressing: false }),
@@ -35,13 +36,13 @@ export function sitesWithoutBuildersAlerts(sites, freeBuilders) {
   }
   return [{
     id: 'sites-without-builders', title: 'Chantier sans bâtisseurs', icon: '/icons/construction.svg', tone: 'warning', pressing: true, count: sites.length,
-    lines: [...byHelp].map(([more, names]) => ({ text: `Personne ne peut bâtir ${names.join(', ')}.`, more })),
+    lines: [...byHelp].map(([more, names]) => ({ text: `Pas assez de monde pour ${names.join(', ')}.`, more })),
   }];
 }
 
 /**
  * One alert per kind of problem, with the buildings that have it.
- * @param {ReadonlyArray<{ name: string, instanceId: string, type: string, liquidationInMonths: number | null }>} found what the map shows (scene.listBuildingAlerts)
+ * @param {ReadonlyArray<{ name: string, instanceId: string, type: string, liquidationInMonths: number | null, fireMeaning: string | null }>} found what the map shows (scene.listBuildingAlerts)
  * @returns {import('./AlertBoard.js').Alert[]}
  */
 export function buildingProblemAlerts(found) {
@@ -53,8 +54,8 @@ export function buildingProblemAlerts(found) {
   return [...byName].map(([name, alerts]) => {
     // The buildings a same sentence says everything of are under one line (the months a company has left are its own).
     const lines = new Map();
-    for (const { instanceId, type, liquidationInMonths } of alerts) {
-      const text = statusIconMeaning(name, { liquidationInMonths, emptyMeaning: null, mourningMeaning: null });
+    for (const { instanceId, type, liquidationInMonths, fireMeaning } of alerts) {
+      const text = statusIconMeaning(name, { liquidationInMonths, emptyMeaning: null, mourningMeaning: null, fireMeaning });
       lines.set(text, [...(lines.get(text) ?? []), { instanceId, type }]);
     }
     return { id: `building-${name}`, ...BUILDING_PROBLEMS[name], count: alerts.length, lines: [...lines].map(([text, buildings]) => ({ text, buildings })) };

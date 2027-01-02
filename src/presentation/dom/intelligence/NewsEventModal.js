@@ -9,6 +9,7 @@ async function hamletNameOf(hamletId) {
 import { getAppService } from '../../../composition/appServices.js';
 import { TimeManager } from '../../../shared/time/TimeManager.js';
 import { createModalFocusSession } from '../shell/modalFocus.js';
+import { playSound } from '../../audio/SoundPlayer.js';
 import { isNewsGroupSilenced } from '../../../config/newsGroups.js';
 import { EVENT_SECONDS } from '../alerts/AlertBoard.js';
 import { PATH_TAKEN_EVENT } from '../shell/interfacePath.js';
@@ -73,7 +74,7 @@ const NEWS_ACTIONS = Object.freeze({
     asksAnswer: true,
     relevant: () => getAppService('castleChoice').isOpen(),
     iconHtml: () => '',
-    label: () => 'Déconstruire',
+    label: () => 'Déconstruire le château',
     title: () => 'Ouvrir le chantier de déconstruction du château',
     run: () => void getAppService('castleChoice').dismantle(),
   },
@@ -290,6 +291,7 @@ export function initNewsEventModal(deps) {
   const imageEl = document.getElementById('news-event-image');
   const imageCaptionEl = document.getElementById('news-event-image-caption');
   const choicesEl = document.getElementById('news-event-choices');
+  const answersEl = document.getElementById('news-event-answers');
   const legendEl = document.getElementById('news-event-legend');
   const paywallEl = document.getElementById('news-event-paywall');
   const payBtn = document.getElementById('news-event-pay-btn');
@@ -385,8 +387,12 @@ export function initNewsEventModal(deps) {
 
   function closeModal() {
     shownView = null;
+    heardItem = null;
     setModalClosed();
   }
+
+  /** The dépêche whose sound was played, until the modal closes. */
+  let heardItem = null;
 
   async function render() {
     const item = currentItem();
@@ -401,6 +407,11 @@ export function initNewsEventModal(deps) {
     const showBody = item.revelation === 'free' || item.revelation === 'revealed' || bodyRevealed;
     const price = item.access?.price ?? 10;
 
+    // Drawn again, or on another of its pages, a dépêche is not heard twice.
+    if (item.id !== heardItem) {
+      heardItem = item.id;
+      playSound(item.sound ?? newsGroupOf(item.categoryId).sound);
+    }
     if (titleEl) titleEl.textContent = item.title;
     groupEl.replaceChildren(newsGroupBadge(item.categoryId));
     if (metaEl) {
@@ -477,9 +488,12 @@ export function initNewsEventModal(deps) {
     // What the dépêche offers to do (a building to place), once it can be read.
     const action = showBody && view.action && newsActionOf(view.action).relevant(view.action, deps) ? view.action : null;
 
+    // A dépêche that asks something: its action and its choices are the answers, side by side and all alike, for nothing must push the player to one of them.
+    const asks = action !== null && newsActionOf(action).asksAnswer === true;
+
     // The buttons that open the rest of the dépêche, a page at a time: one per choice (its own sentence, from the catalog), then "Lire la suite".
     if (choicesEl) {
-      const buttons = [];
+      const buttons = asks ? [{ label: newsActionOf(action).label(action), page: null, act: action }] : [];
       if (showBody) {
         for (const choice of view.choices ?? []) {
           // A choice may do something besides open its page (refuse a gift): only while that is still relevant.
@@ -489,13 +503,16 @@ export function initNewsEventModal(deps) {
         }
         if (view.next) buttons.push({ label: 'Lire la suite', page: view.next });
       }
-      choicesEl.hidden = buttons.length === 0;
-      choicesEl.replaceChildren(
+      choicesEl.hidden = asks || buttons.length === 0;
+      answersEl.hidden = !asks;
+      (asks ? choicesEl : answersEl).replaceChildren();
+      (asks ? answersEl : choicesEl).replaceChildren(
         ...buttons.map(({ label, page, act }) => {
           const button = document.createElement('button');
           button.type = 'button';
-          button.className = 'news-event-choice-btn';
+          button.className = asks ? 'modal-btn secondary' : 'news-event-choice-btn';
           button.textContent = label;
+          if (act) button.title = newsActionOf(act).title(act);
           button.addEventListener('click', () => {
             if (!page) {
               void leaveFor(() => newsActionOf(act).run(act, deps));
@@ -508,8 +525,8 @@ export function initNewsEventModal(deps) {
         })
       );
     }
-    if (actionEl) actionEl.hidden = !action;
-    if (action) {
+    if (actionEl) actionEl.hidden = !action || asks;
+    if (action && !asks) {
       const kind = newsActionOf(action);
       if (actionIconEl) actionIconEl.innerHTML = raw(kind.iconHtml(action));
       if (actionLabelEl) actionLabelEl.textContent = kind.label(action);

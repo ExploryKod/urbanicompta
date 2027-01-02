@@ -37,6 +37,7 @@ export class AnnounceMilestone {
       title: draft.title,
       body: draft.body,
       teaser: draft.teaser,
+      sound: draft.sound ?? null,
       reliability: draft.reliability,
       action: draft.action ?? null,
       choices: draft.choices ?? [],

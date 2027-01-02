@@ -1,4 +1,5 @@
 import { HEALTH_MAX } from './CitizenCatalog.js';
+import { EQUIPMENT } from '../equipment/EquipmentCatalog.js';
 import { REAL_HOUSE, SERVICE_COVERAGE_PERIODS } from './socialCategoryCatalog.js';
 import { getResourceCategoryPresentation } from '../resource-catalog/ResourceCategoryCatalog.js';
 
@@ -206,7 +207,7 @@ export function neighbourSickShareOf(neighbours) {
  * more than from what it lacks, and is lifted by culture and leisure. A grave mental illness (under HEALTH_SEVERE_BELOW) makes invalid like a grave physical one, and what
  * kills a body (HEALTH_DEATH_RISK_AT_ZERO) is for the mind the suicide (`SUICIDE_RISK_AT_ZERO` at nothing, from the severe threshold down). A first balance, tuned here.
  *
- * Measures: 'met' as above; 'unemployment' takes `pointsAtFull` off when every resident who looks for a job is unemployed, in proportion to their share; 'hunger' takes
+ * Measures: 'met' as above; 'comfort' gives what the equipment of the house says; 'unemployment' takes `pointsAtFull` off when every resident who looks for a job is unemployed, in proportion to their share; 'hunger' takes
  * `points` off when the house went hungry at its last consumption; 'exposure' as the pollution above (here the nuisance of the work).
  */
 export const MENTAL_BASE_LEVEL = 60;
@@ -219,12 +220,14 @@ const cultureFactor = (category) => Object.freeze({
   points: 5,
 });
 
-/** @type {ReadonlyArray<Readonly<{ id: string, label: string, requirement?: object, measure: 'met' | 'exposure' | 'unemployment' | 'hunger', points?: number, pointsPerUnit?: number, maxUnits?: number, pointsAtFull?: number }>>} */
+/** @type {ReadonlyArray<Readonly<{ id: string, label: string, requirement?: object, measure: 'met' | 'comfort' | 'exposure' | 'unemployment' | 'hunger', points?: number, pointsPerUnit?: number, maxUnits?: number, pointsAtFull?: number }>>} */
 export const MENTAL_HEALTH_FACTORS = Object.freeze([
   cultureFactor('library'),
   cultureFactor('theatre'),
   cultureFactor('cinema'),
   cultureFactor('pub'),
+  // What the equipment of the house gives the mind (`mindPoints`, EquipmentCatalog.js): the day says what works (`equipped`). At most, all of it.
+  Object.freeze({ id: 'comfort', label: 'Confort de la maison', measure: 'comfort', points: Object.values(EQUIPMENT).reduce((sum, { mindPoints = 0 }) => sum + mindPoints, 0) }),
   Object.freeze({ id: 'unemployment', label: 'Chômage', measure: 'unemployment', pointsAtFull: -20 }),
   Object.freeze({ id: 'hunger', label: 'Faim', measure: 'hunger', points: -15 }),
   Object.freeze({ id: 'workNuisance', label: 'Nuisances du travail', measure: 'exposure', pointsPerUnit: -3, maxUnits: WORKPLACE_POLLUTION_MAX_LEVEL }),
@@ -244,7 +247,7 @@ export function unemployedShareOf(seeking, workers) {
 /** The most points a factor can give (0 for a factor that only takes points off). */
 export function maxPointsOfFactor(factor) {
   if (factor.measure === 'exposure' || factor.measure === 'proximity' || factor.measure === 'unemployment' || factor.measure === 'hunger' || factor.measure === 'unmet') return 0;
-  return factor.measure === 'met' ? factor.points : factor.pointsPerUnit * factor.maxUnits;
+  return factor.measure === 'met' || factor.measure === 'comfort' ? factor.points : factor.pointsPerUnit * factor.maxUnits;
 }
 
 /** The most points a factor can take off (0 for a factor that only gives). */

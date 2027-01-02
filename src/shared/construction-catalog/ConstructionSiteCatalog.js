@@ -1,6 +1,6 @@
 import { CASTLE_PIECE_COUNT } from '../editor-catalog/castleRuin.js';
 import { FIRST_HOUSES_SKILL } from '../population/socialCategoryCatalog.js';
-import { CASTLE_PIECE_LEAVES, CASTLE_SITE_KIND, CASTLE_SITE_TYPE, CASTLE_WORK_PER_PIECE } from './CastleCatalog.js';
+import { CASTLE_PIECE_LEAVES, CASTLE_SITE_KIND, CASTLE_SITE_TYPE, CASTLE_STAGES, CASTLE_STAGE_WORK } from './CastleCatalog.js';
 
 /**
  * The construction sites: who builds what, how long it takes and with which goods. Data only, first values to tune by playing; every delay and amount of a site is
@@ -44,7 +44,7 @@ const SIMPLE_WORKS = Object.freeze({
  * `tent`: put up by the founders and those of the free time only, with what they have: two well-fed founders take two days. It costs nothing.
  * `house`: the real house that takes the place of a tent, by paid builders only: 8 units to bring (800 points) and 5200 to build, sixty builder's days, ten for a crew of six. It is the one
  * kind that takes planks: they are made in the city (TIMBER_CHAIN), from the time its people live in tents.
- * `dismantling`: the one that builds nothing. It takes the abandoned castle down (`bringsDown`), a piece every `workPerPiece` points, and each becomes what it `leaves`, for the other sites to use.
+ * `dismantling`: the one that builds nothing. It takes the abandoned castle down (`bringsDown`), stage by stage (CASTLE_STAGES): at each, some of its pieces become what it `leaves`, for the other sites to use. Only the founders put to dig work on it (DIGGER_POST, FounderPostCatalog.js), never those who build.
  */
 export const SITE_KINDS = Object.freeze({
   tent: Object.freeze({
@@ -91,14 +91,12 @@ export const SITE_KINDS = Object.freeze({
   [CASTLE_SITE_KIND]: Object.freeze({
     skills: Object.freeze([FIRST_HOUSES_SKILL]),
     maxBuilders: 6,
-    work: CASTLE_WORK_PER_PIECE * CASTLE_PIECE_COUNT,
+    work: CASTLE_STAGES.count * CASTLE_STAGE_WORK,
     workPerTile: 0,
     goods: Object.freeze({}),
     goodsPerTile: Object.freeze({}),
     monthlyRate: 0,
-    bringsDown: CASTLE_SITE_TYPE,
-    workPerPiece: CASTLE_WORK_PER_PIECE,
-    leaves: CASTLE_PIECE_LEAVES,
+    bringsDown: Object.freeze({ ...CASTLE_STAGES, type: CASTLE_SITE_TYPE, pieces: CASTLE_PIECE_COUNT, leaves: CASTLE_PIECE_LEAVES }),
   }),
 });
 
@@ -161,6 +159,9 @@ export const TIMBER_CHAIN = Object.freeze({ logs: 'Lumberjack-Industry', planks:
 
 /** Who splits the firewood that heats the homes, tents included, and boils their water. */
 export const FIREWOOD_MAKER = 'Lumberjack';
+
+/** Who makes what the houses are equipped with (EquipmentCatalog.js). */
+export const EQUIPMENT_MAKER = 'Factory-Equipment';
 
 /**
  * The first workplaces of a city, each after what it needs to exist: the yard that builds the others, the water, the food, then the planks of the real houses. The dépêches and the

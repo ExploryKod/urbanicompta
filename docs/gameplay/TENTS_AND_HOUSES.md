@@ -33,6 +33,7 @@ Une vraie maison demande **6 planches et 2 pierres** (`SITE_KINDS.house.goods`) 
 - **Sans entrepôt.** La scierie achète ses troncs au bûcheron, et le chantier ses planches à la scierie, au vendeur le plus proche, entrepôt compris (`buysFromProducers` sur l'entrée d'une recette,
   `HubServing.listSellers`). L'entrepôt demande une maison de niveau 1 : l'exiger bloquerait la première. C'est aussi moins cher, comme le circuit court de la nourriture. Le bûcheron garde ses priorités de clients.
 - **Le prix d'une planche** part de celui du bûcheron tant qu'aucun entrepôt ne vend de troncs, puis de celui de l'entrepôt (`PriceBook`). Une ville sans scierie peut aussi attendre : on vit longtemps sous la tente.
+- **Une maison a une cheminée**, et ses habitants peuvent l'équiper ; une tente n'a que son feu dehors ([HOUSE_EQUIPMENT.md](HOUSE_EQUIPMENT.md)).
 - **Le confort attend les murs.** Sous une tente, on mange, on boit et on fait du feu ; les objets et l'éclairage sont des besoins de vraie maison (`needsWalls` sur le besoin, `hasNeed` dans `houseLevel.js`, `demand_of` côté
   serveur). Une tente n'en achète donc pas et sa fiche ne les montre pas. Le boisilleur sert dès le premier jour ([FIRST_STAGES.md](FIRST_STAGES.md), « Le feu ») : le tutoriel l'ouvre avec la citerne, et la dépêche
   `homes-without-firewood` le rappelle.

@@ -26,6 +26,11 @@ export class TimeManager {
     return TimeCalendar.getSeasonDisplay(this.getTimeInfo(days).season);
   }
 
+  /** The turn of a hamlet's first day. */
+  static foundingTurn() {
+    return TimeCalendar.foundingTurn(this.DAYS_PER_MONTH);
+  }
+
   static getTimeInfo(days) {
     return TimeCalendar.getTimeInfo(days, this.DAYS_PER_MONTH);
   }

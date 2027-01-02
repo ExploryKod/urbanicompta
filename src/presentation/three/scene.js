@@ -15,6 +15,7 @@ import {applyHoverColor, resetHoveredObject, resetObjectColor} from './meshs/mes
 import { instanceIdFromHouseRow } from '../../shared/building-identity/index.js';
 import { hungerStagesOf } from '../../shared/population/HouseMealPolicy.js';
 import { houseIsOutsideHealth } from '../../shared/population/workforceQueries.js';
+import { fireMeaning } from '../dom/info/presenters/formats/fireFormat.js';
 import { emptyHouseMeaning, mourningMeaning } from '../dom/info/presenters/formats/houseMovesFormat.js';
 import { solidityOf, solidityStatusOf } from '../../shared/solidity/SolidityPolicy.js';
 import { resolveIconAppearance, STATUS_ICON_DEFAULTS } from './meshs/statusIconAnchors.js';
@@ -64,6 +65,7 @@ import {
 import { createPlacementGhostController } from './placement/placementGhost.js';
 import { createReachOverlay } from './overlays/reachOverlay.js';
 import { createRoadPaintPreview } from './overlays/roadPaintPreview.js';
+import { createFlames } from './overlays/flames.js';
 import { createSiteWorks } from './overlays/siteWorks.js';
 import { loadKenneyGlbTemplate } from './adapters/kenney-glb/kenneyGlbBuildingAdapter.js';
 import { pickTileFromRaycast } from './scene-board/tileRaycast.js';
@@ -181,6 +183,7 @@ export function createScene(_gameStore, assetManager, deps) {
     const SITE_COLOR = 0xc77d3b;
     const siteTint = createRoadPaintPreview({ scene, getGroundPose: groundPoseAt, validColor: SITE_COLOR });
     const siteWorks = createSiteWorks({ scene, host: gameWindow, getGroundElevation: groundElevationAt });
+    const flames = createFlames({ scene });
     // The roads laid and paid whose surroundings (icons, access) are still being brought up to date: amber, until the sweep that covers them is done
     const ROAD_PENDING_COLOR = 0xf0b429;
     const roadPendingTint = createRoadPaintPreview({ scene, getGroundPose: groundPoseAt, validColor: ROAD_PENDING_COLOR });
@@ -528,6 +531,7 @@ export function createScene(_gameStore, assetManager, deps) {
         ownedPlotTint.clear();
         siteTint.clear();
         siteWorks.clear();
+        flames.clear();
         decorativeVillageManager.dispose();
         scene.clear();
         zoneGroups.length = 0;
@@ -1542,7 +1546,9 @@ export function createScene(_gameStore, assetManager, deps) {
         const hungryFoundersIds = new Set();
         const emptyHouses = new Map();
         const mourningHouses = new Map();
+        const burning = new Map();
         for (const row of await listAllBuildingRows()) {
+            if (row.blaze) burning.set(instanceIdFromHouseRow(row), { strength: row.blaze.strength, meaning: fireMeaning(row) });
             if (houseIsOutsideHealth(row.type) && hungerStagesOf(row.mealTable).some(({ unfed }) => unfed)) hungryFoundersIds.add(instanceIdFromHouseRow(row));
             if (getBuildingDefinition(row.type)?.residentialGroup && row.pop === 0) emptyHouses.set(instanceIdFromHouseRow(row), emptyHouseMeaning(row));
             const mourning = row.lastDeaths ? mourningMeaning(row, getSessionGameTime()) : null;
@@ -1550,6 +1556,8 @@ export function createScene(_gameStore, assetManager, deps) {
             const solidity = solidityOf(row);
             if (solidity !== null && solidityStatusOf(solidity) !== 'sound') wornBuildingIds.add(instanceIdFromHouseRow(row));
         }
+        const standing = standingBuildings();
+        flames.show([...burning].filter(([instanceId]) => standing.has(instanceId)).map(([instanceId, { strength }]) => ({ instanceId, strength, mesh: standing.get(instanceId).mesh })));
         const liquidationThreats = await listLiquidationThreats();
         const noWorkSpriteColor = 0xFF0000;
         const noWorkBackgroundColor = 0xFFE8E8;
@@ -1574,12 +1582,16 @@ export function createScene(_gameStore, assetManager, deps) {
                 mesh.userData.isUnderstaffed = understaffed.has(instanceId);
                 mesh.userData.applyStaffing?.(!mesh.userData.isUnderstaffed);
 
+                // Its flames are its picture on the map: no icon stands over them, the alert is a circle (buildingProblems.js).
+                mesh.userData.fireMeaning = burning.get(instanceId)?.meaning ?? null;
+                const onFire = mesh.userData.fireMeaning !== null ? ['on-fire'] : [];
+
                 // The collapse alert outranks every other status (docs/gameplay/PLAN_COLLAPSE.md): a worn-out building shows it alone, and the activity sprites,
                 // which only show on a staffed, connected building, are told it is not (roleStatusSprites.js).
                 const collapseSprite = mesh.getObjectByName('collapse-risk');
                 mesh.userData.collapseRisk = wornBuildingIds.has(instanceId);
                 if (mesh.userData.collapseRisk) {
-                    mesh.userData.statusAlerts = ['collapse-risk'];
+                    mesh.userData.statusAlerts = [...onFire, 'collapse-risk'];
                     for (const name of ['no-road', 'no-work', 'no-resource', 'unpaid-debts', 'founders-hungry', 'empty-house', 'mourning']) assetManager.removeStatusSprite(mesh, name);
                     // The road icon is gone from the mesh: it is judged again once the building is out of danger.
                     syncRoadAccess.forget(instanceId);
@@ -1680,6 +1692,7 @@ export function createScene(_gameStore, assetManager, deps) {
                 // What is wrong with the building, whether or not the map shows its alerts. Given whole: the circles of alert may read it at any time (listBuildingAlerts).
                 const roadless = isWorkplace && mesh.userData.hasRoadAccess === false;
                 mesh.userData.statusAlerts = [
+                    ...onFire,
                     ...(mesh.userData.liquidationInMonths !== null ? ['unpaid-debts'] : []),
                     ...(roadless ? ['no-road'] : []),
                     ...(hasNoResource ? ['no-resource'] : []),
@@ -1747,12 +1760,12 @@ export function createScene(_gameStore, assetManager, deps) {
 
     /**
      * What is wrong with the buildings, as the last refresh of their icons found it: the same facts as the icons of the map, whatever the map's filters show.
-     * @returns {Array<{ name: string, instanceId: string, type: string, liquidationInMonths: number | null }>} `name`: the icon's
+     * @returns {Array<{ name: string, instanceId: string, type: string, liquidationInMonths: number | null, fireMeaning: string | null }>} `name`: the icon's
      */
     function listBuildingAlerts() {
         return [...standingBuildings()].flatMap(([instanceId, { mesh }]) => {
-            const { catalogId, statusAlerts = [], activityAlerts = [], liquidationInMonths = null } = mesh.userData;
-            return [...statusAlerts, ...activityAlerts].map((name) => ({ name, instanceId, type: catalogId, liquidationInMonths }));
+            const { catalogId, statusAlerts = [], activityAlerts = [], liquidationInMonths = null, fireMeaning: burns = null } = mesh.userData;
+            return [...statusAlerts, ...activityAlerts].map((name) => ({ name, instanceId, type: catalogId, liquidationInMonths, fireMeaning: burns }));
         });
     }
 
@@ -2472,6 +2485,8 @@ export function createScene(_gameStore, assetManager, deps) {
         campResidentsController?.update(deltaTime, { isSeen });
         wildlifeController?.update(deltaTime, { isSeen, people: taskPeopleController.places() });
         siteWorks.update(gameUI.isPaused ? 0 : deltaTime, camera.camera);
+        // A fire flickers during a pause too, like the animals
+        flames.update(deltaTime);
         frameLap('walkers');
 
         updateFocusedObject(); // Update focused object every frame
@@ -2686,8 +2701,8 @@ function onMouseMove(event) {
         this.onPlacementHover(focusedObject);
     }
     if (typeof this.onStatusHover === 'function') {
-        const { liquidationInMonths = null, emptyMeaning = null, mourningMeaning: mourning = null } = buildingMeshAt(focusedObject)?.userData ?? {};
-        this.onStatusHover(statusSpriteNamesAt(focusedObject), p.x, p.y, { liquidationInMonths, emptyMeaning, mourningMeaning: mourning });
+        const { liquidationInMonths = null, emptyMeaning = null, mourningMeaning: mourning = null, fireMeaning: burns = null } = buildingMeshAt(focusedObject)?.userData ?? {};
+        this.onStatusHover([...(burns !== null ? ['on-fire'] : []), ...statusSpriteNamesAt(focusedObject)], p.x, p.y, { liquidationInMonths, emptyMeaning, mourningMeaning: mourning, fireMeaning: burns });
     }
 
     // Cesar III style road paint: while LMB held, paint each hovered tile

@@ -457,6 +457,11 @@
   opacity: 0.8;
 }
 
+/* A dépêche that asks something: its answers, always in sight under the text (their look: `.equal-answers`, global.css). */
+.news-event-answers {
+  padding: 4px 20px 16px;
+}
+
 /* What a dépêche offers to do (pick a building to place): a big button with the building's picture, above the footer. */
 .news-event-modal-action {
   padding: 0 20px 16px;
@@ -512,6 +517,7 @@
   }
 
   .news-event-modal:not(.confirm-modal) .news-event-modal-header,
+  .news-event-modal:not(.confirm-modal) .news-event-answers,
   .news-event-modal:not(.confirm-modal) .news-event-modal-content {
     padding-inline: 28px;
   }
@@ -587,6 +593,15 @@
     grid-area: content;
     min-height: 0;
     padding: 10px 16px;
+  }
+
+  .news-event-modal:not(.confirm-modal) .news-event-answers {
+    grid-area: action;
+    grid-template-columns: repeat(2, 160px);
+    align-items: center;
+    padding: 6px 0 6px 16px;
+    border-top: 2px solid var(--cta);
+    background: #faf7f1;
   }
 
   .news-event-modal:not(.confirm-modal) .news-event-modal-action {

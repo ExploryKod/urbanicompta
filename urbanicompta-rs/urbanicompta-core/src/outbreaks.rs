@@ -5,17 +5,19 @@ use std::collections::BTreeMap;
 use serde_json::Value;
 
 use crate::castle::CastleDay;
+use crate::equipment::hearth_of;
+use crate::meals::is_heated;
 use crate::people::{Citizens, house_ids};
 use crate::price::{PriceCatalog, PriceError};
-use crate::world::{Deaths, MealTable, Outbreak, World};
+use crate::world::{Building, Deaths, MealTable, Outbreak, World};
 
 fn error(message: String) -> PriceError {
     PriceError::new(message)
 }
 
-/// What a house risks on a day, in the order it is drawn (`illnessRisksOf`): its waters, then the cold, by the days it has lasted. The illness and the chance to catch it in a month, in percent.
-/// `old_well`: they drink from the castle's, whose illnesses come on their own days.
-fn risks_of<'c>(catalog: &'c PriceCatalog, table: &MealTable, old_well: bool) -> Result<Vec<(&'c str, i64)>, PriceError> {
+/// What a house risks on a day, in the order it is drawn: its waters, then the cold, by the days it has lasted, or what its fire lets through in the cold season. The illness and the chance to
+/// catch it in a month, in percent. `old_well`: they drink from the castle's, whose illnesses come on their own days.
+fn risks_of<'c>(catalog: &'c PriceCatalog, house: &Building, table: &MealTable, old_well: bool, season: &str) -> Result<Vec<(&'c str, i64)>, PriceError> {
     let list = |name: &str| catalog.figure("outbreaks", name)?.as_array().ok_or_else(|| error(format!("outbreaks.{name} is no list")));
     let told = |risk: &'c Value| -> Result<(&'c str, i64), PriceError> {
         let illness = risk["illness"].as_str().zip(risk["monthlyChancePercent"].as_i64());
@@ -35,6 +37,12 @@ fn risks_of<'c>(catalog: &'c PriceCatalog, table: &MealTable, old_well: bool) ->
     let cold = list("COLD_RISKS")?.iter().rfind(|risk| risk["fromColdDays"].as_i64().is_some_and(|from| table.fire.cold >= from));
     if let Some(risk) = cold {
         risks.push(told(risk)?);
+    } else if is_heated(catalog, house, season)? {
+        let hearth = hearth_of(catalog, house)?;
+        let illnesses = &catalog.figure("equipment", "HEARTHS")?[hearth]["illnesses"];
+        for risk in illnesses.as_array().ok_or_else(|| error(format!("the fire \"{hearth}\" does not say what it lets through")))? {
+            risks.push(told(risk)?);
+        }
     }
     Ok(risks)
 }
@@ -49,6 +57,7 @@ pub fn run_outbreaks(
     days_per_month: i64,
     deaths_enabled: bool,
     castle: &CastleDay,
+    season: &str,
     random: &mut impl FnMut() -> f64,
 ) -> Result<BTreeMap<String, i64>, PriceError> {
     let illnesses = catalog.figure("outbreaks", "OUTBREAKS")?;
@@ -83,8 +92,8 @@ pub fn run_outbreaks(
             continue;
         }
         if let Some(over) = house.outbreak.take_if(|outbreak| outbreak.until <= turn) {
-            let chance = figure(&over.illness, "deathChancePercent")?;
-            if deaths_enabled && chance > 0 && !founders && random() * 100.0 < chance as f64 {
+            let chance = figure(&over.illness, "deathChancePercent")? * house.equipped.as_ref().map_or(100, |equipped| equipped.death_percent);
+            if deaths_enabled && chance > 0 && !founders && random() * 10_000.0 < chance as f64 {
                 let cause = illnesses[&over.illness]["deathCause"].as_str().ok_or_else(|| error(format!("the illness \"{}\" names no cause of death", over.illness)))?;
                 let residents = citizens.get_mut(&id).expect("the sick live there");
                 residents.retain(|citizen| citizen.id != over.sick[0]);
@@ -98,12 +107,16 @@ pub fn run_outbreaks(
         }
         let Some(table) = house.meal_table.as_ref().filter(|_| house.outbreak.is_none() && !present.is_empty()) else { continue };
         // One draw for each risk, in order, until one is caught.
-        let caught = risks_of(catalog, table, castle.grain.is_some())?.into_iter().find(|(_, chance)| random() * 100.0 * (days_per_month as f64) < *chance as f64);
+        let spared = |illness: &str| house.equipped.as_ref().and_then(|equipped| equipped.illness_percent.get(illness)).copied().unwrap_or(100);
+        let risks = risks_of(catalog, house, table, castle.grain.is_some(), season)?;
+        let caught = risks.into_iter().find(|(illness, chance)| random() * 10_000.0 * (days_per_month as f64) < (*chance * spared(illness)) as f64);
         if let Some((illness, _)) = caught {
             // The order of the house among equals.
             present.sort_by(|a, b| a.0.total_cmp(&b.0));
             let sick = present.into_iter().take(figure(illness, "people")? as usize).map(|(_, person)| person).collect();
-            house.outbreak = Some(Outbreak { illness: illness.to_owned(), work_percent: figure(illness, "workPercent")?, since: turn, until: turn + figure(illness, "days")?, sick });
+            let shorter = house.equipped.as_ref().map_or(100, |equipped| equipped.sick_days_percent);
+            let days = (figure(illness, "days")? * shorter + 99) / 100;
+            house.outbreak = Some(Outbreak { illness: illness.to_owned(), work_percent: figure(illness, "workPercent")?, since: turn, until: turn + days, sick });
         }
     }
     Ok(deaths)

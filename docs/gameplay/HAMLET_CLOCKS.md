@@ -1,6 +1,6 @@
 # Un calendrier par hameau
 
-Chaque hameau commence au premier jour de l'an 1 et n'avance que quand on y joue. On compare donc juin de l'an 2 de l'un à juin de l'an 2 de l'autre, même vécus à des moments différents.
+Chaque hameau commence au premier jour de mars de l'an 1 (`FOUNDING_MONTH`) et n'avance que quand on y joue. On compare donc juin de l'an 2 de l'un à juin de l'an 2 de l'autre, même vécus à des moments différents.
 
 **Pourquoi.** Faire vivre tous les hameaux ensemble coûterait la simulation de chacun, chaque jour. Avec un calendrier par hameau, un seul est calculé à la fois, et les chiffres comparés sont
 vrais : aucun mois n'est vide pendant une absence.

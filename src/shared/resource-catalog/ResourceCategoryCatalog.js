@@ -14,7 +14,7 @@
  * at baseValue × the sale ratio the trade cycle draws (see shared/trade-catalog). Every good that moves between buildings
  * must declare one (0 for a free service); getResourceBaseValue throws otherwise.
  * `marketPrice` (€/unit) — what the fields sell a crop at: the price of the world's market, a figure of its own and not what the field's work costs it (a year is good or bad
- * for the farmer, the market does not know). It is the world's reference price too (createWorldReferencePrices). A good without one is sold at its cost and a margin.
+ * for the farmer, the market does not know). An equipment of a house has one too: it is sold one by one, now and then, so its price cannot follow the cost of a full month of work. It is the world's reference price too (createWorldReferencePrices). A good without one is sold at its cost and a margin.
  * `standsFor` — a merchant's deal good is the same unit as the raw good it was
  * made from, so it is priced as that good and declares no baseValue of its own.
  * `kind: 'importDeal'` — a deal waiting for a real import: an agreement, not a good. It costs nothing to make (the
@@ -113,6 +113,18 @@ export const RESOURCE_CATEGORY_PRESENTATION = Object.freeze({
   plate:     Object.freeze({ vatCategory: 'craft', emoji: '🍽️', label: 'Plat',    unit: unitOf('plat', 'plats'),        baseValue: 5.0, transportWeight: 2, colors: Object.freeze({ dark: '#5C7C99', pale: '#DCE6F0' }) }),
   pot:       Object.freeze({ vatCategory: 'craft', emoji: '🍲', label: 'Pot',     unit: unitOf('pot', 'pots'),           baseValue: 3.0, transportWeight: 3, colors: Object.freeze({ dark: '#BF5B3A', pale: '#E8B9A3' }) }),
   amphora:   Object.freeze({ vatCategory: 'craft', emoji: '🏺', label: 'Amphore', unit: unitOf('amphore', 'amphores'),   baseValue: 4.0, transportWeight: 4, colors: Object.freeze({ dark: '#C98A2B', pale: '#F0D9A8' }) }),
+  // What a household equips its house with (EquipmentCatalog.js), made by the equipment workshop and sold one by one: `marketPrice` is what a household pays for it, a few months of wages for the dearest.
+  stove: Object.freeze({ vatCategory: 'craft', emoji: '🔥', label: 'Poêle', unit: unitOf('poêle', 'poêles'), baseValue: 30, marketPrice: 60, colors: Object.freeze({ dark: '#B23A1E', pale: '#F2B8A6' }) }),
+  washstand: Object.freeze({ vatCategory: 'craft', emoji: '🧼', label: 'Lavabo et savon', unit: unitOf('lavabo', 'lavabos'), baseValue: 8, marketPrice: 15, colors: Object.freeze({ dark: '#4A90A4', pale: '#CFE8EF' }) }),
+  medicineCabinet: Object.freeze({ vatCategory: 'craft', emoji: '💊', label: 'Armoire à pharmacie', unit: unitOf('armoire', 'armoires'), baseValue: 10, marketPrice: 20, colors: Object.freeze({ dark: '#C2375A', pale: '#F6C6D3' }) }),
+  larder: Object.freeze({ vatCategory: 'craft', emoji: '🧀', label: 'Garde-manger', unit: unitOf('garde-manger', 'garde-manger'), baseValue: 12, marketPrice: 25, colors: Object.freeze({ dark: '#B8860B', pale: '#F3E2B0' }) }),
+  bed: Object.freeze({ vatCategory: 'craft', emoji: '🛏️', label: 'Bons lits', unit: unitOf('literie', 'literies'), baseValue: 15, marketPrice: 30, colors: Object.freeze({ dark: '#5D6DA8', pale: '#D3D9F0' }) }),
+  smokeDetector: Object.freeze({ vatCategory: 'craft', emoji: '🚨', label: 'Détecteur de fumée', unit: unitOf('détecteur', 'détecteurs'), baseValue: 5, marketPrice: 10, colors: Object.freeze({ dark: '#D32F2F', pale: '#F8C9C9' }) }),
+  shower: Object.freeze({ vatCategory: 'craft', emoji: '🚿', label: 'Douche', unit: unitOf('douche', 'douches'), baseValue: 25, marketPrice: 50, colors: Object.freeze({ dark: '#2E86C1', pale: '#C5E1F2' }) }),
+  washingMachine: Object.freeze({ vatCategory: 'craft', emoji: '🧺', label: 'Machine à laver', unit: unitOf('machine', 'machines'), baseValue: 40, marketPrice: 80, colors: Object.freeze({ dark: '#607D8B', pale: '#D5DFE4' }) }),
+  fridge: Object.freeze({ vatCategory: 'craft', emoji: '🧊', label: 'Réfrigérateur', unit: unitOf('réfrigérateur', 'réfrigérateurs'), baseValue: 45, marketPrice: 90, colors: Object.freeze({ dark: '#3AA6B9', pale: '#CDEEF3' }) }),
+  television: Object.freeze({ vatCategory: 'craft', emoji: '📺', label: 'Télévision', unit: unitOf('télévision', 'télévisions'), baseValue: 35, marketPrice: 70, colors: Object.freeze({ dark: '#424874', pale: '#D0D3E8' }) }),
+  heater: Object.freeze({ vatCategory: 'craft', emoji: '♨️', label: 'Radiateur électrique', unit: unitOf('radiateur', 'radiateurs'), baseValue: 60, marketPrice: 120, colors: Object.freeze({ dark: '#E07A2F', pale: '#FAD9BF' }) }),
   // Deposits of the map.
   // Stone, iron and gold are drawn from the rocks by the mine and sold to the warehouse, so they are goods with a value too.
   rock: Object.freeze({ vatCategory: 'other', emoji: '🪨', label: 'Pierre', unit: unitOf('bloc', 'blocs'), baseValue: 0.6, colors: Object.freeze({ dark: '#78909C', pale: '#CFD8DC' }) }),
@@ -144,7 +156,7 @@ export const RESOURCE_CATEGORY_PRESENTATION = Object.freeze({
 export const HOUSEHOLD_CONSUMPTION_GROUPS = Object.freeze([
   Object.freeze({ id: 'food', coicop: '01', label: 'Alimentation', categories: Object.freeze(['wheat', 'cabbage', 'carrot', 'turnip', 'melon', 'pumpkin', 'egg', 'milk', 'dattes', 'bread', 'cabbageSoup']) }),
   Object.freeze({ id: 'housing', coicop: '04', label: 'Logement, eau et énergie', categories: Object.freeze(['water', 'energy', 'firewood', 'oil', 'candle']) }),
-  Object.freeze({ id: 'equipment', coicop: '05', label: 'Équipement du ménage', categories: Object.freeze(['furniture', 'plate', 'pot', 'amphora']) }),
+  Object.freeze({ id: 'equipment', coicop: '05', label: 'Équipement du ménage', categories: Object.freeze(['furniture', 'plate', 'pot', 'amphora', 'stove', 'washstand', 'medicineCabinet', 'larder', 'bed', 'smokeDetector', 'shower', 'washingMachine', 'fridge', 'television', 'heater']) }),
   Object.freeze({ id: 'health', coicop: '06', label: 'Santé', categories: Object.freeze(['doctor', 'hospital']) }),
   Object.freeze({ id: 'leisure', coicop: '09', label: 'Loisirs et culture', categories: Object.freeze(['library', 'theatre', 'cinema']) }),
   Object.freeze({ id: 'education', coicop: '10', label: 'Enseignement', categories: Object.freeze(['primarySchool', 'school']) }),
@@ -244,6 +256,8 @@ export const SHELF_LIFE_MONTHS = Object.freeze({
   coal: Infinity, petrol: Infinity, uranium: Infinity, exoticWood: Infinity, candle: Infinity,
   decoratedPot: Infinity, decoratedPlate: Infinity, gildedPot: Infinity, gildedPlate: Infinity, book: Infinity, furniture: Infinity, plate: Infinity, pot: Infinity, amphora: Infinity,
   rock: Infinity, clay: Infinity, iron: Infinity, gold: Infinity, bandwidth: Infinity,
+  stove: Infinity, washstand: Infinity, medicineCabinet: Infinity, larder: Infinity, bed: Infinity, smokeDetector: Infinity, shower: Infinity, washingMachine: Infinity, fridge: Infinity,
+  television: Infinity, heater: Infinity,
   // An agreement waiting for its import is not a good: it never goes bad.
   dealCoal: Infinity, dealPetrol: Infinity, dealUranium: Infinity, dealExoticWood: Infinity,
   dealWheat: Infinity, dealWoodImport: Infinity, dealCarrot: Infinity, dealCabbage: Infinity, dealPot: Infinity, dealPlate: Infinity, dealAmphora: Infinity,

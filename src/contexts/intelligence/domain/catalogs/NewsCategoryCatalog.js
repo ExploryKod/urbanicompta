@@ -3,16 +3,17 @@
  *
  * A group is what the player sees in the corner of a dépêche and turns off in the settings (« Notifications en jeu »): turned off, its dépêches are still written, they go straight to the
  * archives without interrupting. `about` says what the group holds, for the settings. `canSilence: false`: the group is always shown and is not in the settings.
+ * `sound`: what is heard when one opens (SoundCatalog.js), unless the dépêche names its own.
  */
 
-/** @type {Readonly<Record<string, Readonly<{ label: string, icon: string, about: string, canSilence: boolean }>>>} */
+/** @type {Readonly<Record<string, Readonly<{ label: string, icon: string, about: string, canSilence: boolean, sound: string }>>>} */
 export const NEWS_GROUPS = Object.freeze({
-  guidance: Object.freeze({ label: 'Accompagnement', icon: '🧭', about: 'Les conseils, étape par étape. Sans eux, tous les écrans sont ouverts dès le début.', canSilence: true }),
-  alert: Object.freeze({ label: 'Alertes', icon: '⚠️', about: 'Famine, maladies, départs, caisses vides, mauvaises récoltes.', canSilence: true }),
-  city: Object.freeze({ label: 'Vie de la ville', icon: '🏛️', about: 'Prestige, nouveaux venus, note de la ville.', canSilence: true }),
-  partners: Object.freeze({ label: 'Villes voisines', icon: '🤝', about: 'Commerce, embargos, ruptures.', canSilence: true }),
+  guidance: Object.freeze({ label: 'Accompagnement', icon: '🧭', about: 'Les conseils, étape par étape. Sans eux, tous les écrans sont ouverts dès le début.', canSilence: true, sound: 'news' }),
+  alert: Object.freeze({ label: 'Alertes', icon: '⚠️', about: 'Famine, maladies, départs, caisses vides, mauvaises récoltes.', canSilence: true, sound: 'alert' }),
+  city: Object.freeze({ label: 'Vie de la ville', icon: '🏛️', about: 'Prestige, nouveaux venus, note de la ville.', canSilence: true, sound: 'news' }),
+  partners: Object.freeze({ label: 'Villes voisines', icon: '🤝', about: 'Commerce, embargos, ruptures.', canSilence: true, sound: 'news' }),
   // Chosen with the game itself: whoever starts a tutorial wants it.
-  tutorial: Object.freeze({ label: 'Tutoriel', icon: '🎓', about: 'Les étapes du tutoriel.', canSilence: false }),
+  tutorial: Object.freeze({ label: 'Tutoriel', icon: '🎓', about: 'Les étapes du tutoriel.', canSilence: false, sound: 'news' }),
 });
 
 /** @type {Readonly<Record<string, { id: string, labelFr: string, group: keyof typeof NEWS_GROUPS }>>} */

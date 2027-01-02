@@ -214,6 +214,9 @@ export function burnOfDay({ amountBySeason, boiling }, season) {
 /** The whole days the logs of a house last its people, those of the hearth included. @param {{ hearth: number, held: number, perLog: number, perPerson: number, people: number }} wood */
 export const fireDaysOf = ({ hearth, held, perLog, perPerson, people }) => (people > 0 ? Math.floor((hearth + held * perLog) / (people * perPerson)) : 0);
 
+/** What each person's share of a fire burns in a day where the fire asks for `woodPercent` of an open one's (burn_at_home, meals.rs). @param {number} perPerson `burnOfDay` @param {number} woodPercent */
+export const burntByEach = (perPerson, woodPercent) => Math.ceil((perPerson * woodPercent) / 100);
+
 /** How many people of a house had a fire on the last day. @param {Fire} fire @param {number} perPerson `burnOfDay` */
 export const warmedBy = ({ burnt }, perPerson) => Math.floor(burnt / perPerson);
 

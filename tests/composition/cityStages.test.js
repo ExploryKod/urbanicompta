@@ -5,7 +5,8 @@ import { readCityStages } from '../../src/composition/cityStages.js';
 
 // The dépêches of the first stages (docs/gameplay/FIRST_STAGES.md): what the city is told depends on who works, who does not, and what stands.
 const tent = (id, type, more = {}) => ({ id, type, level: 0, pop: 6, mealTable: { hunger: {} }, departures: {}, ...more });
-const stagesOf = (city) => readCityStages({ time: 9, moneyStarted: true, tutorial: false, taxesCollected: false, rows: [], tradeOpening: null, month: null, gathering: { aid: 0, treasury: 1000, homes: { count: 2, cost: 400 } }, founderWorkplaces: [], castle: null, ...city });
+const NO_CASTLE = { stage: 0, daysLeft: 0, illness: null, worked: false, daysPerMonth: 5 };
+const stagesOf = (city) => readCityStages({ time: 9, moneyStarted: true, tutorial: false, taxesCollected: false, rows: [], tradeOpening: null, month: null, gathering: { aid: 0, treasury: 1000, homes: { count: 2, cost: 400 } }, founderWorkplaces: [], castle: NO_CASTLE, ...city });
 const told = (city) => stagesOf(city).map(({ milestoneId }) => milestoneId);
 
 describe('the first stages of a city', () => {
@@ -42,12 +43,15 @@ describe('the first stages of a city', () => {
 
   test('every house that drinks from the castle falls ill on its own days, told at once, and the city is told when its stores run out', () => {
     const camp = { id: 'camp', type: getFoundingCamp().buildingType, level: 0, pop: 6, mealTable: { hunger: {} }, outbreak: { illness: 'dysentery', since: 9, until: 14, sick: ['x', 'y'] } };
-    const on = (days) => told({ houses: [camp], castle: { days, daysPerMonth: 5 } });
-    expect(on(5)).toContain('castle-water-illness');
-    expect(on(5)).not.toContain('raw-water-illness');
-    expect(on(6)).toContain('raw-water-illness');
-    expect(on(25)).toContain('castle-stores-low');
-    const [news] = stagesOf({ houses: [camp, tent('a', 'House-Purple', { outbreak: camp.outbreak })], castle: { days: 15, daysPerMonth: 5 } });
+    const on = (castle) => told({ houses: [camp], castle: { ...NO_CASTLE, stage: 2, daysLeft: 9, ...castle } });
+    expect(on({ illness: 'dysentery' })).toContain('castle-water-illness');
+    expect(on({ illness: 'dysentery' })).not.toContain('raw-water-illness');
+    expect(on({})).toContain('raw-water-illness');
+    expect(on({ daysLeft: 5 })).toContain('castle-stores-low');
+    expect(on({})).not.toContain('castle-stores-low');
+    // Another stage comes as long as somebody takes it down.
+    expect(on({ daysLeft: 5, worked: true })).not.toContain('castle-stores-low');
+    const [news] = stagesOf({ houses: [camp, tent('a', 'House-Purple', { outbreak: camp.outbreak })], castle: { ...NO_CASTLE, stage: 2, daysLeft: 9, illness: 'dysentery' } });
     expect(milestoneDraft(news.milestoneId, news.params).title).toContain('4 malades');
   });
 

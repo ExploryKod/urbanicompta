@@ -7,9 +7,10 @@ import { glossaryButton } from '../../shell/glossary.js';
 import { openAdministratorSection } from '../AdministratorPanel.js';
 import { LABOUR_SIGNS, signElement } from '../../shell/SignCatalog.js';
 import { sitePercent } from '../../../../contexts/construction/application/queries/ReadConstructionSite.js';
-import { SITE_PRIORITY_BOXES } from '../../../../shared/construction-catalog/ConstructionSiteCatalog.js';
+import { CASTLE_SITE_TYPE, CASTLE_STAGES, CASTLE_STAGE_WORK } from '../../../../shared/construction-catalog/CastleCatalog.js';
+import { SITE_PRIORITY_BOXES, SITE_WAITS } from '../../../../shared/construction-catalog/ConstructionSiteCatalog.js';
 import { GATHERING_ACTIVITIES } from '../../../../shared/accounting-catalog/GatheringAidCatalog.js';
-import { EXPLORER_POST, FORAGER_POST, TAX_COLLECTOR_POST } from '../../../../shared/population/FounderPostCatalog.js';
+import { DIGGER_POST, EXPLORER_POST, FORAGER_POST, TAX_COLLECTOR_POST } from '../../../../shared/population/FounderPostCatalog.js';
 import { foundersHouseOf } from '../../../../shared/population/workforceQueries.js';
 import { gatheringSentence } from '../../shell/gatheringWords.js';
 import { explorerWords } from '../../info/presenters/formats/houseMovesFormat.js';
@@ -84,6 +85,12 @@ function sitesTab(sites) {
   };
 }
 
+/** How the castle's works go. @param {import('../../../../contexts/construction/domain/policies/SiteWorkPolicy.js').ConstructionSite} site */
+function digWords(site) {
+  const stage = `Palier ${Math.floor(site.workDone / CASTLE_STAGE_WORK) + 1} sur ${CASTLE_STAGES.count}`;
+  return site.waiting === SITE_WAITS.builders ? `${stage} : à l’arrêt, il en faut au moins ${CASTLE_STAGES.builders}` : `${stage} : fait à ${Math.floor(((site.workDone % CASTLE_STAGE_WORK) * 100) / CASTLE_STAGE_WORK)} %`;
+}
+
 /** The Travail section: the staffing plan of the hamlet the player is in (priority boxes, open posts), one tab per social group, then the construction sites. */
 export class WorkSectionPresenter {
   #applying = null;
@@ -143,12 +150,14 @@ export class WorkSectionPresenter {
     required('work-lack').textContent = String(summary.lack);
     required('work-unemployed').textContent = `${summary.unemployed} (${summary.unemploymentPercentage} %)`;
 
+    const castle = sites.find(({ type }) => type === CASTLE_SITE_TYPE);
+    if (castle) states[DIGGER_POST] = digWords(castle);
     const withStates = (tab) => (tab.founders ? { ...tab, blocks: tab.blocks.map((block) => (block.workers > 0 && states[block.type] ? { ...block, state: states[block.type] } : block)) } : tab);
     const aids = { gatheringAid, stipend: stage === 'money' ? administratorStipend : 0 };
     const withPay = async (tab) => ({ ...tab, blocks: await Promise.all(tab.blocks.map(async (block) => ({ ...block, pay: await this.#payOf(block, tab, aids) }))) });
     const tabsWithPay = await Promise.all(board.tabs.map(withStates).map(withPay));
     if (this.#drag.held()) return;
-    this.#board = { ...board, stage, tabs: [...tabsWithPay, sitesTab(sites)] };
+    this.#board = { ...board, stage, tabs: [...tabsWithPay, sitesTab(sites.filter((site) => site !== castle))] };
     showOnLeave('work-on-leave', board.onLeave);
     const { tabs } = this.#board;
     if (!tabs.some((tab) => tab.id === this.#tabId)) this.#tabId = (tabs.find((tab) => tab.blocks.length > 0) ?? tabs[0]).id;

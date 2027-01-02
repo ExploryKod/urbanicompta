@@ -9,6 +9,7 @@ import { houseIsOutsideHealth } from '../shared/population/workforceQueries.js';
 import { TimeManager } from '../shared/time/TimeManager.js';
 import { TRADE_OPENING } from '../shared/trade-catalog/TradeCatalog.js';
 import { getOrCreateCitizenRegistry } from './citizenRegistry.js';
+import { CASTLE_STAGES } from '../shared/construction-catalog/CastleCatalog.js';
 import { getSharedEventBus } from './sharedEventBus.js';
 import { getOrCreateConstructionContext } from './createConstructionContext.js';
 import { guideHousing } from './housingGuidance.js';
@@ -93,16 +94,19 @@ export async function followHouseMoves(time) {
   }
 
   const construction = getOrCreateConstructionContext();
-  await guideHousing({ houses, time, monthStarts: dayInMonth === 1, announce, desk: construction.housingDesk, listRows: () => construction.listAllBuildingRows() });
+  await guideHousing({ houses, time, monthNumber: TimeManager.getTimeInfo(time).monthNumber, monthStarts: dayInMonth === 1, announce, desk: construction.housingDesk, listRows: () => construction.listAllBuildingRows() });
   const { housing: taxesCollected } = await getOrCreateAccountingContext().getTaxCollection();
   const rows = await construction.listAllBuildingRows();
   const opening = await getOrCreateTradeContext().describeOpenings(time);
   const tradeOpening = opening && { ...opening, staffed: rows.some(({ type, employees }) => type === TRADE_OPENING.building && employees.worker > 0) };
   const [{ gatheringAid: aid }, { funds: treasury }] = await Promise.all([getOrCreateAccountingContext().getSalarySettings(), getOrCreateAccountingContext().getSpendableFunds()]);
   const homes = await construction.housingDesk.describeHomesToBuild();
-  const dismantledOn = await construction.castle.dismantledOn();
+  const castle = await construction.castle.today();
+  if (castle.given > 0) getSharedEventBus().publish({ type: 'construction.castleStage', stage: castle.stage, days: castle.given });
+  // Nothing is left of it: its diggers take back what they did.
+  if (castle.given > 0 && castle.stage === CASTLE_STAGES.count) await getOrCreateEmploymentContext().closeDiggerPost();
   await guideFirstStages({
-    castle: dismantledOn === null ? null : { days: time - dismantledOn, daysPerMonth: TimeManager.DAYS_PER_MONTH },
+    castle: { ...castle, daysPerMonth: TimeManager.DAYS_PER_MONTH },
     founderWorkplaces: getOrCreateEmploymentContext().listFounderWorkplaces(),
     moneyStarted: (await getOrCreateAccountingContext().getMoneyStage()) === 'money',
     houses, rows, time, tutorial: isTutorialMode(), taxesCollected, tradeOpening, gathering: { aid, treasury, homes: { count: homes.count, cost: homes.cost / 100 } }, month: dayInMonth === 1 ? await monthFigures({ year, monthIndex }) : null, announce,

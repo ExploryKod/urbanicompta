@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 use crate::depots::{Crew, DepotStaff};
 use crate::serving::{ClientSetting, Demand};
 use crate::world::{
-    Awaiting, Ban, Booking, Building, CarryOver, CollectionRefusals, Crisis, CutOff, CycleState, Deaths, Drank, Expedition, ExplorerBack, ExplorerBag, FailedSale, Fire, HarvestWork, MealTable, HubLink, InputsTaken, Loss, Marks, Missed, Move, Outbreak, Outcome, Sale,
+    Awaiting, Ban, Blaze, Booking, Building, CarryOver, CollectionRefusals, Crisis, CutOff, CycleState, Deaths, Drank, Expedition, ExplorerBack, ExplorerBag, FailedSale, Fire, FireRisk, HarvestWork, MealTable, HubLink, InputsTaken, Loss, Marks, Missed, Move, Outbreak, Outcome, Sale,
     HubTransfer, ShortfallMonth, Shortfalls, StorageOrder,
 };
 
@@ -263,6 +263,21 @@ pub fn building_of(row: &Value) -> (String, Building) {
             .collect(),
         marks: marks_of(row),
         planted: row["planted"] == true,
+        equipment: map_of(&row["equipment"], whole),
+        equipment_orders: map_of(&row["equipmentOrders"], named),
+        // Read again from the catalog each day, before anything asks for it.
+        equipped: None,
+        solidity: given(row, "solidity").map(whole),
+        blaze: given(row, "blaze").map(|fire| Blaze {
+            strength: whole(&fire["strength"]),
+            since: whole(&fire["since"]),
+            firefighters: whole(&fire["firefighters"]),
+            neighbours: whole(&fire["neighbours"]),
+            water: whole(&fire["water"]),
+            power: whole(&fire["power"]),
+        }),
+        fire_risk: given(row, "fireRisk").map(|risk| FireRisk { monthly: whole(&risk["monthly"]), causes: map_of(&risk["causes"], whole) }),
+        at_fire: names(&row["atFire"]),
         level: level_of(row),
         worker_sources: map_of(&row["workerSources"], whole),
         absent_sources: map_of(&row["absentSources"], whole),

@@ -5,10 +5,10 @@ use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
 
-use crate::castle::bring_down;
+use crate::castle::{bring_down, stage_line};
 use crate::depots::{CrewFacts, SiteDemand};
 use crate::entry::Leg;
-use crate::founders::amateur_builders;
+use crate::founders::{amateur_builders, diggers_among_founders, founders_work_percent};
 use crate::harvest::is_operational;
 use crate::ledger::{Date, Request};
 use crate::employment::StaffingRule;
@@ -77,6 +77,8 @@ pub struct Site {
     pub work_done: i64,
     /// The points given to a unit that is not brought yet.
     pub effort: i64,
+    /// The points of its stage in progress, each times what the builders of its day give in percent; only on a site that takes something down (`Stages`).
+    pub stage_gain: Option<i64>,
     /// The points the companies gave it, which the city was billed for.
     pub company_work: i64,
     /// Those who worked on the last day, and how many of them each company sent.
@@ -127,6 +129,7 @@ impl Site {
             trips: row["trips"].as_array().and_then(|trips| trips.iter().map(Trip::from_json).collect()).ok_or_else(|| missing("trips"))?,
             work_done: whole("workDone")?,
             effort: whole("effort")?,
+            stage_gain: row["stageGain"].as_i64(),
             builders: whole("builders")?,
             waiting: row["waiting"].as_str().map(str::to_owned),
         })
@@ -134,10 +137,14 @@ impl Site {
 
     /// The fields a day of work moves, as the game stores them.
     pub fn progress(&self) -> Value {
-        json!({
+        let mut row = json!({
             "goods": self.goods, "workDone": self.work_done, "effort": self.effort, "companyWork": self.company_work, "builders": self.builders, "crews": self.crews,
             "trips": self.trips.iter().map(Trip::to_json).collect::<Vec<_>>(), "waiting": self.waiting, "workedTurn": self.worked_turn,
-        })
+        });
+        if let Some(gain) = self.stage_gain {
+            row["stageGain"] = gain.into();
+        }
+        row
     }
 }
 
@@ -160,6 +167,54 @@ struct Needs<'a> {
     max_builders: i64,
     work: i64,
     goods: BTreeMap<&'a str, i64>,
+}
+
+/// How a site that takes something down goes on (`CASTLE_STAGES`): `count` stages, each a month of work for `builders`, the fewest it takes. Each builder more makes it give `more_percent` more.
+struct Stages<'a> {
+    count: i64,
+    builders: i64,
+    /// The points a builder gives in a month.
+    monthly_work: i64,
+    more_percent: i64,
+    supply_months: i64,
+    pieces: i64,
+    falls: &'a str,
+    leaves: &'a str,
+}
+
+impl Stages<'_> {
+    /// The points of a stage.
+    fn work(&self) -> i64 {
+        self.builders * self.monthly_work
+    }
+
+    /// The points of a day of work, rounded up: a month of the fewest builders is a whole stage, however many days it has.
+    fn power(&self, builders: i64, work_percent: i64, days_per_month: i64) -> i64 {
+        let (points, days) = (self.monthly_work * builders * work_percent, 100 * days_per_month);
+        (points + days - 1) / days
+    }
+
+    /// The stages a day of work reached, from `before` points done: walls fall, and the stores of each feed the city.
+    fn advance(&self, world: &mut World, site: &mut Site, before: i64, builders: i64, days_per_month: i64) -> Result<Vec<Request>, PriceError> {
+        let percent = 100 + self.more_percent * (builders - self.builders);
+        let mut gain = site.stage_gain.ok_or_else(|| wrong(format!("the site {} takes something down and does not say what its stage has gained (stageGain)", site.id)))?;
+        let mut lines = Vec::new();
+        let mut done = before;
+        while done < site.work_done {
+            let stage = done / self.work() + 1;
+            let until = (stage * self.work()).min(site.work_done);
+            gain += (until - done) * percent;
+            done = until;
+            if done == stage * self.work() {
+                let percent = gain / self.work();
+                gain = 0;
+                bring_down(world, self.falls, self.leaves, self.pieces - self.pieces * stage / self.count, percent);
+                lines.push(stage_line(stage, self.count, ((self.supply_months * days_per_month * percent + 50) / 100).max(1)));
+            }
+        }
+        site.stage_gain = Some(gain);
+        Ok(lines)
+    }
 }
 
 impl<'a> Figures<'a> {
@@ -207,16 +262,25 @@ impl<'a> Figures<'a> {
         })
     }
 
-    /// What a site takes down instead of building comes down as the work advances (`bringsDown`, the abandoned castle), a piece for each share of it done.
-    fn take_down(&self, world: &mut World, site: &Site) -> Result<(), PriceError> {
+    /// The stages of a site that takes something down instead of building (the abandoned castle).
+    fn stages_of(&self, site: &Site) -> Result<Option<Stages<'a>>, PriceError> {
         let kind = self.kind_of(site)?;
-        let facts = &self.catalog.figure("constructionSites", "SITE_KINDS")?[kind];
-        let Some(falls) = facts["bringsDown"].as_str() else { return Ok(()) };
-        let leaves = facts["leaves"].as_str().ok_or_else(|| wrong(format!("the kind of site \"{kind}\" does not say what it leaves")))?;
-        let per_piece = facts["workPerPiece"].as_i64().filter(|work| *work > 0).ok_or_else(|| wrong(format!("the kind of site \"{kind}\" gives no work for a piece")))?;
-        let left = (self.needs(site)?.work - site.work_done).max(0);
-        bring_down(world, falls, leaves, ((left + per_piece - 1) / per_piece) as usize);
-        Ok(())
+        let facts = &self.catalog.figure("constructionSites", "SITE_KINDS")?[kind]["bringsDown"];
+        if facts.is_null() {
+            return Ok(None);
+        }
+        let whole = |name: &str| facts[name].as_i64().filter(|figure| *figure > 0).ok_or_else(|| wrong(format!("what a site \"{kind}\" brings down gives no {name}")));
+        let text = |name: &str| facts[name].as_str().ok_or_else(|| wrong(format!("what a site \"{kind}\" brings down gives no {name}")));
+        Ok(Some(Stages {
+            count: whole("count")?,
+            builders: whole("builders")?,
+            monthly_work: whole("monthlyWork")?,
+            more_percent: whole("morePercent")?,
+            supply_months: whole("supplyMonths")?,
+            pieces: whole("pieces")?,
+            falls: text("type")?,
+            leaves: text("leaves")?,
+        }))
     }
 
     /// Whether a construction company may work on a site and bill it: where the player called it in, and wherever nobody in the hamlet builds for nothing (`companyMayWork`).
@@ -275,6 +339,7 @@ pub struct SiteDay<'a, M: Market> {
     pub price: &'a dyn Fn(&World, &str, &str) -> Result<i64, PriceError>,
     pub founder_plan: &'a [StaffingRule],
     pub date: Date,
+    pub days_per_month: i64,
     /// The city lives on gifts (`gift.rs`): nobody bills anything, and what is built has no cost.
     pub gift: bool,
     /// The city's money, in centimes.
@@ -663,15 +728,29 @@ pub fn work_sites<M: Market>(catalog: &PriceCatalog, world: &mut World, sites: &
         let mut reasons = vec!["builders"];
 
         // Those who work for nothing.
-        let coming = if needs.skills.contains(&first) { amateurs.min(needs.max_builders) } else { 0 };
+        let stages = figures.stages_of(site)?;
+        let (coming, percent) = match &stages {
+            // The diggers alone take something down, when they are enough; those who build do not come.
+            Some(stages) => {
+                let diggers = diggers_among_founders(catalog, materials.world, day.founder_plan)?.min(needs.max_builders);
+                (if diggers < stages.builders { 0 } else { diggers }, founders_work_percent(catalog, materials.world)?)
+            }
+            None => (if needs.skills.contains(&first) { amateurs.min(needs.max_builders) } else { 0 }, amateurs_percent),
+        };
         if coming > 0 {
             let found = materials.available(site, &missing(&needs, site), cash)?;
             if has_work(&needs, site, &found) {
-                for (good, units) in work_day(&figures, &needs, site, figures.daily_work * coming * amateurs_percent / 100, &found) {
+                let power = stages.as_ref().map_or(figures.daily_work * coming * percent / 100, |stages| stages.power(coming, percent, day.days_per_month));
+                let before = site.work_done;
+                for (good, units) in work_day(&figures, &needs, site, power, &found) {
                     let trips = materials.take(site, good, units, None, &mut cash, &mut lines)?;
                     site.trips.extend(trips);
                 }
-                amateurs -= coming;
+                if let Some(stages) = &stages {
+                    lines.extend(stages.advance(materials.world, site, before, coming, day.days_per_month)?);
+                } else {
+                    amateurs -= coming;
+                }
                 site.builders = coming;
             } else {
                 reasons.push("goods");
@@ -785,9 +864,6 @@ pub fn work_sites<M: Market>(catalog: &PriceCatalog, world: &mut World, sites: &
             if !supplied {
                 reasons.push("goods");
             }
-        }
-        if site.builders > 0 {
-            figures.take_down(materials.world, site)?;
         }
         site.waiting = if site.builders > 0 { None } else { REASONS.iter().find(|reason| reasons.contains(reason)).map(|reason| (*reason).to_owned()) };
     }

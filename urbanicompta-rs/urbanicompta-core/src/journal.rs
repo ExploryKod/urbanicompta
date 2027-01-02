@@ -39,6 +39,8 @@ pub struct Line {
     pub resource: Option<String>,
     /// The shares of a company a capital line issued or a sale of stake moved, in millionths.
     pub shares: Option<i64>,
+    /// The days of food and water a part of the castle gives the city (`castle.rs`).
+    pub days: Option<i64>,
     /// The city loan a line repays.
     pub loan_id: Option<String>,
     /// Which citizens a household's pay, or a wage a company owes, is for.

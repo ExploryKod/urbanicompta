@@ -50,6 +50,7 @@ export function createConstructionSessionApi(construction) {
     /** The real houses in the place of the tents, the property company and the loans (housingDesk.js). */
     housingDesk: construction.housingDesk,
     castle: construction.castle,
+    equipmentDesk: construction.equipmentDesk,
     canWorkOnSite: (site) => construction.canWorkOnSite(site),
     countFreeBuilders: () => construction.countFreeBuilders(),
     stampSites: (city) => construction.stampSites(city),

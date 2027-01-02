@@ -10,6 +10,7 @@ describe('the starting capital is recorded once, into an empty journal only', ()
       { execute: async (line) => { recorded.push(line); return { recorded: true }; } },
       async () => 500,
       { hasAnyEntry: async () => hasEntries },
+      () => 10,
     );
     return { initialize, recorded };
   };

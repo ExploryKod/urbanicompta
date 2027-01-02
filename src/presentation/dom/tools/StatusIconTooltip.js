@@ -32,10 +32,11 @@ function unpaidDebtsMeaning(months) {
 /**
  * What a status icon means, in a sentence: the hover over the map and the circles of alert (buildingProblems.js) say the same.
  * @param {string} name
- * @param {{ liquidationInMonths: number | null, emptyMeaning: string | null, mourningMeaning: string | null }} facts what the building itself adds to a meaning
+ * @param {{ liquidationInMonths: number | null, emptyMeaning: string | null, mourningMeaning: string | null, fireMeaning: string | null }} facts what the building itself adds to a meaning
  */
-export function statusIconMeaning(name, { liquidationInMonths, emptyMeaning, mourningMeaning }) {
+export function statusIconMeaning(name, { liquidationInMonths, emptyMeaning, mourningMeaning, fireMeaning }) {
   if (name === 'unpaid-debts') return unpaidDebtsMeaning(liquidationInMonths);
+  if (name === 'on-fire') return fireMeaning ?? unresolvedTerm('status icon meaning', name);
   if (name === 'empty-house') return emptyMeaning ?? unresolvedTerm('status icon meaning', name);
   if (name === 'mourning') return mourningMeaning ?? unresolvedTerm('status icon meaning', name);
   return MEANINGS[name] ?? unresolvedTerm('status icon meaning', name);

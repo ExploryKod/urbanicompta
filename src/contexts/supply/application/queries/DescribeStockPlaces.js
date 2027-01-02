@@ -2,6 +2,7 @@ import { PORTIONS_PER_MEAL } from '../../../../shared/population/MealCatalog.js'
 import { freshPortions } from '../../../../shared/population/HouseMealPolicy.js';
 import { placesIn, stockZonesOf } from '../../../../shared/stock-squares/StockPlacesPolicy.js';
 import { getMaxStockForBuilding } from '../../../../shared/building-catalog/resourceRoleQueries.js';
+import { heatNeedOf, woodRoomOf } from '../../../../shared/equipment/winterWood.js';
 import { computeConsumerDemand, getStockTargetForRole } from '../../domain/policies/ResourceRolePolicy.js';
 import { heldBySource } from '../../domain/policies/StockRoomPolicy.js';
 
@@ -17,7 +18,7 @@ export class DescribeStockPlaces {
   /**
    * @param {{ buildingId: string, monthIndex: number, daysPerMonth: number }} params
    * @returns {Promise<Array<import('../../../../shared/stock-squares/StockPlacesPolicy.js').StockZone & { capacity: number, places: Record<string, number>, held: Array<{ good: string, source: string, amount: number }> }>>}
-   *   `capacity`: in units; for a house, the month's needs of its people; `places`: the squares reserved or closed, the others being open
+   *   `capacity`: in units; for a house, the month's needs of its people, and its winter wood; `places`: the squares reserved or closed, the others being open
    */
   async execute({ buildingId, monthIndex, daysPerMonth }) {
     const building = await this.supplyBuildingRepository.findById(buildingId);
@@ -36,5 +37,7 @@ function capacityOf(zone, building, monthIndex) {
   if (zone.kind === 'hub') return getMaxStockForBuilding(building.type);
   if (zone.kind !== 'house') return zone.capacity;
   const [category] = zone.goods;
-  return Math.ceil(computeConsumerDemand(building, category, monthIndex) * getStockTargetForRole(building.type, 'consumer', category, 'quantity').periods);
+  const month = Math.ceil(computeConsumerDemand(building, category, monthIndex) * getStockTargetForRole(building.type, 'consumer', category, 'quantity').periods);
+  // The logs are put aside for the winter, beyond the month (`stockRoom`).
+  return month > 0 && heatNeedOf(building.type).categories.includes(category) ? Math.max(month, woodRoomOf(building)) : month;
 }

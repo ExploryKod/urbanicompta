@@ -24,7 +24,7 @@ from('createAccountingContext', accounting);
 from('createConstructionContext', { bindSceneBuildingGrid: () => {} });
 from('createHousingContext', { runMonthlyDepartures: async () => ({ departed, houses: departed }) });
 from('createEmploymentContext', { distributeCityWorkers });
-from('createGameplayContext', { wearBuildings: { execute: async () => ({ collapsed, failed: [] }) } });
+from('createGameplayContext', { settleFires: { execute: async () => ({ lost: 0, broke: 0 }) }, wearBuildings: { execute: async () => ({ collapsed, failed: [] }) } });
 from('createIntelligenceContext', {});
 from('createCityAssetsContext', {});
 from('createSupplyContext', {});

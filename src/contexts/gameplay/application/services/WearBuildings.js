@@ -1,3 +1,4 @@
+import { takeDownBuilding } from './takeDownBuilding.js';
 import { casualtiesAmong, collapseChanceOf, solidityAfterMonth, solidityOf } from '../../../../shared/solidity/SolidityPolicy.js';
 
 /**
@@ -51,14 +52,9 @@ export class WearBuildings {
 
       const name = this.deps.nameOfRow(row);
       try {
-        const city = this.deps.getGameCity();
-        if (!city) throw new Error('there is no city on screen to take the building off');
-        // Who is hit is drawn before the building goes (a house takes its residents with it), but they die only once it is down: a refused demolition kills nobody.
+        // Who is hit is drawn before the building goes: a house takes its residents with it.
         const dead = casualtiesAmong({ people: await this.deps.citizensInside(row), random: this.deps.random });
-        const outcome = await this.deps.bulldozeBuildingAtTile({ city, x: row.x, y: row.y, meshInstanceId: instanceId });
-        if (outcome.refused) throw new Error(`the demolition was refused (${outcome.refused})`);
-        await this.deps.killCitizens(dead, turn);
-        this.deps.recordAccidentDeaths(dead.length);
+        await takeDownBuilding(this.deps, { row, instanceId, dead, turn });
         collapsed.push({ instanceId, name, deaths: dead.length });
         this.deps.announce({ instanceId, buildingType: row.type, name, x: row.x, y: row.y, deaths: dead.length });
       } catch (error) {

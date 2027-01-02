@@ -77,8 +77,11 @@ fn staffing(building: &Building) -> Result<(i64, i64), PriceError> {
     Ok((need, have.max(0)))
 }
 
-/// Its road need is met and it has staff.
+/// Its road need is met, it has staff, and it is not on fire.
 pub fn is_operational(catalog: &PriceCatalog, building: &Building) -> Result<bool, PriceError> {
+    if building.blaze.is_some() {
+        return Ok(false);
+    }
     if catalog.definition(&building.kind)?["requiresRoad"] != false && building.road_count <= 0 {
         return Ok(false);
     }

@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
-use crate::distribute::demand_of;
+use crate::distribute::{demand_of, wood_percent};
 use crate::employment::StaffingRule;
 use crate::founders::{explorers_among_founders, foragers_among_founders, wood_gatherers_among_founders};
 use crate::links::{entries, goods};
@@ -88,10 +88,15 @@ impl<'a> HungerFigures<'a> {
     fn work_percent(&self, house: Option<&Building>) -> Result<i64, PriceError> {
         let Some((house, table)) = house.and_then(|house| Some((house, house.meal_table.as_ref().filter(|table| !table.hunger.is_empty())?))) else { return Ok(100) };
         let mut sum = 0;
-        for id in table.hunger.keys() {
+        // Who fights a fire is counted out, not weak.
+        let there: Vec<&String> = table.hunger.keys().filter(|id| !house.at_fire.contains(id)).collect();
+        if there.is_empty() {
+            return Ok(100);
+        }
+        for id in &there {
             sum += house.work_when_ailing(id).min(self.hunger(missed_by(table, id))?.0);
         }
-        Ok(work_at(last_reached(self.thirst_stages, "fromDays", table.thirst)?)?.min(sum / table.hunger.len() as i64))
+        Ok(work_at(last_reached(self.thirst_stages, "fromDays", table.thirst)?)?.min(sum / there.len() as i64))
     }
 
     /// What a house drinks in a day (`drinkOfDay`): the filtered water it keeps, as far as it goes, then raw water, which its fire boils as far as the wood goes. `fire`: once the day's wood is
@@ -107,7 +112,8 @@ impl<'a> HungerFigures<'a> {
         let asked = (if heats { people } else { (to_boil + DAY_OF_DRINK - 1) / DAY_OF_DRINK }) * per_person;
         let burnt = asked.min(fire.hearth + day.wood.held * per_log);
         let logs = ((burnt - fire.hearth).max(0) + per_log - 1) / per_log;
-        let boiled = to_boil.min(burnt * DAY_OF_DRINK / per_person);
+        // Who cooks without wood boils all he wants.
+        let boiled = if per_person == 0 { to_boil } else { to_boil.min(burnt * DAY_OF_DRINK / per_person) };
         let juicy: i64 = eaten.iter().map(|(kind, portions)| portions * self.juice[kind].as_i64().unwrap_or(0)).sum();
         let juice = (need - clean - to_boil).min(juicy / self.portions_per_meal);
         let drunk = clean + to_boil + juice;
@@ -188,6 +194,23 @@ fn burn_of_day(need: &Value, season: &str) -> Result<(i64, bool), PriceError> {
         return Err(PriceError::new(format!("a person must burn a whole number of hundredths of a log in \"{season}\", got {amount}")));
     }
     Ok((per_person as i64, amount > boiling))
+}
+
+/// What a person of this house burns in a day, by the fire it has (`woodPercent`), and whether it heats then.
+fn burn_at_home(catalog: &PriceCatalog, house: &Building, need: &Value, season: &str) -> Result<(i64, bool), PriceError> {
+    let (per_person, heats) = burn_of_day(need, season)?;
+    Ok(((per_person * wood_percent(catalog, house, need)? + 99) / 100, heats))
+}
+
+/// What a house burns to keep warm.
+fn heat_of<'c>(catalog: &'c PriceCatalog, house: &Building) -> Result<&'c Value, PriceError> {
+    let heat = entries(catalog, &house.kind, "consumer")?.into_iter().find(|need| need["burntDaily"] == true);
+    heat.ok_or_else(|| PriceError::new(format!("a \"{}\" declares nothing to burn (burntDaily)", house.kind)))
+}
+
+/// Whether the houses are heated in this season.
+pub(crate) fn is_heated(catalog: &PriceCatalog, house: &Building, season: &str) -> Result<bool, PriceError> {
+    Ok(burn_of_day(heat_of(catalog, house)?, season)?.1)
 }
 
 /// The cubic metres of filtered water a house keeps, and what each gives to drink.
@@ -287,6 +310,8 @@ struct Meals<'a> {
     filtered: Filtered,
     raw_water: bool,
     wood: Wood,
+    /// How many times longer a larder keeps what was gathered.
+    shelf_factor: usize,
     /// What hunger, thirst and a cold leave of the work of those who gather.
     work_percent: i64,
     /// In their house's order.
@@ -521,7 +546,7 @@ fn meal_day(figures: &HungerFigures, table: Option<&MealTable>, day: &Meals) -> 
     let mut eaten = Portions::new();
     let meal = figures.portions_per_meal;
     let basket = day.meals_per_basket * meal;
-    let mut fresh = aged(day.keeps, &before.fresh, 1)?;
+    let mut fresh = aged(day.keeps, &before.fresh, day.shelf_factor)?;
     let mut common = day.granary.map(|granary| granary.fresh.clone());
 
     let mut gathering = Gathering {
@@ -535,13 +560,13 @@ fn meal_day(figures: &HungerFigures, table: Option<&MealTable>, day: &Meals) -> 
     };
     let ahead = |days: i64, fresh: &Fresh| days * meal * day.people.len() as i64 + day.provisions - fresh_held(fresh);
     if day.pantry.is_some() {
-        gathering.gather(ahead(1, &fresh), &mut fresh, 1)?;
+        gathering.gather(ahead(1, &fresh), &mut fresh, day.shelf_factor)?;
     }
     if let (Some(granary), Some(common)) = (&day.granary, &mut common) {
         gathering.gather(granary.room, common, granary.shelf_factor)?;
     }
     if let Some(pantry) = day.pantry {
-        gathering.gather(ahead(figures.days_ahead, &fresh).min(pantry - fresh_held(&fresh)), &mut fresh, 1)?;
+        gathering.gather(ahead(figures.days_ahead, &fresh).min(pantry - fresh_held(&fresh)), &mut fresh, day.shelf_factor)?;
     }
     // A house with no square at all for the gathering is the player's choice: nothing is lacking there.
     let no_room = if day.pantry.is_some() { gathering.left_behind(ahead(figures.days_ahead, &fresh)) } else { Portions::new() };
@@ -715,7 +740,7 @@ pub fn feed_houses(catalog: &PriceCatalog, world: &mut World, citizens: &Citizen
         let people: Vec<String> =
             citizens.get(house_id).into_iter().flatten().map(|citizen| citizen.id.clone()).filter(|id| Some(id.as_str()) != traveller).collect();
         let founders = catalog.category_of(&house.kind)?.is_some_and(|category| category["outsideHealth"] == true);
-        let upright = (people.len() - house.bedridden().iter().filter(|sick| people.contains(sick)).count()) as i64;
+        let upright = people.iter().filter(|id| !house.is_taken_up(id)).count() as i64;
         let (foragers, wood_gatherers) = gatherers_of(catalog, world, house, day.plan, founders)?;
         let foragers = foragers.min(upright);
         let wood_gatherers = wood_gatherers.min(upright - foragers);
@@ -760,17 +785,17 @@ pub fn feed_houses(catalog: &PriceCatalog, world: &mut World, citizens: &Citizen
             }
             to_cut.sort();
         }
-        let heat = entries(catalog, &house.kind, "consumer")?.into_iter().find(|need| need["burntDaily"] == true);
-        let heat = heat.ok_or_else(|| PriceError::new(format!("a \"{}\" declares nothing to burn (burntDaily)", house.kind)))?;
+        let heat = heat_of(catalog, house)?;
         let heat_goods = goods(heat);
         let log = heat_goods.first().copied().ok_or_else(|| PriceError::new("the fire of a house names no good".to_owned()))?;
-        let (per_person, heats) = burn_of_day(heat, day.season)?;
+        let (per_person, heats) = burn_at_home(catalog, house, heat, day.season)?;
+        let (shelf_factor, variety_months) = house.equipped.as_ref().map_or((1, 1), |equipped| (equipped.gathered_life_factor as usize, equipped.variety_months));
         let water = entries(catalog, &house.kind, "consumer")?.into_iter().find(|need| need["drunkDaily"] == true);
         let water = water.ok_or_else(|| PriceError::new(format!("a \"{}\" declares no water to drink (drunkDaily)", house.kind)))?;
         let water_good = goods(water).first().copied().ok_or_else(|| PriceError::new("the water of a house names no good".to_owned()))?;
         let categories = goods(need);
         let periods = need["stockTarget"]["periods"].as_f64().ok_or_else(|| PriceError::new("the diet of a house names no stockTarget".to_owned()))?;
-        let wanted = (demand_of(house, need, day.season)? * periods).ceil() as i64;
+        let wanted = (demand_of(catalog, house, need, day.season)? * periods).ceil() as i64;
         let meals = Meals {
             wild: &sources.iter().map(|source| (source.4, source.5)).collect::<Vec<_>>(),
             market: &categories.iter().map(|good| (*good, amount_of(&house.stocks, good))).collect::<Vec<_>>(),
@@ -794,13 +819,14 @@ pub fn feed_houses(catalog: &PriceCatalog, world: &mut World, citizens: &Citizen
                 gatherers: wood_gatherers,
                 in_reach: to_cut.iter().map(|tree| tree.4).sum(),
             },
+            shelf_factor,
             work_percent: figures.work_percent(Some(house))?,
             people: &people,
         };
         let (table, mut gathered, mut opened, Used { water: water_opened, logs, cut: mut cutting, no_room }, left) = meal_day(&figures, house.meal_table.as_ref(), &meals)?;
         common = left;
         if let Some(before) = &house.meal_table {
-            waste(&house_id, gone_bad(&keeps, &before.fresh, 1)?, EXPIRED);
+            waste(&house_id, gone_bad(&keeps, &before.fresh, shelf_factor)?, EXPIRED);
         }
         waste(&house_id, no_room, NO_ROOM);
 
@@ -859,8 +885,8 @@ pub fn feed_houses(catalog: &PriceCatalog, world: &mut World, citizens: &Citizen
             take(&mut house.stocks, good, *baskets, &categories, total_key);
             *taken_by_category.entry(good.clone()).or_default() += baskets;
         }
-        // The variety is that of a month's days.
-        let eaten_lately = |good: &str| table.last_eaten.get(good).is_some_and(|turn| *turn > day.turn - day.days_per_month);
+        // The variety is that of a month's days, or more where the food keeps.
+        let eaten_lately = |good: &str| table.last_eaten.get(good).is_some_and(|turn| *turn > day.turn - day.days_per_month * variety_months);
         let categories_taken = categories.iter().filter(|good| eaten_lately(good)).map(|good| (*good).to_owned()).collect();
         let mut total_unfed = 0;
         for id in table.hunger.keys() {
@@ -955,7 +981,7 @@ mod tests {
         let people = ["a", "b", "c"].map(str::to_owned);
         let keeps = BTreeMap::from([("fish".to_owned(), 2), ("game".to_owned(), 4), ("berries".to_owned(), 2)]);
         let day = |foragers, wild: &'static [Baskets<'static>], market: &'static [Baskets<'static>]| Meals {
-            wild, market, keeps: &keeps, foragers, forager_portions: 150, granary: None, provisions: 0, pantry: Some(i64::MAX), meals_per_basket: 5, turn: 40, can_die: true, castle_grain: None, filtered: Filtered { held: 0, per_unit: 125 }, raw_water: true, wood: Wood { held: 0, per_log: 500, per_person: 25, heats: true, gatherers: 0, in_reach: 0 }, work_percent: 100, people: &people,
+            wild, market, keeps: &keeps, foragers, forager_portions: 150, granary: None, provisions: 0, pantry: Some(i64::MAX), meals_per_basket: 5, turn: 40, can_die: true, castle_grain: None, filtered: Filtered { held: 0, per_unit: 125 }, raw_water: true, wood: Wood { held: 0, per_log: 500, per_person: 25, heats: true, gatherers: 0, in_reach: 0 }, shelf_factor: 1, work_percent: 100, people: &people,
         };
         // Whoever went without for some days missed the meals of the last ones.
         let table = |hunger: [i64; 3]| MealTable {

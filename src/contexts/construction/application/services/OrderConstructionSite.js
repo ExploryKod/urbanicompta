@@ -1,4 +1,4 @@
-import { DEFAULT_SITE_PRIORITY } from '../../../../shared/construction-catalog/ConstructionSiteCatalog.js';
+import { DEFAULT_SITE_PRIORITY, SITE_KINDS } from '../../../../shared/construction-catalog/ConstructionSiteCatalog.js';
 import { amateursCanBuild, kindOfSite, siteQuoteOf } from '../../../../shared/construction-catalog/constructionSiteQueries.js';
 import { cityCostLeft, stampSite } from '../../domain/policies/SiteWorkPolicy.js';
 
@@ -33,6 +33,8 @@ export class OrderConstructionSite {
       replaces: null, payer: null, subsidyPercent: 0,
       quote: siteQuoteOf(kind, { tiles: width * height, price, daysPerMonth: daysPerMonth() }),
       orderedTurn: turn, workedTurn: turn, priority: DEFAULT_SITE_PRIORITY, goods: {}, workDone: 0, effort: 0, companyWork: 0, builders: 0, crews: {}, trips: [], waiting: null,
+      // What the stage in progress has gained (sites.rs)
+      ...(SITE_KINDS[kind].bringsDown ? { stageGain: 0 } : {}),
     };
     const isBilled = await readBilling();
     if (isBilled(site)) {

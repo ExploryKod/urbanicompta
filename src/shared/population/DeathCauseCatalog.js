@@ -8,7 +8,7 @@ export const DEATH_CAUSES = Object.freeze({
   waterborne: Object.freeze({ icon: '🤢', label: 'Dysenterie : une eau qui n’est pas filtrée' }),
   cold: Object.freeze({ icon: '🫁', label: 'Pneumonie : un hiver sans feu' }),
   suicide: Object.freeze({ icon: '🖤', label: 'Suicide' }),
-  accident: Object.freeze({ icon: '🏚️', label: 'Accident : un bâtiment s’est effondré' }),
+  accident: Object.freeze({ icon: '🏚️', label: 'Accident : un bâtiment effondré ou brûlé' }),
 });
 
 /** @param {string} causeId */

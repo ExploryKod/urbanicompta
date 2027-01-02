@@ -18,7 +18,7 @@ export function bootTreasuryHud({ gameUI, freshGame, restoreClock = async () => 
   // The capital of an empty journal is the one of the game's difficulty.
   const setup = freshGame ? accounting.forceReinitializeTreasury() : accounting.ensureTreasury();
 
-  // A new game opens on a dépêche: its clock stays at turn 0 until the opening is over (GameSessionBootstrap ends it).
+  // A new game opens on a dépêche: its clock stays at its first day until the opening is over (GameSessionBootstrap ends it).
   if (freshGame) holdBudgetReadyForOpening();
   setBudgetReadyPromise(
     setup.then(async () => {

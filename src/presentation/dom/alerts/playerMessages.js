@@ -1,3 +1,4 @@
+import { playSound } from '../../audio/SoundPlayer.js';
 import { createAlertCircles } from './AlertCircles.js';
 
 /**
@@ -6,13 +7,13 @@ import { createAlertCircles } from './AlertCircles.js';
  *
  * Only what the player **cannot see**: why a gesture was refused, what failed, what a building will need. Never what the map or the panel already shows (a house that stands, a loan that is signed).
  *
- * `seconds`: how long it stays, even while the game is paused; null: until it has been read.
- * @type {Readonly<Record<string, Readonly<{ title: string, icon: string, tone: import('../../../contexts/intelligence/domain/catalogs/CityEventCatalog.js').AlertTone, pressing: boolean, seconds: number | null }>>>}
+ * `seconds`: how long it stays, even while the game is paused; null: until it has been read. `sound`: what is heard then (SoundCatalog.js).
+ * @type {Readonly<Record<string, Readonly<{ title: string, icon: string, tone: import('../../../contexts/intelligence/domain/catalogs/CityEventCatalog.js').AlertTone, pressing: boolean, sound: string, seconds: number | null }>>>}
  */
 export const MESSAGE_KINDS = Object.freeze({
-  refusal: Object.freeze({ title: 'Impossible', icon: '/icons/octagon-x.svg', tone: 'warning', pressing: true, seconds: 20 }),
-  error: Object.freeze({ title: 'Un problème est survenu', icon: '/icons/triangle-exclamation-point.svg', tone: 'urgent', pressing: true, seconds: null }),
-  advice: Object.freeze({ title: 'Bon à savoir', icon: '/icons/badge-exclamation-point.svg', tone: 'info', pressing: false, seconds: 20 }),
+  refusal: Object.freeze({ title: 'Impossible', icon: '/icons/octagon-x.svg', tone: 'warning', pressing: true, seconds: 20, sound: 'refusal' }),
+  error: Object.freeze({ title: 'Un problème est survenu', icon: '/icons/triangle-exclamation-point.svg', tone: 'urgent', pressing: true, seconds: null, sound: 'refusal' }),
+  advice: Object.freeze({ title: 'Bon à savoir', icon: '/icons/badge-exclamation-point.svg', tone: 'info', pressing: false, seconds: 20, sound: 'notice' }),
 });
 
 /** Between the city's circles and these, in pixels. */
@@ -51,5 +52,7 @@ export function tellPlayer(kind, text, more) {
   if (!words) throw new Error(`[messages] "${kind}" is not a kind of message (${Object.keys(MESSAGE_KINDS).join(', ')})`);
   if (!text) throw new Error(`[messages] a message of the kind "${kind}" says nothing`);
   circles ??= createLayer();
-  circles.addEvent({ id: `message-${kind}`, ...words, line: { text, more } });
+  const { sound, ...look } = words;
+  playSound(sound);
+  circles.addEvent({ id: `message-${kind}`, ...look, line: { text, more } });
 }

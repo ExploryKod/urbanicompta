@@ -159,6 +159,7 @@ export function createServerMode() {
       tell(true, `jour ${turn} calculé en ${Math.round(serverMs)} ms`);
       return {
         neglected: day.neglected,
+        fires: day.fires,
         stateUnpaid: day.stateUnpaid,
         taxUncollectedYear: day.taxUncollectedYear,
         cooperative: await cooperativeFoundedOn(day),

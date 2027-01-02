@@ -420,10 +420,10 @@ pub fn distribute_workers(
     let (mut founders, mut can_be_named) = (0, Vec::new());
     for (index, (id, house)) in sources.iter().enumerate() {
         if is_camp(catalog, house)? {
-            founders += house.inhabitants - house.bedridden().len() as i64;
+            founders += house.inhabitants - house.taken_up();
             if connected[index] && camp.is_none() {
                 // Each holds the posts of his trade only, and is there to hold them.
-                let there = citizens.get(id).into_iter().flatten().filter(|citizen| !is_away(house, citizen) && !house.bedridden().contains(&citizen.id));
+                let there = citizens.get(id).into_iter().flatten().filter(|citizen| !is_away(house, citizen) && !house.is_taken_up(&citizen.id));
                 let trades: BTreeSet<String> = there.filter_map(|citizen| citizen.trade.clone()).collect();
                 camp = Some((id.clone(), 100 - work_percent(catalog, Some(house))?, trades));
             }

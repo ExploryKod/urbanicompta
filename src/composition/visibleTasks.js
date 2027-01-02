@@ -1,4 +1,6 @@
 
+import { CASTLE_SITE_TYPE } from '../shared/construction-catalog/CastleCatalog.js';
+
 /**
  * Who is seen at work on the map, and where: one entry per person. The simulation has decided it already (the people who gather, the builders each site had on its
  * last day, the wild food in reach); this only reads it, and nothing of the game depends on what is shown.
@@ -11,11 +13,12 @@
  * @param {ReadonlyArray<Place & { id: string, who: 'founder' | 'citizen' }>} hamlet.homes the houses with people in them
  * @param {ReadonlyArray<{ houseId: string, foragers: number, places: ReadonlyArray<{ x: number, y: number }> }>} hamlet.gathering who gathers in each house, and from which pieces of nature, the nearest first
  * @param {ReadonlyArray<{ houseId: string, count: number }>} hamlet.amateurs the people of each house who build without being paid, the founders first
+ * @param {ReadonlyArray<{ houseId: string, count: number }>} hamlet.diggers the founders who take the castle down, and work on no other site
  * @param {ReadonlyArray<import('../contexts/construction/domain/policies/SiteWorkPolicy.js').ConstructionSite>} hamlet.sites in the order they are worked on
  * @param {ReadonlyArray<Place & { id: string }>} hamlet.companies the construction companies
  * @returns {VisibleTask[]}
  */
-export function visibleTasksOf({ homes, gathering, amateurs, sites, companies }) {
+export function visibleTasksOf({ homes, gathering, amateurs, diggers, sites, companies }) {
   const tasks = [];
   const homeOf = new Map(homes.map((home) => [home.id, home]));
   for (const { houseId, foragers, places } of gathering) {
@@ -26,7 +29,8 @@ export function visibleTasksOf({ homes, gathering, amateurs, sites, companies })
       tasks.push({ id: `gather:${houseId}:${at}`, act: 'gather', who: home.who, homeId: houseId, home, target: { x, y, width: 1, height: 1 } });
     }
   }
-  const free = amateurs.filter(({ houseId }) => homeOf.has(houseId)).map(({ houseId, count }) => ({ home: homeOf.get(houseId), left: count }));
+  const groupsOf = (people) => people.filter(({ houseId }) => homeOf.has(houseId)).map(({ houseId, count }) => ({ home: homeOf.get(houseId), left: count }));
+  const [builders, castleDiggers] = [groupsOf(amateurs), groupsOf(diggers)];
   // Those who go together share what the site's day brought: `of` them in all, from `first` on.
   const build = (site, who, home, count, by, first = 0, of = count) => {
     const loads = site.trips.filter((trip) => trip.by === by).flatMap(({ good, units, x, y }) => {
@@ -51,7 +55,7 @@ export function visibleTasksOf({ homes, gathering, amateurs, sites, companies })
       if (yard) build(site, 'citizen', yard, count, id);
     }
     let first = 0;
-    for (const group of free) {
+    for (const group of site.type === CASTLE_SITE_TYPE ? castleDiggers : builders) {
       const count = Math.min(group.left, unpaid - first);
       if (count <= 0) continue;
       build(site, group.home.who, group.home, count, null, first, unpaid);

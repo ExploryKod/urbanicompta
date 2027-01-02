@@ -18,6 +18,7 @@
  * @property {string | null} [hamletId] the hamlet it belongs to, written by the repository when it saves the item
  * @property {{ kind: 'buildTool', toolId: string } | null} [action] a button the dépêche carries (see NewsEventModal.js for the kinds it knows)
  * @property {Array<string | { src: string, label: string }>} [illustrations] pictures under the text: a building id, or `{ src, label }` for a picture of the tutorial's own
+ * @property {string | null} [sound] what is heard when it opens (SoundCatalog.js); null: the sound of its group
  * @property {{ src: string, alt: string } | null} [image] a picture shown under the text
  */
 
@@ -59,6 +60,8 @@ export function createNewsItem(raw) {
     blocking: raw.blocking === true,
     // A quiet dépêche does not open the modal: the player gets a circle and it is filed straight into the archives, readable there (a dépêche that comes back every month).
     quiet: raw.quiet === true,
+    // What is heard when it opens (SoundCatalog.js); null: the sound of its group.
+    sound: raw.sound ?? null,
     // Small icons of the interface with a word each, shown under the text: `[{ icon, word }]` (the icon is a key the modal knows).
     legend: raw.legend ?? [],
     choices: raw.choices ?? [],

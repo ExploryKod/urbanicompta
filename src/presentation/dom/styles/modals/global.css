@@ -110,6 +110,24 @@
     color: white;
 }
 
+/* The answers to a question the player alone decides: one size and one look, so that none is pushed forward. Side by side from the left edge, one under the other on a phone. */
+.equal-answers {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, 220px);
+    justify-content: start;
+    gap: 12px;
+}
+
+.equal-answers[hidden] {
+    display: none;
+}
+
+.equal-answers .modal-btn {
+    min-height: 44px;
+    padding-inline: 8px;
+    font-size: 14px;
+}
+
 /* Common modal close button styles */
 .modal-close-btn {
     cursor: pointer;

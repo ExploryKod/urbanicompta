@@ -1,0 +1,109 @@
+/* The equipment of a house (equipmentSection.js): its fire on a line, then an icon for each thing it can have. */
+.equipment__fire {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.equipment__fire [data-short='true'] {
+  color: #b3261e;
+  font-weight: 600;
+}
+
+.equipment__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.equipment__item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  min-height: 76px;
+  padding: 10px 4px 8px;
+  border: none;
+  border-radius: 12px;
+  appearance: none;
+  background: rgb(0 0 0 / 4%);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.equipment__item:hover {
+  background: rgb(0 0 0 / 8%);
+}
+
+.equipment__icon {
+  font-size: 26px;
+  line-height: 1;
+}
+
+.equipment__name {
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* What the house does not have is grey; what it could buy today is less so. */
+.equipment__item:not([data-state='owned'], [data-state='idle']) .equipment__icon {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.equipment__item[data-state='affordable'] .equipment__icon {
+  filter: grayscale(0.5);
+  opacity: 0.8;
+}
+
+.equipment__item[data-state='owned'] {
+  background: #e3f1e5;
+}
+
+.equipment__item[data-state='idle'] {
+  background: #fdf0dc;
+}
+
+.equipment__mark {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.equipment-file {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  min-height: 180px;
+}
+
+/* A label with a total in it may take two lines. */
+.equipment-file .modal-btn {
+  white-space: normal;
+}
+
+@media (max-width: 600px) {
+  .equipment__list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .equipment-file .equal-answers {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

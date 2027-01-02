@@ -356,7 +356,7 @@ export async function bootstrapGameSession(assetManager) {
   initEconomyPopup({ supply: sessionApi.supply, accounting: sessionApi.accounting, popupManager });
 
   // The abandoned castle: whether the choice is still to make, and the two answers, for the dépêche and for its own sheet.
-  const castleChoice = await createCastleChoice({ castle: sessionApi.construction.castle, game, getGameTime, presentNews: presentIncomingNewsEvents });
+  const castleChoice = await createCastleChoice({ castle: sessionApi.construction.castle, game, presentNews: presentIncomingNewsEvents });
   registerAppService('castleChoice', castleChoice);
 
   if (sessionApi.intelligence) {
@@ -386,7 +386,7 @@ export async function bootstrapGameSession(assetManager) {
     });
   }
 
-  // A hamlet that begins opens with a prelude at turn 0, before the first day: the founder's story (the tutorial's, when the player chose it), then the
+  // A hamlet that begins opens with a prelude, before time runs: the founder's story (the tutorial's, when the player chose it), then the
   // dépêche of the abandoned castle and the treasure found in it (where it stands on the map), which is the city's starting funds, and the one that says how to begin. The game's clock and construction were held at boot
   // (bootTreasuryHud); the funds show, and day 1 starts, once the player has read them. (A saved game or the starter city has funds of its
   // own: no prelude.)
@@ -417,9 +417,9 @@ export async function bootstrapGameSession(assetManager) {
           await castleChoice.settled();
           await waitForNewsModalClosed();
         }
-        const { monthsLeft: castleMonths } = await sessionApi.construction.castle.describe({ turn: getGameTime() });
+        const { choice: castleFate } = await sessionApi.construction.castle.describe();
         await sessionApi.intelligence.announceMilestone({
-          milestoneId: 'starting-fortune', turn: getGameTime(), params: { amountLabel: formatEuro(funds), foragerPortions: await sessionApi.supply.getForagerPortions(), castleMonths },
+          milestoneId: 'starting-fortune', turn: getGameTime(), params: { amountLabel: formatEuro(funds), foragerPortions: await sessionApi.supply.getForagerPortions(), dismantles: castleFate === 'dismantled' },
         });
         await presentIncomingNewsEvents();
         await waitForNewsModalClosed();

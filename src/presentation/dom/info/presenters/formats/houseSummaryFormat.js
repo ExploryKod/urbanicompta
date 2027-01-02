@@ -154,6 +154,7 @@ export function formatHouseSummaryModel(vm) {
     goods: vm.buildingPop > 0 ? vm.goodsFlows ?? [] : [],
     moves: formatHouseMoves(vm),
     explorers: vm.explorers ?? null,
+    equipment: vm.uniqueId && vm.equipmentDesk ? { desk: vm.equipmentDesk, houseId: vm.uniqueId } : null,
     history: formatHouseHistory(vm),
     deed: vm.uniqueId && vm.housingDesk && !houseIsOutsideHealth(vm.buildingType)
       ? { ...(vm.houseLevel === TENT_LEVEL ? { icon: '🏠', label: 'Vraie maison', title: 'la louer ou l’acheter à la place de la tente' } : { icon: '🔑', label: 'Logement', title: 'louée ou achetée, et le prêt' }), open: () => openHouseFile(vm.housingDesk, vm.uniqueId) }

@@ -19,6 +19,7 @@ import { getConsumerEntries, getResourceStockShape } from '../shared/building-ca
 import { monthsToHarvestAt } from './harvestTiming.js';
 import { RandomEventsSimulationService } from '../contexts/gameplay/application/services/RandomEventsSimulationService.js';
 import { LiquidateInsolventCompanies } from '../contexts/gameplay/application/services/LiquidateInsolventCompanies.js';
+import { SettleFires } from '../contexts/gameplay/application/services/SettleFires.js';
 import { WearBuildings } from '../contexts/gameplay/application/services/WearBuildings.js';
 import { getOrCreateHousingContext } from './createHousingContext.js';
 import { recordDeaths } from './gameplayMortalityState.js';
@@ -180,6 +181,21 @@ export function createGameplayContext(deps = {}) {
       reportFailure: (failure) => getSharedEventBus().publish({ type: 'gameplay.buildingCollapseFailed', ...failure }),
     });
 
+  // What the server says of the fires of the day (docs/gameplay/FIRES.md): the buildings lost go the same way.
+  const settleFires =
+    deps.settleFires ??
+    new SettleFires({
+      listAllBuildingRows: simulationDeps.listAllBuildingRows,
+      instanceIdFromHouseRow,
+      nameOfRow: (row) => buildingNameOf(row.type, row),
+      killCitizens: (dead, turn) => getOrCreateHousingContext().killCitizens(dead, turn),
+      recordAccidentDeaths: (count) => recordDeaths(count, 'accident'),
+      bulldozeBuildingAtTile: (params) => getOrCreateConstructionContext().bulldozeBuildingAtTile(params),
+      getGameCity: simulationDeps.getGameCity,
+      announce: (event) => getSharedEventBus().publish(event),
+      reportFailure: (failure) => getSharedEventBus().publish({ type: 'gameplay.buildingBurntFailed', ...failure }),
+    });
+
   const advanceTutorial =
     deps.advanceTutorial ??
     new AdvanceTutorial({
@@ -216,6 +232,7 @@ export function createGameplayContext(deps = {}) {
     randomEventsSimulation,
     liquidateInsolventCompanies,
     wearBuildings,
+    settleFires,
     simulationDeps,
     advanceTutorial,
     liquidateBank,

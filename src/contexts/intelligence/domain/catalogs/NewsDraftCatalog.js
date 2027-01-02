@@ -9,17 +9,23 @@
  *   export const CARAVAN_NEWS_ENTRIES = CARAVAN_NEWS_ENTRIES_MVP;
  */
 
+import { FIRE_NEIGHBOURS } from '../../../../shared/fire/FireCatalog.js';
+import { EQUIPMENT, HEARTHS, TENT_HEARTH, equipmentOf } from '../../../../shared/equipment/EquipmentCatalog.js';
+import { FIRST_HOUSE_LEVEL } from '../../../../shared/building-identity/houseLevel.js';
+import { heatNeedOf, winterLogsOf } from '../../../../shared/equipment/winterWood.js';
+import { typesHoldingRole } from '../../../../shared/building-catalog/resourceRoleQueries.js';
 import { getFoundingCamp } from '../../../../shared/gameplay/foundingCamp.js';
 import { reserveStory } from '../../../../shared/gameplay/reserveStory.js';
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
+import { CASTLE_STAGES } from '../../../../shared/construction-catalog/CastleCatalog.js';
 import { CASTLE_CHANGE_WORDS, castleFinds, castleKeeps, castleWorks } from '../../../../shared/construction-catalog/castleStory.js';
-import { FIREWOOD_MAKER, FIRST_CHAIN, FIRST_TANK, TIMBER_CHAIN } from '../../../../shared/construction-catalog/ConstructionSiteCatalog.js';
+import { EQUIPMENT_MAKER, FIREWOOD_MAKER, FIRST_CHAIN, FIRST_TANK, TIMBER_CHAIN } from '../../../../shared/construction-catalog/ConstructionSiteCatalog.js';
 import { FOUNDER_TRADES } from '../../../../shared/population/FounderTradeCatalog.js';
 import { gatherersFor } from '../../../../shared/population/GatheringPolicy.js';
 import { SKILL_CATALOG } from '../../../../shared/population/skillCatalog.js';
 import { lowestHouseTierForWorkers } from '../../../../shared/population/workforceQueries.js';
 import { FORAGING_MIN_WORK_PERCENT, HUNGER_STAGES, HUNGER_WINDOW_DAYS, PEOPLE_WARMED_BY_A_WOOD_GATHERER, STARVATION_DAYS, WOOD_GATHERING_WORDS } from '../../../../shared/population/MealCatalog.js';
-import { BUILDER_POST, FOUNDER_POSTS, FORAGER_POST, TAX_COLLECTOR_POST } from '../../../../shared/population/FounderPostCatalog.js';
+import { BUILDER_POST, DIGGER_POST, FOUNDER_POSTS, FORAGER_POST, TAX_COLLECTOR_POST } from '../../../../shared/population/FounderPostCatalog.js';
 import { EXPEDITION_MAX_GROUPS, EXPEDITION_MEALS_PER_GROUP, EXPEDITION_PAY, EXPLORER_WORDS, WEALTHY_HOME_LEVEL } from '../../../../shared/population/ImmigrationCatalog.js';
 import { DEPARTURE_CAUSES } from '../../../../shared/population/DepartureCauseCatalog.js';
 import { outbreakOf } from '../../../../shared/population/OutbreakCatalog.js';
@@ -178,7 +184,7 @@ const WAY_TO_WORK = '> administrator > work';
 const ratePercent = (rate) => `${(rate * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`;
 
 /** A dépêche of the city. @param {string} categoryId its kind, so its group (NewsCategoryCatalog.js) @param {{ title: string, body: string[], teaser: string }} text */
-const told = (categoryId, { title, body, teaser }) => ({ sourceId: 'city', categoryId, title, body: body.join('\n\n'), teaser, reliability: 'trusted', revelation: 'free' });
+const told = (categoryId, { title, body, teaser, sound = null }) => ({ sourceId: 'city', categoryId, sound, title, body: body.join('\n\n'), teaser, reliability: 'trusted', revelation: 'free' });
 
 /** The name of the houses of a social category. @param {string} group */
 const houseNameOfGroup = (group) => getBuildingDefinition(houseTypeOfGroup(group)).displayName;
@@ -209,6 +215,7 @@ function exchangeLists(cities) {
 const MILESTONE_DRAFTS = {
   // Le début de l'histoire, là où le château abandonné se dresse sur la carte (castleRuin.js) : les fondateurs le trouvent, et le trésor dedans.
   'castle-found': ({ amountLabel }) => told('guidance', {
+    sound: 'coins',
     title: 'Un château abandonné',
     body: [
       `Au bout de la route, vos **${getFoundingCamp().founders} fondateurs** découvrent un **château en ruine**. Ses murs s’écroulent, sa porte est ouverte, et plus personne n’y vit.`,
@@ -247,10 +254,10 @@ const MILESTONE_DRAFTS = {
       teaser: 'On se tord de douleur…',
     });
   },
-  'castle-stores-low': ({ months }) => told('alert', {
+  'castle-stores-low': ({ days }) => told('alert', {
     title: 'Le vieux grenier se vide',
     body: [
-      `Encore **${months} mois** de vivres au château. Ensuite, toute la ville devra de nouveau **chercher à manger et à boire**.`,
+      `Encore **${days} jour${days > 1 ? 's' : ''}** de vivres au château. Ensuite, toute la ville devra de nouveau **chercher à manger et à boire**.`,
       '> work : Remettre des cueilleurs',
     ],
     teaser: 'On racle le fond des sacs…',
@@ -258,9 +265,9 @@ const MILESTONE_DRAFTS = {
   // Avant le tour où la ville reçoit son argent de départ : le trésor (`amountLabel` : « 500 € ») et le campement des fondateurs, déjà debout, puis les premières
   // actions. Plusieurs façons de commencer marchent : le texte les donne, sans en imposer une. Le nombre de fondateurs, leurs postes et leurs métiers viennent des catalogues, et `foragerPortions` (ce que
   // rapporte un cueilleur à cette difficulté) dit combien doivent cueillir.
-  // `castleMonths` : combien de mois le château déconstruit nourrit la ville, 0 sinon.
-  'starting-fortune': ({ amountLabel, foragerPortions, castleMonths }) => {
-    const { founders } = getFoundingCamp();
+  // `dismantles` : le joueur a choisi de déconstruire le château, qui ne nourrit personne avant son premier palier.
+  'starting-fortune': ({ amountLabel, foragerPortions, dismantles }) => {
+    const { buildingType: camp, founders } = getFoundingCamp();
     const forager = FOUNDER_POSTS[FORAGER_POST];
     const builder = FOUNDER_POSTS[BUILDER_POST];
     const nameOf = (type) => getBuildingDefinition(type).displayName;
@@ -268,15 +275,16 @@ const MILESTONE_DRAFTS = {
     const everybodyGathers = gatherersFor(founders, foragerPortions) >= founders;
     const gatherers = everybodyGathers ? founders - 1 : gatherersFor(founders, foragerPortions);
     return told('guidance', {
+      sound: 'coins',
       title: 'Vous décidez de rester',
       body: [
         `Vos **${founders} fondateurs** ont dressé leur campement. Votre trésor, **${amountLabel}**, est tout l’argent de la ville. Entre vous, **tout est donné** : seul ce qui vient du dehors se paie.`,
-        castleMonths > 0
-          ? `## 1. Partager le travail\nLe château vous nourrit pour **${castleMonths} mois** : tous peuvent **bâtir**. Il vous faudra des cueilleurs avant la fin.\n- ${builder.emoji} **${builder.plural}**\n- ${forager.emoji} **${forager.plural}**\n> work : Décider qui fait quoi`
-          : `## 1. Partager le travail\nTous cherchent à manger. Gardez au moins **${gatherers} cueilleurs**${everybodyGathers ? ', au prix d’une petite faim' : ''}, et mettez ${founders - gatherers > 1 ? 'les autres' : 'le dernier'} à bâtir.\n- ${forager.emoji} **${forager.plural}**\n- ${builder.emoji} **${builder.plural}**\n> work : Décider qui fait quoi`,
+        `## 1. Partager le travail\nTous cherchent à manger. Gardez au moins **${gatherers} cueilleurs**${everybodyGathers ? ', au prix d’une petite faim' : ''}, et mettez ${founders - gatherers > 1 ? 'les autres' : 'le dernier'} à bâtir.\n- ${forager.emoji} **${forager.plural}**\n- ${builder.emoji} **${builder.plural}**\n> work : Décider qui fait quoi`,
+        ...(dismantles ? [`🏰 Le **château** attend au moins **${CASTLE_STAGES.builders} ${FOUNDER_POSTS[DIGGER_POST].plural.toLowerCase()}**. Il ne nourrit personne avant son **premier palier** : d’ici là, seuls vos cueilleurs vous nourrissent.`] : []),
         `## 2. À chacun son métier\nChaque fondateur a **un métier**. Lui seul peut tenir, sans salaire, le poste qui le demande :\n${FOUNDER_TRADES.map((trade) => `- ${SKILL_CATALOG[trade].emoji} **${SKILL_CATALOG[trade].label}**`).join('\n')}`,
         `## 3. Choisir votre départ\n- 🏕️ **L’économie d’abord** : « ${nameOf(FIRST_TANK)} », « ${nameOf(FIRST_CHAIN.field)} » et « ${nameOf(FIRST_CHAIN.market)} », tenus par vos fondateurs. Les habitants arrivent plus tard, avec des réserves.\n- ${EXPLORER_WORDS.emoji} **Les habitants d’abord** : une maison libre et un **explorateur**. La ville grandit vite, mais il faut vite nourrir et payer tout ce monde.\n\nUn bâtiment de trop videra le trésor : un jour, il faudra payer ceux qui y travaillent.`,
-        '## 4. Garder vos habitants\nLa fiche d’une maison dit ce qu’elle attend :\n- 👁️ **Résumé** : ce qui va, ce qui manque\n- 👥 **Habitants** : ce qui les ferait partir\n- 🌱 **Évolution** : ce qui la fait grandir',
+        `## 4. Penser à l’hiver dès maintenant\nVous êtes au **printemps**. Dès l’automne, le feu devant les tentes devra aussi vous **chauffer**, sinon le froid rend malade.\n- 🪵 **Environ ${winterLogsOf({ type: camp, level: FIRST_HOUSE_LEVEL }, founders)} bûches** pour passer le froid\n- 🏕️ **${heatNeedOf(camp).stockRoom.tent} au plus** tiennent à l’abri de vos tentes, et elles y pourrissent comme dehors\n- 🌲 **${nameOf(FIREWOOD_MAKER)}** : un de vos fondateurs connaît ce métier. Qu’il en fende **dès l’été**, et tout l’hiver`,
+        '## 5. Garder vos habitants\nLa fiche d’une maison dit ce qu’elle attend :\n- 👁️ **Résumé** : ce qui va, ce qui manque\n- 👥 **Habitants** : ce qui les ferait partir\n- 🌱 **Évolution** : ce qui la fait grandir',
         '## Votre premier but\nUne **ville stable** : une récolte rentrée, de quoi manger jusqu’à la suivante, et personne qui parte.',
       ],
       teaser: 'Vous avez fait votre choix…',
@@ -357,6 +365,7 @@ const MILESTONE_DRAFTS = {
       ...(calm ? [] : [`- 🧳 **${quietMonths} mois** sans faim ni départ`]),
     ];
     return told('guidance', {
+      sound: 'success',
       title: 'La chaîne tourne, mais la ville reste fragile',
       body: [
         `Vos champs, « ${getBuildingDefinition(chain.granary).displayName} » et « ${getBuildingDefinition(chain.market).displayName} » ont leurs travailleurs. Mais un champ ne récolte qu’**une fois par an**.`,
@@ -368,6 +377,7 @@ const MILESTONE_DRAFTS = {
   },
   // The first goal is reached (stabilityOf, cityStages.js): the next one is the Treasury.
   'stable-city': ({ quietMonths }) => told('guidance', {
+    sound: 'success',
     title: 'Votre ville est stable',
     body: [
       `Une récolte est rentrée, vous avez **de quoi manger jusqu’à la suivante**, et personne n’est parti depuis **${quietMonths} mois**. Bravo !`,
@@ -483,6 +493,7 @@ const MILESTONE_DRAFTS = {
   'money-agreed': () => {
     const collector = FOUNDER_POSTS[TAX_COLLECTOR_POST].label.toLowerCase();
     return told('guidance', {
+      sound: 'coins',
       title: 'Vos habitants veulent être payés',
       body: [
         'Ils sont **heureux de tout recevoir** sans rien payer. Mais s’ils travaillent, ils veulent un **salaire** : ils n’ont pas l’idéal désintéressé de vos fondateurs.',
@@ -496,6 +507,7 @@ const MILESTONE_DRAFTS = {
   },
   // The first stages of the city (cityStages.js): each says what happens, why it will not last, and the next step.
   'first-wages': () => told('guidance', {
+    sound: 'coins',
     title: 'Les premiers salaires',
     body: [
       'Des habitants ont un **emploi payé**. Leur foyer a enfin un revenu : ils ont moins de raisons de partir.',
@@ -643,6 +655,40 @@ const MILESTONE_DRAFTS = {
         `Les deux embauchent des habitants qui savent le **${label.toLowerCase()}** (${emoji}), même s’ils dorment sous la **tente** : autant de salaires dès maintenant. Placés **près l’un de l’autre**, ils se passent d’entrepôt.`,
       ],
       teaser: 'On entend une hache au loin…',
+    });
+  },
+  // A month before the houses are heated (housingGuidance.js).
+  'winter-coming': ({ homes, short, held, needed }) => told('alert', {
+    title: 'L’hiver se prépare maintenant',
+    body: [
+      `Dans un mois, il faudra **chauffer**. ${homes > 1 ? `**${short} maison${short > 1 ? 's' : ''} sur ${homes}** n’${short > 1 ? 'ont' : 'a'} pas fait ${short > 1 ? 'leur' : 'sa'} réserve` : 'Votre réserve n’est **pas faite**'}.`,
+      `- 🪵 **${held} bûche${held > 1 ? 's' : ''}** en réserve\n- ❄️ **${needed} bûches** à brûler d’ici au printemps`,
+      `## Que faire ?\n- 🌲 **${getBuildingDefinition(FIREWOOD_MAKER).displayName}** : mettez-y du monde maintenant, il livre les maisons voisines\n- ${WOOD_GATHERING_WORDS.emoji} **${WOOD_GATHERING_WORDS.label}** : à la main, pour dépanner\n> administrator > work`,
+      'Sans feu, le froid rend **malade**, et les plus faibles peuvent en mourir.',
+    ],
+    teaser: 'Les soirées fraîchissent…',
+  }),
+  // The first real house somebody lives in (housingGuidance.js).
+  'first-equipment': () => told('guidance', {
+    title: 'Une maison se meuble',
+    body: [
+      `Une **vraie maison** a une **cheminée** : plus de chaleur, moins de bois et bien moins de maladies que le ${HEARTHS[TENT_HEARTH].label.toLowerCase()}.`,
+      `## Elle peut avoir mieux\n${['stove', 'washstand', 'medicineCabinet', 'smokeDetector'].map((id) => { const { emoji, label } = getResourceCategoryPresentation(id); return `- ${emoji} **${label}** : ${equipmentOf(id).gives.toLowerCase()}`; }).join('\n')}`,
+      `Le bâtiment « **${getBuildingDefinition(EQUIPMENT_MAKER).displayName}** » fabrique ces **${Object.keys(EQUIPMENT).length} équipements**. Vous les choisissez sur la **fiche d’une maison**, et ses habitants les paient.`,
+      'Une tente n’en prend aucun.',
+    ],
+    teaser: 'Ça sent le feu de cheminée…',
+  }),
+  'first-fire': () => {
+    const [station] = typesHoldingRole('distributor', ['fire']);
+    return told('alert', {
+      title: 'Au feu !',
+      body: [
+        'Un bâtiment **brûle**. Le feu grandit chaque jour : si personne ne l’éteint, le bâtiment est **perdu**, et le feu peut passer aux voisins.',
+        `## Qui l’éteint ?\n- 🧑‍🤝‍🧑 **Les habitants** : ils laissent leur travail, et ne peuvent rien sans **eau** à moins de ${FIRE_NEIGHBOURS.water.at(-1).within} cases\n- 🚒 **Les pompiers** : bien plus efficaces, et la ville continue de tourner`,
+        `Le bâtiment « **${getBuildingDefinition(station).displayName}** » fait aussi des **rondes** : les feux deviennent plus rares.`,
+      ],
+      teaser: 'Une fumée noire monte…',
     });
   },
   'homes-without-firewood': () => {
@@ -809,6 +855,7 @@ const MILESTONE_DRAFTS = {
     return {
       sourceId: 'city',
       categoryId: 'city_life',
+      sound: 'success',
       title: `Prestige ${level} : ${label.toLowerCase()}`,
       body: [
         `La réputation de la ville grandit. Un groupe vient maintenant **de lui-même** ${everyDays === 1 ? '**chaque jour**' : `tous les **${everyDays} jours**`}, tant qu’il reste des maisons libres.`,
@@ -906,6 +953,7 @@ const MILESTONE_DRAFTS = {
     return {
       sourceId: 'city',
       categoryId: 'partner_news',
+      sound: 'coins',
       title: `${cityName} vous offre un don`,
       body: `Curieuse, ${cityName} aimerait vous voir évoluer et sait que vous le lui revaudrez : elle vous donne donc ${sum} € pour vous aider à démarrer.`,
       teaser: `${cityName} tend la main…`,

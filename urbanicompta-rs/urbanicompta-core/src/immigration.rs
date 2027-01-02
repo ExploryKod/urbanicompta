@@ -450,7 +450,7 @@ pub fn send_explorers(catalog: &PriceCatalog, world: &mut World, citizens: &Citi
         let category = category(catalog, house)?;
         let ready = if is_founders(category) { founders_ready } else { exploring(house) };
         let fit = |citizen: &&Citizen| {
-            citizen.workplace_id.is_none() && !house.bedridden().contains(&citizen.id) && !is_invalid(category, citizen, invalid_after) && citizen.health >= sick_below && citizen.mental_health >= sick_below
+            citizen.workplace_id.is_none() && !house.is_taken_up(&citizen.id) && !is_invalid(category, citizen, invalid_after) && citizen.health >= sick_below && citizen.mental_health >= sick_below
         };
         let people = citizens.get(id).map_or(&[][..], Vec::as_slice);
         let back_today = house.explorer_back.as_ref().is_some_and(|home| home.turn == turn);

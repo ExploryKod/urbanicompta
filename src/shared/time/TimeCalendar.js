@@ -42,6 +42,18 @@ export const SEASONS = Object.freeze(['Printemps', 'Été', 'Automne', 'Hiver'])
 export const SEASON_IDS = Object.freeze(['spring', 'summer', 'autumn', 'winter']);
 export const MONTH_IDS = Object.freeze(['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december']);
 
+/** The month a hamlet begins in: the spring, so that its first winter is far enough to get ready for (docs/gameplay/FIRST_STAGES.md). */
+export const FOUNDING_MONTH = 'march';
+
+/** The turn of a hamlet's first day: the first one of the founding month of year 0. @param {number} daysPerMonth */
+export function foundingTurn(daysPerMonth) {
+  assertDaysPerMonth(daysPerMonth);
+  return MONTH_IDS.indexOf(FOUNDING_MONTH) * daysPerMonth;
+}
+
+/** Whether a month is before a hamlet's first one: nothing of it can be shown. @param {{ year: number, monthIndex: number }} date */
+export const isBeforeFounding = ({ year, monthIndex }) => year < 0 || (year === 0 && monthIndex < MONTH_IDS.indexOf(FOUNDING_MONTH));
+
 /** Emoji affiché dans le HUD pour chaque saison */
 export const SEASON_EMOJI = Object.freeze({
   Printemps: '🌸',

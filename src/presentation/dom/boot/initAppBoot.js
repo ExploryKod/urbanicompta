@@ -44,6 +44,7 @@ import { bindPopupManagerDeps, popupManager } from '../shell/PopupManager.js';
 import { buttonStateManager } from '../shell/ButtonStateManager.js';
 import '../shell/EventBlocker.js';
 import { initParametersPanel } from '../parametres/ParametersPanel.js';
+import { startSounds } from '../../audio/SoundPlayer.js';
 import { initMapFiltersPanel } from '../filters/MapFiltersPanel.js';
 import { mountCookieConsent } from '../../pages/site/mountCookieBanner.js';
 import { dropMarkupOfOtherPlace } from '../shell/webOnly.js';
@@ -149,6 +150,7 @@ export async function initAppBoot() {
   });
   const redirected = (await bootstrapGameSession(assetManager)) === false;
   if (!redirected) await parametersPanel.showGameCalendar();
+  startSounds();
   initCheatCodePrompt();
   initMapFiltersPanel({
     getScene: getSessionScene,

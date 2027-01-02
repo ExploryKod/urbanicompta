@@ -5,11 +5,14 @@ import sessionJournalStore from '../contexts/accounting/infrastructure/session/S
 import { sessionLedgerBuffer } from '../contexts/accounting/infrastructure/session/SessionLedgerBuffer.js';
 import { journalCodeOf } from '../shared/accounting-catalog/PcgJournalCatalog.js';
 import { getOrCreateCitizenRegistry } from './citizenRegistry.js';
+import { writeHamletCastle } from '../core/persistence/hamlet/hamletCastle.js';
+import { writeHamletEquipment } from '../core/persistence/hamlet/hamletEquipment.js';
 import { writeHamletPrestige } from '../core/persistence/hamlet/hamletPrestige.js';
 import { requireActiveHamletId } from '../core/persistence/hamlet/hamletSession.js';
 import { WorldMarketRepository } from '../contexts/geography/infrastructure/dexie/WorldMarketRepository.js';
 import { getOrCreateSupplyContext } from './createSupplyContext.js';
 import { recordDeaths } from './gameplayMortalityState.js';
+import { CASTLE_RUBBLE_TYPE } from '../shared/editor-catalog/castleRuin.js';
 import { listResidentialTypes } from '../shared/building-identity/index.js';
 import { TimeManager } from '../shared/time/TimeManager.js';
 
@@ -37,6 +40,8 @@ async function writeBuildings(day) {
     const { pop: _counted, ...row } = stored;
     const next = { ...row, ...patch };
     if (patch.employees) next.employees = { ...row.employees, ...patch.employees };
+    // A heap the castle has just left: what it holds now is all there is in it, more than the wall it was when many took it down.
+    if (patch.type === CASTLE_RUBBLE_TYPE && row.type !== CASTLE_RUBBLE_TYPE) next.maxStocks = { ...next.stocks };
     await db.houses.put(next);
   }
 }
@@ -112,6 +117,10 @@ export async function applyServerDay(day) {
     await writeDrawn(day, hamletId, day.turn);
     if (!day.prestige) throw new Error('[server day] the day does not say how well the city is known: the server is older than the page');
     await writeHamletPrestige(day.prestige);
+    if (!day.castle) throw new Error('[server day] the day does not say what the castle gives: the server is older than the page');
+    await writeHamletCastle(day.castle);
+    if (!day.equipment) throw new Error('[server day] the day does not say what the households can buy: the server is older than the page');
+    await writeHamletEquipment(day.equipment);
   });
   // Only after the commit: the memory never holds a line the disk refused.
   for (const { row, id } of written) sessionLedgerBuffer.appendPersisted(row, id);

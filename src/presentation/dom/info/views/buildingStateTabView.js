@@ -15,6 +15,7 @@ import { CASUALTY_SHARE, MAX_MONTHLY_COLLAPSE_CHANCE, RISK_BELOW, SOLIDITY_MAX, 
  * @property {import('../buildingInfoTypes.js').InfoKvPanelModel | null} staff The staffing panel (null: the building has no staff)
  * @property {object | null} services The services row's model
  * @property {ReturnType<typeof import('../presenters/formats/solidityFormat.js').formatSolidityModel>} [solidity] The solidity bar (null: the building has none)
+ * @property {ReturnType<typeof import('../presenters/formats/fireFormat.js').formatFireModel>} [fire] The fire bar (null: the building cannot burn)
  */
 
 /**
@@ -56,6 +57,22 @@ function makeSlidable(row) {
   sync();
 }
 
+/** What makes the risk of a fire, a cause and its share on each line. @param {ReadonlyArray<{ emoji: string, label: string, value: string }>} causes */
+function fireCauses(causes) {
+  const list = document.createElement('ul');
+  list.className = 'building-state-fire__causes';
+  list.append(...causes.map(({ emoji, label, value }) => {
+    const line = document.createElement('li');
+    const name = document.createElement('span');
+    name.textContent = `${emoji} ${label}`;
+    const share = document.createElement('strong');
+    share.textContent = value;
+    line.append(name, share);
+    return line;
+  }));
+  return list;
+}
+
 /**
  * @param {HTMLElement} container the tab's panel (it scrolls)
  * @param {BuildingStateModel | null} model
@@ -68,8 +85,9 @@ export function renderBuildingStateView(container, model) {
     { id: 'etat', icon: '🧭', title: 'État', kv: model.state },
     { id: 'personnel', icon: '👷', title: 'Personnel', kv: model.staff },
     { id: 'solidite', icon: '🧱', title: model.solidity?.title, solidity: model.solidity },
+    { id: 'incendie', icon: '🔥', title: model.fire?.title, fire: model.fire },
     { id: 'services', icon: '🔧', title: 'Services', services: model.services },
-  ].filter((section) => section.kv?.sections?.length || hasServicesToShow(section.services) || section.solidity);
+  ].filter((section) => section.kv?.sections?.length || hasServicesToShow(section.services) || section.solidity || section.fire);
   if (sections.length === 0) return;
 
   const elements = sections.map((section) => {
@@ -105,6 +123,14 @@ export function renderBuildingStateView(container, model) {
         },
       }));
       body.append(bar, text);
+    } else if (section.fire) {
+      const bar = shelfLifeBar(section.fire.percent / 100, { label: section.fire.title, variant: `solidity-${section.fire.status}` });
+      const text = document.createElement('p');
+      text.className = 'building-state-solidity__text';
+      text.textContent = section.fire.burning ? `${section.fire.percent} % — ${section.fire.text}` : section.fire.text;
+      heading.append(helpButton('building.fire', { state: section.fire.burning ? 'burning' : 'risk', figures: {} }));
+      body.append(bar, text);
+      if (section.fire.causes.length > 0) body.append(fireCauses(section.fire.causes));
     } else if (section.kv) renderKvPanelView(body, untitledWhenSingle(section.kv));
     else {
       renderServicesTab(body, section.services);

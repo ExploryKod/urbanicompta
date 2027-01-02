@@ -232,6 +232,9 @@ Chaque maison, tente comprise, allume un feu chaque jour. Les mêmes bûches cha
 - **Le boisilleur livre lui-même** les maisons à 12 cases (`deliversToHouses` sur son entrée de producteur ; `deliver_own_output` dans `turn.rs`), avant que les marchés n'achètent. Une ville sans marché se chauffe donc.
   Les maisons paient à la livraison, à son prix de vente. Les marchés et l'entrepôt prennent le reste, pour les maisons plus lointaines et pour l'hiver. Règle écrite en Rust seulement.
 - **La ville paie les bûches des fondateurs** (`cityPaidGoods` sur leur catégorie, `house_pays_for`), avec leurs services, à la fin du mois. La plupart n'ont aucune paie : sinon ils auraient froid à côté du boisilleur.
+- **Une réserve pour l'hiver** : chaque maison garde quelques bûches d'avance, et le feu d'une vraie maison en brûle moins et protège mieux ([HOUSE_EQUIPMENT.md](HOUSE_EQUIPMENT.md)).
+- **La partie commence en mars** (`FOUNDING_MONTH`, `TimeCalendar.js`) : six mois avant qu'il faille chauffer. À six, il faut manger, bâtir et fendre du bois ; commencer en janvier, c'était commencer dans le froid. La première
+  dépêche dit tout de suite combien de bûches il faudra, et `winter-coming` le rappelle le 1er août à une ville qui n'a pas fait sa réserve.
 - **Sans assez de feu** en automne ou en hiver, les jours de froid s'ajoutent (`fire.cold`) ; un jour bien chauffé en efface deux, et le printemps les efface tous.
 
 ## Les maladies de l'eau et du froid (`OutbreakCatalog.js`, `RunOutbreaks.js`)
@@ -244,22 +247,30 @@ Chaque maison, tente comprise, allume un feu chaque jour. Les mêmes bûches cha
 | 2 jours de froid | 60 % | rhume : trois malades travaillent à 60 %, trois jours |
 | 5 jours de froid | 50 % | bronchite : deux au lit quatre jours |
 | 10 jours de froid | 40 % | pneumonie : un au lit huit jours, une sur quatre tue |
+| Bien chauffé, en automne et en hiver | selon le feu | rhume ou pneumonie ([HOUSE_EQUIPMENT.md](HOUSE_EQUIPMENT.md)) |
 
 Un mort au plus par crise, le plus faible. Les fondateurs tombent malades mais n'en meurent pas. Ce sont des premières valeurs, à régler en jouant.
 
 ## Le château : le déconstruire ou le garder
 
-Le premier choix de la partie, possible aussi n'importe quel jour après, depuis la fiche du château : **une ressource tout de suite, ou une ressource pour plus tard**. Déconstruire ne se rattrape pas. Chiffres : `CastleCatalog.js` et `castleRuin.js` (ce que contient chaque pan de mur) ; règle : `castle.rs`.
+Le premier choix de la partie, possible aussi n'importe quel jour après, depuis la fiche du château : **une ressource tout de suite, ou une ressource pour plus tard**. Le joueur peut revenir sur son choix : un château gardé se déconstruit quand on veut, et un château à déconstruire se garde **tant qu'aucun mur n'est tombé** (en cliquant dessus, pendant le chantier ou après l'avoir annulé). Les deux réponses ont des boutons identiques : l'écran ne pousse vers aucune. Chiffres : `CastleCatalog.js` et `castleRuin.js` (ce que contient chaque pan de mur) ; règle : `castle.rs`.
 
-- **Déconstruire** ouvre un vrai chantier (`dismantling`), gratuit, fait par ceux qui bâtissent sans salaire, six au plus. Il attend dans la dernière case de priorité : les premières tentes passent avant.
-  Les murs tombent un par un avec le travail. Chacun laisse un tas de **pierre et de bois** (`Castle-Rubble`) que les autres chantiers prennent **avant** la nature, à n'importe quelle distance : ce qui est déjà taillé épargne les arbres.
-- **Pendant six mois à partir de la décision**, son grenier et son puits nourrissent **toute la ville**, habitants venus ensuite compris. Le grenier passe en dernier : on mange d'abord ce qu'on a cueilli, puis les paniers du marché.
-  Sinon les marchés ne vendraient plus rien pendant six mois, et la première chaîne ne démarrerait pas.
-- **Son eau est mauvaise** : dans **chaque maison** qui en boit, deux malades au bout d'un mois, puis deux autres au bout de trois. Plus la ville est peuplée, plus il y a de malades, et hors du campement les plus faibles peuvent en mourir.
+- **Déconstruire** ouvre un vrai chantier (`dismantling`), gratuit, tenu par les **fouilleurs** : un poste à part (`DIGGER_POST`), réservé aux **fondateurs**, de deux à six. Les bâtisseurs n'y vont jamais, et les autres chantiers
+  n'attendent pas après lui : il n'a donc ni priorité ni place dans l'onglet « Chantiers ». Le poste n'existe que le temps des fouilles, fermé au départ comme celui de l'explorateur ; il se referme avec elles et chacun reprend ce qu'il faisait.
+- **Il tombe en six paliers** (`CASTLE_STAGES`, `Stages` dans `sites.rs`). À deux, un palier est un mois de travail. Chacun donne un mois de vivres et d'eau à **toute la ville**, habitants venus ensuite compris, et ses
+  murs laissent un tas de **pierre et de bois** (`Castle-Rubble`) que les autres chantiers prennent **avant** la nature, à n'importe quelle distance : ce qui est déjà taillé épargne les arbres.
+- **Plus de bras, plus vite et davantage** : chaque fouilleur au-delà de deux accélère le travail et ajoute 20 % à tout ce que le palier donne, en proportion du travail fait ces jours-là. À six : deux mois de travail et
+  10,8 mois de vivres. Le prix est ailleurs : pendant ce temps, ils ne cueillent pas, n'explorent pas et ne bâtissent rien d'autre, et le château ne nourrit personne avant son premier palier. Le joueur lit ces chiffres avant de choisir.
+- **Les vivres s'ajoutent** : un palier atteint avant la fin du précédent prolonge la réserve (`spans`, `castle.rs`). Le grenier passe en dernier : on mange d'abord ce qu'on a cueilli, puis les paniers du marché.
+  Sinon les marchés ne vendraient plus rien, et la première chaîne ne démarrerait pas.
+- **Jamais les deux avantages** : rien n'est donné avant le premier palier, et c'est lui qui rend le choix définitif. Quand les vivres venaient dès la décision, il suffisait de n'y mettre personne, de manger six
+  mois, puis de garder le château et son prestige.
+- **Son eau est mauvaise** : dans **chaque maison** qui en boit, deux malades après un mois passé à en boire, puis deux autres après trois. Plus la ville est peuplée, plus il y a de malades, et hors du campement les plus faibles peuvent en mourir.
   Une maison qui n'a bu que de l'eau filtrée est épargnée. Ces jours-là sont fixés, pas tirés au sort : le tirage ordinaire de l'eau brute ne s'y ajoute pas.
 - **Garder** le château en fait un **exploit** de la ville : 40 points d'un coup dans la barre « Exploits » du **prestige** (`FeatCatalog.js`, `is_kept`), de quoi tenir cet atout jusqu'au niveau 3. Voir [IMMIGRATION_AND_PRESTIGE.md](IMMIGRATION_AND_PRESTIGE.md). C'est un gain pour plus tard.
-  Il vaut tant que le château est debout, même sans réponse du joueur, et cesse dès la décision de déconstruire : sinon on garderait le prestige en mangeant les vivres. Le **tourisme**, annoncé au joueur, n'existe pas encore dans le jeu : c'est la prochaine étape.
-- La décision est une ligne informative du journal (`info_castle_dismantled`, `info_castle_kept`), gardée par la purge ; rien d'autre ne la stocke. Annuler le chantier ne fait perdre ni les vivres ni le travail fait : il se reprend où il en était.
+  Il vaut tant que le château est debout, même sans réponse du joueur, et cesse dès la décision de déconstruire. Le **tourisme**, annoncé au joueur, n'existe pas encore dans le jeu : c'est la prochaine étape.
+- La décision et chaque palier sont des lignes informatives du journal (`info_castle_dismantled`, `info_castle_kept`, `info_castle_stage` avec ses jours de vivres), gardées par la purge ; rien d'autre ne les stocke, et la
+  dernière décision l'emporte. Annuler le chantier garde les paliers atteints et perd le travail de celui qui est commencé. Ce que les écrans affichent vient du serveur, chaque jour (`castle_facts`, `hamletCastle.js`).
 
 ## Ce que le joueur en lit
 
@@ -273,9 +284,12 @@ Le premier choix de la partie, possible aussi n'importe quel jour après, depuis
 | `castle-found` | Tout au début, là où le château abandonné se dresse : les fondateurs le trouvent, et le trésor dedans | |
 | `castle-choice` | Juste après : déconstruire le château, ou le garder (ci-dessous) | |
 | `castle-kept` | Le joueur le garde : du prestige, et un jour peut-être du tourisme | |
-| `castle-water-illness` | Un mois, puis trois mois après la décision de déconstruire : deux malades à chaque fois dans chaque maison qui boit son eau | |
-| `castle-stores-low` | Un mois avant que ses vivres ne manquent | Travail |
+| `castle-water-illness` | Après un mois, puis trois mois passés à en boire : deux malades à chaque fois dans chaque maison qui boit son eau | |
+| `castle-stores-low` | Un mois de vivres ou moins, et plus personne pour le déconstruire | Travail |
 | `starting-fortune` | Avant le premier jour : partager le travail, les six métiers, deux façons de commencer | Travail |
+| `winter-coming` | Le 1er août, si des maisons n'ont pas fait leur réserve de bois | Travail |
+| `first-equipment` | La première vraie maison habitée : sa cheminée, et ce qu'elle peut acheter | |
+| `first-fire` | Le premier incendie ([FIRES.md](FIRES.md)) | |
 | `granary-needed` | Un champ et un marché qui emploie (hors tutoriel, qui a son étape `reserve`) : le mois où la récolte manquera, les deux prix, qui les champs servent d'abord | |
 | `share-treasure` | Des habitants cueillent sans être payés et un foyer sans salaire commence à se plaindre : ce que coûterait la cueillette payée, et combien de mois le trésor tiendrait | Services |
 | `chain-works` | Un champ, un grenier et un marché qui emploient, deux foyers salariés, mais la ville n'est pas encore stable : ce qui manque | Travail, Services |
