@@ -10,6 +10,7 @@ import { getAppService } from '../../../composition/appServices.js';
 import { TimeManager } from '../../../shared/time/TimeManager.js';
 import { createModalFocusSession } from '../shell/modalFocus.js';
 import { isNewsGroupSilenced } from '../../../config/newsGroups.js';
+import { EVENT_SECONDS } from '../alerts/AlertBoard.js';
 import { PATH_TAKEN_EVENT } from '../shell/interfacePath.js';
 import { newsGroupBadge } from '../shell/newsGroupBadge.js';
 import { syncOpenScreens } from '../shell/openScreens.js';
@@ -674,6 +675,9 @@ export function initNewsEventModal(deps) {
         title: group.label,
         icon: group.icon,
         tone: group.id === 'alert' ? 'warning' : 'info',
+        // An alert is to be read soon; the rest waits for the player, and is in the archives
+        pressing: group.id === 'alert',
+        seconds: EVENT_SECONDS,
         line: {
           text: item.title,
           open: () => {

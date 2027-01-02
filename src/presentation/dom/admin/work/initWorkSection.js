@@ -19,7 +19,11 @@ export function initWorkSection(deps) {
   const workSection = document.getElementById('admin-section-work');
   if (!workSection) return;
 
-  const presenter = new WorkSectionPresenter({ ...deps, currentTurn: getSessionGameTime, refreshStatus: () => getGame().refreshEmployment() });
+  const presenter = new WorkSectionPresenter({ ...deps, currentTurn: getSessionGameTime, refreshStatus: async () => {
+    const game = getGame();
+    await game.refreshEmployment();
+    game.followWorkChange();
+  } });
   deps.registerAppService?.('workSectionPresenter', presenter);
 
   // Read when it is shown, and again each day while it stays open: the workers are shared out every day.

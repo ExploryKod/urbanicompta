@@ -120,7 +120,7 @@ Adapters : `infrastructure/adapters/...Port` dans Intelligence, branchés au com
 | Couche | Rôle |
 |--------|------|
 | `NewsEventModal` | File event only ; **Lire le suivant** ; unpaid : **Payer** (+ hint fonds) / **Lire d’autres nouvelles** (delete) |
-| Onglet **Archives** (panneau admin) | Liste des `archived` (date `turn`) — hors modale |
+| Panneau **Archives** | Liste des `archived` (date `turn`) — hors modale |
 | `PopupManager` | `shouldBlockEvents: true` pour les events |
 | Labels journal « Contribution » | Accounting presentation |
 
@@ -128,12 +128,12 @@ Adapters : `infrastructure/adapters/...Port` dans Intelligence, branchés au com
 
 ## 7. Tests de contrat (cible Phase 2)
 
-1. Barn + accord → event caravane `unpaid` ; **Payer** OK → `revealed` + écriture `contribution:news:{id}` ; **Lire le suivant** → `archived` (visible admin).
+1. Barn + accord → event caravane `unpaid` ; **Payer** OK → `revealed` + écriture `contribution:news:{id}` ; **Lire le suivant** → `archived` (visible dans les archives).
 2. **Lire d’autres nouvelles** → item **supprimé** ; pas d’écriture ; absent des archives ; enchaîne la file.
 3. Fonds insuffisants → hint **Fonds insuffisants** ; **Payer** inactif ; reste `unpaid` jusqu’au skip.
 4. Fonds OK → hint **Vous avez les fonds** ; **Payer** actif.
 5. Sans barn → pas d’event caravane.
 6. Double `settle` même `newsItemId` → une seule écriture.
-7. Archives admin : uniquement `archived` ; jamais les items deleted.
+7. Archives : uniquement `archived` ; jamais les items deleted.
 
 Voir aussi : [`gameplay.plan.md`](gameplay.plan.md).

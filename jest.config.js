@@ -44,8 +44,7 @@ export default {
     moduleNameMapper: {
         // Jest has no CSS transform configured (no test needs real styling) —
         // stub out any .css import anywhere in a test's module graph instead
-        // of failing to parse it (e.g. a UI library's own stylesheet pulled
-        // in transitively, like js-toast-notifier's dist/index.css).
+        // of failing to parse it (e.g. a dialog's own stylesheet).
         '\\.css$': '<rootDir>/tests/__mocks__/styleMock.js',
         '^(\\.{1,2}/.*)\\.js$': '$1'
     },

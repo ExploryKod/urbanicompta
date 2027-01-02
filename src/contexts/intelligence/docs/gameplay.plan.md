@@ -247,9 +247,9 @@ Règles :
 - **Payer** OK → `revealed` → corps visible → joueur enchaîne avec **Lire le suivant** → `archived`.
 - Fonds insuffisants → hint **Fonds insuffisants** ; Payer inactif ; skip uniquement via **Lire d’autres nouvelles**.
 
-### 7.3 Archives (panneau admin)
+### 7.3 Archives
 
-- Nouvel **onglet** du panneau administrateur (pas dans la modale event, pas de bouton Info dédié pour ça).
+- **Leur propre panneau**, ouvert par un bouton de la colonne de droite, sous celui du panneau administrateur (depuis le 2027-01-02 ; c'était un onglet de ce panneau, trop chargé).
 - Liste des `NewsItem` `archived` uniquement (payés / gratuits lus).
 - Date d’event conservée (`turn`).
 - Chaque entrée : bouton **poubelle** → `deleteNewsItem` (suppression définitive).
@@ -313,7 +313,7 @@ Presentation : `src/presentation/dom/.../NewsPanel` (hors BC).
 |-------|----------|
 | Paiement | **À la dépêche**, pas d’abonnement |
 | Modale | **Event-message only** (file incoming) — pas d’archives dedans |
-| Archives | **Nouvel onglet** du panneau **administrateur** |
+| Archives | **Leur propre panneau** (bouton sous celui du panneau administrateur) |
 | CTA file | Toujours **Lire le suivant** (dernier = archive + ferme) |
 | Contribution | **Payer** (+ hint fonds) + **Lire d’autres nouvelles** |
 | Ne pas payer | **Delete** définitif — plus jamais accessible |

@@ -7,7 +7,7 @@ import { skillNameInSentence } from '../../../../shared/population/skillCatalog.
 import { buildingName } from '../../shell/CatalogVocabulary.js';
 import { gatheringSentence, wildFoodKeeps } from '../../shell/gatheringWords.js';
 import { renderRichText } from '../../shell/richText.js';
-import { showErrorToast } from '../../shell/ToastNotifier.js';
+import { tellPlayer } from '../../alerts/playerMessages.js';
 import { explorerWords } from '../presenters/formats/houseMovesFormat.js';
 
 /**
@@ -118,7 +118,7 @@ export async function mountExplorersPanel(container, { load, desk, homeId }) {
       await draw();
     } catch (error) {
       console.error('[explorer] the order could not be given:', error);
-      showErrorToast(`L’ordre n’a pas pu être donné : ${error.message}`);
+      tellPlayer('error', `L’ordre n’a pas pu être donné : ${error.message}`);
     }
   };
   await draw();

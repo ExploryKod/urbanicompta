@@ -5,7 +5,7 @@
 
 import { WebSocketClient } from './WebSocketClient.js';
 import { getGame, getGameCity } from '../../composition/sessionShell.js';
-import { showToast, showWarningToast } from '../../presentation/dom/shell/ToastNotifier.js';
+import { tellPlayer } from '../../presentation/dom/alerts/playerMessages.js';
 import { html } from '../../presentation/dom/shell/safeHtml.js';
 
 export class MultiplayerManager {
@@ -180,8 +180,7 @@ export class MultiplayerManager {
         // Bâtiment confirmé (celui qu'on a placé)
         this.wsClient.on('buildConfirmed', (data) => {
             console.log('[Multiplayer] Bâtiment confirmé:', data);
-            // Le bâtiment est déjà placé localement, on peut juste confirmer
-            this.showNotification(`Bâtiment placé: ${data.building.type}`, 'success');
+            // Le bâtiment est déjà placé localement : le joueur le voit
         });
 
         // Bâtiment placé par un autre joueur
@@ -194,7 +193,7 @@ export class MultiplayerManager {
         this.wsClient.on('playerJoined', (data) => {
             const pseudo = data.playerPseudo || 'Joueur';
             console.log(`[Multiplayer] ${pseudo} a rejoint (Total: ${data.totalPlayers})`);
-            this.showNotification(`${pseudo} a rejoint`, 'info');
+            tellPlayer('advice', `${pseudo} a rejoint la partie.`);
             
             // Ajouter ou mettre à jour le joueur dans la liste locale
             const existingPlayer = this.playersList.find(p => p.id === data.playerId);
@@ -272,7 +271,7 @@ export class MultiplayerManager {
         // Erreur
         this.wsClient.on('error', (error) => {
             console.error('[Multiplayer] Erreur:', error);
-            this.showNotification(`Erreur: ${error.message || error.code}`, 'error');
+            tellPlayer('error', `Partie à plusieurs : ${error.message || error.code}`);
         });
 
         // Échec de connexion
@@ -287,7 +286,7 @@ export class MultiplayerManager {
         // Déconnexion
         this.wsClient.on('disconnected', () => {
             console.log('[Multiplayer] Déconnecté du serveur');
-            this.showNotification('Déconnecté du serveur', 'warning');
+            tellPlayer('error', 'Vous êtes déconnecté du serveur.');
         });
 
         // Échec de reconnexion après plusieurs tentatives
@@ -359,7 +358,6 @@ export class MultiplayerManager {
             this.showWaitingForPlayerMessage(false);
             if (this.game && typeof this.game.play === 'function') {
                 this.game.play();
-                this.showNotification('Partie démarrée !', 'success');
             }
         }
     }
@@ -429,9 +427,6 @@ export class MultiplayerManager {
 
             // Marquer comme placé
             this.remoteBuildings.set(id, building);
-            
-            const pseudo = playerPseudo || playerId.substring(0, 8);
-            this.showNotification(`${pseudo} a placé: ${type} à (${x}, ${y})`, 'info');
         } catch (error) {
             console.error('[Multiplayer] Erreur placement bâtiment distant:', error);
         }
@@ -591,9 +586,6 @@ export class MultiplayerManager {
         // Masquer le message d'attente
         this.showWaitingForPlayerMessage(false);
         
-        // Afficher une notification de confirmation
-        this.showNotification('Mode solo activé', 'success');
-        
         // Émettre un événement pour que le code externe puisse réagir
         if (window.dispatchEvent) {
             window.dispatchEvent(new CustomEvent('multiplayer-switched-to-solo'));
@@ -704,16 +696,7 @@ export class MultiplayerManager {
      * Affiche une alerte de déconnexion
      */
     showDisconnectionAlert(playerPseudo) {
-        showWarningToast(`Joueur déconnecté — ${playerPseudo} s'est déconnecté`, {
-            timeout: 5000,
-        });
-    }
-
-    /**
-     * Affiche une notification
-     */
-    showNotification(message, type = 'info') {
-        showToast(type, message, { timeout: 3500 });
+        tellPlayer('advice', `${playerPseudo} s'est déconnecté.`);
     }
 
     /**

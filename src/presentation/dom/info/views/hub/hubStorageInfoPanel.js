@@ -11,7 +11,7 @@ import { soonLostByGood, stockLotsModel } from '../../presenters/formats/stockLo
 import { hubStockPlanElement } from '../stockGridView.js';
 import { stockLotsElement } from '../stockLotsView.js';
 import { stockPlacesElement } from '../stockPlacesView.js';
-import { showWarningToast } from '../../../shell/ToastNotifier.js';
+import { tellPlayer } from '../../../alerts/playerMessages.js';
 import { makeHubOrdersDraggable, renderHubOrdersBoard } from './hubOrdersBoardView.js';
 import { askWhereSurplusGoes } from './surplusModal.js';
 import '../../../styles/modals/hub-orders.css';
@@ -221,7 +221,7 @@ export async function renderHubStorageOrdersPanel({ container, view, buildingId,
       if (!choices) return;
       await change(async () => {
         const { sent } = await supply.sendHubSurplus(buildingId, id, choices);
-        if (!sent) showWarningToast('La place n’est plus libre : les stocks ont changé entre-temps.');
+        if (!sent) tellPlayer('refusal', 'La place n’est plus libre : les stocks ont changé entre-temps.');
       });
     },
   };

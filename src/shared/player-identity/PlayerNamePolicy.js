@@ -3,7 +3,7 @@
  * read back from the browser's storage is as untrusted as one typed) and mirrored by the multiplayer server, which never trusts a client. Letters of any alphabet, digits, and a
  * few signs a name carries (space, dot, underscore, apostrophe, hyphen): nothing that is markup, nothing that is a control character.
  *
- * This is the first line of defence, not the only one: a name is still shown as text, never as markup (see richText.js, safeHtml.js, ToastNotifier.js).
+ * This is the first line of defence, not the only one: a name is still shown as text, never as markup (see richText.js, safeHtml.js, AlertCircles.js).
  */
 export const PLAYER_NAME_MAX_LENGTH = 32;
 

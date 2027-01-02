@@ -237,9 +237,6 @@ importers:
       gsap:
         specifier: ^3.13.0
         version: 3.15.0
-      js-toast-notifier:
-        specifier: ^1.0.14
-        version: 1.0.14
       jspdf:
         specifier: ^4.2.1
         version: 4.2.1
@@ -1989,9 +1986,6 @@ packages:
     peerDependenciesMeta:
       node-notifier:
         optional: true
-
-  js-toast-notifier@1.0.14:
-    resolution: {integrity: sha512-Nxam37blJxD9pxOHQqQV2AskRD58s3VrYcGcC6TJD7ZyODFRDQHSrPSZx9+7nbKXjyyYaQjYvOMLJGRiORuRSQ==}
 
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
@@ -4433,8 +4427,6 @@ snapshots:
       - esbuild-register
       - supports-color
       - ts-node
-
-  js-toast-notifier@1.0.14: {}
 
   js-tokens@4.0.0: {}
 

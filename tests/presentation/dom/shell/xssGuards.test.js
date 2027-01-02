@@ -2,21 +2,28 @@
  * @jest-environment jsdom
  */
 import { html, raw, escapeHtml } from '../../../../src/presentation/dom/shell/safeHtml.js';
-import { showInfoToast, showErrorToast } from '../../../../src/presentation/dom/shell/ToastNotifier.js';
+import { tellPlayer } from '../../../../src/presentation/dom/alerts/playerMessages.js';
 import { playerNameProblem } from '../../../../src/shared/player-identity/PlayerNamePolicy.js';
 
 const PAYLOAD = '<img src=x onerror="window.__pwned = true"><script>window.__pwned = true</script>';
 
-// What a player types (a profile, the pseudo other players read in a toast) must never become markup.
+// What a player types (a profile, the pseudo other players read in a message) must never become markup.
 describe('XSS guards', () => {
-  test('the toasts show a message as text: the library puts it in innerHTML, the wrapper escapes it first', async () => {
-    // jsdom has no matchMedia, which the library reads (the reduced-motion preference).
-    window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
-    await showInfoToast(`${PAYLOAD} a rejoint`);
-    await showErrorToast(PAYLOAD);
-    expect(document.querySelector('img, script')).toBeNull();
+  test('a message shows what it is given as text, its explanation included', () => {
+    // jsdom has neither, which the circles use (the width of a phone, the height of the city's circles).
+    window.matchMedia = () => ({ matches: false });
+    window.ResizeObserver = class { observe() {} };
+    document.body.innerHTML = '<div id="alert-circles"></div>';
+    tellPlayer('refusal', `${PAYLOAD} a rejoint`, `## Pourquoi\n**${PAYLOAD}**`);
+    const circle = document.querySelector('#message-circles .alert-circle');
+    expect(circle.classList.contains('alert-circle--pulse')).toBe(true);
+    circle.click();
+    expect(circle.classList.contains('alert-circle--pulse')).toBe(false);
+    const card = document.querySelector('#message-circles .alert-card');
+    expect(card.textContent).toContain('<img src=x');
+    expect(card.querySelector('.alert-card__more h3').textContent).toBe('Pourquoi');
+    expect(card.querySelector('.alert-card__line img, script')).toBeNull();
     expect(window.__pwned).toBeUndefined();
-    expect(document.body.textContent).toContain('<img src=x');
   });
 
   test('html`` escapes every value, in text and in an attribute, and does not escape its own markup twice', () => {

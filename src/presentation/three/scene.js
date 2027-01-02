@@ -69,7 +69,7 @@ import { loadKenneyGlbTemplate } from './adapters/kenney-glb/kenneyGlbBuildingAd
 import { pickTileFromRaycast } from './scene-board/tileRaycast.js';
 import { pickEditorTileOnGroundPlane } from './scene-board/editorTileGroundPick.js';
 import loaderManager from '../dom/shell/LoaderManager.js';
-import { showWarningToast, showInfoToast } from '../dom/shell/ToastNotifier.js';
+import { tellPlayer } from '../dom/alerts/playerMessages.js';
 import { noticeModal } from '../dom/shell/ConfirmModal.js';
 import { ASSET_CATALOG, resolveAndCreateBuildingMesh, resolveVisualBuildingId } from './meshs/resolveBuildingMesh.js';
 import { scenePresentation } from './presentationConfig.js';
@@ -109,6 +109,9 @@ import { EDITOR_SEA_TERRAIN_ID, isEditorSeaTerrain } from '../../shared/terrain-
 import { crewFactsOf } from '../../shared/building-catalog/siteCrewQueries.js';
 import { HamletResourceRegistry } from './hamlet/HamletResourceRegistry.js';
 import { tickPerfEnabled } from '../../core/diagnostics/tickPerf.js';
+
+/** Said when the graphics context is lost and the browser tries to give it back. */
+const GRAPHICS_LOST = 'Le rendu 3D a rencontré un problème (ressources graphiques insuffisantes). Tentative de récupération automatique…';
 
 /** Terminaux tactiles / petits écrans — GPU plus souvent limité (mémoire, contexte WebGL). */
 function isMobileDevice() {
@@ -306,13 +309,10 @@ export function createScene(_gameStore, assetManager, deps) {
 
         // Le loader peut encore être visible au moment de la perte de contexte
         // (pendant scene.initialize) : on le masque pour éviter qu'il reste bloqué
-        // indéfiniment, l'utilisateur reçoit le toast d'erreur à la place.
+        // indéfiniment, l'utilisateur reçoit le message à la place.
         loaderManager.hide(0);
 
-        showWarningToast(
-            "Le rendu 3D a rencontré un problème (ressources graphiques insuffisantes). Tentative de récupération automatique…",
-            { timeout: 6000 }
-        );
+        tellPlayer('advice', GRAPHICS_LOST);
     });
 
     // Handle WebGL context restored — reconstruit la scène car toutes les
@@ -325,13 +325,9 @@ export function createScene(_gameStore, assetManager, deps) {
                 await initialize(currentCity);
                 await update(currentCity, lastSceneUpdateTime);
             }
-            showInfoToast('Affichage 3D restauré.', { timeout: 3000 });
         } catch (error) {
             console.error('[WebGL] Échec de la reconstruction après restauration du contexte:', error);
-            showWarningToast(
-                'Impossible de restaurer complètement l\'affichage. Merci de recharger la page.',
-                { timeout: 8000 }
-            );
+            tellPlayer('error', 'Impossible de restaurer complètement l’affichage. Merci de recharger la page.');
         }
     });
 
@@ -347,16 +343,10 @@ export function createScene(_gameStore, assetManager, deps) {
             // A lost WebGPU device does not come back, and the scene cannot change backend while it runs: the player's choice is switched off, and they are told
             // what to do. Left on, every reload would lose the device again.
             setWebGpuEnabled(false);
-            showWarningToast(
-                'Le moteur WebGPU a cessé de fonctionner sur cet appareil. Il a été désactivé dans les paramètres : rechargez la page pour reprendre avec WebGL2.',
-                { timeout: 20000 }
-            );
+            tellPlayer('error', 'Le moteur WebGPU a cessé de fonctionner sur cet appareil. Il a été désactivé dans les paramètres : rechargez la page pour reprendre avec WebGL2.');
             return;
         }
-        showWarningToast(
-            "Le rendu 3D a rencontré un problème (ressources graphiques insuffisantes). Tentative de récupération automatique…",
-            { timeout: 6000 }
-        );
+        tellPlayer('advice', GRAPHICS_LOST);
     };
 
     renderer.setClearColor(0x000000, 0);

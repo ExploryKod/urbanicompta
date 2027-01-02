@@ -3,7 +3,7 @@ import { SICKNESS_COVERS, SICKNESS_COVER_LABELS, sicknessCoverExplanation } from
 import { HEALTH_FUND_ACCOUNT, SOCIAL_FUND_LABELS, UNEMPLOYMENT_FUND_ACCOUNT } from '../../../../shared/accounting-catalog/SocialFundsCatalog.js';
 import { formatEuro } from '../../../../contexts/accounting/presentation/formatMoney.js';
 import { INSURANCE_LAW_LABELS } from '../../../../shared/accounting-catalog/InsuranceCatalog.js';
-import { showErrorToast } from '../../shell/ToastNotifier.js';
+import { tellPlayer } from '../../alerts/playerMessages.js';
 import { HEALTH_MAX } from '../../../../shared/population/CitizenCatalog.js';
 import { getSessionGameTime } from '../../../../composition/sessionRuntime.js';
 import { TimeManager } from '../../../../shared/time/TimeManager.js';
@@ -98,7 +98,7 @@ export class HealthSectionPresenter {
             try {
                 await this.accounting.setInsuranceMandatory(select.value === 'on');
             } catch (error) {
-                showErrorToast(error.message);
+                tellPlayer('error', error.message);
             }
             await this.load();
         });

@@ -1,9 +1,13 @@
 import { entryRoadTool, listRoadTools } from '../../../../shared/building-catalog/roadQueries.js';
 import { reserveStory } from '../../../../shared/gameplay/reserveStory.js';
-import { TOAST_PRIORITIES } from '../policies/TutorialProgressPolicy.js';
+import { BUILDER_POST } from '../../../../shared/population/FounderPostCatalog.js';
+import { WAY_TO_BUILDERS } from '../policies/TutorialProgressPolicy.js';
 
-/** How long a reminder toast stays on screen, in milliseconds. */
-const REMINDER_MS = 8000;
+/** Turns left to the player in the Travail screen before the roads are spoken of. */
+const ROAD_DELAY = 2;
+
+/** The way to a building: the hammer, the house-shaped button, the pill of who works or lives there, then its own button. */
+const wayTo = (pill, type) => Object.freeze(['constructionMode', 'construction', pill, `tool:${type}`]);
 
 /**
  * The construction buttons that work at the very start of the game: the administrators' camp, which already stands in the first hamlet. Every other building waits for a dépêche of the
@@ -15,29 +19,28 @@ export const TUTORIAL_START_TOOLS = Object.freeze(['House-Mayor']);
  * The tutorial's script: the first steps of a solid economy, in the order a player should do them. Declarative: everything here is data, so the script
  * changes with the game by editing this file, never the code that runs it (see TutorialProgressPolicy.js, AdvanceTutorial.js).
  *
- * Three lists, three ways to speak to the player:
+ * Two lists, two ways to speak to the player:
  * - TUTORIAL_STEPS: the sequence. The step the player is on is the first one not done; it gives one dépêche.
- * - TUTORIAL_DISPATCHES: dépêches triggered like toasts, outside the sequence (when a step is reached, a building stands, a delay has passed).
- * - TUTORIAL_TOASTS: short, non-blocking messages that underline a moment.
+ * - TUTORIAL_DISPATCHES: dépêches outside the sequence, that come when their moment comes (a step is reached, a building stands, a delay has passed).
+ * Nothing else speaks: no congratulation for what the player sees standing, no reminder of what the counter and the pulsing buttons already say.
  *
  * A step is `{ id, done, news, delay }`:
  * - `done`: the conditions that, all together, say the player has done what the step asks (the kinds are in TutorialProgressPolicy.js).
  * - `news`: the dépêche that gives the instruction, or `null` for a step that only waits because the game already guides that moment. Its `action` is a button on the dépêche that puts a building in hand; its `illustrations` are building ids
  *   shown as pictures under the text; its `image` is a file of public/. A dépêche is read a page at a time: `choices: [{ label, page }]` are buttons
  *   with their own sentence that open a page, and `next` is the page "Lire la suite" opens; a page is `{ body, action?, illustrations?, image?, choices?, next? }`.
- * - `counter` (optional): `{ label, after, items: [{ type, atLeast }] }` (`after`, always said: `null` to show the counter at once, or what must have
- *   happened before it shows, exactly one of `{ news: <dépêche id> }` closed, `{ toast: <toast id> }` shown, `{ event: [conditions] }` holding, read like a toast's `when`; a step's own dépêche always comes first), the progress shown on screen in the pills strip above the bottom buttons ("Maisons « Artisans » 2/3"). Keep its `label` SHORT, only what is counted and never the verb (the player knows it is about building): about 25 characters once the tokens are replaced. The pill is one line, a longer label is cut with an ellipsis on a phone; the explanation belongs to the step's dépêche,
- *   pulsing; each item counts the buildings of its type up to `atLeast` (a number, or a token text such as `{farms:…}`). When the step is done the counter
- *   stays on screen full, marked done, for a moment (the congratulation toast comes with it).
+ * - `counter` (optional): `{ label, after, items: [{ type, atLeast, highlight }] }` (`after`, always said: `null` to show the counter at once, or what must have
+ *   happened before it shows, exactly one of `{ news: <dépêche id> }` closed, `{ event: [conditions] }` holding, read like a dispatch's `when`; a step's own dépêche always comes first), the progress shown on screen in the pills strip above the bottom buttons ("Maisons « Artisans » 2/3"). Keep its `label` SHORT, only what is counted and never the verb (the player knows it is about building): about 25 characters once the tokens are replaced. The pill is one line, a longer label is cut with an ellipsis on a phone; the explanation belongs to the step's dépêche,
+ *   pulsing; each item counts the buildings of its type up to `atLeast` (a number, or `'foodCovered'`: the fields it takes to feed every house). `highlight`, on each item, is the way to what it
+ *   asks: the buttons of the first item still to be ordered pulse. Once all is ordered, `counterOf` points at the builders if a site has none, or at the hammer, for the time to run again. When
+ *   the step is done the counter stays on screen full, marked done, for a moment.
  * - `unlocks` (optional, on a step that has a dépêche, and on a dispatch): the construction buttons (building ids) that work from the moment that dépêche has
  *   been written. Before, they are greyed out: only TUTORIAL_START_TOOLS work at the start. Once the script is over, nothing is greyed out.
- * - `delay`: turns (days) to wait after the player reaches the step before its dépêche arrives; always said, 0 = at once (the same on dispatches and toasts).
- * - `reminder` (optional): `{ after, every?, duration, text }`, a warning toast that reminds the player what the step asks when they have not done it:
- *   after `after` turns on the step, then every `every` turns (once without `every`); it goes away when the step is done.
+ * - `delay`: turns (days) to wait after the player reaches the step before its dépêche arrives; always said, 0 = at once (the same on dispatches).
  * Every `news` says `blocking`: `true` and the dépêche cannot be closed (its `action` button is the only way out, and it comes back until it is done), `false` otherwise.
  *
  * Words the catalogs decide are tokens, never typed: `{building:<id>}` (a building's name), `{skill:<id>}` (a skill's label), `{skillicon:<id>}` (its
- * emoji), `{harvest:Farm-Wheat}` (the month that field is harvested in), `{farms:3*House-Red/Farm-Wheat}` (the fields it takes to feed 3 such houses). A token never
+ * emoji), `{harvest:Farm-Wheat}` (the month that field is harvested in), `{fields:Farm-Wheat}` (how many of that field feed every house of the city, in a dépêche only). A token never
  * takes an article before it (the catalog's name has a gender and an elision this file cannot know): the names are quoted with « ». The sentences
  * are narrative and carry no figure (costs, ranges and durations move with the balance); the counts of houses are the only numbers, in the data.
  *
@@ -45,18 +48,43 @@ export const TUTORIAL_START_TOOLS = Object.freeze(['House-Mayor']);
  */
 export const TUTORIAL_STEPS = Object.freeze([
   {
-    // The road is unlocked by its dépêche, which also teaches the shape key. The toast that points at the road button comes after it (see 'road-button').
-    // The five pictures are the shapes the S key cycles through for a single tile (the `selectableMeshes` of the road): drawn from above, in public/tuto/roads/.
-    id: 'road',
+    // Before anything: nothing is built without a founder put to it, and at the start they all gather. So this is where the Travail screen is taught, its gestures included (the grip, − and +): it is
+    // the one dépêche that explains them, at the user's request, because the whole game is played with this screen.
+    // Done as well once the tank stands: later the player may put all the founders to something else, and the script must not come back here.
+    // The roads work from here on, so that a player who already holds the hammer, which stops the time, is never left with nothing to do.
+    id: 'builders',
     delay: 0,
     unlocks: listRoadTools(),
-    counter: { after: null, label: 'Routes', items: [{ roads: true, atLeast: 4 }], highlight: ['constructionMode', 'road'] },
+    counter: { after: null, label: 'Poste « {skill:construction-amateur} »', items: [{ post: BUILDER_POST, atLeast: 1, highlight: WAY_TO_BUILDERS }] },
+    done: [{ any: [{ foundersAt: { post: BUILDER_POST, atLeast: 1 } }, { built: 'WaterTank' }] }],
+    news: {
+      title: 'D’abord, des bâtisseurs',
+      body: `Rien ne se bâtit tout seul : il faut des **fondateurs-bâtisseurs**. Pour l'instant, tous vos fondateurs cherchent à manger.\n\n`
+        + `## Le panneau à connaître\nC'est là que vous décidez **qui fait quoi**. Vous y reviendrez toute la partie.\n> administrator > work\n\n`
+        + `## 1. Donner la priorité\nAttrapez {skillicon:construction-amateur} « **{skill:construction-amateur}** » par sa poignée **⠿** et **glissez-le** dans la case **1**, avec « {skill:chasse-cueillette} ». `
+        + `La case 1 est servie d'abord, les suivantes prennent ceux qui restent.\n\n`
+        + `## 2. Régler le nombre\n`
+        + `- ➖ **Fermer une place** : le fondateur en trop passe à une autre tâche\n`
+        + `- ➕ **Rouvrir une place**\n`
+        + `- 👥 **Les deux chiffres** : ceux qui y travaillent, puis les places ouvertes\n\n`
+        + `Gardez assez de **cueilleurs** : un fondateur qui a faim bâtit moins vite.`,
+      teaser: 'Qui va bâtir la ville ?',
+      blocking: false,
+    },
+  },
+  {
+    // Its dépêche also teaches the hammer and the shape key.
+    // It waits a little: the player is still in the Travail screen, trying the − and + of the step before.
+    // The five pictures are the shapes the S key cycles through for a single tile (the `selectableMeshes` of the road): drawn from above, in public/tuto/roads/.
+    id: 'road',
+    delay: ROAD_DELAY,
+    counter: { after: null, label: 'Routes', items: [{ roads: true, atLeast: 4, highlight: ['constructionMode', 'road'] }] },
     done: [{ roadBuilt: 4 }],
-    reminder: { after: 15, every: 20, duration: REMINDER_MS, text: `Tracez quatre routes, avec le bouton de route de la barre du bas.` },
     news: {
       title: 'Des routes pour la cité',
-      body: `Vos bâtiments communiquent par les **routes** : **tracez-en quatre**. Cliquez sur le bouton de route, à côté du bouton en forme de maison, `
-        + `puis sur chaque endroit où la route doit passer : le chemin prévu s'éclaire. **Cliquez de nouveau sur l'un de ces points** pour la poser. `
+      body: `Vos bâtiments communiquent par les **routes** : **tracez-en quatre**.\n\n`
+        + `## Le marteau ouvre la construction\nDans la barre du bas, il met le jeu en **pause** et montre trois boutons : **bâtir**, **route** et **démolir**.\n\n`
+        + `## Tracer\nAvec le bouton de **route**, cliquez sur chaque endroit où elle doit passer : le chemin prévu s'éclaire. **Cliquez de nouveau sur l'un de ces points** pour la poser. `
         + `La forme de chaque case se choisit toute seule.\n\n`
         + `« {building:DirtPath-001} » est **gratuit**. Avec des **fonds** et des « {building:House-Red} », vous pourrez le remplacer par « {building:StonePath-001} », puis par « {building:MacadamRoad-001} » quand ils auront évolué.\n\n`
         + `Pour poser **une seule case**, cliquez deux fois dessus : la touche **S** change sa forme, et la touche **R** la tourne. Voici les formes possibles :`,
@@ -77,19 +105,25 @@ export const TUTORIAL_STEPS = Object.freeze([
     // The picture is a screenshot of the build bar (public/tuto/construction-citerne.png): the scholars' pill selected, the water tank under it.
     id: 'tank',
     delay: 0,
-    // The firewood as well: it boils the water until the tank runs, and heats the tents. A founder knows both trades.
+    // The firewood as well, second: it boils the water until the tank runs, and heats the tents. The founders know both trades.
     unlocks: ['WaterTank', 'Lumberjack'],
-    counter: { after: null, label: '{building:WaterTank}', items: [{ type: 'WaterTank', atLeast: 1 }], highlight: ['constructionMode', 'construction', 'scholars', 'tool:WaterTank'] },
-    done: [{ built: 'WaterTank' }],
-    reminder: { after: 20, every: 30, duration: REMINDER_MS, text: `Il manque « {building:WaterTank} » : l'eau des mares rend malade.` },
+    counter: {
+      after: null,
+      label: 'Eau et bûches',
+      items: [
+        { type: 'WaterTank', atLeast: 1, highlight: wayTo('scholars', 'WaterTank') },
+        { type: 'Lumberjack', atLeast: 1, highlight: wayTo('artisans', 'Lumberjack') },
+      ],
+    },
+    done: [{ built: 'WaterTank' }, { built: 'Lumberjack' }],
     news: {
       title: 'Une eau qui ne rend pas malade',
       body: `Pour l'instant, on boit l'eau des **mares** et le jus des fruits. Cette eau n'est pas filtrée : tôt ou tard, elle rend **malade**.\n\n`
         + `« **{building:WaterTank}** » donne une eau **propre**. Elle demande la compétence {skillicon:hydraulique} « {skill:hydraulique} ».\n\n`
         + `En attendant, un feu de bûches la **bout** : « **{building:Lumberjack}** » les fend et vous les apporte, s'il est bâti près du campement. Elles vous chaufferont cet hiver.\n\n`
-        + `## Vos fondateurs la bâtissent\nMettez des fondateurs au poste « **{skill:construction-amateur}** ». Gardez assez de chasseurs-cueilleurs pour les nourrir.\n> administrator > work\n`
+        + `## Posez-les, puis relancez le temps\nVos bâtisseurs s'en chargent, mais un chantier n'avance pas pendant la **pause** : cliquez de nouveau sur le **marteau** pour en sortir. `
         + `**Cliquez sur un chantier** pour voir où il en est.\n\n`
-        + `## Et l'un d'eux la fait tourner\nChaque fondateur a **un métier**, et l'un d'eux a celui-là. Une fois ce bâtiment debout, il peut y **travailler sans salaire**, tant que tous mangent et boivent assez.`,
+        + `## Un fondateur les fait tourner\nChaque fondateur a **un métier**. Une fois le bâtiment debout, celui qui le connaît peut y **travailler sans salaire**, tant que tous mangent et boivent assez.\n> administrator > work`,
       teaser: 'On se plaint du ventre au campement…',
       blocking: false,
       image: { src: '/tuto/construction-citerne.png', alt: 'La barre de construction : la pastille des savants sélectionnée, et sous elle la citerne' },
@@ -101,9 +135,8 @@ export const TUTORIAL_STEPS = Object.freeze([
     id: 'granary',
     delay: 0,
     unlocks: ['Windmill-001'],
-    counter: { after: null, label: '{building:Windmill-001}', items: [{ type: 'Windmill-001', atLeast: 1 }], highlight: ['constructionMode', 'construction', 'merchants', 'tool:Windmill-001'] },
+    counter: { after: null, label: '{building:Windmill-001}', items: [{ type: 'Windmill-001', atLeast: 1, highlight: wayTo('merchants', 'Windmill-001') }] },
     done: [{ built: 'Windmill-001' }],
-    reminder: { after: 20, every: 30, duration: REMINDER_MS, text: `Posez « {building:Windmill-001} » au bord d'une route : il gardera vos vivres.` },
     news: {
       title: 'Mettre des vivres de côté',
       body: `Vos fondateurs vivent de **chasse et de cueillette**. Ce qu'ils ne mangent pas se perd en quelques jours.\n\n`
@@ -122,11 +155,12 @@ export const TUTORIAL_STEPS = Object.freeze([
     counter: {
       after: null,
       label: '« {building:House-Purple} » et « {building:House-Blue} »',
-      items: [{ type: 'House-Purple', atLeast: 1 }, { type: 'House-Blue', atLeast: 1 }],
-      highlight: ['constructionMode', 'construction', 'scholars', 'tool:House-Purple'],
+      items: [
+        { type: 'House-Purple', atLeast: 1, highlight: wayTo('scholars', 'House-Purple') },
+        { type: 'House-Blue', atLeast: 1, highlight: wayTo('merchants', 'House-Blue') },
+      ],
     },
     done: [{ built: 'House-Purple' }, { built: 'House-Blue' }],
-    reminder: { after: 20, every: 30, duration: REMINDER_MS, text: `Il vous faut une maison « {building:House-Purple} » et une maison « {building:House-Blue} ».` },
     news: {
       title: 'Appelez vos premiers habitants',
       body: `Le travail les attend. Bâtissez :\n`
@@ -144,9 +178,8 @@ export const TUTORIAL_STEPS = Object.freeze([
     id: 'yard',
     delay: 0,
     unlocks: ['BuildersYard'],
-    counter: { after: null, label: '{building:BuildersYard}', items: [{ type: 'BuildersYard', atLeast: 1 }], highlight: ['constructionMode', 'construction', 'artisans', 'tool:BuildersYard'] },
+    counter: { after: null, label: '{building:BuildersYard}', items: [{ type: 'BuildersYard', atLeast: 1, highlight: wayTo('artisans', 'BuildersYard') }] },
     done: [{ built: 'BuildersYard' }],
-    reminder: { after: 20, every: 30, duration: REMINDER_MS, text: `Posez « {building:BuildersYard} » au bord d'une route : vos artisans y auront un salaire.` },
     news: {
       title: 'Le travail d’abord',
       body: `La ville va grandir. N'appelez pas les artisans tout de suite : préparez leurs emplois **avant** leurs maisons.\n\n`
@@ -163,11 +196,9 @@ export const TUTORIAL_STEPS = Object.freeze([
     counter: {
       after: null,
       label: 'Maisons « {building:House-Red} »',
-      items: [{ type: 'House-Red', atLeast: 2 }],
-      highlight: ['constructionMode', 'construction', 'artisans', 'tool:House-Red'],
+      items: [{ type: 'House-Red', atLeast: 2, highlight: wayTo('artisans', 'House-Red') }],
     },
     done: [{ built: { type: 'House-Red', atLeast: 2 } }],
-    reminder: { after: 20, every: 30, duration: REMINDER_MS, text: `Il vous faut deux maisons « {building:House-Red} ».` },
     news: {
       title: 'Des bras pour bâtir et cultiver',
       body: `Bâtissez **deux** maisons « {building:House-Red} » : leurs habitants travailleront à « {building:BuildersYard} », et bientôt aux champs.\n\n`
@@ -184,13 +215,12 @@ export const TUTORIAL_STEPS = Object.freeze([
     id: 'farms',
     delay: 0,
     unlocks: ['Farm-Wheat'],
-    counter: { after: null, label: 'Champs « {building:Farm-Wheat} »', items: [{ type: 'Farm-Wheat', atLeast: '{farms:3*House-Red/Farm-Wheat}' }], highlight: ['constructionMode', 'construction', 'artisans', 'tool:Farm-Wheat'] },
+    counter: { after: null, label: 'Champs « {building:Farm-Wheat} »', items: [{ type: 'Farm-Wheat', atLeast: 'foodCovered', highlight: wayTo('artisans', 'Farm-Wheat') }] },
     done: [{ built: 'Farm-Wheat' }, { foodCovered: 'built' }],
-    reminder: { after: 20, every: 30, duration: REMINDER_MS, text: `Vos habitants ont besoin de champs : posez des « {building:Farm-Wheat} ».` },
     news: {
       title: 'La première chaîne',
       body: `Plus vos habitants ont de **salaires**, moins ils ont de temps pour **chasser et cueillir**. Il faut une nourriture qui se produit et se vend : « {building:Farm-Wheat} », puis « {building:Market-Stall-Red} », qui achète **directement aux champs**.\n\n`
-        + `Commencez par la terre : posez {farms:3*House-Red/Farm-Wheat} « {building:Farm-Wheat} » pour les nourrir. Un champ n'a pas besoin de `
+        + `Commencez par la terre. Pour nourrir toute la ville, il faut **{fields:Farm-Wheat}** « {building:Farm-Wheat} ». Un champ n'a pas besoin de `
         + `route, mais il lui faut des travailleurs ayant la compétence « {skill:fermier} » : les habitants de vos maisons « {building:House-Red} » `
         + `les fourniront. Il ne donne sa récolte qu'une fois l'an.\n\n`
         + `Vos fondateurs savent bâtir les champs, et l'un d'eux est « {skill:fermier} » : il peut en tenir un poste, sans salaire. Sinon, « {building:BuildersYard} » les bâtit.`,
@@ -207,18 +237,15 @@ export const TUTORIAL_STEPS = Object.freeze([
     counter: {
       after: { news: 'trade-chain' },
       label: '{building:Market-Stall-Red}',
-      items: [{ type: 'Market-Stall-Red', atLeast: 1 }],
-      highlight: ['constructionMode', 'construction', 'merchants', 'tool:Market-Stall-Red'],
+      items: [{ type: 'Market-Stall-Red', atLeast: 1, highlight: wayTo('merchants', 'Market-Stall-Red') }],
     },
     done: [{ built: 'Market-Stall-Red' }],
-    reminder: { after: 60, every: 40, duration: REMINDER_MS, text: `Avant la vente, il vous reste à poser « {building:Market-Stall-Red} ».` },
     news: null,
   },
   {
-    // Nothing to say: the dépêche comes from the shortage itself ('workers-needed', or 'merchants-needed' for the market), the toasts tell when each building has its workers.
+    // Nothing to say: the dépêche comes from the shortage itself ('workers-needed', or 'merchants-needed' for the market), and a circle says which buildings have nobody.
     id: 'staff-the-chain',
     delay: 0,
-    reminder: { after: 40, every: 60, duration: REMINDER_MS, text: `Un bâtiment sans travailleurs s’arrête. Il manque peut-être des maisons.` },
     done: [{ staffed: 'Farm-Wheat' }, { staffed: 'Market-Stall-Red' }],
     news: null,
   },
@@ -228,7 +255,6 @@ export const TUTORIAL_STEPS = Object.freeze([
     id: 'reserve',
     delay: 3,
     done: [{ foodCovered: 'staffed' }, { staffed: 'Windmill-001' }],
-    reminder: { after: 40, every: 60, duration: REMINDER_MS, text: `Sans personne à « {building:Windmill-001} », rien ne reste entre deux récoltes.` },
     news: {
       title: 'Tenir jusqu’à la prochaine récolte',
       body: reserveStory({ field: 'Farm-Wheat', market: 'Market-Stall-Red', granary: 'Windmill-001' }).join('\n\n'),
@@ -246,7 +272,10 @@ export const TUTORIAL_FIELD = 'Farm-Wheat';
 
 /**
  * The dispatches of the tutorial: dépêches that come when their moment comes, whichever step the player is on. A dispatch is
- * `{ id, news, when?, unless?, step?, delay? }`, its trigger read exactly like a toast's (see TUTORIAL_TOASTS), and it is written once.
+ * `{ id, news, when?, unless?, step?, delay }`, and it is written once:
+ * - `when` / `unless`: conditions that must all hold / none of which may hold.
+ * - `step`: the moment is on only once the player has reached that step (is on it or past it). At least one of `when` / `step` is required.
+ * - `delay`: turns the moment must last before it comes (always said, 0 = at once).
  *
  * @type {ReadonlyArray<import('../policies/TutorialProgressPolicy.js').TutorialDispatch>}
  */
@@ -263,7 +292,7 @@ export const TUTORIAL_DISPATCHES = Object.freeze([
     news: {
       title: 'La famine menace',
       body: `La moisson approche et vos habitants n'ont pas de quoi manger : les champs ne seront pas prêts à temps, la récolte sera manquée et la `
-        + `famine guettera vos maisons. Posez sans attendre des « {building:Farm-Wheat} » : il en faut {farms:3*House-Red/Farm-Wheat} pour nourrir tout le monde.`,
+        + `famine guettera vos maisons. Posez sans attendre des « {building:Farm-Wheat} » : il en faut {fields:Farm-Wheat} en tout pour nourrir tout le monde.`,
       teaser: 'Un messager accourt, inquiet…',
       action: { kind: 'buildTool', toolId: 'Farm-Wheat' },
       blocking: true,
@@ -278,7 +307,8 @@ export const TUTORIAL_DISPATCHES = Object.freeze([
     news: {
       title: 'Le menu de gauche',
       body: `Votre premier champ est posé. Profitez de l'attente de la récolte pour explorer le menu à gauche de l'écran : ses onglets vous renseignent `
-        + `sur votre hameau, à tout moment. Passez la souris sur les icônes pour avoir une explication.`,
+        + `sur votre hameau, à tout moment. Passez la souris sur les icônes pour avoir une explication.\n\n`
+        + `Et ce que je vous ai déjà écrit se garde ici :\n> archives : Relire les dépêches`,
       teaser: 'Un messager vous montre un tableau…',
       blocking: false,
       legend: [
@@ -297,7 +327,7 @@ export const TUTORIAL_DISPATCHES = Object.freeze([
     unlocks: ['Market-Stall-Red'],
     news: {
       title: 'Préparer la vente',
-      body: `La récolte doit être vendue. Posez « {building:Market-Stall-Red} » : il l'achètera **directement aux champs**, sans intermédiaire. `
+      body: `Le blé se récolte en **{harvest:Farm-Wheat}** et se vend le mois suivant. Posez « {building:Market-Stall-Red} » : il l'achètera **directement aux champs**, sans intermédiaire. `
         + `C'est le **circuit court**, le moins cher pour vos habitants.\n\n`
         + `**Les fermiers vous ont peut-être déjà alerté** des risques : restez attentif. Faites un clic droit sur un « {building:Farm-Wheat} », `
         + `puis ouvrez l'onglet **« Messages »**.\n\n`
@@ -472,246 +502,5 @@ export const TUTORIAL_DISPATCHES = Object.freeze([
       blocking: false,
       image: { src: '/tuto/production_vendue_fermes.png', alt: 'L’onglet « Finances » d’un champ de blé, compte de résultat : la production vendue et les ventes du bâtiment dans les produits d’exploitation' },
     },
-  },
-]);
-
-/** How long a toast stays on screen, in milliseconds: long enough to be read while the player keeps playing. */
-const TOAST_MS = 7000;
-/** A toast that explains a gesture. */
-const TOAST_LONG_MS = 10000;
-
-/**
- * The toasts of the tutorial: short, non-blocking messages that underline a moment while the player works (see AdvanceTutorial.js). A toast shows once,
- * the moment its conditions all come true; it shows again only if that moment comes back after having gone. A toast is
- * `{ id, kind, duration, text, when?, unless?, step?, delay?, highlight? }`:
- * - `duration`: milliseconds on screen (required).
- * - `when` / `unless`: conditions that must all hold / none of which may hold. The kinds include the city's facts (`built`, `housed`, `staffed`,
- *   `foodCovered`) and the game's clock: `turnAtLeast: N`, `season: 'Automne'`, `month: 'Septembre'`, `harvest: true` (the harvest month of `TUTORIAL_FIELD`).
- * - `step`: a step id; the moment is on only once the player has reached that step (is on it or past it). Use it alone for "when this instruction arrives".
- * - `delay`: turns the moment must last before it shows (always said, 0 = at once).
- * - `until`: conditions that, once they all hold, take the toast off the screen (the player did what it points at) and clear its highlight; a toast
- *   whose `until` already holds is not shown. A toast is also taken off when its moment goes off (its `when` / `unless` no longer say so).
- * - `priority`: `TOAST_PRIORITIES.instruction` (points the player at something to do), `.lack` (a building still misses something) or `.news` (a
- *   congratulation, an arrival); always said. The screen shows only a few toasts at once: the higher priority shows first, the others wait their turn
- *   and are dropped if they wait as long as they would have stayed on screen (see `showTutorialToast`, game.js). A step's reminder is an instruction.
- * - `highlight`: 'construction' (the house-shaped button that opens the build bar), 'road' (the road button beside it) or 'history' (the button that
- *   opens the tutorial's dépêches again), 'pause' (the button that stops the clock), 'artisans', 'merchants' or 'scholars' (a pill of the build bar)
- *   turns yellow and
- *   pulses until the player clicks it. A list points at several buttons one after the other (`['construction', 'merchants']`: the one that opens the build
- *   bar, then the pill).
- * At least one of `when` / `step` is required.
- * Kinds: 'success' for something that works, 'info' for news, 'warning' for something still missing.
- *
- * @type {ReadonlyArray<import('../policies/TutorialProgressPolicy.js').TutorialToast>}
- */
-export const TUTORIAL_TOASTS = Object.freeze([
-  {
-    id: 'road-button',
-    priority: TOAST_PRIORITIES.instruction,
-    delay: 0,
-    duration: TOAST_LONG_MS,
-    kind: 'info',
-    step: 'road',
-    until: [{ roadBuilt: 1 }],
-    highlight: ['constructionMode', 'road'],
-    text: `Pour tracer une route, cliquez sur le bouton de route, à côté du bouton en forme de maison.`,
-  },
-  {
-    // From the first building on, everything is chosen from the build bar, opened by this button.
-    id: 'houses-button',
-    priority: TOAST_PRIORITIES.instruction,
-    duration: TOAST_LONG_MS,
-    kind: 'info',
-    step: 'tank',
-    delay: 0,
-    until: [{ built: 'WaterTank' }],
-    highlight: ['constructionMode', 'construction'],
-    text: `Pour construire un bâtiment, cliquez sur le bouton en forme de maison de la barre du bas.`,
-  },
-  {
-    // As soon as the dépêche of the sale ('trade-chain') is closed: where to click to reach the market. The button that opens the build bar
-    // pulses, then the merchants' pill (the carousel of the market) once the player has clicked it. The toast waits for the dépêche to be closed.
-    id: 'trade-build-hint',
-    priority: TOAST_PRIORITIES.instruction,
-    duration: TOAST_LONG_MS,
-    kind: 'info',
-    when: [{ newsRead: 'trade-chain' }],
-    unless: [{ built: 'Market-Stall-Red' }],
-    delay: 0,
-    highlight: ['constructionMode', 'construction', 'merchants'],
-    text: `« {building:Market-Stall-Red} » est sous la pastille « {building:House-Blue} ».`,
-  },
-  {
-    // A little before the dépêche of the sale ('trade-chain', 10 turns after the step is reached): the wait is a good time to stop the clock. It says only
-    // that the pause stops the game: building while paused is not possible yet.
-    id: 'pause-hint',
-    priority: TOAST_PRIORITIES.instruction,
-    duration: TOAST_LONG_MS,
-    kind: 'info',
-    step: 'trade',
-    delay: 5,
-    highlight: 'pause',
-    text: `Le temps file : le bouton pause, dans la barre du bas, arrête le jeu quand vous avez besoin de souffler.`,
-  },
-  {
-    // As soon as the houses and the fields stand: the season of the sale, and the wait for it.
-    id: 'harvest-season',
-    priority: TOAST_PRIORITIES.news,
-    duration: TOAST_MS,
-    kind: 'info',
-    step: 'trade',
-    delay: 8,
-    text: `Le blé se récolte en {harvest:Farm-Wheat} et se vend le mois suivant. D'ici là, vos champs poussent.`,
-  },
-  {
-    // Due with the second dépêche of the tutorial (the tank's); a toast waits for the dépêche to be closed, so it comes right after it is read.
-    id: 'history-button',
-    priority: TOAST_PRIORITIES.instruction,
-    delay: 0,
-    duration: TOAST_LONG_MS,
-    kind: 'info',
-    step: 'tank',
-    highlight: 'history',
-    text: `Retrouvez toutes les dépêches du tutoriel en cliquant sur ce bouton.`,
-  },
-  // Congratulations: the moment an objective of the steps is reached, the toast says so (the same conditions as the step's `done`).
-  {
-    id: 'road-reached',
-    priority: TOAST_PRIORITIES.news,
-    delay: 0,
-    duration: TOAST_MS,
-    kind: 'success',
-    when: [{ roadBuilt: 1 }],
-    text: `Bravo, votre première route est tracée !`,
-  },
-  {
-    id: 'artisans-reached',
-    priority: TOAST_PRIORITIES.news,
-    delay: 0,
-    duration: TOAST_MS,
-    kind: 'success',
-    when: [{ built: 'House-Purple' }, { built: 'House-Blue' }],
-    text: `Bravo ! Vos premières maisons sont debout.`,
-  },
-  {
-    id: 'trade-reached',
-    priority: TOAST_PRIORITIES.news,
-    delay: 0,
-    duration: TOAST_MS,
-    kind: 'success',
-    when: [{ built: 'Market-Stall-Red' }],
-    text: `Bravo ! « {building:Market-Stall-Red} » est posé : il achètera directement aux champs.`,
-  },
-  {
-    id: 'chain-reached',
-    priority: TOAST_PRIORITIES.news,
-    delay: 0,
-    duration: TOAST_MS,
-    kind: 'success',
-    when: [{ foodCovered: 'staffed' }, { staffed: 'Windmill-001' }, { staffed: 'Market-Stall-Red' }],
-    text: `Félicitations ! Tous vos bâtiments ont leurs travailleurs : votre économie tourne.`,
-  },
-  {
-    id: 'artisans-settled',
-    priority: TOAST_PRIORITIES.news,
-    delay: 0,
-    duration: TOAST_MS,
-    kind: 'info',
-    when: [{ housed: 'House-Red' }],
-    text: `Les premiers habitants s'installent dans la maison « {building:House-Red} » !`,
-  },
-  {
-    id: 'merchants-settled',
-    priority: TOAST_PRIORITIES.news,
-    delay: 0,
-    duration: TOAST_MS,
-    kind: 'info',
-    when: [{ housed: 'House-Blue' }],
-    text: `Les premiers habitants s'installent dans la maison « {building:House-Blue} » !`,
-  },
-  {
-    id: 'field-not-enough',
-    priority: TOAST_PRIORITIES.lack,
-    delay: 0,
-    duration: TOAST_MS,
-    kind: 'warning',
-    when: [{ built: 'Farm-Wheat' }],
-    unless: [{ foodCovered: 'built' }],
-    text: `Vos champs ne nourrissent pas encore tous vos habitants : posez-en d'autres.`,
-  },
-  {
-    id: 'food-covered',
-    priority: TOAST_PRIORITIES.news,
-    delay: 0,
-    duration: TOAST_MS,
-    kind: 'success',
-    when: [{ built: 'Farm-Wheat' }, { foodCovered: 'built' }],
-    text: `Bravo ! Vos champs nourriront tous vos habitants.`,
-  },
-  {
-    id: 'farm-waits-workers',
-    priority: TOAST_PRIORITIES.lack,
-    duration: TOAST_MS,
-    kind: 'warning',
-    when: [{ built: 'Farm-Wheat' }],
-    unless: [{ staffed: 'Farm-Wheat' }],
-    delay: 10,
-    text: `« {building:Farm-Wheat} » attend encore ses travailleurs : il lui faut des habitants ayant la compétence « {skill:fermier} ».`,
-  },
-  {
-    id: 'farm-staffed',
-    priority: TOAST_PRIORITIES.news,
-    delay: 0,
-    duration: TOAST_MS,
-    kind: 'success',
-    when: [{ staffed: 'Farm-Wheat' }],
-    text: `« {building:Farm-Wheat} » est maintenant pourvu en travailleurs !`,
-  },
-  {
-    id: 'granary-waits-workers',
-    priority: TOAST_PRIORITIES.lack,
-    duration: TOAST_MS,
-    kind: 'warning',
-    when: [{ built: 'Windmill-001' }],
-    unless: [{ staffed: 'Windmill-001' }],
-    delay: 10,
-    text: `« {building:Windmill-001} » attend encore ses travailleurs : des habitants ayant la compétence « {skill:stockage-alimentaire} ».`,
-  },
-  {
-    id: 'granary-staffed',
-    priority: TOAST_PRIORITIES.news,
-    delay: 0,
-    duration: TOAST_MS,
-    kind: 'success',
-    when: [{ staffed: 'Windmill-001' }],
-    text: `« {building:Windmill-001} » est maintenant pourvu en travailleurs !`,
-  },
-  {
-    id: 'market-waits-workers',
-    priority: TOAST_PRIORITIES.lack,
-    duration: TOAST_MS,
-    kind: 'warning',
-    when: [{ built: 'Market-Stall-Red' }],
-    unless: [{ staffed: 'Market-Stall-Red' }],
-    delay: 10,
-    text: `« {building:Market-Stall-Red} » attend encore ses travailleurs : il lui faut des habitants ayant la compétence « {skill:vente-alimentaire} ».`,
-  },
-  {
-    id: 'market-staffed',
-    priority: TOAST_PRIORITIES.news,
-    delay: 0,
-    duration: TOAST_MS,
-    kind: 'success',
-    when: [{ staffed: 'Market-Stall-Red' }],
-    text: `« {building:Market-Stall-Red} » est maintenant pourvu en travailleurs !`,
-  },
-  {
-    id: 'harvest-begins',
-    priority: TOAST_PRIORITIES.news,
-    delay: 0,
-    duration: TOAST_MS,
-    kind: 'info',
-    when: [{ harvest: true }, { built: 'Farm-Wheat' }],
-    text: `C'est la moisson : « {building:Farm-Wheat} » livre sa récolte.`,
   },
 ]);

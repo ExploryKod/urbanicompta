@@ -9,7 +9,7 @@ import { HEALTH_LABELS, HEALTH_SICK_BELOW } from '../../../../shared/population/
 import { HEALTH_MAX } from '../../../../shared/population/CitizenCatalog.js';
 import { helpButton } from '../../shell/HelpButton.js';
 import { filteredWaterText } from '../presenters/formats/houseInfoFormat.js';
-import { showErrorToast } from '../../shell/ToastNotifier.js';
+import { tellPlayer } from '../../alerts/playerMessages.js';
 import { renderHealthHistogram } from './healthHistogramView.js';
 import { openPayslips, PAPER_LABELS } from './payslipView.js';
 
@@ -201,7 +201,7 @@ function payslipButton(resident, { accounting, buildingId }) {
       await openPayslips({ accounting, houseId: buildingId, resident });
     } catch (error) {
       console.error('[HouseResidentsTab] the payslips could not be read:', error);
-      showErrorToast(`Bulletin illisible : ${error.message}`);
+      tellPlayer('error', `Bulletin illisible : ${error.message}`);
     }
   });
   return [button];

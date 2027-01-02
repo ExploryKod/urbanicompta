@@ -249,7 +249,7 @@ Un mort au plus par crise, le plus faible. Les fondateurs tombent malades mais n
 
 ## Ce que le joueur en lit
 
-- **Tutoriel** (`TutorialCatalog.js`) : routes, citerne, qu'un fondateur fait tourner, grenier, qui attend ses commerçants, premières maisons, dépôt, champs, marché.
+- **Tutoriel** (`TutorialCatalog.js`) : fondateurs bâtisseurs (l'écran Travail y est expliqué), routes, citerne et bûches, que des fondateurs font tourner, grenier, qui attend ses commerçants, premières maisons, dépôt, champs, marché.
 - **Dépêches des stades** (`src/composition/cityStages.js`) : premiers salaires, eau qui rend malade, première chaîne à lancer, foyers jaloux de leurs voisins, maison sans travail pour elle, salaires sans percepteur.
   Sauf la maladie, elles ne parlent qu'à une ville qui a encore des tentes.
 - **Les moments clés** (même fichier), dans l'ordre où une ville les rencontre :
@@ -277,10 +277,15 @@ Un mort au plus par crise, le plus faible. Les fondateurs tombent malades mais n
 - **Les groupes de dépêches** (`NewsCategoryCatalog.js`) : Accompagnement, Alertes, Vie de la ville, Villes voisines, chacun avec son icône dans le coin de la dépêche. Le joueur les coupe un par un (Paramètres,
   « Notifications en jeu », réglage de l'appareil). Une dépêche coupée est écrite quand même et va droit aux archives, sauf celle qui attend une réponse (un don). Le tutoriel ne se coupe pas.
 - **Les cercles d'alerte** (`AlertCircles.js`, règles dans `AlertBoard.js`) : ce que la ville a à dire sans interrompre, en haut au milieu, sous les besoins et les niveaux de la ville. Un cercle par sorte, avec son nombre ; il bondit une seule fois, en arrivant ou quand son
-  nombre grandit. Un **problème** (sans route, sans travailleurs, stock plein, loyers dus…, `buildingProblems.js`, `reminderCatalog.js`) garde son anneau plein et reste jusqu'à ce qu'il soit résolu. Un **événement**
-  (`CityEventCatalog.js` : arrivées, départs, chantier fini, bâtiment perdu, faillite…) vide son anneau en une minute, sauf en pause, puis se retrouve dans les Archives, onglet Événements (table `cityEvents`). Une
-  dépêche qui revient chaque mois est un cercle elle aussi. Les événements ordinaires se coupent dans les Paramètres. Un toast ne répond plus qu'au geste du joueur ou à une erreur. La faim et le Trésor vide n'ont pas
+  nombre grandit. Celui qu'il faut lire vite (`pressing` : bâtiment perdu, faillite, dettes, risque d'effondrement, chantier sans bâtisseurs, dépêche d'alerte) **pulse** jusqu'à ce que le joueur l'ouvre, et un événement de cette sorte ne part pas avant d'être lu. Un **problème** (sans route, sans travailleurs, stock plein, loyers dus…, `buildingProblems.js`, `reminderCatalog.js`) garde son anneau plein et reste jusqu'à ce qu'il soit résolu. Un **événement**
+  (`CityEventCatalog.js` : arrivées, départs, bâtiment perdu, faillite…) vide son anneau en une minute, sauf en pause, puis se retrouve dans les Archives, onglet Événements (table `cityEvents`). Une
+  dépêche qui revient chaque mois est un cercle elle aussi. Les événements ordinaires se coupent dans les Paramètres. **Il n'y a plus de toast** : une réponse à un geste du joueur (un refus), une erreur ou un conseil est un cercle aussi
+  (`playerMessages.js`), sur une rangée à part, sous ceux de la ville et au-dessus des panneaux. **Rien n'est dit de ce que le joueur voit déjà**, filtres ou non : un chantier terminé (`circle: false`, il n'est que dans les
+  Archives), une maison posée, un prêt signé sur sa fiche. Les icônes sur les bâtiments, qu'un filtre peut cacher, gardent leur cercle. La faim et le Trésor vide n'ont pas
   de cercle : leurs dépêches les disent.
+  **Ils font la queue** : quatre cercles au plus sur un téléphone, six ailleurs, et « +3 » dit combien attendent. D'abord ceux qu'il faut lire vite, puis les plus récents. Un cercle lu laisse sa place au suivant, jusqu'au
+  dernier ; un problème lu mais pas résolu repasse derrière tous ceux qui n'ont pas été lus. Le temps d'un événement qui attend ne s'écoule pas : rien ne part sans avoir été montré.
+- **Les Archives** (`ArchivesPanel.js`) ont leur bouton dans la colonne de droite, sous celui du panneau administrateur : les dépêches déjà lues et les événements de la ville. Elles étaient une section de ce panneau, trop chargé.
 - **Stock, produit, besoin, consommé** (`goodsTable.js`, `DescribeGoodsFlows.js`) : sous chaque besoin de la ville, sur les douze derniers mois joués ; sur la fiche d'une maison, pour la veille. Les aliments se comptent en repas,
   l'eau en mètres cubes, le feu en bûches. Le serveur raconte chaque jour ces chiffres en une ligne du registre (`goods_day`, `goods_day.rs`) ; l'écran les additionne et ne recalcule aucune règle. L'eau se lit par façon de la
   boire : un tiret remplace ce qui n'a pas de sens (l'eau brute n'est ni gardée ni produite).

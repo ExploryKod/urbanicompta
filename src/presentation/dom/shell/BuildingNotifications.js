@@ -1,5 +1,5 @@
 /**
- * Construction / WebGL toast notifications (via js-toast-notifier).
+ * What the game answers when the player builds or demolishes (playerMessages.js), and the words of what happens to the buildings and their people.
  */
 
 import { buildingCatalog, getBuildingDefinition } from '../../../shared/building-catalog/buildingCatalog.js';
@@ -8,12 +8,7 @@ import { OWNER_SKILL } from '../../../shared/population/socialCategoryCatalog.js
 import { skillToBuildRoad } from '../../../shared/building-catalog/roadQueries.js';
 import { FIRST_HOUSE_LEVEL, TENT_LEVEL } from '../../../shared/building-identity/houseLevel.js';
 import { groupGrantsSkill, lowestHouseTierForWorkers } from '../../../shared/population/workforceQueries.js';
-import { listClientTypes, producedCategories } from '../../../shared/building-catalog/clientQueries.js';
-import {
-  showErrorToast,
-  showInfoToast,
-  showWarningToast,
-} from './ToastNotifier.js';
+import { tellPlayer } from '../alerts/playerMessages.js';
 import {
   getResourceStockShape,
 } from '../../../shared/building-catalog/resourceRoleQueries.js';
@@ -30,7 +25,6 @@ import { confirmModal } from './ConfirmModal.js';
 import { getFoundingCamp } from '../../../shared/gameplay/foundingCamp.js';
 import { chainGapAdvice, chainGapText } from '../../../shared/gameplay/reminderCatalog.js';
 import { chainGapsOf, typesInCity } from '../../../shared/building-catalog/chainGapQueries.js';
-import { showFlashToast } from './flashToast.js';
 import { cityName, originOf } from '../info/presenters/formats/houseMovesFormat.js';
 import { formatEuro } from '../../../contexts/accounting/presentation/formatMoney.js';
 
@@ -68,8 +62,8 @@ export function howToHoldSkill(skill) {
 /**
  * The palette of the refusals of a placement: what stops a building says its own words. Each entry names the reason it answers (`reason`: a code)
  * and what it says (`say`), from the refused building's own catalog entry where the words depend on it. A new
- * condition that can stop a construction is one more entry here, and the code that refuses only has to name its reason. `say` is read in a flash: one short
- * sentence; what takes longer to explain is `more`, behind the "?" of the message.
+ * condition that can stop a construction is one more entry here, and the code that refuses only has to name its reason. `say` is one short
+ * sentence; what takes longer to explain is `more`, under it.
  * @type {ReadonlyArray<{ reason: string, say: (building: string) => string, more?: (building: string) => string }>}
  */
 const PLACEMENT_REFUSALS = Object.freeze([
@@ -124,18 +118,13 @@ function translateErrorReason(reason, buildingType) {
 
 export function showInsufficientFundsNotification(buildingType, price) {
   const displayName = getBuildingDisplayName(buildingType);
-  showFlashToast('warning', `Fonds insuffisants pour « ${displayName} ».`, {
-    title: 'Fonds insuffisants',
-    message: `« ${displayName} » coûte **${formatEuro(price)}**.\n\nIl faut les avoir **en plus** de ce que coûtent les chantiers en cours.`,
-  });
+  tellPlayer('refusal', `Fonds insuffisants pour « ${displayName} ».`, `Il coûte **${formatEuro(price)}**. Il faut les avoir **en plus** de ce que coûtent les chantiers en cours.`);
 }
 
 export function showGenericErrorNotification(buildingType, reason) {
   const displayName = getBuildingDisplayName(buildingType);
   const { said, more } = translateErrorReason(reason, buildingType);
-  const sentence = `Impossible de construire ${displayName}. ${said}`;
-  if (more) showFlashToast('error', sentence, { title: `Construire « ${displayName} »`, message: `${said}\n\n${more}` });
-  else showErrorToast(sentence);
+  tellPlayer('refusal', `« ${displayName} » : ${said}`, more ?? undefined);
 }
 
 /** " à moins de N cases", or nothing when the catalog sets no distance. */
@@ -174,7 +163,7 @@ export function describePlacementNeeds(buildingType) {
 }
 
 /**
- * Whether a building type wants the on-pick toasts at all (what it needs, who it serves first) — the
+ * Whether a building type says what it needs as soon as it is picked — the
  * catalog's own `placementNotice`, off by default. Optional on purpose: a house now has needs of its own
  * (its business draws on a warehouse) and clients of its own (who buys what it makes), but hearing about
  * them every time the player picks a house to place would be noise a house was never meant to raise; an
@@ -195,11 +184,7 @@ export function showPlacementNeedsNotification(buildingType) {
   if (!hasPlacementNotice(buildingType)) return;
   const needs = placementNeedsOf(buildingType);
   if (needs.length === 0) return;
-  const name = buildingName(buildingType);
-  showFlashToast('info', `« ${name} » : ${needs.length} condition${needs.length > 1 ? 's' : ''} à réunir.`, {
-    title: `Ce qu'il faut à « ${name} »`,
-    message: needs.map((need) => `- 📍 ${need}`).join('\n'),
-  });
+  tellPlayer('advice', `Ce qu'il faut à « ${buildingName(buildingType)} » :`, needs.map((need) => `- 📍 ${need}`).join('\n'));
 }
 
 /**
@@ -210,7 +195,7 @@ export function showPlacementNeedsNotification(buildingType) {
  */
 export function showChainGapNotification(buildingType, city) {
   const gap = chainGapsOf([...new Set([...typesInCity(city), buildingType])]).find(({ type }) => type === buildingType);
-  if (gap) showWarningToast(chainGapAdvice(gap));
+  if (gap) tellPlayer('advice', chainGapAdvice(gap));
 }
 
 /**
@@ -227,18 +212,6 @@ export function describeActivitySupplyGap(gap) {
     ? namesOfSellers(gap.inputCategory)
     : namesOfBuildings(gap.status === 'no-supplier' ? 'producer' : gap.role, [gap.inputCategory]);
   return `${[...new Set(names)].join(' ou ')} nécessaire pour ${good}`;
-}
-
-/**
- * Said when the player picks a producer whose goods have clients: where to set who it serves first, once placed.
- * The order itself is a per-instance setting (which specific buildings exist to serve is only known once this
- * one is on the map), so there is nothing to preview here — just where to find it.
- * @param {string} producerType The producer's catalog id.
- */
-export function showClientPriorityNotification(producerType) {
-  if (!hasPlacementNotice(producerType)) return;
-  if (listClientTypes(producedCategories(producerType)).length === 0) return;
-  showInfoToast(`« ${buildingName(producerType)} » : l’ordre des livraisons se règle dans sa fiche.`);
 }
 
 /**
@@ -329,10 +302,7 @@ export function confirmDemolition(entries) {
  */
 export function showDemolitionRefusedNotification(buildingType) {
   const name = getBuildingDisplayName(buildingType);
-  showFlashToast('warning', `« ${name} » ne se démolit pas.`, {
-    title: `« ${name} » ne se démolit pas`,
-    message: `C'est ce qui fait de vous un **${getSkillDisplay(OWNER_SKILL).label.toLowerCase()}** et qui ouvre la construction de toutes les autres maisons.`,
-  });
+  tellPlayer('refusal', `« ${name} » ne se démolit pas.`, `C'est ce qui fait de vous un **${getSkillDisplay(OWNER_SKILL).label.toLowerCase()}** et qui ouvre la construction de toutes les autres maisons.`);
 }
 
 /**
@@ -351,7 +321,7 @@ export function showWebGLResourceWarning(_capabilities, requestedSize, maxSafeSi
       ? `Taille réduite à ${maxSafeSize}×${maxSafeSize} (limite système)`
       : `Taille maximale recommandée : ${maxSafeSize}×${maxSafeSize}`;
 
-  showWarningToast(simpleMessage, { timeout: 6000 });
+  tellPlayer('advice', simpleMessage);
   try {
     localStorage.setItem(warningKey, 'true');
   } catch {

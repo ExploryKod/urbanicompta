@@ -1,6 +1,6 @@
 /*
  * Game loader: while the game loads, a blank white screen that shows only what is loading (the sentence under the spinner) and nothing of the
- * game. It is above every menu and panel and under the toasts only (see --z-index-loader / --z-index-notification in main.css), so that errors
+ * game. It is above every menu and panel and under the game's messages only (see --z-index-loader / --z-index-notification in main.css), so that errors
  * and tips still reach the player over it.
  */
 

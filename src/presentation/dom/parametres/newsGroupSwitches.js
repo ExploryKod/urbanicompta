@@ -2,7 +2,7 @@ import { NEWS_GROUPS } from '../../../composition/intelligenceCatalog.js';
 import { QUIET_EVENTS_ID, isNewsGroupSilenced, setNewsGroupShown } from '../../../config/newsGroups.js';
 
 /** The circles of what merely happens in the city (CityEventCatalog.js, `quiet`): turned off as a group of dépêches is, and kept in the archives all the same. */
-const QUIET_EVENTS = Object.freeze({ label: 'Événements de la ville', icon: '🔔', about: 'Nouveaux habitants, maisons réservées, explorateurs prêts, chantiers terminés.' });
+const QUIET_EVENTS = Object.freeze({ label: 'Événements de la ville', icon: '🔔', about: 'Nouveaux habitants, maisons réservées, explorateurs prêts.' });
 
 /** One switch per group of dépêches the player may turn off, with the icon it wears in the corner of a dépêche, then the city's events. @param {HTMLElement | null} container */
 export function drawNewsGroupSwitches(container) {

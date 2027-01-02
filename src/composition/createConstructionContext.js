@@ -205,9 +205,6 @@ export function createConstructionContext({
     /** How many build for nothing in the hamlet: with none, the companies come by themselves (companyMayWork). */
     countFreeBuilders: async () => (await readWorkforce()).amateurs.builders,
 
-    /** Whether a company bills a site as things stand. @param {object} site */
-    isSiteBilled: async (site) => (await readBilling())(site),
-
     /** Whether somebody can be sent to a site as things stand: people who build for nothing, or a construction company that has an organiser and does this kind of work. */
     async canWorkOnSite(site) {
       const { amateurs, depots } = await readWorkforce();

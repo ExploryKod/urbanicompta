@@ -13,7 +13,7 @@ import {
 import { stockPlacesElement, stockSquaresShown } from './stockPlacesView.js';
 import { stockLotsElement } from './stockLotsView.js';
 import '../../styles/modals/stock-grid.css';
-import { showSuccessToast } from '../../shell/ToastNotifier.js';
+import { tellPlayer } from '../../alerts/playerMessages.js';
 import { renderClientPriorityTab } from './clientPriorityInfoView.js';
 
 /**
@@ -59,7 +59,7 @@ function houseSquaresElement({ zone, soon, save, spreadTo, houseName }) {
       label: `Appliquer à toutes les maisons « ${houseName} »`,
       run: async (places) => {
         const count = await spreadTo(places);
-        showSuccessToast(`Appliqué à ${count} maison${count > 1 ? 's' : ''}.`);
+        tellPlayer('advice', `Appliqué à ${count} maison${count > 1 ? 's' : ''}.`);
       },
     },
   }));

@@ -1,6 +1,6 @@
 import { getResidentialGroupLabel } from '../../shell/ResidentialGroupLabels.js';
 import { listHamlets, requireActiveHamletId } from '../../../../core/persistence/hamlet/hamletSession.js';
-import { showErrorToast } from '../../shell/ToastNotifier.js';
+import { tellPlayer } from '../../alerts/playerMessages.js';
 import { noticeModal } from '../../shell/ConfirmModal.js';
 import { helpButton } from '../../shell/HelpButton.js';
 import { glossaryButton } from '../../shell/glossary.js';
@@ -92,7 +92,7 @@ export class WorkSectionPresenter {
   #drag;
 
   /**
-   * @param {{ accounting: object, employment: object, construction: object, housing: object, supply: object, currentTurn: () => number, refreshStatus: () => Promise<void> }} deps `refreshStatus` redraws the status bar and the map's icons
+   * @param {{ accounting: object, employment: object, construction: object, housing: object, supply: object, currentTurn: () => number, refreshStatus: () => Promise<void> }} deps `refreshStatus` redraws the status bar and the map's icons, and tells the tutorial and the circles
    */
   constructor({ accounting, employment, construction, housing, supply, currentTurn, refreshStatus }) {
     this.accounting = accounting;
@@ -185,6 +185,8 @@ export class WorkSectionPresenter {
       node.className = `work-tab-btn${active ? ' active' : ''}`;
       node.textContent = tab.id === SITES_TAB ? SITES_TAB_LABEL : tab.shared ? SHARED_TAB_LABEL : getResidentialGroupLabel(tab.id);
       node.setAttribute('role', 'tab');
+      // What the tutorial finds a tab by (tutorialHighlight.js)
+      node.dataset.tab = tab.id;
       node.setAttribute('aria-selected', String(active));
       node.addEventListener('click', () => {
         this.#tabId = tab.id;
@@ -223,14 +225,14 @@ export class WorkSectionPresenter {
       await this.construction.setSitePriority({ id, priority });
     } catch (error) {
       console.error('[work] the priority of a construction site could not be kept:', error);
-      showErrorToast(`La priorité du chantier n'a pas pu être changée : ${error.message}`);
+      tellPlayer('error', `La priorité du chantier n'a pas pu être changée : ${error.message}`);
       return;
     }
     try {
       await this.load();
     } catch (error) {
       console.error('[work] the board could not be read again:', error);
-      showErrorToast(`La priorité du chantier est enregistrée, mais l'écran Travail n'a pas pu être relu : ${error.message}`);
+      tellPlayer('error', `La priorité du chantier est enregistrée, mais l'écran Travail n'a pas pu être relu : ${error.message}`);
     }
   }
 
@@ -249,7 +251,7 @@ export class WorkSectionPresenter {
       await this.refreshStatus();
     } catch (error) {
       console.error('[work] the staffing plan could not be applied:', error);
-      showErrorToast(`Les travailleurs n'ont pas pu être répartis : ${error.message}`);
+      tellPlayer('error', `Les travailleurs n'ont pas pu être répartis : ${error.message}`);
     }
   }
 }

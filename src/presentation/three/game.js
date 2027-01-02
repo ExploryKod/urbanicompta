@@ -62,7 +62,8 @@ import { createServerMode } from './serverMode.js';
 import { DayGivenUp, ServerRefusal } from '../../composition/remoteSimulation.js';
 import { onNewsModalClosed, presentIncomingNewsEvents, waitForNewsModalClosed } from '../dom/intelligence/NewsEventModal.js';
 import { createAlertCircles } from '../dom/alerts/AlertCircles.js';
-import { buildingProblemAlerts } from '../dom/alerts/buildingProblems.js';
+import { EVENT_SECONDS } from '../dom/alerts/AlertBoard.js';
+import { buildingProblemAlerts, sitesWithoutBuildersAlerts } from '../dom/alerts/buildingProblems.js';
 import { cityEventOf } from '../../composition/intelligenceCatalog.js';
 import { QUIET_EVENTS_ID, isNewsGroupSilenced } from '../../config/newsGroups.js';
 import { gatherReminderFacts, readRentDebts, readWoodMonthsLeft } from '../../composition/reminderFacts.js';
@@ -138,7 +139,6 @@ import {
   showChainGapNotification,
   confirmDemolition,
   showDemolitionRefusedNotification,
-  showClientPriorityNotification,
   showPlacementNeedsNotification,
   buildPopulationDepartureMessage,
   explorerBackText,
@@ -146,10 +146,9 @@ import {
   placeBookedText,
   populationArrivalText,
 } from '../dom/shell/BuildingNotifications.js';
-import { hideToast, showErrorToast, showInfoToast, showToast } from '../dom/shell/ToastNotifier.js';
-import { showFlashToast } from '../dom/shell/flashToast.js';
+import { tellPlayer } from '../dom/alerts/playerMessages.js';
 import { setFreeBuildersReader } from '../dom/tools/BuildToolHoverPreview.js';
-import { confirmSiteCancellation, howToFindBuilders, showConstructionSite } from '../dom/construction/constructionSiteModal.js';
+import { confirmSiteCancellation, showConstructionSite } from '../dom/construction/constructionSiteModal.js';
 import { tilesOfSite } from '../../contexts/construction/application/queries/ReadConstructionSite.js';
 import { buildingName } from '../dom/shell/CatalogVocabulary.js';
 import { SITE_DELIVERED_EVENT } from '../../composition/createGameRuntime.js';
@@ -185,7 +184,7 @@ import { createPlacementRotationHud } from './placement/placementRotationHud.js'
 import { getSelectableMeshIds, resolveSelectedMeshId } from './meshs/resolveBuildingMesh.js';
 import { readHamletClock, writeHamletClock, writeHamletDeaths } from '../../core/persistence/hamlet/hamletClock.js';
 import { showTutorialObjective } from '../dom/onboarding/TutorialObjective.js';
-import { clearHighlight, highlightTarget, keepPointingAt } from '../dom/onboarding/tutorialHighlight.js';
+import { keepPointingAt } from '../dom/onboarding/tutorialHighlight.js';
 import { updateStatusIconTooltip } from '../dom/tools/StatusIconTooltip.js';
 
 /**
@@ -210,11 +209,11 @@ ensureGameRuntimeBootstrapped();
 let stopCityEvents = [];
 /** The previous game's circles, taken off the page when a new game is created. */
 let alertCircles = null;
-let stopCompanyLiquidationToasts = null;
+let stopCompanyLiquidations = null;
 let stopSiteDeliveries = null;
-let stopBuildingCollapseToasts = null;
-let stopBuildingCollapseFailureToasts = null;
-let stopCompanyLiquidationFailureToasts = null;
+let stopBuildingCollapses = null;
+let stopBuildingCollapseFailures = null;
+let stopCompanyLiquidationFailures = null;
 let stopPlotsChanged = null;
 
 /** @param {boolean} foundsHamlet the hamlet begins now: its first day, its treasure and its founders */
@@ -405,48 +404,6 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
   }
 
   /**
-   * A tutorial toast: short and non-blocking; it stays as long as the catalog says. A dépêche's modal dims the screen, so a toast waits for it to
-   * close (callers present the dépêche first), and its timer only starts then.
-   */
-  async function showTutorialToast(toast) {
-    const { id, duration } = toast;
-    waitingTutorialToasts.add(id);
-    await waitForNewsModalClosed();
-    // Taken off while it waited (the player already did what it points at): it never shows.
-    if (!waitingTutorialToasts.has(id)) return;
-    queuedTutorialToasts.push(toast);
-    // A toast that has waited as long as it would have stayed on screen is stale (a "Bravo" for something done long ago): it is dropped.
-    setTimeout(() => {
-      const at = queuedTutorialToasts.indexOf(toast);
-      if (at === -1) return;
-      queuedTutorialToasts.splice(at, 1);
-      waitingTutorialToasts.delete(id);
-    }, duration);
-    pumpTutorialToasts();
-  }
-
-  /** Fills the free places of the screen with the queued toasts: the highest priority first, the first come first within a priority. */
-  function pumpTutorialToasts() {
-    while (tutorialToastsOnScreen.size < MAX_TUTORIAL_TOASTS_ON_SCREEN && queuedTutorialToasts.length > 0) {
-      let best = 0;
-      queuedTutorialToasts.forEach((queued, at) => {
-        if (queued.priority > queuedTutorialToasts[best].priority) best = at;
-      });
-      const { id, kind, text, duration, highlight } = queuedTutorialToasts.splice(best, 1)[0];
-      if (!waitingTutorialToasts.delete(id)) continue;
-      shownTutorialToasts.set(id, { shown: showToast(kind, text, { timeout: duration }), highlight });
-      tutorialToastsOnScreen.add(id);
-      if (highlight) highlightTarget(highlight);
-      setTimeout(() => releaseTutorialToastPlace(id), duration);
-    }
-  }
-
-  /** A toast has left the screen (its time is over, or it was taken off): its place goes to the next in the queue. */
-  function releaseTutorialToastPlace(id) {
-    if (tutorialToastsOnScreen.delete(id)) pumpTutorialToasts();
-  }
-
-  /**
    * The construction buttons the tutorial's current step lets work: the other construction buttons are greyed out (null: nothing is restricted). Every
    * button the build bar creates later takes the same state.
    */
@@ -495,23 +452,10 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
     syncLimitedBuildingButtons();
   }
 
-  /** The tutorial toasts waiting (for a dépêche to be closed, or for a free place on the screen), and the ones on screen (to take them off early). */
-  const waitingTutorialToasts = new Set();
-  const shownTutorialToasts = new Map();
-  /** How many tutorial toasts the screen holds at once: the others queue, the higher priority first (see TOAST_PRIORITIES). */
-  const MAX_TUTORIAL_TOASTS_ON_SCREEN = 2;
-  const queuedTutorialToasts = [];
-  const tutorialToastsOnScreen = new Set();
-
-  /** The player did what a toast points at (or its moment is over): it leaves the screen, and its highlight with it. */
-  function hideTutorialToast(id) {
-    waitingTutorialToasts.delete(id);
-    const entry = shownTutorialToasts.get(id);
-    if (!entry) return;
-    shownTutorialToasts.delete(id);
-    void hideToast(entry.shown);
-    if (entry.highlight) clearHighlight();
-    releaseTutorialToastPlace(id);
+  /** The objective of the tutorial's step: its counter, and the buttons of the way to what is left to do, which pulse until it is done. */
+  function showTutorialProgress({ progress, justCompleted }) {
+    showTutorialObjective({ progress, justCompleted });
+    keepPointingAt(progress?.highlight ?? null);
   }
 
   /**
@@ -522,14 +466,10 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
   async function advanceTutorialAfterPlacement() {
     try {
       await waitForNewsModalClosed();
-      const { news, toasts, dismissed, allowed, progress, justCompleted } = await sessionApi.gameplay.advanceTutorial();
+      const { news, allowed, progress, justCompleted } = await sessionApi.gameplay.advanceTutorial();
       applyTutorialAllowedTools(allowed);
-      showTutorialObjective({ progress, justCompleted });
-      dismissed.forEach(hideTutorialToast);
+      showTutorialProgress({ progress, justCompleted });
       if (news) await presentIncomingNewsEvents();
-      toasts.forEach(showTutorialToast);
-      // The step's button keeps pulsing until its objective is reached (the road button while roads are still to be laid)
-      keepPointingAt(progress && progress.highlight && progress.have < progress.target ? progress.highlight : null);
     } catch (error) {
       console.error('[game] The tutorial could not advance:', error);
     }
@@ -643,7 +583,7 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
     await scene.siteWorks.show(shownSites, { daySeconds: getTickIntervalMs() / 1000 / getDaysPerTick() });
   }
 
-  /** Buildings were ordered: their ground is marked, and the player is told once what the work lacks, if it lacks builders. */
+  /** Buildings were ordered: their ground is marked; a circle says which ones have nobody to build them (sitesWithoutBuildersAlerts). */
   async function followOrderedSites(ids) {
     await showSites();
     playPlaceBuildingSound();
@@ -651,12 +591,8 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
     if (ordered.some((site) => isLimitedBuilding(site.type))) syncLimitedBuildingButtons();
     await refreshPlacementPresentation();
     await syncSessionHud({ housing, employment, gameUI });
-    const [site] = ordered;
-    const able = await constructionApi.canWorkOnSite(site);
-    if (able) showInfoToast(await constructionApi.isSiteBilled(site)
-      ? `Chantier ouvert, devis de ${formatEuro(site.quote)}.`
-      : 'Chantier ouvert.');
-    else showFlashToast('warning', 'Le chantier attend des bâtisseurs.', { title: 'Trouver des bâtisseurs', message: howToFindBuilders(site, await constructionApi.countFreeBuilders()) });
+    // The tutorial counts what is ordered, and says what the site waits for: builders, or the time to run
+    void advanceTutorialAfterPlacement();
     if (game) game.play();
   }
 
@@ -665,12 +601,9 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
     const site = (await constructionApi.listSites()).find((one) => one.id === id);
     if (!site) throw new Error(`[game] the tile names a construction site that is not in the hamlet: ${id}`);
     const asked = await showConstructionSite(site, await constructionApi.countFreeBuilders());
-    if (asked === 'first' && !(await constructionApi.setSitePriority({ id, priority: site.priority === 1 ? DEFAULT_SITE_PRIORITY : 1 }))) showInfoToast('Ce chantier vient de se terminer.');
-    if (asked === 'company') {
-      const withCompany = !site.withCompany;
-      const changed = await constructionApi.setSiteCompany({ id, withCompany });
-      showInfoToast(!changed ? 'Ce chantier vient de se terminer.' : withCompany ? 'L’entreprise peut venir sur ce chantier.' : 'Ce chantier est réservé à vos fondateurs.');
-    }
+    // (a site finished while the player was reading takes neither: its building stands)
+    if (asked === 'first') await constructionApi.setSitePriority({ id, priority: site.priority === 1 ? DEFAULT_SITE_PRIORITY : 1 });
+    if (asked === 'company') await constructionApi.setSiteCompany({ id, withCompany: !site.withCompany });
     if (asked === 'all') getAppService('workSectionPresenter').open(SITES_TAB);
     if (asked === 'cancel') await cancelSites([id]);
   }
@@ -693,23 +626,24 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
     if (sites.some((site) => isLimitedBuilding(site.type))) syncLimitedBuildingButtons();
     await refreshPlacementPresentation();
     await syncSessionHud({ housing, employment, gameUI });
+    void advanceTutorialAfterPlacement();
   }
 
   /** The city's events being written: the database must not go before they are (`settle`). */
   let cityEventWrites = Promise.resolve();
 
   /**
-   * Tells what happened in the city: written for the Archives, and shown by a circle unless the player has turned that kind off.
+   * Tells what happened in the city: written for the Archives, and shown by a circle unless the map already shows it or the player has turned that kind off.
    * @param {string} kind (CityEventCatalog.js) @param {string} text @param {ReadonlyArray<{ instanceId: string, type: string }>} [buildings] the ones it speaks of that still stand
    */
   function tellCityEvent(kind, text, buildings = []) {
-    const { label, icon, tone, quiet } = cityEventOf(kind);
+    const { label, icon, tone, circle, pressing, quiet } = cityEventOf(kind);
     const turn = getSessionGameTime();
     cityEventWrites = cityEventWrites
       .then(() => sessionApi.intelligence.recordCityEvent({ kind, text, buildings, turn }))
       .catch((error) => console.error('[game] An event of the city could not be written:', error));
-    if (quiet && isNewsGroupSilenced(QUIET_EVENTS_ID)) return;
-    alertCircles.addEvent({ id: `event-${kind}`, title: label, icon, tone, line: { text, buildings } });
+    if (!circle || (quiet && isNewsGroupSilenced(QUIET_EVENTS_ID))) return;
+    alertCircles.addEvent({ id: `event-${kind}`, title: label, icon, tone, pressing, seconds: pressing ? null : EVENT_SECONDS, line: { text, buildings } });
   }
 
   /** The buildings whose site is finished, one after the other: the map, the jobs, the links and the HUD follow as after a placement. */
@@ -767,8 +701,8 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
     'gameplay.disasterStruck': ({ name, description, cost }) => tellCityEvent('disaster', `${name} : une maison détruite. ${description} Réparation : ${formatEuro(cost)}.`),
   }).map(([type, tell]) => getSharedEventBus().subscribe(type, tell));
   // A company liquidated for its debts: the map follows (see onCompanyLiquidated)
-  stopCompanyLiquidationToasts?.();
-  stopCompanyLiquidationToasts = getSharedEventBus().subscribe('gameplay.companyLiquidated', (event) => {
+  stopCompanyLiquidations?.();
+  stopCompanyLiquidations = getSharedEventBus().subscribe('gameplay.companyLiquidated', (event) => {
     onCompanyLiquidated(event).catch((error) => console.error('[game] The screen could not follow a liquidated company:', error));
   });
   // A construction site is finished: its building shows and starts to live (see onSiteDelivered)
@@ -777,18 +711,18 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
     deliveries = deliveries.then(() => onSiteDelivered(event)).catch((error) => console.error('[game] The screen could not follow a finished site:', error));
   });
   // A building that collapsed for want of upkeep: the map follows, and the player is told who died (see onBuildingCollapsed)
-  stopBuildingCollapseToasts?.();
-  stopBuildingCollapseToasts = getSharedEventBus().subscribe('gameplay.buildingCollapsed', (event) => {
+  stopBuildingCollapses?.();
+  stopBuildingCollapses = getSharedEventBus().subscribe('gameplay.buildingCollapsed', (event) => {
     onBuildingCollapsed(event).catch((error) => console.error('[game] The screen could not follow a collapsed building:', error));
   });
-  stopBuildingCollapseFailureToasts?.();
-  stopBuildingCollapseFailureToasts = getSharedEventBus().subscribe('gameplay.buildingCollapseFailed', (failure) => {
-    showErrorToast(`🏚️ ${failure.name} devait disparaître faute d'entretien mais n'a pas pu être démoli : ${failure.reason}. Nouvel essai le mois prochain.`, { timeout: 8000 });
+  stopBuildingCollapseFailures?.();
+  stopBuildingCollapseFailures = getSharedEventBus().subscribe('gameplay.buildingCollapseFailed', (failure) => {
+    tellPlayer('error', `${failure.name} devait disparaître faute d'entretien mais n'a pas pu être démoli : ${failure.reason}. Nouvel essai le mois prochain.`);
   });
   // A company that could not be liquidated stays, and the player is told (it is tried again next month)
-  stopCompanyLiquidationFailureToasts?.();
-  stopCompanyLiquidationFailureToasts = getSharedEventBus().subscribe('gameplay.companyLiquidationFailed', (failure) => {
-    showErrorToast(`🏦 ${failure.name} est en faillite mais n'a pas pu être liquidée : ${failure.reason}. Nouvel essai le mois prochain.`, { timeout: 8000 });
+  stopCompanyLiquidationFailures?.();
+  stopCompanyLiquidationFailures = getSharedEventBus().subscribe('gameplay.companyLiquidationFailed', (failure) => {
+    tellPlayer('error', `${failure.name} est en faillite mais n'a pas pu être liquidée : ${failure.reason}. Nouvel essai le mois prochain.`);
   });
   gameUI.updateTimeDisplay(time);
 
@@ -1079,10 +1013,7 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
       return true;
     } catch (error) {
       console.error('[Game] travelToHamlet failed:', error);
-      showErrorToast(
-        'Le voyage vers l’autre hameau a échoué. Merci de réessayer.',
-        { timeout: 6000 }
-      );
+      tellPlayer('error', 'Le voyage vers l’autre hameau a échoué. Merci de réessayer.');
       loaderManager.hide(280);
       isTraveling = false;
       if (!wasPaused) game.play();
@@ -1251,12 +1182,21 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
   registerAppService('alertCircles', alertCircles);
   /** The reminders of the last reading. @type {ReturnType<typeof remindersFor>} */
   let reminders = [];
+  /** The construction sites nobody can be sent to, at the last reading. @type {ReturnType<typeof sitesWithoutBuildersAlerts>} */
+  let stuckSites = [];
+
+  async function readStuckSites() {
+    const sites = await constructionApi.listSites();
+    const able = await Promise.all(sites.map((site) => constructionApi.canWorkOnSite(site)));
+    return sitesWithoutBuildersAlerts(sites.filter((_, at) => !able[at]), await constructionApi.countFreeBuilders());
+  }
 
   /** Until the opening is over (the dépêches that guide the player), the circles say nothing. */
   function showProblems() {
     if (isEditorMode() || !openingOver) return;
     alertCircles.setProblems([
-      ...reminders.map(({ id, title, icon, text }) => ({ id: `reminder-${id}`, title, icon, tone: 'warning', count: 1, lines: [{ text }] })),
+      ...reminders.map(({ id, title, icon, text }) => ({ id: `reminder-${id}`, title, icon, tone: 'warning', pressing: false, count: 1, lines: [{ text }] })),
+      ...stuckSites,
       ...buildingProblemAlerts(scene.listBuildingAlerts()),
     ]);
   }
@@ -1275,6 +1215,7 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
     const { rentDebts, woodMonthsLeft } = monthReading;
     const facts = await gatherReminderFacts({ city, rentDebts, woodMonthsLeft, activeToolId, openingOver });
     reminders = remindersFor(facts, { euro: formatEuro });
+    stuckSites = await readStuckSites();
     showProblems();
   }
   awaitBudgetReady().then(() => {
@@ -1309,6 +1250,8 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
     pendingChanges.push(...changes);
     refreshSupplyPlacementIndex(await constructionApi.listAllBuildingRows());
     await syncSessionHud({ housing, employment, gameUI, includeEmployment: false });
+    // Only what needs no site (the roads) stands while the time is stopped: nobody works there, so the tutorial has nothing to wait for
+    void advanceTutorialAfterPlacement();
   }
 
   /** The work a placement or a demolition does after it, once for everything built in the mode (the simulation pass is the next day's, the game is paused). */
@@ -1368,10 +1311,7 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
     console.error('[game] the hamlet scene could not be loaded:', error);
     sceneLoadError = error;
     loaderManager.hide(0);
-    showErrorToast(
-      "Le chargement de la ville a rencontré un problème. Merci de recharger la page.",
-      { timeout: 8000 }
-    );
+    tellPlayer('error', 'Le chargement de la ville a rencontré un problème. Merci de recharger la page.');
   });
 
   if (typeof window !== 'undefined') {
@@ -2345,7 +2285,7 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
         // The accounts of the building could not be closed: it stays, and the player is told why (the tag reaches the dev log).
         console.error('[Construction] The demolition failed, the building stays:', error);
         // The tag in front of the message ("[treasury]") is for the console; the player reads the sentence.
-        showErrorToast(`Démolition impossible : ${error.message.replace(/^\[[a-z-]+\]\s*/i, '')}`);
+        tellPlayer('error', `Démolition impossible : ${error.message.replace(/^\[[a-z-]+\]\s*/i, '')}`);
         continue;
       }
       if (outcome.refused) {
@@ -3110,10 +3050,8 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
           isOver = true;
         },
         presentIncomingNewsEvents,
-        showTutorialToast,
-        hideTutorialToast,
         applyTutorialAllowedTools,
-        showTutorialObjective,
+        showTutorialObjective: showTutorialProgress,
         syncLimitedBuildingButtonsOnHamletChange,
         silent,
       });
@@ -3128,6 +3066,11 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
     whenSceneReady: () => hamletSceneGate,
 
     refreshEmployment: refreshEmploymentPresentationForCity,
+    /** The player changed who does what, in the Travail screen: the tutorial follows it, and so do the circles (a site may have found its builders). */
+    followWorkChange: () => {
+      void advanceTutorialAfterPlacement();
+      void refreshHudReminders().catch((error) => console.error('[game] The reminders could not be refreshed:', error));
+    },
     runSimulationPass,
     runScenePresentationPass,
 
@@ -3161,7 +3104,7 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
       } catch (error) {
         digested = false;
         console.error('[game] What the construction mode built could not be digested:', error);
-        showErrorToast(`La construction n'a pas pu être finalisée : ${error.message}. Le jeu reste en pause.`, { timeout: 10000 });
+        tellPlayer('error', `La construction n'a pas pu être finalisée : ${error.message}. Le jeu reste en pause.`);
       }
       const { resumeOnExit } = constructionPause;
       constructionPause = null;
@@ -3244,8 +3187,6 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
         const placingType = resolvePlacementBuildingId(toolId);
         showPlacementNeedsNotification(placingType);
         if (!isEditorMode()) showChainGapNotification(placingType, city);
-        // A producer whose goods have clients says where the player sets who it serves first, once placed.
-        showClientPriorityNotification(placingType);
       }
       if (toolChanged && isRoadBuildingType(toolId) && skillToBuildRoad(toolId)) {
         void checkRoadSkill(toolId).catch((error) => console.error('[game] the skill a road asks could not be checked:', error));
@@ -3299,7 +3240,7 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
     // The error is the real message (what failed), not a generic sentence: the cause has to be visible right away.
     onError: (error) => {
       const message = error instanceof Error ? error.message : String(error);
-      showErrorToast(`Un jour a échoué et n'a pas été terminé : ${message}`, { timeout: 10000 });
+      tellPlayer('error', `Un jour a échoué et n'a pas été terminé : ${message}`);
       // The books say it too: a failed day may leave them incomplete. If the journal itself is what is broken, that is logged (tagged), never hidden.
       accounting.recordDayFailure({ turn: time, message }).catch((journalError) => {
         console.error('[GameLoop] The failed day could not be written in the journal:', journalError);

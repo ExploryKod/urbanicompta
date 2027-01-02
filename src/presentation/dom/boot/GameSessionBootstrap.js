@@ -66,6 +66,7 @@ import { initBudgetPulseHud } from '../shell/budgetPulseHud.js';
 import { initOpenScreens } from '../shell/openScreens.js';
 import { initCityLevelsHud } from '../shell/cityLevelsHud.js';
 import { initSupplyBalancePopup } from '../supply-balance/SupplyBalancePanel.js';
+import { initArchivesPanel } from '../archives/ArchivesPanel.js';
 import { initEconomyPopup } from '../economy/EconomyPanel.js';
 import { initNewsEventModal, presentIncomingNewsEvents, waitForNewsModalClosed } from '../intelligence/NewsEventModal.js';
 import { awaitTreasuryReady, endOpening, failOpening } from '../../../composition/budgetReadyGate.js';
@@ -353,6 +354,7 @@ export async function bootstrapGameSession(assetManager) {
   initEconomyPopup({ supply: sessionApi.supply, accounting: sessionApi.accounting, popupManager });
 
   if (sessionApi.intelligence) {
+    initArchivesPanel({ intelligence: sessionApi.intelligence, popupManager });
     initTutorialHistory({ intelligence: sessionApi.intelligence, popupManager });
     // A partner city's gift is open to an answer until the player has given one (the dépêche's button accepts, its choice refuses).
     const gift = await sessionApi.accounting.getBenefactorGift();

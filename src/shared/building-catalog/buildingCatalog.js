@@ -32,7 +32,7 @@
  * (this file) while preserving bounded-context intent and boundaries.
  *
  * Section ownership:
- *   displayName      → presentation (toasts, tooltips, UI labels)
+ *   displayName      → presentation (messages, tooltips, UI labels)
  *   construction     → construction BC + presentation (cost, UI category)
  *   employment       → employment BC (sector, worker requirements)
  *   accounting       → accounting BC (recurring maintenance cost)

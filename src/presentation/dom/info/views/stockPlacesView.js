@@ -5,7 +5,7 @@
 
 import '../../styles/modals/stock-places.css';
 import { contentsOf, placesNotes, placesOfSquares, squaresOf, stateLabel, statesOf, withOneMore, OPEN } from '../presenters/formats/stockPlacesFormat.js';
-import { showErrorToast } from '../../shell/ToastNotifier.js';
+import { tellPlayer } from '../../alerts/playerMessages.js';
 
 const el = (tag, className, text) => {
   const node = document.createElement(tag);
@@ -110,7 +110,7 @@ export function stockPlacesElement({ zone, soon, save, spread = null }) {
     try {
       await save(places);
     } catch (error) {
-      showErrorToast(`Le choix n’a pas été gardé : ${error.message}`);
+      tellPlayer('error', `Le choix n’a pas été gardé : ${error.message}`);
       throw error;
     }
   }

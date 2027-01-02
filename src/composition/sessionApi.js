@@ -51,7 +51,6 @@ export function createConstructionSessionApi(construction) {
     housingDesk: construction.housingDesk,
     canWorkOnSite: (site) => construction.canWorkOnSite(site),
     countFreeBuilders: () => construction.countFreeBuilders(),
-    isSiteBilled: (site) => construction.isSiteBilled(site),
     stampSites: (city) => construction.stampSites(city),
     cancelSite: (params) => construction.cancelSite(params),
     listOpenSites: () => construction.listOpenSites(),
@@ -425,8 +424,8 @@ export function assembleSessionApi({
   }
   if (gameplay) {
     api.gameplay = Object.freeze({
-      // Gives the player the tutorial's next instruction when the city has reached it: `{ news, toasts }`, the dépêche written (or null) and the
-      // toasts to show without blocking (see AdvanceTutorial.js).
+      // Gives the player the tutorial's next instruction when the city has reached it: the dépêche written (or null), the
+      // objective and the buttons that work (see AdvanceTutorial.js).
       advanceTutorial: () => gameplay.advanceTutorial.execute(),
       // The player liquidates the insolvent bank: demolished with its books closed, its depositors repaid (the city guarantees the rest).
       liquidateBank: () => gameplay.liquidateBank(),

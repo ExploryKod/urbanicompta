@@ -8,10 +8,11 @@ import { openAdministratorSection } from '../admin/AdministratorPanel.js';
 /** The buttons a path can name: a section of the administrator panel (`section`), or a button of the page (`button`). */
 export const PATH_BUTTONS = Object.freeze({
   administrator: { button: 'administrator-btn' },
+  archives: { button: 'archives-btn' },
   supplyBalance: { button: 'supply-balance-btn' },
   economy: { button: 'economy-btn' },
   ...Object.fromEntries(['report', 'finances', 'health', 'work', 'storage', 'commerce', 'taxes', 'cityBuildings', 'housing', 'centralBank', 'ownership', 'market', 'customs', 'prices', 'wages',
-    'services', 'archives'].map((section) => [section, { section, button: `admin-nav-${section}` }])),
+    'services'].map((section) => [section, { section, button: `admin-nav-${section}` }])),
 });
 
 /** A whole line made of the keys of a path, with or without a word after it. */

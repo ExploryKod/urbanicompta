@@ -389,10 +389,11 @@ stays text, so there is no escaping to forget. Do not put a text a player or a c
 (`confirmModal`, `noticeModal`) or the news modal and its classes; it does not write its own text styles. The explanations behind a "?" live in
 `src/shared/help-catalog/HelpCatalog.js` (figures are put in bold automatically; shared sentences are `FRAGMENTS`), a dépêche's text in `NewsDraftCatalog.js`.
 
-**A flash message (toast) is one short sentence**, read before it goes away: never a long explanation, a list of conditions or a "how to". What takes longer to say goes behind its "?"
-(`showFlashToast` in `flashToast.js`), which opens it in a modal the player reads at leisure. An unexpected error keeps its cause in the message.
+**No toast: a circle, and only for what the player cannot see.** A message that interrupts nobody is a circle of alert: the city's own (`AlertCircles.js`), or an answer, an error or an advice
+(`tellPlayer` in `src/presentation/dom/alerts/playerMessages.js`): one short sentence, its explanation under it in the card. A circle to be read soon is `pressing`: it pulses until it is opened. Say nothing of what the
+game already shows with or without its map filters (a building that stands, a choice the panel displays). An unexpected error keeps its cause in the message.
 
-**Never explain a gesture the screen already shows** (everywhere: dépêches, hints, toasts, tooltips): no "glissez les postes d'une priorité à l'autre", "limitez leur nombre avec −", "cliquez pour agrandir".
+**Never explain a gesture the screen already shows** (everywhere: dépêches, hints, messages, tooltips): no "glissez les postes d'une priorité à l'autre", "limitez leur nombre avec −", "cliquez pour agrandir".
 A handle, a − button or a button explains itself. Say what the player cannot see: what a choice causes, and where to go when the screen is not open. **The way to a screen is shown, not told**: a line `> administrator > work` in the
 text draws the real buttons to press, icon and name copied from the page (`src/presentation/dom/shell/interfacePath.js`; a new button is one entry there), never "dans la section X du panneau". What stays: the
 `aria-label`s (a screen reader has no picture), the controls page, and the tutorial when it teaches a gesture nothing on the screen shows (draw a road, right-click a building).
@@ -407,7 +408,7 @@ stays greyed (never hidden) until a dépêche names it (`openScreens.js`, derive
 
 A profile name, a pseudo, a room or map name, a value read back from storage or the network: it reaches the page with `textContent`, `createElement`, `dataset`,
 `replaceChildren`, or the `html` tagged template of `src/presentation/dom/shell/safeHtml.js` (values escaped by default, markup asked for with `raw()`), never concatenated
-into `innerHTML`. Toasts go through `ToastNotifier.js`, which escapes (the library puts the message in innerHTML). A name follows `PlayerNamePolicy.js` on the form, on what
+into `innerHTML`. Messages go through `tellPlayer` (`playerMessages.js`), built with text nodes. A name follows `PlayerNamePolicy.js` on the form, on what
 is read back, and on the multiplayer server (`isValidName`, which never trusts the client). The native platform is enough: no sanitizing library, because we never need
 to render markup a player wrote. The barrier is `pnpm lint:security` (ESLint with `eslint-plugin-no-unsanitized`, `eslint.config.js`): it refuses an `innerHTML` given a value that
 did not go through `html` / `escapeHtml`, and `deploy/front.sh` runs it before it builds and publishes. Regression tests: `tests/presentation/dom/shell/xssGuards.test.js`, `richText.test.js`.

@@ -8,7 +8,6 @@ import { initHealthSection } from './health/initHealthSection.js';
 import { initWorkSection } from './work/initWorkSection.js';
 import { initStorageSection } from './storage/initStorageSection.js';
 import { initReportSection } from './report/initReportSection.js';
-import { initArchivesSection } from './archives/initArchivesSection.js';
 import { initCommerceSection } from './commerce/initCommerceSection.js';
 import { initTaxesSection } from './taxes/initTaxesSection.js';
 import { initCityBuildingsSection } from './cityBuildings/initCityBuildingsSection.js';
@@ -42,7 +41,6 @@ export async function initAdminSections(deps) {
   initHealthSection(deps);
   initWorkSection(deps);
   initStorageSection(deps);
-  initArchivesSection(deps);
   if (deps.trade && deps.employment) initReportSection(deps);
   if (deps.trade) initCommerceSection(deps);
   initTaxesSection(deps);

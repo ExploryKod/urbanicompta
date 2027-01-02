@@ -9,7 +9,7 @@ Où on en est (2026-12-23) : les points 1 à 4 sont codés, **pas encore vus dan
 
 | # | Point | Ce qu'on fait | Où |
 |---|---|---|---|
-| 1 | « Le Trésor est vide, à lire dans les archives » | le message dit ce qui reste impayé, et un clic ouvre la dépêche | `NewsEventModal.js`, `ToastNotifier.js`, `NewsDraftCatalog.js` |
+| 1 | « Le Trésor est vide, à lire dans les archives » | le message dit ce qui reste impayé, et un clic ouvre la dépêche | `NewsEventModal.js`, `playerMessages.js`, `NewsDraftCatalog.js` |
 | 2 | Les fermes « risquent de s'effondrer » | des mots d'usure par type de bâtiment, déclarés au catalogue (la règle d'usure ne change pas) | `solidityFormat.js`, `problemsInfoFormat.js`, `StatusIconTooltip.js`, `HelpCatalog.js`, toasts de `game.js` |
 | 3 | « Serveur actif » et son commentaire mal placés | intégrés au HUD, avec le même style que le reste | `serverMode.js`, `server-mode.css`, `server-indicator.css` |
 | 4 | Grand livre : déroulants de navigateur | un style à nous pour les plis de compte et les listes de choix, aligné à gauche | `accountLedgerView.js`, `JournalPanel.js`, CSS |

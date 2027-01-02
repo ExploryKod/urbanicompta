@@ -1,10 +1,10 @@
-import { labelForNewsSource, labelForNewsCategory } from '../../../../composition/intelligenceCatalog.js';
-import { TimeManager } from '../../../../shared/time/TimeManager.js';
-import { listHamlets } from '../../../../core/persistence/hamlet/hamletSession.js';
-import { newsGroupBadge } from '../../shell/newsGroupBadge.js';
-import { renderRichText } from '../../shell/richText.js';
-import { html, raw } from '../../shell/safeHtml.js';
-import { bindPager, pageSlice, pagerHtml } from '../../shell/pagination.js';
+import { labelForNewsSource, labelForNewsCategory } from '../../../composition/intelligenceCatalog.js';
+import { TimeManager } from '../../../shared/time/TimeManager.js';
+import { listHamlets } from '../../../core/persistence/hamlet/hamletSession.js';
+import { newsGroupBadge } from '../shell/newsGroupBadge.js';
+import { renderRichText } from '../shell/richText.js';
+import { html, raw } from '../shell/safeHtml.js';
+import { bindPager, pageSlice, pagerHtml } from '../shell/pagination.js';
 
 const TRASH_ICON = `
   <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -16,37 +16,30 @@ const TRASH_ICON = `
   </svg>
 `;
 
-export class ArchivesSectionPresenter {
+/** The « Dépêches » tab of the archives: every dépêche of the game that has been read, the latest first. */
+export class NewsArchivePresenter {
   /**
-   * @param {{ intelligence: object }} deps
+   * @param {{ intelligence: object, list: HTMLElement, pager: HTMLElement }} deps
    */
-  constructor(deps) {
-    this.intelligence = deps.intelligence;
-    this.listEl = null;
-    /** The bar at the foot of the list, and the page shown (PAGE_SIZE dépêches a page, the newest first as the list comes). */
-    this.pagerEl = null;
+  constructor({ intelligence, list, pager }) {
+    Object.assign(this, { intelligence, listEl: list, pagerEl: pager });
+    /** The page shown (PAGE_SIZE dépêches a page, the newest first as the list comes). */
     this.page = 1;
-    this._onListClick = this._onListClick.bind(this);
-  }
-
-  init() {
-    this.listEl = document.getElementById('archives-news-list');
-    this.#bindPager();
-    if (this.listEl && !this.listEl.dataset.deleteBound) {
-      this.listEl.addEventListener('click', this._onListClick);
-      this.listEl.dataset.deleteBound = '1';
-    }
-    void this.loadArchives();
+    list.addEventListener('click', (event) => void this.#onListClick(event));
+    bindPager(pager, (page) => {
+      this.page = page;
+      void this.show().then(() => list.scrollIntoView({ block: 'start' }));
+    });
   }
 
   /**
    * @param {MouseEvent} event
    */
-  async _onListClick(event) {
+  async #onListClick(event) {
     const target = event.target;
     if (!(target instanceof Element)) return;
     const btn = target.closest('[data-archives-delete]');
-    if (!btn || !this.listEl?.contains(btn)) return;
+    if (!btn) return;
 
     const newsId = btn.getAttribute('data-archives-delete');
     if (!newsId) return;
@@ -55,37 +48,14 @@ export class ArchivesSectionPresenter {
     try {
       // Taken off the list, not erased: a dépêche is written once, and an erased one would be written again.
       await this.intelligence.hideNewsItem({ newsItemId: newsId });
-      await this.loadArchives();
+      await this.show();
     } catch (err) {
-      console.error('[Archives] delete failed:', err?.message || err);
+      console.error('[archives] delete failed:', err?.message || err);
       btn.removeAttribute('disabled');
     }
   }
 
-  /** The page buttons at the foot of the list: a press shows that page and brings the top of the list back into view. */
-  #bindPager() {
-    this.pagerEl ??= document.getElementById('archives-pager');
-    if (!this.pagerEl) throw new Error('[archives] #archives-pager is missing from game.html');
-    if (this.pagerEl.dataset.pagerBound) return;
-    this.pagerEl.dataset.pagerBound = '1';
-    bindPager(this.pagerEl, (page) => {
-      this.page = page;
-      void this.loadArchives().then(() => this.listEl.scrollIntoView({ block: 'start' }));
-    });
-  }
-
-  async loadArchives() {
-    if (!this.listEl) {
-      this.listEl = document.getElementById('archives-news-list');
-    }
-    if (!this.listEl) return;
-    this.#bindPager();
-
-    if (!this.listEl.dataset.deleteBound) {
-      this.listEl.addEventListener('click', this._onListClick);
-      this.listEl.dataset.deleteBound = '1';
-    }
-
+  async show() {
     const archived = (await this.intelligence.listArchivedNews()).filter(({ hidden }) => !hidden);
     if (!archived.length) {
       this.listEl.innerHTML =

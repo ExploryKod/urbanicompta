@@ -38,7 +38,7 @@ export function newBuildingRecord({ instanceId, buildingType, x, y, gameTurn, pr
 
 /**
  * Player placement: footprint checks → reclaim ghosts → pay → stamp city tiles. A building that takes time to build (ConstructionSiteCatalog) opens a site instead of standing at once.
- * Presentation (scene.update, employment, multiplayer, toasts) stays at the call site.
+ * Presentation (scene.update, employment, multiplayer, messages) stays at the call site.
  */
 export class PlaceBuildingAtTile {
   /**

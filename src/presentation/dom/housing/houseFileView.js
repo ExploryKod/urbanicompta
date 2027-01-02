@@ -1,7 +1,7 @@
 import { SEARCH_REFUSALS } from '../../../composition/housingCatalog.js';
 import { buildingName } from '../shell/CatalogVocabulary.js';
 import { renderRichText } from '../shell/richText.js';
-import { showInfoToast, showSuccessToast, showWarningToast } from '../shell/ToastNotifier.js';
+import { tellPlayer } from '../alerts/playerMessages.js';
 import { resolveToolPreviewUrl } from '../tools/BuildToolHoverPreview.js';
 import { trimmedPicture } from '../tools/trimmedPicture.js';
 import { actionButton, el, factList } from './dom.js';
@@ -110,14 +110,7 @@ function wayView(way, act) {
   return card;
 }
 
-const ORDERED = Object.freeze({
-  rent: 'Bail signé : la SCI fait bâtir.',
-  city: 'Prêt de la ville signé.',
-  bank: 'Prêt de la banque signé.',
-  cash: 'Maison payée.',
-});
-
-/** Carries out what the player asked. @returns {Promise<boolean>} whether something changed */
+/** Carries out what the player asked: the file, drawn again, shows what is done; only a refusal is said. @returns {Promise<boolean>} whether something changed */
 async function perform(desk, file, action, centimes) {
   const houseId = file.house.instanceId;
   switch (action) {
@@ -130,24 +123,20 @@ async function perform(desk, file, action, centimes) {
     case 'cash': {
       const orders = { rent: () => desk.rent(houseId), cash: () => desk.buy(houseId) };
       const { ordered } = await (orders[action] ?? (() => desk.borrow(houseId, action)))();
-      if (ordered) showSuccessToast(ORDERED[action]);
-      else showWarningToast('Une condition n’est plus remplie.');
+      if (!ordered) tellPlayer('refusal', 'Une condition n’est plus remplie.');
       return true;
     }
     case 'defer':
       await desk.defer(houseId);
-      showInfoToast(`${file.deferralMonths} mensualités reportées.`);
       return true;
     case 'sell':
     case 'give': {
-      if (await desk.cede({ houseId, centimes: action === 'sell' ? file.price : 0 })) showSuccessToast('La maison est à la SCI.');
-      else showWarningToast('La SCI n’a pas de quoi l’acheter.');
+      if (!(await desk.cede({ houseId, centimes: action === 'sell' ? file.price : 0 }))) tellPlayer('refusal', 'La SCI n’a pas de quoi l’acheter.');
       return true;
     }
     case 'search': {
       const { sent, refusal } = await desk.searchTenants(houseId);
-      if (sent) showSuccessToast('Quelqu’un part chercher des locataires.');
-      else showWarningToast(`Personne ne part : ${SEARCH_REFUSALS[refusal]}.`);
+      if (!sent) tellPlayer('refusal', `Personne ne part : ${SEARCH_REFUSALS[refusal]}.`);
       return true;
     }
     default: throw new Error(`[housing] the screen of a house has no action "${action}"`);

@@ -1,9 +1,9 @@
-import { cityEventOf } from '../../../../composition/intelligenceCatalog.js';
-import { MONTH_ABBREVS } from '../../../../shared/time/TimeCalendar.js';
-import { alertIcon } from '../../alerts/AlertCircles.js';
-import { buildingName } from '../../shell/CatalogVocabulary.js';
-import { bindPager, pageSlice, pagerHtml } from '../../shell/pagination.js';
-import { html } from '../../shell/safeHtml.js';
+import { cityEventOf } from '../../../composition/intelligenceCatalog.js';
+import { MONTH_ABBREVS } from '../../../shared/time/TimeCalendar.js';
+import { alertIcon } from '../alerts/AlertCircles.js';
+import { buildingName } from '../shell/CatalogVocabulary.js';
+import { bindPager, pageSlice, pagerHtml } from '../shell/pagination.js';
+import { html } from '../shell/safeHtml.js';
 
 const element = (tag, className, text) => {
   const node = document.createElement(tag);
@@ -15,7 +15,7 @@ const element = (tag, className, text) => {
 /** The date from the stamps written with the event, never from its turn. */
 const dateOf = ({ year, monthIndex, dayInMonth }) => `${dayInMonth} ${MONTH_ABBREVS[monthIndex]} | ${year === 0 ? '0 JC' : `${year} ap JC`}`;
 
-/** The « Événements » tab of the Archives: what the circles of the screen told (AlertCircles.js), the latest first. */
+/** The « Événements » tab of the Archives: what happened in the city (CityEventCatalog.js), told by a circle or not, the latest first. */
 export class EventsArchivePresenter {
   /**
    * @param {{ intelligence: object, list: HTMLElement, pager: HTMLElement, stands: (instanceId: string) => boolean, goToBuilding: (instanceId: string) => void }} deps

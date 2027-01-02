@@ -22,7 +22,7 @@
 }
 
 /*
- * Small screens: the bar does not follow the building, it stands in a column on the left edge, halfway down: the top is where the tutorial's toasts come,
+ * Small screens: the bar does not follow the building, it stands in a column on the left edge, halfway down: the top is where the circles come,
  * the corners are taken by the columns of buttons and the bottom bars. Above every panel, so it is always there to be pressed, and it never covers the ghost.
  */
 .placement-rotation-hud--docked {

@@ -8,7 +8,7 @@
 import { newsGroupOf } from '../../../composition/intelligenceCatalog.js';
 import { isNewsGroupSilenced, NEWS_GROUPS_CHANGED_EVENT } from '../../../config/newsGroups.js';
 import { PATH_BUTTONS, pathButton, pathOf } from './interfacePath.js';
-import { showInfoToast } from './ToastNotifier.js';
+import { tellPlayer } from '../alerts/playerMessages.js';
 
 /** Open from the first day. */
 export const FIRST_SCREENS = Object.freeze(['administrator', 'report', 'work', 'archives']);
@@ -44,7 +44,7 @@ function holdClosedScreen(event) {
   if (!event.isTrusted || !(event.target instanceof Element) || !event.target.closest('[data-screen-closed]:not(.selected)')) return;
   event.preventDefault();
   event.stopPropagation();
-  showInfoToast('Cet écran s’ouvrira plus tard : une dépêche vous le dira.');
+  tellPlayer('refusal', 'Cet écran s’ouvrira plus tard : une dépêche vous le dira.');
 }
 
 /** @param {{ intelligence: { listArchivedNews: () => Promise<object[]>, listIncomingNews: () => Promise<object[]> } }} deps */

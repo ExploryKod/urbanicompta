@@ -57,6 +57,7 @@ class PopupManager {
             'over-overlay',
             'loans-panel',
             'administrator-panel',
+            'archives-panel',
             'city-map-panel',
             'journal-panel',
             'supply-balance-panel',

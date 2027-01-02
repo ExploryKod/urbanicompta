@@ -7,7 +7,7 @@ import {
   OBJECTIVE_CATALOG,
   isObjectiveRequirementMet,
 } from '../../../composition/accountingObjectivesCatalog.js';
-import { showSuccessToast } from '../shell/ToastNotifier.js';
+import { tellPlayer } from '../alerts/playerMessages.js';
 
 const BUDGET_CHALLENGE_OBJECTIVE_ID = 'budget_challenge_5000';
 const budgetChallengeDefinition = OBJECTIVE_CATALOG[BUDGET_CHALLENGE_OBJECTIVE_ID];
@@ -250,15 +250,6 @@ class ObjectivesTracker {
     }
 
     /**
-     * Affiche un message de succès du rééchelonnement
-     */
-    showRescheduleSuccess() {
-        showSuccessToast('Objectif rééchelonné — nouvelle tentative en cours', {
-            timeout: 3000,
-        });
-    }
-
-    /**
      * Active un objectif
      * @param {string} objectiveId - ID de l'objectif
      */
@@ -334,10 +325,7 @@ class ObjectivesTracker {
         }
         
         // Créer une notification
-        showSuccessToast(
-          `🎉 Objectif réussi ! ${objective.title} — 🏰 ${budgetChallengeDefinition.unlockedBuildingName} déverrouillés`,
-          { timeout: 5000 }
-        );
+        tellPlayer('advice', `Objectif réussi : ${objective.title}. ${budgetChallengeDefinition.unlockedBuildingName} déverrouillés.`);
     }
 
     /**

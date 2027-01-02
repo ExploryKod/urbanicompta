@@ -2,6 +2,7 @@ import { getBuildingDefinition } from '../../../../shared/building-catalog/build
 import { isRoadType } from '../../../../shared/building-catalog/roadQueries.js';
 import { harvestMonthOf } from '../../../../shared/building-catalog/openPosts.js';
 import { getAnnualSupplyEntry, getConsumerEntries, getPerCapitaDemand, isRoomByStaff } from '../../../../shared/building-catalog/resourceRoleQueries.js';
+import { BUILDER_POST, FOUNDER_POSTS } from '../../../../shared/population/FounderPostCatalog.js';
 import { getSkillDisplay } from '../../../../shared/population/skillCatalog.js';
 import { SOCIAL_CATEGORY } from '../../../../shared/population/socialCategoryCatalog.js';
 import { MONTHS, MONTHS_PER_YEAR, SEASONS } from '../../../../shared/time/TimeCalendar.js';
@@ -11,33 +12,29 @@ import { MONTHS, MONTHS_PER_YEAR, SEASONS } from '../../../../shared/time/TimeCa
  * player knows it: the turn, its season and month, and whether the annual harvest is on (the catalog's harvest schedule, matched by the root).
  * @typedef {{
  *   buildings: Array<{ type: string, pop: number, workers: number, workerNeed: number, understaffed: boolean, supplied: string[], fed: boolean, sold: boolean, level: number }>,
+ *   sites?: Array<{ type: string, hasBuilders: boolean }>,
+ *   founders?: Record<string, number>,
  *   calendar?: { turn: number, season: string, month: string, harvesting: boolean, monthsToHarvest: number | null },
  *   readNews?: string[],
  * }} TutorialFacts
+ * `sites`: the buildings ordered and not standing yet, and whether anybody can be sent to build each; `founders`: how many founders are at each of their posts.
  *
  * A condition is one entry `{ <kind>: <argument> }`; the kinds are the keys of CONDITION_KINDS. A step is done when all its conditions hold.
  * `{ all: [...] }` and `{ any: [...] }` combine conditions (they nest).
  * @typedef {Record<string, unknown>} TutorialCondition
  *
  * `delay`: turns to wait, after the player reaches the step, before its dépêche is given (required, 0 = at once).
- * `counter`: `{ label, items: [{ type, atLeast }] }`, the progress the screen shows while the player is on the step ("2/3"): each item counts the buildings of its
- * type up to `atLeast` (a number, or a token text such as `{farms:…}`). `highlight` (optional, a button or a list): every button of the way to the objective pulses at once, seen
- * or not, for as long as the counter is not full (the toggle of a folded row and the paging arrow are added by the screen); `tool:<building id>` is a building's button.
+ * `counter`: `{ label, items: [{ type, atLeast, highlight }] }`, the progress the screen shows while the player is on the step ("2/3"): each item counts the buildings of its
+ * type up to `atLeast` (a number, or `'foodCovered'`: the fields it takes to feed every house). `highlight` (a button or a list, null for none): the way to what the item asks. The buttons of
+ * the first item still to be ordered pulse together, seen or not (the toggle of a folded row and the paging arrow are added by the screen); `tool:<building id>` is a building's button,
+ * `post:<founders' post>` the grip of a post in the Travail screen. Once all is ordered, `counterOf` says what to do next: find builders, or let the time run.
  * `unlocks`: construction buttons (building ids) that work from the moment the step's dépêche has been written (so only on a step that has one). Only the
  * tutorial's start tools work before; every other construction button is greyed out until a dépêche unlocks it.
- * `reminder`: a toast that reminds the player what the step asks when they have not done it: after `after` turns on the step, then every `every` turns
- * (absent = once), staying `duration` ms; it goes away with the step.
- * @typedef {{ id: string, done: TutorialCondition[], unlocks?: string[], delay: number, reminder?: { after: number, every?: number, duration: number, text: string }, news: null | { title: string, body: string, teaser: string, blocking: boolean, action?: { kind: 'buildTool', toolId: string } } }} TutorialStep
+ * @typedef {{ id: string, done: TutorialCondition[], unlocks?: string[], delay: number, news: null | { title: string, body: string, teaser: string, blocking: boolean, action?: { kind: 'buildTool', toolId: string } } }} TutorialStep
  *
- * A toast is a short, non-blocking message shown the moment its conditions come true (`when` all hold and none of `unless` does).
- * A toast's moment is on when its `when` conditions all hold, none of its `unless` does, and — if it names a `step` — the player has reached that step
- * (is on it or past it). At least one of `when` / `step` is required. `delay`: turns the moment must last before the toast shows (required, 0 = at once).
- * `duration`: milliseconds it stays on screen, unless taken off earlier: when its moment goes off, or as soon as its `until` conditions hold (the player did
- * what it points at). `highlight`: a part of the interface it points at while it shows ('construction': the house-shaped button that opens the build bar).
- * @typedef {{ id: string, kind: 'info' | 'success' | 'warning', duration: number, when?: TutorialCondition[], unless?: TutorialCondition[], step?: string, delay: number, priority: number, until?: TutorialCondition[], highlight?: 'construction' | 'road' | 'history' | 'pause' | 'artisans' | 'merchants' | Array<'construction' | 'road' | 'history' | 'pause' | 'artisans' | 'merchants'>, text: string }} TutorialToast
- *
- * A dispatch is a dépêche triggered like a toast (same `when` / `unless` / `step` / `delay`), outside the sequence of steps: it comes when its moment
- * comes, whichever step the player is on. Announced once (Intelligence's once-only rule).
+ * A dispatch is a dépêche outside the sequence of steps: it comes when its moment comes, whichever step the player is on. Its moment is on when its `when` conditions all hold, none of its
+ * `unless` does, and — if it names a `step` — the player has reached that step (is on it or past it). At least one of `when` / `step` is required. `delay`: turns the moment must last
+ * before it comes (required, 0 = at once). Announced once (Intelligence's once-only rule).
  * `unlocks`: construction buttons (building ids) that work from the moment the dépêche has been written.
  * @typedef {{ id: string, when?: TutorialCondition[], unless?: TutorialCondition[], step?: string, delay: number, unlocks?: string[], news: { title: string, body: string, teaser: string, blocking: boolean, action?: { kind: 'buildTool', toolId: string }, illustrations?: string[], image?: { src: string, alt: string }, choices?: Array<{ label: string, page: object }>, next?: object } }} TutorialDispatch
  */
@@ -58,6 +55,18 @@ function countedBuilding(kind, argument) {
     return { type: argument.type, atLeast: argument.atLeast };
   }
   throw new Error(`[tutorial] the condition "${kind}" takes a building id or { type, atLeast }, got ${JSON.stringify(argument)}`);
+}
+
+/** @param {string} kind @param {unknown} post a founders' post of their own (FounderPostCatalog.js) */
+function requireFounderPost(kind, post) {
+  if (!Object.hasOwn(FOUNDER_POSTS, String(post))) throw new Error(`[tutorial] "${kind}" names "${String(post)}", which is not a founders' post (${Object.keys(FOUNDER_POSTS).join(', ')})`);
+}
+
+/** How many founders hold a post. @param {TutorialFacts} facts @param {string} post */
+function foundersAtPost(facts, post) {
+  const count = facts.founders?.[post];
+  if (!Number.isInteger(count)) throw new Error(`[tutorial] the facts say nothing of how many founders are at "${post}"`);
+  return count;
 }
 
 function validateCounted(kind) {
@@ -86,6 +95,16 @@ function annualFoodNeedOfHouse(type) {
 /** What a field of that type harvests in a year, from the catalog; 0 for a building that is not one. */
 const annualFoodYieldOfField = (type) => getAnnualSupplyEntry(type)?.amount ?? 0;
 
+/** How many fields of that type it takes to feed every house that stands, the other fields counted: once they stand, `foodCovered: 'built'` holds. */
+function fieldsNeeded(facts, fieldType) {
+  const yearly = annualFoodYieldOfField(fieldType);
+  if (yearly <= 0) throw new Error(`[tutorial] "${fieldType}" is not a field that supplies food in the catalog`);
+  const { buildings } = factsOf(facts);
+  const need = buildings.reduce((sum, { type }) => sum + annualFoodNeedOfHouse(type), 0);
+  const others = buildings.reduce((sum, { type }) => sum + (type === fieldType ? 0 : annualFoodYieldOfField(type)), 0);
+  return Math.max(1, Math.ceil((need - others) / yearly));
+}
+
 function calendarOf(facts) {
   if (!facts.calendar) throw new Error('[tutorial] the facts hold no `calendar`, which a calendar condition needs');
   return facts.calendar;
@@ -98,7 +117,7 @@ function validateCalendarName(kind, names) {
 }
 
 /**
- * The only code the tutorial grows by: one entry per kind of condition a step or a toast can use. `validate` rejects a bad argument when the catalog
+ * The only code the tutorial grows by: one entry per kind of condition a step or a dispatch can use. `validate` rejects a bad argument when the catalog
  * is checked; `test` reads the facts.
  */
 const CONDITION_KINDS = Object.freeze({
@@ -116,6 +135,14 @@ const CONDITION_KINDS = Object.freeze({
       if (!Number.isInteger(argument) || argument < 1) throw new Error(`[tutorial] the condition "roadBuilt" takes a number of roads (1 or more), got ${JSON.stringify(argument)}`);
     },
     test: (argument, facts) => roadsOf(facts).length >= argument,
+  }),
+  // At least N founders hold that post of theirs.
+  foundersAt: Object.freeze({
+    validate: (argument) => {
+      requireFounderPost('foundersAt', argument?.post);
+      if (!Number.isInteger(argument.atLeast) || argument.atLeast < 1) throw new Error(`[tutorial] the condition "foundersAt" takes { post, atLeast }, got ${JSON.stringify(argument)}`);
+    },
+    test: ({ post, atLeast }, facts) => foundersAtPost(facts, post) >= atLeast,
   }),
   // At least N houses of that type have residents.
   housed: Object.freeze({
@@ -332,19 +359,6 @@ function allHold(ownerId, conditions, facts) {
 
 const TOKEN = /\{([a-z]+):([^}]+)\}/g;
 
-/** `{farms:3*House-Red/Farm-Wheat}`: how many fields of that type feed that many houses of that type, from the catalog (rounded up). */
-function fieldsToFeed(argument) {
-  const match = /^(\d+)\*([^/]+)\/(.+)$/.exec(argument);
-  if (!match) throw new Error(`[tutorial] "{farms:${argument}}" must read {farms:<houses>*<house id>/<field id>}`);
-  const [, houses, houseType, fieldType] = match;
-  requireBuildingId('farms', houseType);
-  const yearly = annualFoodYieldOfField(fieldType);
-  if (yearly <= 0) throw new Error(`[tutorial] "{farms:${argument}}": "${fieldType}" is not a field that supplies food in the catalog`);
-  const need = annualFoodNeedOfHouse(houseType);
-  if (need <= 0) throw new Error(`[tutorial] "{farms:${argument}}": "${houseType}" is not a house with a food need`);
-  return String(Math.ceil((Number(houses) * need) / yearly));
-}
-
 /** `{harvest:<field id>}`: the month that field is harvested in, without the capital of the calendar's name. */
 function harvestWhen(fieldType) {
   const month = harvestMonthOf(fieldType);
@@ -354,14 +368,15 @@ function harvestWhen(fieldType) {
 
 /**
  * The words the catalog decides, put into a text: `{building:<id>}` is that building's name, `{skill:<id>}` that skill's label, `{skillicon:<id>}` its
- * emoji, `{harvest:<field id>}` the month that field is harvested in, `{farms:<n>*<house id>/<field id>}` the fields it takes to feed n such houses.
+ * emoji, `{harvest:<field id>}` the month that field is harvested in, `{fields:<field id>}` how many of them it takes to feed every house of the city.
  * An id the catalogs do not know throws: no stand-in word.
  * @param {string} text
+ * @param {TutorialFacts} [facts] the city, needed by a text that holds `{fields:…}` (it throws without)
  * @returns {string}
  */
-export function resolveTutorialText(text) {
+export function resolveTutorialText(text, facts) {
   const resolved = text.replace(TOKEN, (_whole, kind, id) => {
-    if (kind === 'farms') return fieldsToFeed(id);
+    if (kind === 'fields') return String(fieldsNeeded(facts, id));
     if (kind === 'harvest') return harvestWhen(id);
     if (kind === 'skillicon') {
       const emoji = getSkillDisplay(id).emoji;
@@ -379,7 +394,7 @@ export function resolveTutorialText(text) {
       if (label === '…') throw new Error(`[tutorial] "{skill:${id}}" is not a skill of the skill catalog`);
       return label;
     }
-    throw new Error(`[tutorial] "{${kind}:${id}}": "${kind}" is not a kind of token (building, skill, skillicon, harvest, farms)`);
+    throw new Error(`[tutorial] "{${kind}:${id}}": "${kind}" is not a kind of token (building, skill, skillicon, harvest, fields)`);
   });
   if (/[{}]/.test(resolved)) {
     throw new Error(`[tutorial] the text keeps a brace after its tokens were resolved: ${text}`);
@@ -405,7 +420,6 @@ export function validateTutorialSteps(steps) {
     }
     validateConditions(step.id, step.done);
     validateDelay(step.id, step.delay);
-    validateReminder(step.id, step.reminder);
     validateCounter(step.id, step.counter);
     // `news: null` is a step that only waits (the game already guides that moment); it must be said, not left out.
     if (step.news === undefined) throw new Error(`[tutorial] step "${step.id}" has no \`news\` (null for a step that says nothing)`);
@@ -434,26 +448,8 @@ export function validateTutorialStartTools(startTools) {
   startTools.forEach((type) => requireBuildingId('start tools', type));
 }
 
-/** A step's `reminder` (optional): the toast that reminds the player what the step asks, once `after` turns have passed on it, then every `every` turns. */
-function validateReminder(ownerId, reminder) {
-  if (reminder === undefined) return;
-  const positive = (value) => Number.isInteger(value) && value >= 1;
-  if (!positive(reminder.after) || (reminder.every !== undefined && !positive(reminder.every)) || !positive(reminder.duration)) {
-    throw new Error(`[tutorial] "${ownerId}": \`reminder\` is { after, every?, duration, text } with whole numbers of turns / milliseconds (1 or more), got ${JSON.stringify(reminder)}`);
-  }
-  if (typeof reminder.text !== 'string' || reminder.text === '') throw new Error(`[tutorial] "${ownerId}": its reminder has no text`);
-  resolveTutorialText(reminder.text);
-}
-
-/**
- * The toast of a step's reminder, its words resolved. Its id is `reminder:<step id>`.
- * @param {TutorialStep} step a step with a `reminder`
- * @returns {{ id: string, kind: 'warning', duration: number, priority: number, highlight: null, text: string }}
- */
-export function tutorialReminderOf(step) {
-  // A reminder is by nature an instruction: what the step asks, said again.
-  return { id: `reminder:${step.id}`, kind: 'warning', duration: step.reminder.duration, priority: TOAST_PRIORITIES.instruction, highlight: null, text: resolveTutorialText(step.reminder.text) };
-}
+/** An empty city: the texts of the dépêches are checked at boot, before there is one to read. */
+const NO_CITY = Object.freeze({ buildings: Object.freeze([]) });
 
 /** A dépêche's words, action and illustrations. */
 function validateNews(ownerId, news) {
@@ -475,7 +471,7 @@ function validateNews(ownerId, news) {
  */
 function validatePage(ownerId, page) {
   if (typeof page.body !== 'string' || page.body === '') throw new Error(`[tutorial] "${ownerId}": a page of its news has no body`);
-  resolveTutorialText(page.body);
+  resolveTutorialText(page.body, NO_CITY);
   if (page.choices !== undefined) {
     if (!Array.isArray(page.choices) || page.choices.length === 0) throw new Error(`[tutorial] "${ownerId}": \`choices\` is a list of { label, page }`);
     for (const choice of page.choices) {
@@ -529,7 +525,7 @@ function validatePageContent(ownerId, news) {
   }
 }
 
-/** What decides when a toast or a dispatch is on: `when` / `unless` conditions, the `step` reached, and the `delay`. At least one of `when` / `step`. */
+/** What decides when a dispatch is on: `when` / `unless` conditions, the `step` reached, and the `delay`. At least one of `when` / `step`. */
 function validateMoment(ownerId, moment, steps) {
   if (moment.when === undefined && moment.step === undefined) throw new Error(`[tutorial] "${ownerId}" has no \`when\` and no \`step\` to trigger it`);
   if (moment.when !== undefined) {
@@ -547,7 +543,7 @@ function validateMoment(ownerId, moment, steps) {
 }
 
 /**
- * Checks the dispatches (dépêches triggered like toasts, outside the sequence of steps): ids, trigger, and the dépêche itself.
+ * Checks the dispatches (dépêches outside the sequence of steps): ids, trigger, and the dépêche itself.
  * @param {ReadonlyArray<TutorialDispatch>} dispatches
  * @param {ReadonlyArray<TutorialStep>} steps
  */
@@ -565,55 +561,15 @@ export function validateTutorialDispatches(dispatches, steps) {
   }
 }
 
-const HIGHLIGHT_TARGETS = Object.freeze(['constructionMode', 'construction', 'road', 'history', 'pause', 'artisans', 'merchants', 'scholars']);
-/** An objective may also point at a building's button in the build bar: `tool:House-Red`. */
+const HIGHLIGHT_TARGETS = Object.freeze(['constructionMode', 'leaveConstructionMode', 'construction', 'road', 'artisans', 'merchants', 'scholars', 'administrator', 'work', 'foundersTab']);
+/** An objective may also point at a building's button in the build bar (`tool:House-Red`), or at a founders' post in the Travail screen (`post:founder-builder`). */
 const TOOL_TARGET_PREFIX = 'tool:';
+const POST_TARGET_PREFIX = 'post:';
 
-const TOAST_KINDS = Object.freeze(['info', 'success', 'warning']);
-
-/**
- * How much a toast matters when several are due at once and the screen holds only a few (the higher shows first, the others wait their turn):
- * `instruction` points the player at something to do (a button to press, the reminder of a step), `lack` says a building is still missing something,
- * `news` is everything else (a congratulation, an arrival).
- */
-export const TOAST_PRIORITIES = Object.freeze({ news: 1, lack: 2, instruction: 3 });
-
-/**
- * Checks the toasts like the steps: ids, conditions, kind and words.
- * @param {ReadonlyArray<TutorialToast>} toasts
- * @param {ReadonlyArray<TutorialStep>} steps the script, for the steps a toast names
- */
-export function validateTutorialToasts(toasts, steps) {
-  if (!Array.isArray(toasts)) throw new Error('[tutorial] the toasts are not a list');
-  const seen = new Set();
-  for (const toast of toasts) {
-    if (typeof toast?.id !== 'string' || toast.id === '') throw new Error('[tutorial] a toast has no id');
-    if (seen.has(toast.id)) throw new Error(`[tutorial] the toast id "${toast.id}" is used twice`);
-    seen.add(toast.id);
-    if (!TOAST_KINDS.includes(toast.kind)) throw new Error(`[tutorial] toast "${toast.id}": "${toast.kind}" is not a kind of toast (${TOAST_KINDS.join(', ')})`);
-    if (!Number.isInteger(toast.duration) || toast.duration <= 0) {
-      throw new Error(`[tutorial] toast "${toast.id}": \`duration\` is a number of milliseconds (more than 0), got ${JSON.stringify(toast.duration)}`);
-    }
-    // Said on every toast, never assumed: it decides which toast the screen shows first when several are due (see TOAST_PRIORITIES).
-    if (!Object.values(TOAST_PRIORITIES).includes(toast.priority)) {
-      throw new Error(`[tutorial] toast "${toast.id}": \`priority\` is one of ${Object.values(TOAST_PRIORITIES).join(', ')}, got ${JSON.stringify(toast.priority)}`);
-    }
-    validateMoment(toast.id, toast, steps);
-    if (toast.until !== undefined) {
-      if (!Array.isArray(toast.until) || toast.until.length === 0) throw new Error(`[tutorial] toast "${toast.id}": \`until\` is a list of conditions`);
-      validateConditions(toast.id, toast.until);
-    }
-    // One target, or a list of them pointed at one after the other: the player clicks the first, then the next one lights up, and so on.
-    if (toast.highlight !== undefined) {
-      const targets = Array.isArray(toast.highlight) ? toast.highlight : [toast.highlight];
-      if (targets.length === 0 || !targets.every((target) => HIGHLIGHT_TARGETS.includes(target))) {
-        throw new Error(`[tutorial] toast "${toast.id}": \`highlight\` points at one of ${HIGHLIGHT_TARGETS.join(', ')} (or a list of them), got ${JSON.stringify(toast.highlight)}`);
-      }
-    }
-    if (typeof toast.text !== 'string' || toast.text === '') throw new Error(`[tutorial] toast "${toast.id}" has no text`);
-    resolveTutorialText(toast.text);
-  }
-}
+/** The way to the founders who build: the administrator panel, its Travail screen, the founders' tab, then the grip of the builders' post. */
+export const WAY_TO_BUILDERS = Object.freeze(['administrator', 'work', 'foundersTab', `${POST_TARGET_PREFIX}${BUILDER_POST}`]);
+/** All is ordered: the time must run for the sites to go on, so the construction mode, which stops it, is to be left. */
+const WAY_TO_LET_TIME_RUN = Object.freeze(['leaveConstructionMode']);
 
 /**
  * @param {TutorialStep} step
@@ -635,115 +591,125 @@ export function currentTutorialStep(steps, facts) {
   return steps.find((step) => !isTutorialStepDone(step, facts)) ?? null;
 }
 
-/** A counter item's target: a whole number, or a token text that resolves to one (`{farms:…}`). */
-function counterTargetOf(atLeast) {
-  const target = typeof atLeast === 'number' ? atLeast : Number(resolveTutorialText(atLeast));
-  if (!Number.isInteger(target) || target < 1) throw new Error(`[tutorial] a counter target is a whole number of 1 or more, got ${JSON.stringify(atLeast)} (${target})`);
-  return target;
+/** A counter item's target: a whole number, or `'foodCovered'`, the fields of its type it takes to feed every house of the city. */
+function counterTargetOf({ type, atLeast }, facts) {
+  return atLeast === 'foodCovered' ? fieldsNeeded(facts, type) : atLeast;
 }
 
 function validateCounter(ownerId, counter) {
   if (counter === undefined) return;
   if (typeof counter.label !== 'string' || counter.label === '') throw new Error(`[tutorial] "${ownerId}": its counter has no label`);
   resolveTutorialText(counter.label);
-  // `after` is said on every counter: null shows it at once (the shape of what it names is checked by AdvanceTutorial, which knows the dépêches and toasts).
+  // `after` is said on every counter: null shows it at once (the shape of what it names is checked by AdvanceTutorial, which knows the dépêches).
   if (counter.after === undefined) throw new Error(`[tutorial] "${ownerId}": its counter has no \`after\` (null to show at once)`);
   if (!Array.isArray(counter.items) || counter.items.length === 0) throw new Error(`[tutorial] "${ownerId}": its counter \`items\` is a list of { type, atLeast }`);
-  if (counter.highlight !== undefined) {
-    const targets = Array.isArray(counter.highlight) ? counter.highlight : [counter.highlight];
-    const isTool = (target) => typeof target === 'string' && target.startsWith(TOOL_TARGET_PREFIX);
-    if (targets.length === 0 || !targets.every((target) => HIGHLIGHT_TARGETS.includes(target) || isTool(target))) {
-      throw new Error(`[tutorial] "${ownerId}": its counter \`highlight\` is one of ${HIGHLIGHT_TARGETS.join(', ')} or "${TOOL_TARGET_PREFIX}<building id>" (or a list of them), got ${JSON.stringify(counter.highlight)}`);
-    }
-    for (const target of targets.filter(isTool)) requireBuildingId('counter highlight', target.slice(TOOL_TARGET_PREFIX.length));
-  }
   for (const item of counter.items) {
-    // `{ roads: true, atLeast }` counts the road tiles, whichever their variant; otherwise the buildings of one type.
-    if (item?.roads !== true) requireBuildingId('counter', item?.type);
-    counterTargetOf(item.atLeast);
+    // `{ roads: true }` counts the road tiles, whichever their variant, `{ post }` the founders at a post of theirs, otherwise the buildings of one type.
+    if (item?.post !== undefined) requireFounderPost(`${ownerId}: counter`, item.post);
+    else if (item?.roads !== true) requireBuildingId('counter', item?.type);
+    if (item.atLeast === 'foodCovered') fieldsNeeded(NO_CITY, item.type);
+    else if (!Number.isInteger(item.atLeast) || item.atLeast < 1) throw new Error(`[tutorial] "${ownerId}": a counter target is a whole number of 1 or more, or 'foodCovered', got ${JSON.stringify(item.atLeast)}`);
+    validateCounterHighlight(ownerId, item.highlight);
   }
+}
+
+/** The way to what an item of a counter asks: said on every item, null for none. */
+function validateCounterHighlight(ownerId, highlight) {
+  if (highlight === null) return;
+  const targets = Array.isArray(highlight) ? highlight : [highlight];
+  const startsWith = (prefix) => (target) => typeof target === 'string' && target.startsWith(prefix);
+  const [isTool, isPost] = [TOOL_TARGET_PREFIX, POST_TARGET_PREFIX].map(startsWith);
+  if (targets.length === 0 || !targets.every((target) => HIGHLIGHT_TARGETS.includes(target) || isTool(target) || isPost(target))) {
+    throw new Error(`[tutorial] "${ownerId}": the \`highlight\` of a counter item is null, or one of ${HIGHLIGHT_TARGETS.join(', ')}, "${TOOL_TARGET_PREFIX}<building id>" or "${POST_TARGET_PREFIX}<founders' post>" (or a list of them), got ${JSON.stringify(highlight)}`);
+  }
+  for (const target of targets.filter(isTool)) requireBuildingId('counter highlight', target.slice(TOOL_TARGET_PREFIX.length));
+  for (const target of targets.filter(isPost)) requireFounderPost('counter highlight', target.slice(POST_TARGET_PREFIX.length));
+}
+
+/** The sites that build that type now. @param {TutorialFacts} facts @param {string} type */
+function sitesOf(facts, type) {
+  if (!Array.isArray(facts.sites)) throw new Error('[tutorial] the facts hold no `sites`, which the counter of a building needs');
+  return facts.sites.filter((site) => site.type === type);
+}
+
+/** What stands for an item of a counter: the founders at a post, the road tiles, or the buildings of a type. */
+function standingFor(item, facts) {
+  if (item.post !== undefined) return foundersAtPost(facts, item.post);
+  return (item.roads === true ? roadsOf(facts) : ofType(facts, item.type)).length;
 }
 
 /**
  * What the player has done towards the step's objective, for the counter the screen shows ("2/3"): each item counts the buildings of its type up to
  * its target. Null for a step with no counter.
+ * `underway`: what is ordered and being built, not counted in `have`; `waitsForBuilders`: nobody can be sent to one of those sites.
+ * `highlight`: the way to what is left to do. First what is not ordered yet, item after item; then the builders, if a site has none; then leaving the construction mode, which stops the time.
+ * Null once the counter is full.
  * @param {TutorialStep} step
  * @param {TutorialFacts} facts
- * @returns {{ label: string, have: number, target: number } | null}
+ * @returns {{ label: string, have: number, target: number, underway: number, waitsForBuilders: boolean, highlight: string | ReadonlyArray<string> | null } | null}
  */
 export function counterOf(step, facts) {
   if (!step.counter) return null;
-  let have = 0;
-  let target = 0;
-  for (const item of step.counter.items) {
-    const atLeast = counterTargetOf(item.atLeast);
-    const standing = item.roads === true ? roadsOf(factsOf(facts)) : ofType(factsOf(facts), item.type);
-    have += Math.min(standing.length, atLeast);
-    target += atLeast;
-  }
-  return { label: resolveTutorialText(step.counter.label), have, target, highlight: step.counter.highlight ?? null };
+  const city = factsOf(facts);
+  const items = step.counter.items.map((item) => {
+    const target = counterTargetOf(item, city);
+    const have = Math.min(standingFor(item, city), target);
+    const sites = item.type === undefined ? [] : sitesOf(city, item.type).slice(0, target - have);
+    return { target, have, sites, highlight: item.highlight };
+  });
+  const sum = (valueOf) => items.reduce((total, item) => total + valueOf(item), 0);
+  const [have, target, underway] = [sum((item) => item.have), sum((item) => item.target), sum((item) => item.sites.length)];
+  const waitsForBuilders = items.some(({ sites }) => sites.some(({ hasBuilders }) => !hasBuilders));
+  const toOrder = items.find((item) => item.have + item.sites.length < item.target);
+  let highlight = null;
+  if (toOrder) highlight = toOrder.highlight;
+  else if (waitsForBuilders) highlight = WAY_TO_BUILDERS;
+  else if (underway > 0) highlight = WAY_TO_LET_TIME_RUN;
+  return { label: resolveTutorialText(step.counter.label), have, target, underway, waitsForBuilders, highlight };
 }
 
 /**
  * The dépêche of a step, its words resolved from the catalogs.
  * @param {TutorialStep} step a step with `news`
+ * @param {TutorialFacts} facts the city it is written for
  * @returns {{ title: string, body: string, teaser: string, action: { kind: 'buildTool', toolId: string } | null }}
  */
-export function tutorialDraftOf(step) {
+export function tutorialDraftOf(step, facts) {
   if (!step.news) throw new Error(`[tutorial] step "${step.id}" says nothing: it has no dépêche to draft`);
   return {
     title: resolveTutorialText(step.news.title),
     teaser: resolveTutorialText(step.news.teaser),
     blocking: step.news.blocking,
-    ...pageDraftOf(step.news),
+    ...pageDraftOf(step.news, facts),
   };
 }
 
 /** A page with its words resolved: `{ body, action, illustrations, image, choices: [{ label, page }], next }` (empty / null when it has none). */
-function pageDraftOf(page) {
+function pageDraftOf(page, facts) {
   return {
-    body: resolveTutorialText(page.body),
+    body: resolveTutorialText(page.body, facts),
     action: page.action ?? null,
     illustrations: page.illustrations ?? [],
     // The caption under the picture is a text of the catalog like any other: its tokens are resolved.
     image: page.image ? { ...page.image, ...(page.image.caption ? { caption: resolveTutorialText(page.image.caption) } : {}) } : null,
     legend: page.legend ?? [],
-    choices: (page.choices ?? []).map((choice) => ({ label: resolveTutorialText(choice.label), page: pageDraftOf(choice.page) })),
-    next: page.next ? pageDraftOf(page.next) : null,
+    choices: (page.choices ?? []).map((choice) => ({ label: resolveTutorialText(choice.label), page: pageDraftOf(choice.page, facts) })),
+    next: page.next ? pageDraftOf(page.next, facts) : null,
   };
 }
 
 /**
- * Whether a toast's moment is on: the player has reached its `step` (if it names one), its `when` all hold and none of its `unless` does.
- * @param {TutorialToast} toast
+ * Whether a dispatch's moment is on: the player has reached its `step` (if it names one), its `when` all hold and none of its `unless` does.
+ * @param {{ id: string, when?: TutorialCondition[], unless?: TutorialCondition[], step?: string }} moment
  * @param {TutorialFacts} facts
  * @param {ReadonlyArray<TutorialStep>} steps
  * @returns {boolean}
  */
-export function isTutorialMomentOn(toast, facts, steps) {
-  if (toast.step !== undefined) {
+export function isTutorialMomentOn(moment, facts, steps) {
+  if (moment.step !== undefined) {
     const current = currentTutorialStep(steps, facts);
-    const reached = current === null || steps.findIndex((step) => step.id === current.id) >= steps.findIndex((step) => step.id === toast.step);
+    const reached = current === null || steps.findIndex((step) => step.id === current.id) >= steps.findIndex((step) => step.id === moment.step);
     if (!reached) return false;
   }
-  return allHold(toast.id, toast.when ?? [], facts) && !(toast.unless ?? []).some((condition) => allHold(toast.id, [condition], facts));
-}
-
-/**
- * Whether the player has done what the toast points at: its `until` conditions all hold (a toast without `until` is never closed this way).
- * @param {TutorialToast} toast
- * @param {TutorialFacts} facts
- * @returns {boolean}
- */
-export function isTutorialToastDone(toast, facts) {
-  return toast.until !== undefined && allHold(toast.id, toast.until, facts);
-}
-
-/**
- * The toast as the player reads it, its words resolved from the catalogs.
- * @param {TutorialToast} toast
- * @returns {{ id: string, kind: 'info' | 'success' | 'warning', duration: number, priority: number, highlight: string | null, text: string }}
- */
-export function tutorialToastOf(toast) {
-  return { id: toast.id, kind: toast.kind, duration: toast.duration, priority: toast.priority, highlight: toast.highlight ?? null, text: resolveTutorialText(toast.text) };
+  return allHold(moment.id, moment.when ?? [], facts) && !(moment.unless ?? []).some((condition) => allHold(moment.id, [condition], facts));
 }

@@ -7,7 +7,6 @@ import { initPWA } from './pwa.js'
 import { gsap } from 'gsap'
 import infoPanelAnimations from './presentation/dom/shell/InfoPanelAnimations.js'
 import modalAnimations from './presentation/dom/shell/ModalAnimations.js'
-import './presentation/dom/shell/OrientationToast.js'
 
 const app = document.querySelector('#game-window')
 

@@ -30,7 +30,7 @@ import { staffFigureOf } from '../shared/building-catalog/staffingFigures.js';
 import { levelOfRow } from '../shared/building-identity/houseLevel.js';
 import { usedUpOf } from '../shared/population/MonthlyNeedPolicy.js';
 import { AdvanceTutorial } from '../contexts/gameplay/application/services/AdvanceTutorial.js';
-import { TUTORIAL_DISPATCHES, TUTORIAL_FIELD, TUTORIAL_START_TOOLS, TUTORIAL_STEPS, TUTORIAL_TOASTS } from '../contexts/gameplay/domain/catalogs/TutorialCatalog.js';
+import { TUTORIAL_DISPATCHES, TUTORIAL_FIELD, TUTORIAL_START_TOOLS, TUTORIAL_STEPS } from '../contexts/gameplay/domain/catalogs/TutorialCatalog.js';
 
 /** @type {ReturnType<typeof createGameplayContext>|null} */
 let sharedGameplay = null;
@@ -70,7 +70,10 @@ function createTutorialPorts() {
   return {
     facts: {
       async read() {
-        const rows = await getOrCreateConstructionContext().listAllBuildingRows();
+        const construction = getOrCreateConstructionContext();
+        const rows = await construction.listAllBuildingRows();
+        // A house built in the place of a tent is no building to come: the tent stands already.
+        const sites = (await construction.listSites()).filter((site) => site.replaces === null);
         // The buildings that show the no-work sprite: the very list the scene draws it from, never a second reading of the rows.
         const understaffed = new Set((await getOrCreateEmploymentContext().getCityEmploymentSummary()).understaffedBuildingIds);
         const turn = getSessionGameTime();
@@ -87,6 +90,8 @@ function createTutorialPorts() {
             // Months until it next comes (0 when it is on now).
             monthsToHarvest,
           },
+          sites: await Promise.all(sites.map(async (site) => ({ type: site.type, hasBuilders: await construction.canWorkOnSite(site) }))),
+          founders: await getOrCreateEmploymentContext().getFoundersByPost(),
           buildings: await Promise.all(rows.map(async (row) => ({
             type: row.type,
             pop: residentsCountOf(row),
@@ -180,7 +185,6 @@ export function createGameplayContext(deps = {}) {
     new AdvanceTutorial({
       steps: TUTORIAL_STEPS,
       dispatches: TUTORIAL_DISPATCHES,
-      toasts: TUTORIAL_TOASTS,
       startTools: TUTORIAL_START_TOOLS,
       isActive: isTutorialMode,
       ...createTutorialPorts(),

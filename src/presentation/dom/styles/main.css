@@ -104,7 +104,7 @@
 
     --z-index-panel: 10010;
     --z-index-legend: var(--z-index-hud-menu);
-    /* The loading screen covers every menu and panel of the game (the highest of them is the trade map, 20000); only the toasts are above it. */
+    /* The loading screen covers every menu and panel of the game (the highest of them is the trade map, 20000); only the game's messages are above it. */
     --z-index-loader: 100000;
     --z-index-info-panel: 10020;
     /* Draggable pop rail — above HUD chrome, below modals */
@@ -117,7 +117,7 @@
     --z-index-modal-over: 10035;
     /* A dépêche, a question or an explanation (news / confirm / notice modal): over every modal, so it is never hidden behind one */
     --z-index-modal-top: 10060;
-    /* Toasts: above everything, the loading screen included (errors and tips reach the player while the game loads). */
+    /* The game's messages (playerMessages.js): above everything, the loading screen included (errors and tips reach the player while the game loads). */
     --z-index-notification: 100001;
 
     --hud-fab-row-height: 48px;

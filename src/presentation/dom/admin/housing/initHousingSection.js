@@ -1,10 +1,9 @@
-import { formatEuro } from '../../../../contexts/accounting/presentation/formatMoney.js';
 import { MORTGAGE_PRUDENCES } from '../../../../shared/accounting-catalog/HousingFinanceCatalog.js';
 import { el } from '../../housing/dom.js';
 import { homeCards, homesLegend, homesPlan } from '../../housing/homesPlan.js';
 import { houseFileView } from '../../housing/houseFileView.js';
 import { bindStaticHelps } from '../../shell/HelpButton.js';
-import { showSuccessToast, showWarningToast } from '../../shell/ToastNotifier.js';
+import { tellPlayer } from '../../alerts/playerMessages.js';
 import { showActiveHamletNameIn } from '../hamletLabel.js';
 import { createSliderRow } from '../sliderRow.js';
 
@@ -39,15 +38,14 @@ class HousingSectionPresenter {
     bindStaticHelps(this.#element('admin-section-housing'));
     this.#element('housing-back').addEventListener('click', () => void this.showAll());
     this.#onAmount('housing-capital', async (amount) => {
-      if (await this.desk.giveCapital(amount)) showSuccessToast(`${formatEuro(amount)} apportés à la SCI.`);
-      else showWarningToast('La ville n’a pas cette somme.');
+      if (!(await this.desk.giveCapital(amount))) tellPlayer('refusal', 'La ville n’a pas cette somme.');
     });
     this.#onAmount('housing-fund', async (amount) => {
       const { fund, left, committed, free } = this.shown.fund;
       const [least, most] = [fund - (left - committed), fund + Math.max(0, free)];
       const wanted = Math.round(amount * 100);
-      if (wanted < least) showWarningToast(`Au moins ${euros(least)} : le reste est déjà prêté ou promis.`);
-      else if (wanted > most) showWarningToast(`Au plus ${euros(most)} : la ville n’a pas davantage.`);
+      if (wanted < least) tellPlayer('refusal', `Au moins ${euros(least)} : le reste est déjà prêté ou promis.`);
+      else if (wanted > most) tellPlayer('refusal', `Au plus ${euros(most)} : la ville n’a pas davantage.`);
       else await this.desk.setSettings({ mortgageFund: Math.round(amount) });
     });
   }
@@ -58,7 +56,7 @@ class HousingSectionPresenter {
     this.#element(`${id}-apply`).addEventListener('click', async () => {
       const amount = Number(input.value);
       if (input.value === '' || !Number.isInteger(amount) || amount < Number(input.min)) {
-        showWarningToast('Écrivez une somme entière, en euros.');
+        tellPlayer('refusal', 'Écrivez une somme entière, en euros.');
         return;
       }
       await use(amount);
