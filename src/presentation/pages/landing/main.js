@@ -2,8 +2,6 @@ import { setBootMode } from '../site/bootSession.js';
 import { bootAccount } from './account.js';
 import { describeDesktopBuild, isDesktopApp } from '../../../config/desktopApp.js';
 import { bootSiteChrome } from '../site/bootSiteChrome.js';
-import { followsLinkHere } from '../site/followsLinkHere.js';
-import loaderManager from '../../dom/shell/LoaderManager.js';
 import { ABOUT_PARAM } from '../site/siteLegalLinks.js';
 
 const WELCOME_SEEN_KEY = 'urbanicompta.welcomeNoticeSeen';
@@ -73,8 +71,7 @@ if (import.meta.env.DEV) {
 }
 
 document.querySelectorAll('[data-boot-mode]').forEach((el) => {
-  el.addEventListener('click', (event) => {
-    if (followsLinkHere(event)) loaderManager.leaveForGame();
+  el.addEventListener('click', () => {
     const mode = el.dataset.bootMode;
     if (mode) {
       setBootMode(mode);

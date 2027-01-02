@@ -19,11 +19,12 @@ import {
   clearMissionMapLayout,
 } from '../../../shared/gameplay/customMapLayout.js';
 import { bootSiteChrome } from '../site/bootSiteChrome.js';
-import loaderManager from '../../dom/shell/LoaderManager.js';
+import { openPage } from '../../dom/loading/pageOpening.js';
 import {
   deleteEditorMapById,
   loadAvailableEditorMaps,
   renderMapGrid,
+  renderMapNote,
   renderMyMapSection,
   uploadEditorMapFile,
 } from './mapLayoutPanel.js';
@@ -40,8 +41,10 @@ if (!listEl || !selectEl || !detailEl || !profileEl || !startNoteEl || !startBtn
   throw new Error('[missions] an element of the page is missing from missions.html');
 }
 
-/** @type {import('../../../contexts/world-layout/domain/EditorMapLayout.js').EditorMapSummary[]} */
-let mapSummaries = [];
+/** The maps of the open mission, the only one that needs them: null until they are read, and `mapsNote` then says where they are. */
+/** @type {import('../../../contexts/world-layout/domain/EditorMapLayout.js').EditorMapSummary[] | null} */
+let mapSummaries = null;
+let mapsNote = 'Lecture des cartes…';
 
 let selectedMissionId = STORY_MISSIONS[0]?.id ?? '';
 /** Carte choisie pour la mission open (public/maps), indépendante de l'id mission. */
@@ -78,7 +81,7 @@ function bindMyMapPanel() {
   const openEditorBtn = document.getElementById('mission-map-open-editor');
 
   openEditorBtn?.addEventListener('click', () => {
-    window.location.href = '/editor';
+    openPage('/editor');
   });
 
   const showStatus = (message, isError = false) => {
@@ -88,7 +91,8 @@ function bindMyMapPanel() {
     statusEl.classList.toggle('is-error', isError);
   };
 
-  renderMapGrid(
+  if (mapSummaries === null) renderMapNote(gridEl, mapsNote);
+  else renderMapGrid(
     gridEl,
     mapSummaries,
     selectedMapLayoutId,
@@ -151,7 +155,7 @@ function bindDifficulty() {
 /** What the land is, in a few words: the map's own size for a mission played on a map of the player's. */
 function factsOf(mission) {
   if (!isOpenMission(mission)) return [mission.land, `${mission.citySize} × ${mission.citySize} cases`];
-  const map = mapSummaries.find((summary) => summary.id === selectedMapLayoutId);
+  const map = mapSummaries?.find((summary) => summary.id === selectedMapLayoutId);
   return map ? [map.name, `${map.citySize} × ${map.citySize} cases`] : [];
 }
 
@@ -234,15 +238,20 @@ async function startMission() {
   } else {
     clearMissionMapLayout();
   }
-  loaderManager.leaveForGame();
-  window.location.href = '/game';
+  openPage('/game');
 }
 
 startBtn.addEventListener('click', () => void startMission());
 
-(async () => {
-  await refreshMaps();
-  renderMissionChoice();
-  selectMission(selectedMissionId);
-  await profiles.load();
+renderMissionChoice();
+selectMission(selectedMissionId);
+void profiles.load();
+void (async () => {
+  try {
+    await refreshMaps();
+  } catch (error) {
+    console.error('[missions] the maps could not be read:', error);
+    mapsNote = 'Les cartes n’ont pas pu être lues. Rechargez la page pour réessayer.';
+  }
+  if (isOpenMission(getSelectedMission())) renderDetail(getSelectedMission());
 })();

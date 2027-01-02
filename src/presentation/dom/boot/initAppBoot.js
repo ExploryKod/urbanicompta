@@ -46,8 +46,10 @@ import { initParametersPanel } from '../parametres/ParametersPanel.js';
 import { initMapFiltersPanel } from '../filters/MapFiltersPanel.js';
 import { mountCookieConsent } from '../../pages/site/mountCookieBanner.js';
 import { dropMarkupOfOtherPlace } from '../shell/webOnly.js';
+import { watchLinks } from '../loading/pageOpening.js';
 
 export async function initAppBoot() {
+  watchLinks();
   const assetManager = new SceneAssetManager();
 
   bindPopupManagerDeps({ pauseGame, playGame });

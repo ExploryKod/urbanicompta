@@ -64,6 +64,14 @@ export function renderMyMapSection() {
 /** A bin, after the name of a map: it deletes the map (the cross in the corner of its row said less). */
 const TRASH_ICON = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>`;
 
+/** What stands in the place of the maps while there are none to choose from. @param {HTMLElement} gridEl @param {string} text */
+export function renderMapNote(gridEl, text) {
+  const note = document.createElement('p');
+  note.className = 'mission-map-grid-empty';
+  note.textContent = text;
+  gridEl.replaceChildren(note);
+}
+
 /**
  * @param {HTMLElement} gridEl
  * @param {readonly EditorMapSummary[]} summaries

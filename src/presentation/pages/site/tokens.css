@@ -11,8 +11,6 @@
   --border-radius-small: 10px;
   --border-radius-medium: 12px;
   --text-xs-size: 14px;
-  /* The loading screen (loading-screen.css): above everything a page of the menu shows */
-  --z-index-loader: 100000;
 
   --site-bg: #f5f6f8;
   --site-surface: #fafafa;

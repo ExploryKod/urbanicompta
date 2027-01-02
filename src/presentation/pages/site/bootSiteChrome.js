@@ -1,6 +1,7 @@
 import '../../dom/shell/playLog.js';
 import { initPWA } from '../../../pwa.js';
 import { initUpdateNotice } from '../../dom/shell/updateNotice.js';
+import { pageIsOpen, watchLinks } from '../../dom/loading/pageOpening.js';
 import { dropMarkupOfOtherPlace } from '../../dom/shell/webOnly.js';
 import { mountSiteLegalFooter } from './mountSiteLegalFooter.js';
 import { mountCookieConsent } from './mountCookieBanner.js';
@@ -14,9 +15,13 @@ import { mountCookieConsent } from './mountCookieBanner.js';
  *
  * `infoLines` : lignes d'information de la page, dans le même pied de page.
  *
- * @param {{ cookieAutoOpen?: boolean, legalFooter?: boolean, beforeCookies?: Promise<void>, infoLines?: string[] }} [options]
+ * `opensLater` : la page attend encore des données avant de montrer quelque chose ; elle dit elle-même qu'elle est ouverte (`pageIsOpen`).
+ *
+ * @param {{ cookieAutoOpen?: boolean, legalFooter?: boolean, beforeCookies?: Promise<void>, infoLines?: string[], opensLater?: boolean }} [options]
  */
-export function bootSiteChrome({ cookieAutoOpen = false, legalFooter = true, beforeCookies = Promise.resolve(), infoLines } = {}) {
+export function bootSiteChrome({ cookieAutoOpen = false, legalFooter = true, beforeCookies = Promise.resolve(), infoLines, opensLater = false } = {}) {
+  watchLinks();
+  if (!opensLater) pageIsOpen();
   dropMarkupOfOtherPlace();
   initUpdateNotice();
   if (legalFooter) {

@@ -1010,11 +1010,13 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
     isTraveling = true;
     const wasPaused = Boolean(isPause);
     try {
+      await loaderManager.open('travel', 'constructions');
       // What was built in construction mode belongs to the hamlet being left: it is digested before leaving.
       await settlePendingChanges();
-      loaderManager.leaveForGame('page');
       game.pause();
+      await loaderManager.step('day');
       await game.settle();
+      await loaderManager.step('road');
       window.location.assign(`/game/${hamletId}`);
       return true;
     } catch (error) {

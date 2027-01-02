@@ -1,3 +1,4 @@
+import { openPage } from '../loading/pageOpening.js';
 /**
  * ObjectivesTracker - Gestion des objectifs financiers
  * Treasury via sessionApi.accounting
@@ -223,7 +224,7 @@ class ObjectivesTracker {
         
         // Gestionnaire pour rejouer (reload la page)
         replayAllBtn.addEventListener('click', () => {
-            window.location.href = '/';
+            openPage('/');
         });
         
         document.body.appendChild(overlay);

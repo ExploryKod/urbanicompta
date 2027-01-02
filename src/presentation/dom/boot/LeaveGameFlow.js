@@ -13,7 +13,7 @@ import { initGameMenuKey, openGameMenu } from '../saves/gameMenu.js';
  *
  * In the desktop application, closing the window opens the same menu; leaving from there closes the application instead of going home.
  *
- * The loader covers the game while it goes (the full-screen loader takes the clicks). The game is paused first and the day under way finishes, so no turn is
+ * The loading screen covers the game while it goes (and takes the clicks): a photo, a story, and what is really being done. The game is paused first and the day under way finishes, so no turn is
  * writing while the database goes. If the deletion fails the game is resumed and the error is raised, so the player is never left on a paused game with half a database.
  *
  * @param {{ pauseGame: () => void, playGame: () => void }} deps
@@ -25,16 +25,18 @@ export function initLeaveGame({ pauseGame, playGame }) {
 
   const goHome = () => window.location.assign(door.href);
 
-  async function leave(next = goHome) {
+  /** @param {() => unknown} next where the player goes @param {string} step how the loading screen says it */
+  async function leave(next, step) {
     if (leaving) return;
     leaving = true;
     logPlay('the player leaves the game');
     // The loader covers the game while the data goes: the player sees what is happening and cannot act on a game that is being deleted.
-    loaderManager.show('Fermeture de la partie…', { plain: true });
     pauseGame();
+    await loaderManager.open('leave', 'day');
     try {
       // Paused is not still: the day begun goes on, and would find its database gone.
       await getSessionGame().settle();
+      await loaderManager.step('erase');
       await deleteGameDatabase();
       forgetTabGame(sessionStorage);
     } catch (error) {
@@ -43,7 +45,8 @@ export function initLeaveGame({ pauseGame, playGame }) {
       playGame();
       throw new Error(`[leave] the game was not left: ${error.message}`, { cause: error });
     }
-    // The loader stays up until the home page replaces the game.
+    // The loading screen stays up until the home page replaces the game.
+    await loaderManager.step(step);
     await next();
   }
 
@@ -51,13 +54,13 @@ export function initLeaveGame({ pauseGame, playGame }) {
     // No game yet: nothing to lose, the window closes.
     if (!getSessionGame()) return;
     event.preventDefault();
-    if (!leaving) void openGameMenu({ leave: () => leave(quitDesktopApp) });
+    if (!leaving) void openGameMenu({ leave: () => leave(quitDesktopApp, 'quit') });
   });
-  initGameMenuKey({ leave: () => leave() });
+  initGameMenuKey({ leave: () => leave(goHome, 'home') });
   door.addEventListener('click', (event) => {
     // A click that opens the link elsewhere (a new tab, a new window) does not leave this game.
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    if (!leaving) void openGameMenu({ leave: () => leave() });
+    if (!leaving) void openGameMenu({ leave: () => leave(goHome, 'home') });
   });
 }

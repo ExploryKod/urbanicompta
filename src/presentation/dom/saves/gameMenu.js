@@ -6,6 +6,7 @@ import { NotLoggedIn, whoAmI } from '../../../composition/savesApi.js';
 import { getSessionGame } from '../../../composition/sessionRuntime.js';
 import { serverState } from '../../../composition/serverStatus.js';
 import { isDesktopApp } from '../../../config/desktopApp.js';
+import loaderManager from '../shell/LoaderManager.js';
 import { serverIndicator } from '../shell/serverIndicator.js';
 import { isEditorMode } from '../../../shared/gameplay/gameMode.js';
 import db from '../../../core/persistence/dexie/db.js';
@@ -36,6 +37,7 @@ export async function openGameMenu({ leave }) {
   const game = getSessionGame();
   if (open || !game) return;
   open = true;
+  loaderManager.prepare('leave');
   let resume = false;
   try {
     // What the construction mode built is digested before anything is saved.

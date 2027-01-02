@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { defineConfig, loadEnv } from 'vite'
+import { basename } from 'node:path'
 import { createMapsApiPlugin, createMapsIndexPlugin, resolveMapsDirectory } from './scripts/dev/mapsApiPlugin.mjs'
 import { createDevLogPlugin } from './scripts/dev/devLogPlugin.mjs'
 import { createDownloadsPlugin } from './scripts/dev/downloadsPlugin.mjs'
 import { pageOf } from './desktop/siteRoutes.mjs'
-import { loadingScreenHtml } from './src/presentation/dom/loading/waitingRoomMarkup.js'
+import { pageOpeningHtml } from './src/presentation/dom/loading/pageOpeningMarkup.js'
+import { WAITING_ROOM_SCRIPT, loadingScreenHtml, sheetsAfterLoadingScreen } from './src/presentation/dom/loading/waitingRoomMarkup.js'
 
 const mapsDir = resolveMapsDirectory(__dirname)
 
@@ -75,7 +77,45 @@ export default defineConfig(({ mode }) => {
       name: 'inject-loading-screen',
       transformIndexHtml: {
         order: 'pre',
-        handler: (html) => html.replace(/<!-- loading-screen: (shown|hidden) -->/, (_, state) => loadingScreenHtml({ shown: state === 'shown' })),
+        handler(html) {
+          const state = /<!-- loading-screen: (shown|hidden) -->/.exec(html)
+          if (!state) return html
+          const shown = state[1] === 'shown'
+          const preview = (photo) => `data:image/webp;base64,${readFileSync(resolve(__dirname, `public/images/waiting-room/${photo}-160.webp`), 'base64')}`
+          return {
+            html: html.replace(state[0], () => loadingScreenHtml({ shown, preview })),
+            tags: shown ? [{ tag: 'script', attrs: { src: WAITING_ROOM_SCRIPT }, injectTo: 'head-prepend' }] : [],
+          }
+        },
+      },
+    },
+    {
+      // The bar that says which page opens, first in the body of each (the loading screen's sheet has its style already).
+      name: 'inject-page-opening',
+      transformIndexHtml: {
+        order: 'pre',
+        handler(html, { filename }) {
+          const name = basename(filename, '.html')
+          const opening = pageOpeningHtml(name === 'index' ? '/' : `/${name}`)
+          if (opening === null) return html
+          return {
+            html: html.replace(/<body[^>]*>/, (body) => body + opening),
+            tags: html.includes('/loading-screen.css') ? [] : [{ tag: 'link', attrs: { rel: 'stylesheet', href: '/src/presentation/dom/styles/loading-bar.css' }, injectTo: 'head' }],
+          }
+        },
+      },
+    },
+    {
+      // (after Vite has written the built sheets in the page)
+      name: 'loading-screen-before-the-sheets',
+      transformIndexHtml: {
+        order: 'post',
+        handler(html, { bundle }) {
+          const isScreenSheet = bundle
+            ? (href) => Object.values(bundle).some((file) => href.endsWith(`/${file.fileName}`) && String(file.source).includes('.waiting-room__photo'))
+            : (href) => href.includes('/loading-screen.css')
+          return sheetsAfterLoadingScreen(html, isScreenSheet)
+        },
       },
     },
     {

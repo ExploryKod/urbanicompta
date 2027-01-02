@@ -25,7 +25,7 @@ async function currentPseudo() {
 
 /** Loads a saved game, under the loading screen; one that cannot be read leaves the player on the list, which says why. */
 async function load(save) {
-  loaderManager.leaveForGame('save');
+  void loaderManager.open('enter', 'save');
   try {
     await openSavedGame(save);
   } catch (error) {

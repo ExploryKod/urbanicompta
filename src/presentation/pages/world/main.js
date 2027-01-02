@@ -1,12 +1,11 @@
 import { bootSiteChrome } from '../site/bootSiteChrome.js';
-import { followsLinkHere } from '../site/followsLinkHere.js';
-import loaderManager from '../../dom/shell/LoaderManager.js';
+import { pageIsOpen } from '../../dom/loading/pageOpening.js';
 import { redirectToLandingUnlessWorldEntryAllowed } from '../site/bootSession.js';
 import { bootMapContexts } from '../../../composition/bootMapContexts.js';
 import { WorldMapController } from '../../dom/maps/WorldMapController.js';
 import { initCheatCodePrompt } from '../../dom/shell/CheatCodePrompt.js';
 
-bootSiteChrome({ legalFooter: false });
+bootSiteChrome({ legalFooter: false, opensLater: true });
 
 async function main() {
   if (redirectToLandingUnlessWorldEntryAllowed()) {
@@ -21,8 +20,8 @@ async function main() {
   const fromHamlet = new URLSearchParams(window.location.search).get('hamlet');
   const { mapApi } = await bootMapContexts({ hamletId: fromHamlet });
   const exitLink = document.querySelector('.map-page-exit-btn');
-  if (exitLink && fromHamlet) exitLink.href = `/game/${fromHamlet}`;
-  exitLink?.addEventListener('click', (event) => { if (followsLinkHere(event)) loaderManager.leaveForGame(); });
+  if (!exitLink) throw new Error('[world] .map-page-exit-btn is missing from world.html');
+  if (fromHamlet) exitLink.href = `/game/${fromHamlet}`;
   initCheatCodePrompt();
   const controller = new WorldMapController(root, { mapApi });
   await controller.init();
@@ -30,4 +29,4 @@ async function main() {
 
 main().catch((error) => {
   console.error('[world] bootstrap failed:', error);
-});
+}).finally(pageIsOpen);

@@ -1,5 +1,6 @@
 import { getSessionGame } from '../../../composition/sessionRuntime.js';
 import { deleteGameDatabase } from '../../../core/persistence/dexie/db.js';
+import loaderManager from '../shell/LoaderManager.js';
 
 /** The game's own database: deleted by the game itself (through its own connection, which a raw deletion would wait on), so it is not deleted a second time here. */
 const GAME_DATABASE = 'urbanicomptaDb';
@@ -26,6 +27,7 @@ function resetLocalStorage() {
  * deleted (cheat codes included; the next game creates its own), then back to the menu.
  */
 export async function performReset() {
+  await loaderManager.open('leave', 'day');
   try {
     // The day begun finishes first: it would find its database gone.
     const game = getSessionGame();
@@ -34,6 +36,7 @@ export async function performReset() {
       await game.settle();
     }
 
+    await loaderManager.step('erase');
     if ('serviceWorker' in navigator) {
       const registrations = await navigator.serviceWorker.getRegistrations();
       for (const registration of registrations) {
@@ -61,8 +64,10 @@ export async function performReset() {
       }
     }
 
+    await loaderManager.step('home');
     window.location.replace('/');
   } catch (error) {
+    loaderManager.hide();
     throw new Error(`[reset] the game was not reset: ${error.message}`, { cause: error });
   }
 }
