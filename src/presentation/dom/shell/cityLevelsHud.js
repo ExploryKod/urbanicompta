@@ -9,7 +9,7 @@ import { CITY_MEAL_WORDS } from '../../../shared/population/MealCatalog.js';
 import { arrivalsList, explorersList } from './arrivalsList.js';
 import { FUNDS_SHOWN_EVENT } from './budgetPulseHud.js';
 import { helpButton } from './HelpButton.js';
-import { levelGauges, levelTitle } from './levelGauges.js';
+import { levelGauges, levelTitle, prestigeGauges } from './levelGauges.js';
 import { addGoodsTables, needGauges, needsMetOf } from './needGauges.js';
 
 const NEEDS = 'needs';
@@ -54,6 +54,9 @@ function chipOf(kind) {
   return { button, figure };
 }
 
+/** Why a level has no figure yet. */
+const NOT_MEASURED = { prestige: 'Il se mesure à la fin de chaque journée.', health: 'Les fondateurs ne tombent pas malades : elle se mesure dès qu’un groupe s’installe.' };
+
 /** What a chip says: its figure (null when there is nothing to measure yet) and the same in words. */
 function sayingOf(kind, reading) {
   if (kind !== NEEDS) return { figure: reading.level === null ? null : String(reading.level), words: levelTitle(kind, reading.level) };
@@ -74,9 +77,8 @@ function drawPanel(panel, kind, reading, readFlows) {
     readFlows().then((flows) => addGoodsTables(gauges, flows), (error) => console.error('[city-levels] the goods of the city could not be read:', error));
     return;
   }
-  panel.append(reading.level === null
-    ? el('p', 'level-gauges__goal', 'Les fondateurs ne tombent pas malades : elle se mesure dès qu’un groupe s’installe.')
-    : levelGauges(kind, reading));
+  if (reading.level === null) panel.append(el('p', 'level-gauges__goal', NOT_MEASURED[kind]));
+  else panel.append(kind === 'prestige' ? prestigeGauges(reading) : levelGauges(kind, reading));
   if (kind !== 'prestige') return;
   title.append(helpButton('city.prestige'));
   const arrivals = arrivalsList(reading.arrivals, reading.turn);

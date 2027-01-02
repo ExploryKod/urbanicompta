@@ -20,6 +20,7 @@ import {
   KENNEY_NATURE_TERRAIN_COUNT,
 } from '../../../src/shared/editor-catalog/kenneyNatureKitManifest.generated.js';
 import { NATURE_PROP_CATALOG, PLANTATION_PROP_IDS } from '../../../src/shared/editor-catalog/naturePropCatalog.js';
+import { CASTLE_KIT_HEIGHTS } from '../../../src/shared/editor-catalog/castleRuin.js';
 import { TERRAIN_CATALOG } from '../../../src/shared/terrain-catalog/terrainCatalog.js';
 
 describe('classifyKenneyNatureAsset', () => {
@@ -87,8 +88,8 @@ describe('kenneyNatureKitManifest', () => {
     expect(EDITOR_TERRAIN_TOOL_IDS).toHaveLength(KENNEY_NATURE_TERRAIN_COUNT);
     expect(EDITOR_NATURE_TOOL_IDS).toHaveLength(KENNEY_NATURE_PROP_COUNT);
     expect(Object.keys(EDITOR_TOOL_META)).toHaveLength(329);
-    // The nature kit's props, and the three of the mini-forest kit the game plants (not offered to the editor)
-    expect(Object.keys(NATURE_PROP_CATALOG)).toHaveLength(KENNEY_NATURE_PROP_COUNT + Object.keys(PLANTATION_PROP_IDS).length);
+    // The nature kit's props, the three of the mini-forest kit the game plants and the pieces of the abandoned castle (not offered to the editor)
+    expect(Object.keys(NATURE_PROP_CATALOG)).toHaveLength(KENNEY_NATURE_PROP_COUNT + Object.keys(PLANTATION_PROP_IDS).length + Object.keys(CASTLE_KIT_HEIGHTS).length);
     expect(Object.keys(TERRAIN_CATALOG).length).toBeGreaterThanOrEqual(KENNEY_NATURE_TERRAIN_COUNT);
   });
 

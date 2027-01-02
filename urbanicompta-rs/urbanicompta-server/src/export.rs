@@ -205,14 +205,18 @@ fn fields(building: &Building, is_house: bool) -> Map<String, Value> {
         }
     }
     if let Some(table) = &building.meal_table {
-        put("mealTable", json!({
+        let mut eaten = json!({
             "fresh": table.fresh, "lastEaten": table.last_eaten, "reserve": table.reserve, "onTheWay": table.on_the_way, "brought": table.brought, "eaten": table.eaten,
             "missed": table.missed, "hunger": table.hunger,
             "drank": { "clean": table.drank.clean, "boiled": table.drank.boiled, "raw": table.drank.raw, "juice": table.drank.juice }, "thirst": table.thirst, "tap": table.tap,
             "fire": {
                 "hearth": table.fire.hearth, "onTheWay": table.fire.on_the_way, "brought": table.fire.brought, "asked": table.fire.asked, "burnt": table.fire.burnt, "cold": table.fire.cold,
             },
-        }));
+        });
+        if table.from_castle > 0 {
+            eaten["fromCastle"] = json!(table.from_castle);
+        }
+        put("mealTable", eaten);
     }
     if let Some(held) = &building.wild_reserve {
         put("wildReserve", json!(held));

@@ -19,7 +19,7 @@ export function needCoverOf({ people, covered, held, perDay, renewed }) {
 }
 
 /**
- * The food, in meals, one a day each. Covered: those who ate on the last day and will on the next, with what is held and what a day of gathering brings. What the producers have not sold yet
+ * The food, in meals, one a day each. Covered: those who ate on the last day and will on the next, with what is held and what a day of gathering, or the castle's old granary, brings. What the producers have not sold yet
  * cannot be eaten: it is told apart (`atProducers`) and not counted. Nor is what no working market brings to the tables (`outOfReach`, a part of `inMarkets` and `inHubs`): a reserve of 35 days that
  * nobody can eat is none.
  * @param {{ people: number, inHouses: number, inMarkets: number, inHubs: number, outOfReach: number, atProducers: number, gathered: number, houses: ReadonlyArray<{ mealTable?: object | null }> }} food `gathered`: brought back on the last day
@@ -27,9 +27,9 @@ export function needCoverOf({ people, covered, held, perDay, renewed }) {
 export function foodCoverOf({ houses, ...food }) {
   const { people, inHouses, inMarkets, inHubs, outOfReach, gathered } = food;
   const held = inHouses + inMarkets + inHubs - outOfReach;
-  const { missing, wild, market } = mealsOfHouses(houses);
+  const { missing, wild, market, castle } = mealsOfHouses(houses);
   const missed = Math.min(people, Math.ceil(missing));
-  return { ...food, missed, eaten: { wild, market }, ...needCoverOf({ people, covered: Math.min(people - missed, held + gathered), held, perDay: people, renewed: gathered }) };
+  return { ...food, missed, eaten: { wild, market, castle }, ...needCoverOf({ people, covered: Math.min(people - missed, held + gathered + castle), held, perDay: people, renewed: gathered + castle }) };
 }
 
 /**

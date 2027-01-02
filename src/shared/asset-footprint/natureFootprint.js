@@ -9,6 +9,8 @@ export const NATURE_FOOTPRINT = Object.freeze({
   'Boulder-001': Object.freeze({ width: 1, depth: 1 }),
   'Bush-Berries': Object.freeze({ width: 1, depth: 1 }),
   'Cactus-Pear': Object.freeze({ width: 1, depth: 1 }),
+  'Castle-Ruin': Object.freeze({ width: 1, depth: 1 }),
+  'Castle-Rubble': Object.freeze({ width: 1, depth: 1 }),
   'Nature-Piece': Object.freeze({ width: 1, depth: 1 }),
   'Tree-Arbuste': Object.freeze({ width: 1, depth: 1 }),
   'Tree-Chene': Object.freeze({ width: 1, depth: 1 }),

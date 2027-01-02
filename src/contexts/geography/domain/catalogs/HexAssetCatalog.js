@@ -7,7 +7,7 @@
  * Frame names in XML include the `.png` suffix — use `kenneyFrameName()` when building from a stem.
  *
  * Map rendering policy: Kenney sprites are the visual source of truth. Only place hex tiles
- * that resolve here; never invent placeholders (e.g. no water hex — ocean is a flat background).
+ * that resolve here; never invent placeholders. The pack has no water: the canvas draws the sea, the lakes and the rivers in flat colours.
  *
  * Terrain frame picks come from `kenneyTerrainCatalog.json` (run `pnpm classify:kenney-hex`).
  * Grass, Dirt, DarkDirt, Sand, and Stone tiles are curated under `PNG/Tiles/Terrain/{Biome}/{category}/`.
@@ -71,6 +71,8 @@ const terrainFillFrames = terrainCatalog.gameplayFillDefaults;
 export const KENNEY_HEX_GAMEPLAY_SPRITES = Object.freeze({
   grassland: { atlas: 'terrain', frame: terrainFillFrames.grassland },
   coast: { atlas: 'terrain', frame: terrainFillFrames.coast },
+  sand: { atlas: 'terrain', frame: 'sand_07.png' },
+  cacti: { atlas: 'terrain', frame: 'sand_13.png' },
   desert: { atlas: 'terrain', frame: terrainFillFrames.desert },
   hill: { atlas: 'terrain', frame: terrainFillFrames.hill },
   mountain: { atlas: 'terrain', frame: terrainFillFrames.mountain },

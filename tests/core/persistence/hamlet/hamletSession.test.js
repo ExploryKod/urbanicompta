@@ -34,6 +34,12 @@ describe('hamlet session — identity by UUID', () => {
     expect(hamlets.map((h) => h.slug).sort()).toEqual(HAMLET_CATALOG.map((p) => p.slug).sort());
   });
 
+  test('the starting hamlet bears the name of the profile the game began with, and keeps it', async () => {
+    await ensureHamletCatalog({ profileName: 'Amaury' });
+    await ensureHamletCatalog({ profileName: 'Zoé' });
+    expect((await listHamlets())[0].name).toBe('Hameau Amaury');
+  });
+
   test('listHamlets follows the catalogue order, whatever the UUIDs', async () => {
     await ensureHamletCatalog();
     const hamlets = await listHamlets();

@@ -20,10 +20,11 @@ export {
   getKenneyAtlas,
 } from '../contexts/geography/domain/catalogs/HexAssetCatalog.js';
 
+export { natureSharesOf } from '../contexts/geography/domain/policies/HamletLandPolicy.js';
+
 export {
   WORLD_MAP_HEX_SIZE,
-  WORLD_MAP_LAND_TILES,
-  WORLD_MAP_LAND_HEX_KEYS,
-  isWorldMapLandHex,
-  isWorldMapShorelineHex,
+  WORLD_RIVERS,
+  isWater,
+  worldTileAt,
 } from '../contexts/geography/domain/world/worldMapDefinition.js';

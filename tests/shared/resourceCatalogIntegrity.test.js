@@ -114,6 +114,10 @@ describe('no good is named in code', () => {
     'presentation/three/assets/',
     'shared/resource-catalog/',
     'shared/trade-catalog/',
+    // (what each kind of land of the world map gives)
+    'contexts/geography/domain/catalogs/WorldTerrainCatalog.js',
+    'shared/construction-catalog/CastleCatalog.js',
+    'shared/editor-catalog/castleRuin.js',
   ];
   /**
    * Known, documented exceptions — a per-farm-type accounting screen whose rows

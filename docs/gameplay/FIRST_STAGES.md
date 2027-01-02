@@ -247,6 +247,20 @@ Chaque maison, tente comprise, allume un feu chaque jour. Les mêmes bûches cha
 
 Un mort au plus par crise, le plus faible. Les fondateurs tombent malades mais n'en meurent pas. Ce sont des premières valeurs, à régler en jouant.
 
+## Le château : le déconstruire ou le garder
+
+Le premier choix de la partie, possible aussi n'importe quel jour après, depuis la fiche du château : **une ressource tout de suite, ou une ressource pour plus tard**. Déconstruire ne se rattrape pas. Chiffres : `CastleCatalog.js` et `castleRuin.js` (ce que contient chaque pan de mur) ; règle : `castle.rs`.
+
+- **Déconstruire** ouvre un vrai chantier (`dismantling`), gratuit, fait par ceux qui bâtissent sans salaire, six au plus. Il attend dans la dernière case de priorité : les premières tentes passent avant.
+  Les murs tombent un par un avec le travail. Chacun laisse un tas de **pierre et de bois** (`Castle-Rubble`) que les autres chantiers prennent **avant** la nature, à n'importe quelle distance : ce qui est déjà taillé épargne les arbres.
+- **Pendant six mois à partir de la décision**, son grenier et son puits nourrissent **toute la ville**, habitants venus ensuite compris. Le grenier passe en dernier : on mange d'abord ce qu'on a cueilli, puis les paniers du marché.
+  Sinon les marchés ne vendraient plus rien pendant six mois, et la première chaîne ne démarrerait pas.
+- **Son eau est mauvaise** : dans **chaque maison** qui en boit, deux malades au bout d'un mois, puis deux autres au bout de trois. Plus la ville est peuplée, plus il y a de malades, et hors du campement les plus faibles peuvent en mourir.
+  Une maison qui n'a bu que de l'eau filtrée est épargnée. Ces jours-là sont fixés, pas tirés au sort : le tirage ordinaire de l'eau brute ne s'y ajoute pas.
+- **Garder** le château en fait un **exploit** de la ville : 40 points d'un coup dans la barre « Exploits » du **prestige** (`FeatCatalog.js`, `is_kept`), de quoi tenir cet atout jusqu'au niveau 3. Voir [IMMIGRATION_AND_PRESTIGE.md](IMMIGRATION_AND_PRESTIGE.md). C'est un gain pour plus tard.
+  Il vaut tant que le château est debout, même sans réponse du joueur, et cesse dès la décision de déconstruire : sinon on garderait le prestige en mangeant les vivres. Le **tourisme**, annoncé au joueur, n'existe pas encore dans le jeu : c'est la prochaine étape.
+- La décision est une ligne informative du journal (`info_castle_dismantled`, `info_castle_kept`), gardée par la purge ; rien d'autre ne la stocke. Annuler le chantier ne fait perdre ni les vivres ni le travail fait : il se reprend où il en était.
+
 ## Ce que le joueur en lit
 
 - **Tutoriel** (`TutorialCatalog.js`) : fondateurs bâtisseurs (l'écran Travail y est expliqué), routes, citerne et bûches, que des fondateurs font tourner, grenier, qui attend ses commerçants, premières maisons, dépôt, champs, marché.
@@ -256,6 +270,11 @@ Un mort au plus par crise, le plus faible. Les fondateurs tombent malades mais n
 
 | Dépêche | Quand | Ce qu'elle ouvre |
 |---|---|---|
+| `castle-found` | Tout au début, là où le château abandonné se dresse : les fondateurs le trouvent, et le trésor dedans | |
+| `castle-choice` | Juste après : déconstruire le château, ou le garder (ci-dessous) | |
+| `castle-kept` | Le joueur le garde : du prestige, et un jour peut-être du tourisme | |
+| `castle-water-illness` | Un mois, puis trois mois après la décision de déconstruire : deux malades à chaque fois dans chaque maison qui boit son eau | |
+| `castle-stores-low` | Un mois avant que ses vivres ne manquent | Travail |
 | `starting-fortune` | Avant le premier jour : partager le travail, les six métiers, deux façons de commencer | Travail |
 | `granary-needed` | Un champ et un marché qui emploie (hors tutoriel, qui a son étape `reserve`) : le mois où la récolte manquera, les deux prix, qui les champs servent d'abord | |
 | `share-treasure` | Des habitants cueillent sans être payés et un foyer sans salaire commence à se plaindre : ce que coûterait la cueillette payée, et combien de mois le trésor tiendrait | Services |

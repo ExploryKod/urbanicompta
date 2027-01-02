@@ -257,6 +257,8 @@ function drawRailMeals() {
     const meals = railHud.meals;
     if (!meals) return;
     for (const [key, node] of Object.entries(popMealNodes)) setHudCount(node, key === 'missing' ? Math.ceil(meals[key]) : meals[key]);
+    // Only a city that lives on the castle has a row for it.
+    if (popMealNodes.castle) popMealNodes.castle.closest('.pop-group-row').hidden = meals.castle === 0;
     popMealNodes.missing?.classList.toggle('pop-detail-value--lack', meals.missing > 0);
 }
 

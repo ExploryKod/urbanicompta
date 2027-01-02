@@ -1,4 +1,5 @@
 import { buildWorldMapView } from '../contexts/geography/application/queries/buildWorldMapView.js';
+import { describeWorldHex } from '../contexts/geography/application/queries/describeWorldHex.js';
 import { listHamletsWithAccess } from '../core/persistence/hamlet/hamletAccess.js';
 import { getActiveHamletId } from '../core/persistence/hamlet/hamletSession.js';
 import { getOrCreateTradeContext } from './createTradeContext.js';
@@ -9,6 +10,8 @@ export function createMapSessionApi() {
     async getWorldMapView() {
       return buildWorldMapView({ listHamletsWithAccess, getActiveHamletId });
     },
+
+    describeWorldHex,
 
     /**
      * Trade relation + full sale history for a city.

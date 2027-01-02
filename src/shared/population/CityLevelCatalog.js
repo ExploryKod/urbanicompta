@@ -2,12 +2,14 @@ import { PRESTIGE_LEVELS, UNKNOWN_CITY_LABEL } from './ImmigrationCatalog.js';
 
 /**
  * The three levels of the city the HUD always shows: prestige, economy, health. A level is a step with its own figures: what it asks (`asks`), one threshold for each factor it looks at.
- * It holds as long as every threshold is met, and those of the steps before it. First values, to tune by playing; the rule is LevelPolicy.js, where the measures come from is cityLevels.js.
+ * It holds as long as every threshold is met, and those of the steps before it (LevelPolicy.js); the prestige only asks for some of them (PRESTIGE_LEVELS) and is judged by the server. First values, to tune
+ * by playing; where the measures come from is cityLevels.js.
  */
 
 /** What a step can ask for: the word and the sign the player reads, and the unit of its figure. */
 export const LEVEL_FACTORS = Object.freeze({
   inhabitants: Object.freeze({ label: 'Habitants', emoji: '👥', unit: '' }),
+  feats: Object.freeze({ label: 'Exploits', emoji: '🏆', unit: ' pts' }),
   partners: Object.freeze({ label: 'Villes avec qui l’on échange', emoji: '🤝', unit: '' }),
   food: Object.freeze({ label: 'Alimentation', emoji: '🍞', unit: ' %' }),
   health: Object.freeze({ label: 'Santé physique', emoji: '❤️', unit: ' %' }),

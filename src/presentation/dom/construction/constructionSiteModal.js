@@ -1,6 +1,7 @@
 import { billedOf, needsOfSite, sitePercent, subsidyOf, tradesOnSite } from '../../../contexts/construction/application/queries/ReadConstructionSite.js';
 import { formatEuro } from '../../../contexts/accounting/presentation/formatMoney.js';
 import { siteCompanyTypes } from '../../../shared/building-catalog/siteCrewQueries.js';
+import { CASTLE_SITE_KIND } from '../../../shared/construction-catalog/CastleCatalog.js';
 import { DEFAULT_SITE_PRIORITY, TENT_SITE_KIND, SITE_GATHERING_RANGE, SITE_GOOD_VALUES, SITE_WAITS } from '../../../shared/construction-catalog/ConstructionSiteCatalog.js';
 import { companyCanBuild, kindOfSite } from '../../../shared/construction-catalog/constructionSiteQueries.js';
 import { BUILDER_POST, FOUNDER_POSTS } from '../../../shared/population/FounderPostCatalog.js';
@@ -13,8 +14,11 @@ import { capitalNote, companyCanJoin } from './siteCost.js';
 
 /** @typedef {import('../../../contexts/construction/domain/policies/SiteWorkPolicy.js').ConstructionSite} ConstructionSite */
 
-/** What a site builds, in the player's words. @param {{ type: string, replaces: string | null }} site */
-export const siteName = (site) => (kindOfSite(site) === TENT_SITE_KIND ? `${buildingName(site.type)} (tente)` : buildingName(site.type));
+/** What the kind of a site adds to the name of the building. */
+const NAME_NOTES = Object.freeze({ [TENT_SITE_KIND]: ' (tente)', [CASTLE_SITE_KIND]: ' (à déconstruire)' });
+
+/** What a site builds, or takes down, in the player's words. @param {{ type: string, replaces: string | null }} site */
+export const siteName = (site) => `${buildingName(site.type)}${NAME_NOTES[kindOfSite(site)] ?? ''}`;
 
 function howToFind(skill) {
   if (skill === FIRST_HOUSES_SKILL) {
@@ -90,8 +94,12 @@ function textOf(site, freeBuilders) {
   const builders = tradesOnSite(site, freeBuilders).map((skill) => (skill === FIRST_HOUSES_SKILL
     ? 'Les **fondateurs** et les habitants **sans emploi** bâtissent sans salaire, si vous les y mettez. Qui a faim travaille moins.'
     : `« **${getSkillDisplay(skill).label}** » : les salariés de l’entreprise de chantier.`)).join('\n\n');
+  // A site that takes something down brings nothing and costs nothing: it gives.
+  const works = kindOfSite(site) === CASTLE_SITE_KIND
+    ? ['**Gratuit**. Chaque mur tombé laisse de la **pierre** et du **bois** : vos autres chantiers les prennent avant ceux de la nature.']
+    : [...costOf(site, freeBuilders), '## Matériaux apportés', goods.join('\n')];
   return [
-    stateOf(site, needs, freeBuilders), ...costOf(site, freeBuilders), '## Matériaux apportés', goods.join('\n'), `## Bâtisseurs (${needs.maxBuilders} au plus)`, builders,
+    stateOf(site, needs, freeBuilders), ...works, `## Bâtisseurs (${needs.maxBuilders} au plus)`, builders,
   ].join('\n\n');
 }
 
@@ -162,9 +170,10 @@ export const siteLossText = (billed) => `${billed > 0 ? `Le travail déjà factu
 /** @param {ReadonlyArray<ConstructionSite>} sites @returns {Promise<boolean>} */
 export function confirmSiteCancellation(sites) {
   const billed = sites.reduce((sum, site) => sum + billedOf(site), 0) / 100;
+  const takesDown = sites.every((site) => kindOfSite(site) === CASTLE_SITE_KIND);
   return confirmModal({
     title: sites.length > 1 ? `Annuler ${sites.length} chantiers ?` : 'Annuler ce chantier ?',
-    message: siteLossText(billed),
+    message: takesDown ? 'Les murs déjà tombés ne se relèvent pas. Vous pourrez **reprendre** ce chantier depuis la fiche du château.' : siteLossText(billed),
     items: sites.length > 1 ? sites.map((site) => `${siteName(site)} (${sitePercent(site)} %)`) : [],
     confirmLabel: 'Annuler le chantier',
     cancelLabel: 'Continuer les travaux',

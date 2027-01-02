@@ -41,9 +41,12 @@ import {
   getProfileName,
   redirectToLandingUnlessEntryAllowed,
 } from '../../pages/site/bootSession.js';
+import { readLastProfile } from '../../../shared/player-identity/lastProfile.js';
 import { getMissionById } from '../../pages/missions/missionCatalog.js';
 import { loadEditorMapLayout } from '../../../contexts/world-layout/application/queries/LoadEditorMapLayout.js';
 import { getEditorMapRepository } from '../../../composition/editorMapRepository.js';
+import { createCastleChoice } from './castleChoice.js';
+import { CASTLE_RUIN_TYPE } from '../../../shared/editor-catalog/castleRuin.js';
 import { setMissionMapLayoutId, getMissionMapLayoutId, clearMissionMapLayout, peekPendingEditorMap } from '../../../shared/gameplay/customMapLayout.js';
 import { readEditorMapDocument } from '../../../contexts/world-layout/application/queries/EditorMapDocument.js';
 import {
@@ -196,7 +199,7 @@ export async function bootstrapGameSession(assetManager) {
       const { loadPrefab, START_PREFAB_ID } = await import('../../../shared/prefabs/prefabCatalog.js');
       await loaderManager.step('prefab');
       const prefab = await loadPrefab(START_PREFAB_ID);
-      await importPrefab(prefab);
+      await importPrefab(prefab, { profileName: readLastProfile() });
       prefabCitySize = prefab.citySize;
     } else {
       throw new Error(PREFAB_DEV_ONLY);
@@ -215,6 +218,7 @@ export async function bootstrapGameSession(assetManager) {
   await loaderManager.step('hamlets');
   const activeHamletId = await ensureHamletCatalog({
     requestedId: isNewGame ? null : parseGameHamletPath(window.location.pathname),
+    profileName: readLastProfile(),
   });
   // The address names the active hamlet before the game exists: the game never starts on a bare /game.
   if (parseGameHamletPath(window.location.pathname) !== activeHamletId) {
@@ -351,6 +355,10 @@ export async function bootstrapGameSession(assetManager) {
   initSupplyBalancePopup({ supply: sessionApi.supply, housing: sessionApi.housing, popupManager });
   initEconomyPopup({ supply: sessionApi.supply, accounting: sessionApi.accounting, popupManager });
 
+  // The abandoned castle: whether the choice is still to make, and the two answers, for the dépêche and for its own sheet.
+  const castleChoice = await createCastleChoice({ castle: sessionApi.construction.castle, game, getGameTime, presentNews: presentIncomingNewsEvents });
+  registerAppService('castleChoice', castleChoice);
+
   if (sessionApi.intelligence) {
     initArchivesPanel({ intelligence: sessionApi.intelligence, popupManager });
     initTutorialHistory({ intelligence: sessionApi.intelligence, popupManager });
@@ -379,8 +387,8 @@ export async function bootstrapGameSession(assetManager) {
   }
 
   // A hamlet that begins opens with a prelude at turn 0, before the first day: the founder's story (the tutorial's, when the player chose it), then the
-  // dépêche of the treasure found on the way, which is the city's starting funds. The game's clock and construction were held at boot
-  // (bootTreasuryHud); the funds show, and day 1 starts, once the player has read both. (A saved game or the starter city has funds of its
+  // dépêche of the abandoned castle and the treasure found in it (where it stands on the map), which is the city's starting funds, and the one that says how to begin. The game's clock and construction were held at boot
+  // (bootTreasuryHud); the funds show, and day 1 starts, once the player has read them. (A saved game or the starter city has funds of its
   // own: no prelude.)
   if (foundsHamlet) {
     const announcesGift = !isEditorMode() && Boolean(sessionApi.intelligence);
@@ -398,7 +406,21 @@ export async function bootstrapGameSession(assetManager) {
         await tutorial.waitForClose();
       }
       if (announcesGift) {
-        await sessionApi.intelligence.announceMilestone({ milestoneId: 'starting-fortune', turn: getGameTime(), params: { amountLabel: formatEuro(funds), foragerPortions: await sessionApi.supply.getForagerPortions() } });
+        if ((await sessionApi.construction.listAllBuildingRows()).some((row) => row.type === CASTLE_RUIN_TYPE)) {
+          await sessionApi.intelligence.announceMilestone({ milestoneId: 'castle-found', turn: getGameTime(), params: { amountLabel: formatEuro(funds) } });
+          await presentIncomingNewsEvents();
+          await waitForNewsModalClosed();
+          await castleChoice.refresh();
+          await sessionApi.intelligence.announceMilestone({ milestoneId: 'castle-choice', turn: getGameTime() });
+          await presentIncomingNewsEvents();
+          await waitForNewsModalClosed();
+          await castleChoice.settled();
+          await waitForNewsModalClosed();
+        }
+        const { monthsLeft: castleMonths } = await sessionApi.construction.castle.describe({ turn: getGameTime() });
+        await sessionApi.intelligence.announceMilestone({
+          milestoneId: 'starting-fortune', turn: getGameTime(), params: { amountLabel: formatEuro(funds), foragerPortions: await sessionApi.supply.getForagerPortions(), castleMonths },
+        });
         await presentIncomingNewsEvents();
         await waitForNewsModalClosed();
       }

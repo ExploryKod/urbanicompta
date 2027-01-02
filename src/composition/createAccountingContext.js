@@ -91,6 +91,8 @@ import { rentalValueOf } from '../shared/population/rentalValue.js';
 import { OWNER_SKILL, TAX_COLLECTION_SKILLS } from '../shared/population/socialCategoryCatalog.js';
 import { TAX_COLLECTOR_POST } from '../shared/population/FounderPostCatalog.js';
 import { workPercentOf } from '../shared/population/HouseMealPolicy.js';
+import { castleDecisionOf } from '../contexts/accounting/domain/policies/CastleDecisionPolicy.js';
+import { CASTLE_DISMANTLED_TYPE, CASTLE_KEPT_TYPE } from '../shared/construction-catalog/CastleCatalog.js';
 import { moneyStageOf, moneyStartOf } from '../contexts/accounting/domain/policies/MoneyStagePolicy.js';
 import { founderPlanOf, foundersByPost, foundersInOffice } from '../contexts/employment/domain/policies/FounderPostPolicy.js';
 import { premisesRentOf, rentArrearsMonthsByHouse, rentDebtsOf, rentQuoteOf } from '../contexts/accounting/domain/policies/RentPolicy.js';
@@ -2918,6 +2920,23 @@ export function createAccountingContext(deps = {}) {
         maintenanceCostOf: buildingMaintenanceCost,
         employerContributionRate: settings.employerContributionRate,
       };
+    },
+
+    /** What the player made of the abandoned castle (CastleDecisionPolicy.js). */
+    async getCastleDecision() {
+      return castleDecisionOf(await journalRepository.getJournalEntries());
+    },
+
+    /** Writes it, once. @param {{ turn: number, choice: 'dismantled' | 'kept' }} params */
+    async recordCastleDecision({ turn, choice }) {
+      const lines = {
+        dismantled: { type: CASTLE_DISMANTLED_TYPE, words: 'Le château est déconstruit' },
+        kept: { type: CASTLE_KEPT_TYPE, words: 'Le château est gardé' },
+      };
+      if (!Object.hasOwn(lines, choice)) throw new Error(`[castle] "${choice}" is not a choice: ${Object.keys(lines).join(', ')}`);
+      const { type, words } = lines[choice];
+      const result = await recordLedgerEntryCommand.execute({ turn, type, amount: 0, description: `[Informatif] ${words}`, businessKey: `info:castle_${choice}:${requireActiveHamletId()}` });
+      if (!result.recorded && result.reason !== 'duplicate_business_key') throw new Error(`[castle] the choice "${choice}" was not written: ${result.reason}`);
     },
 
     /** Where the city stands between gifts and money. @returns {Promise<'gift' | 'agreed' | 'money'>} */

@@ -176,6 +176,8 @@ pub struct MealTable {
     pub brought: Portions,
     /// What was eaten that day.
     pub eaten: Portions,
+    /// Of it, what came from the castle's old granary, in portions.
+    pub from_castle: i64,
     /// The last day each food was eaten.
     pub last_eaten: BTreeMap<String, i64>,
     /// The meals each person missed over the last days, a bit a day, the last day first.

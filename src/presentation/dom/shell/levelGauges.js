@@ -1,4 +1,5 @@
 import { CITY_LEVELS, LEVEL_FACTORS } from '../../../shared/population/CityLevelCatalog.js';
+import { buildingName } from './CatalogVocabulary.js';
 import { surveyMark } from './surveyNote.js';
 import '../styles/city-levels.css';
 
@@ -33,6 +34,34 @@ function gauge(factor, value, goal, wait) {
   Object.assign(bar, { max: goal, value: Math.min(value ?? 0, goal) });
   bar.setAttribute('aria-label', label);
   box.append(sign, el('span', 'level-gauge__label', label), figureOf(value === null ? null : `${value} / ${goal}${unit}`, wait), bar);
+  return box;
+}
+
+const gaugesOf = (thresholds, measures) => {
+  const list = el('ul', 'level-gauges__list');
+  list.append(...Object.entries(thresholds).map(([factor, goal]) => gauge(factor, measures[factor], goal)));
+  return list;
+};
+
+/**
+ * What the next level of prestige asks (at the top, what it must keep): its minimums, then the assets, of which only some are needed (PRESTIGE_LEVELS). The city's feats are named under their bar.
+ * @param {{ level: number, measures: Record<string, number>, feats: string[] }} reading
+ * @returns {HTMLElement}
+ */
+export function prestigeGauges({ level, measures, feats }) {
+  const { levels } = CITY_LEVELS.prestige;
+  const next = levels[level] ?? null;
+  const { asks, floors, enough } = next ?? levels[levels.length - 1];
+  const met = Object.entries(asks).filter(([factor, goal]) => measures[factor] >= goal).length;
+  const assets = gaugesOf(asks, measures);
+  if (feats.length > 0) assets.children[Object.keys(asks).indexOf('feats')].append(el('span', 'level-gauge__from', feats.map(buildingName).join(', ')));
+  const box = el('div', 'level-gauges');
+  box.append(
+    el('p', 'level-gauges__goal', next ? `Pour le niveau ${level + 1}, ${next.label.toLowerCase()}, au minimum :` : 'Le plus haut niveau. Pour le garder, au minimum :'),
+    gaugesOf(floors, measures),
+    el('p', 'level-gauges__goal level-gauges__goal--more', `Et ${enough} atouts au choix (${Math.min(met, enough)} / ${enough}) :`),
+    assets,
+  );
   return box;
 }
 

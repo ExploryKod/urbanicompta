@@ -51,7 +51,7 @@ export function createNewsItem(raw) {
     illustrations: raw.illustrations ?? [],
     // A picture shown under the text (a screenshot that points at the interface): `{ src, alt }`; null for a dépêche with none.
     image: raw.image ?? null,
-    // What the reader can open inside the dépêche, a page at a time: `choices` are buttons ({ label, page }), `next` is the page "Lire la suite" opens.
+    // What the reader can open inside the dépêche, a page at a time: `choices` are buttons ({ label, page }, or { label, action } for one that closes the dépêche), `next` is the page "Lire la suite" opens.
     // A page is { body, action, illustrations, image, legend, choices, next }.
     // Set when the player removes a dépêche from the tutorial's history: it stays filed (the once-only rule still knows it), but that list no longer shows it.
     hidden: raw.hidden === true,

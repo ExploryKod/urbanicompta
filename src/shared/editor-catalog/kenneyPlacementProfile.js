@@ -1,7 +1,9 @@
 import { KENNEY_PLACEMENT_PROFILES } from './kenneyPlacementProfiles.generated.js';
 import { getTerrainCatalogEntry } from '../terrain-catalog/terrainCatalog.js';
 import { resolveTerrainId } from '../terrain-catalog/resolveTerrainId.js';
-import { isBlockingNatureProp, resolveNaturePropGlbName } from './naturePropCatalog.js';
+import { isBlockingNatureProp, propRecordSpec, resolveNaturePropGlbName } from './naturePropCatalog.js';
+import { CASTLE_KIT_HEIGHTS, castleGlbName } from './castleRuin.js';
+import { isUndemolishable } from '../building-catalog/buildingCatalog.js';
 import { isEditorSeaTerrain } from '../terrain-catalog/editorSeaTerrain.js';
 
 /** Minimum vertical step when bbox height is ~0 (flat ground tiles still stack in lego mode). */
@@ -23,12 +25,14 @@ const MINI_FOREST_PLACEMENT_PROFILES = Object.freeze({
   'mini-forest_tree-high': Object.freeze({ bboxMinY: 0, bboxMaxY: 2.284 }),
 });
 
+const CASTLE_PLACEMENT_PROFILES = Object.freeze(Object.fromEntries(Object.entries(CASTLE_KIT_HEIGHTS).map(([file, height]) => [castleGlbName(file), Object.freeze({ bboxMinY: 0, bboxMaxY: height })])));
+
 /**
  * @param {string} glbName
  * @returns {KenneyPlacementProfile}
  */
 export function getKenneyPlacementProfileByGlbName(glbName) {
-  const raw = KENNEY_PLACEMENT_PROFILES[glbName] ?? MINI_FOREST_PLACEMENT_PROFILES[glbName];
+  const raw = KENNEY_PLACEMENT_PROFILES[glbName] ?? MINI_FOREST_PLACEMENT_PROFILES[glbName] ?? CASTLE_PLACEMENT_PROFILES[glbName];
   if (!raw) {
     return DEFAULT_PROFILE;
   }
@@ -156,9 +160,9 @@ function isFlatTopPiece(glbName) {
  * @param {number} x
  * @param {number} y
  * @param {string} terrainId the base terrain of the tile
- * @returns {{ elevation: number, flat: boolean, obstacle: boolean, slope: { dx: number, dy: number, rise: number } | null }} `elevation` (the top of the
+ * @returns {{ elevation: number, flat: boolean, obstacle: boolean, lasting?: true, slope: { dx: number, dy: number, rise: number } | null }} `elevation` (the top of the
  *   ground) in the unit of `baseLocalY` (relative to `WORLD_PLATFORM_Y`); `obstacle`: a prop that blocks building stands on the tile (a tree, a rock, see
- *   `isBlockingNatureProp`); `slope`: the tile is a slope, rising toward the neighbour at (dx, dy) by `rise` (its low side is `elevation - rise`)
+ *   `isBlockingNatureProp`); `lasting`: it is never cleared (the abandoned castle); `slope`: the tile is a slope, rising toward the neighbour at (dx, dy) by `rise` (its low side is `elevation - rise`)
  */
 export function getGroundSurface(stackObjects, x, y, terrainId) {
   const sea = isEditorSeaTerrain(terrainId);
@@ -166,12 +170,14 @@ export function getGroundSurface(stackObjects, x, y, terrainId) {
   let top = sea ? 0 : getTerrainTopLocalY(terrainId);
   let flat = !sea && isFlatTopPiece(resolveTerrainId(terrainId).replace(/^nature:/, ''));
   let obstacle = false;
+  let lasting = false;
   let slope = null;
   for (const object of stackObjects) {
     if (object.x !== x || object.y !== y) continue;
     // A tree, a rock... standing on the tile: the ground is not lifted by it, but it is in the way
     if (object.assetId.startsWith('nature-prop:')) {
       obstacle ||= isBlockingNatureProp(object.assetId);
+      lasting ||= isUndemolishable(propRecordSpec(object.assetId).type);
       continue;
     }
     if (!object.assetId.startsWith('nature:')) continue;
@@ -190,7 +196,7 @@ export function getGroundSurface(stackObjects, x, y, terrainId) {
         : null;
     }
   }
-  return { elevation: top - getTerrainTopLocalY(BUILD_BASELINE_TERRAIN_ID), flat, obstacle, slope };
+  return { elevation: top - getTerrainTopLocalY(BUILD_BASELINE_TERRAIN_ID), flat, obstacle, ...(lasting ? { lasting: true } : {}), slope };
 }
 
 /**

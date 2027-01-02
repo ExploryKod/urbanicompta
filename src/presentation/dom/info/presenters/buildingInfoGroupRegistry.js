@@ -57,12 +57,16 @@ import { renderStockTab } from '../views/stockGridView.js';
 import { stockLotsElement } from '../views/stockLotsView.js';
 import { stockLotsModel } from './formats/stockLotsFormat.js';
 import { renderBuildingSummaryView } from '../views/buildingSummaryView.js';
-import { renderNatureResourceView, renderNatureCollectorsView } from '../views/natureResourceView.js';
+import { renderCastleView } from '../views/castleView.js';
+import { renderNatureResourceView, renderNatureCollectorsView, renderNatureStoryView } from '../views/natureResourceView.js';
 import {
   formatNatureResourceModel,
   formatNatureCollectorsModel,
   formatNatureLayoutHeader,
   formatNatureLayoutOptions,
+  formatNatureStory,
+  formatNatureStoryModel,
+  holdsDeposits,
 } from './formats/natureInfoFormat.js';
 import {
   formatServiceLayoutHeader,
@@ -211,12 +215,21 @@ export const BUILDING_INFO_GROUP_DEFS = Object.freeze({
     tabs: [
       {
         id: BUILDING_INFO_TAB_IDS.foyer,
+        label: '📜 Histoire',
+        isVisible: (vm) => formatNatureStory(vm) !== null,
+        format: formatNatureStoryModel,
+        render: (container, { story, castle }) => (castle === null ? renderNatureStoryView(container, story) : renderCastleView(container, { story, castle })),
+      },
+      {
+        id: BUILDING_INFO_TAB_IDS.foyer,
         label: '🌲 Ressource',
+        isVisible: (vm) => formatNatureStory(vm) === null,
         format: formatNatureResourceModel,
         render: (container, model) => renderNatureResourceView(container, model),
       },
       {
         id: BUILDING_INFO_TAB_IDS.collectors,
+        isVisible: holdsDeposits,
         format: formatNatureCollectorsModel,
         render: (container, model) => renderNatureCollectorsView(container, model),
       },

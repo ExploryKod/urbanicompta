@@ -26,6 +26,22 @@ The map is a screen of the game's page, over the city (`presentation/dom/maps/Wo
   picked*; what a pick means, and what the player may do, is data and application code, never the renderer's.
 - **Visual time is not game time.** An animation runs on the screen's own clock. The turn stays the one game clock; an animation reads nothing from it.
 
+### How the world is drawn
+
+- **The grid is the world** (`domain/world/worldMapGrid.js`): one text, two signs per hexagon, its terrain and its country. To move a coast, a lake or a border, change a letter; a mistake throws, naming the
+  hexagon. The rivers are beside it, as lists of hexagons that touch each other.
+- **To add a country**: a line in `WorldCountryCatalog.js` (its letter, its name, `visited`), its letter in the grid, its colour in `worldMapTheme.js`. **To add a city**: a line in `WorldCityCatalog.js` and its hexagon in
+  `WorldCityHexCatalog.js`; its country is read from the grid. If it trades, its means of transport must agree with the map: by sea, the sea separates it from the castle (guarded by a test).
+- **What the player holds is derived**, never stored: the hexagon of each open hamlet and those that touch it, taken from the wild (`TerritoryPolicy.js`).
+- **The sea is made of hexagons, and the coast is a curve**: the pack has no picture of water, so the canvas fills flat hexagons, lighter near the land, then cuts the land along its outline with the corners
+  rounded (`worldMapShapes.js`). Lakes are holes in that outline; rivers get wider towards their mouth.
+- **Every hexagon says something** (`describeWorldHex.js`): its terrain (`WorldTerrainCatalog.js`), whose land it is, its river, what nature gives there, and what the country works there: among the goods its
+  city sells (`TradeCatalog`), those this terrain can give. So a new good sold by a city needs a terrain that gives it in its country (guarded by a test).
+- **A hamlet is born with the nature of its land** (`HamletLandPolicy.js`): its hexagons, each with the trees, bushes and rocks its terrain gives (`seeds`), make the mean its own map is generated with. To change what a hamlet
+  offers, change the letters around it in the grid. No hexagon holds a stock: what is taken is taken from the pieces of the hamlet's map, as everywhere. A game played on a drawn map (a layout of the editor)
+  has the nature of that map instead.
+- **Nothing makes a country visited yet**: `visited` is a fact of the catalog, the same in every game. When somebody can go and discover one, it becomes a fact of the game, kept in its database and in its saves.
+
 ## 2. What is coupled today
 
 - `resolveKenneyPhaserFrame` (an atlas and a frame name for Phaser) lives in a **domain** catalog, `domain/catalogs/HexAssetCatalog.js`: the business knows
@@ -117,8 +133,8 @@ pick (renderer) ─► selection (scene) ─► panel (DOM) ─► action (catal
 
 ### 4.1 What the world already has to rest on
 
-- **Seven cities with a hex site and a category**: near, far, neutral, owned by Urbanicompta (the port, Maris), and an **enemy** (Vexlor), around the capital
-  (`WorldCityCatalog.js`, `WorldCityHexCatalog.js`).
+- **Ten cities with a hex site**, each in a country (`WorldCityCatalog.js`, `WorldCityHexCatalog.js`, `WorldCountryCatalog.js`). None belongs to the player, and none is an ally or an enemy by nature: that
+  is what the relation with it becomes. A country not visited (`visited: false`, Vexlor's for a start) hides its name and its cities'.
 - **A graph of connections** between them, each `inter-city` or `hostile`: the routes already exist.
 - **Trade terms per city** (`TradeCatalog.js`): a relation with a satisfaction score and thresholds, an order rhythm, a transport mode with a distance
   multiplier, a sale range that "events and the relation move" (`saleBias`), and opening requirements that already name **`giftsSent`** and
@@ -141,7 +157,7 @@ gameplay's random events, or a script for a scenario. The map only shows; the ef
 | A city asks for help (famine, epidemic) | the city | appeal icon, pulsing, the good wanted | sending goods is a **gift**: `giftsSent`, a satisfaction factor | partner news |
 | A storm cuts a trade route | the route | route drawn cut, storm icon | the trade cycle skips that city (a cease reason by "the world"), or the transport multiplier rises | trade rumour |
 | Armies massed at a border | the area between a city and its neighbour | area tinted, banners | satisfaction falls, the sale bias rises; `noWarWith` can close the relation | foreign market |
-| A terrorist attack | a city, or the owned port (Maris) | alert, smoke | that city's relation shaken; for the port, the trade through it | partner news |
+| A terrorist attack | a city, or a port (Maris) | alert, smoke | that city's relation shaken; for the port, the trade through it | partner news |
 | An embargo or blockade | a route, or a city | route drawn closed | the relation ceases, with a declared reason | foreign market |
 | Pirates at sea | the route to the port | alert on the route | the transport multiplier rises, deliveries may fail | trade rumour |
 | A bumper harvest or a festival | a city | positive icon | the sale bias falls for the goods it concerns | trade rumour |

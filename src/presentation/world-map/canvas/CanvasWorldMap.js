@@ -5,18 +5,19 @@ import {
   KENNEY_HEX_TILE_WIDTH,
   resolveKenneyAtlasFrame,
   WORLD_MAP_HEX_SIZE,
-  WORLD_MAP_LAND_TILES,
-  isWorldMapLandHex,
+  WORLD_RIVERS,
+  isWater,
+  worldTileAt,
 } from '../../../composition/geographyCatalog.js';
-import { WORLD_CITY_CATEGORIES } from '../../../composition/worldCityCatalog.js';
 import { HAMLET_ACCESS } from '../../../core/persistence/hamlet/hamletAccess.js';
 import { axialToPixel, hexCornerPoints, hexKey, pixelToAxial } from '../../../shared/geography/hexCoordinates.js';
 import { clampZoom, fitZoom, keepCenterOver, panBy, rectHit, screenToWorld, worldToScreen, zoomAround } from './camera.js';
 import { loadKenneyAtlas } from './kenneyAtlas.js';
+import { borderSides, outlineLoops, riverCurves, seaDepths, traceHex, traceSmoothLoop } from './worldMapShapes.js';
 import { WORLD_MAP_THEME as THEME } from './worldMapTheme.js';
 
 /**
- * The world map drawn on a Canvas 2D: the Kenney hexagons, the hamlets and the cities, with a camera that pans and zooms by mouse, wheel and fingers.
+ * The world map drawn on a Canvas 2D: the sea and its coasts, the Kenney hexagons under the colours of the countries, the rivers, the hamlets and the cities, with a camera that pans and zooms by mouse, wheel and fingers.
  * It is an adapter of the map's renderer (contexts/geography/docs/world-map.md): it draws what it is given, reports what was picked, and decides no rule.
  * The names of the places are DOM, laid over the canvas (`.world-map-labels`), so that they stay sharp and readable at every zoom.
  *
@@ -26,22 +27,25 @@ import { WORLD_MAP_THEME as THEME } from './worldMapTheme.js';
  *   selectedHamletId?: string | null,
  *   onCitySelected?: (cityId: string) => void,
  *   onHamletSelected?: (hamletId: string) => void,
+ *   onHexSelected?: (hex: { q: number, r: number }) => void,
  *   onReady: () => void,
  *   onFailed: (error: Error) => void,
- * }} WorldMapOptions `view` is what `getWorldMapView()` answers: the hamlets and the cities, each with its hex and its sprite key; `onReady` once the map's pictures are in, `onFailed` if they cannot be
+ * }} WorldMapOptions `view` is what `getWorldMapView()` answers: the hexagons and who holds them, the countries, the hamlets and the cities, each with its hex and its sprite key; `onReady` once the map's pictures are in, `onFailed` if they cannot be
  *
  * @typedef {{ atlasId: string, frame: string }} FrameRef
  */
 
 /** A finger that moves less than this between touching and lifting taps; further, it drags. */
 const TAP_SLOP_PX = 8;
+/** Which names come first when they have no room for all: the cities, the countries, the hamlets. */
+const LABEL_RANK = Object.freeze({ city: 2, country: 3, hamlet: 4 });
 /** The camera's centre may leave the map by this much (world units): the map is never lost off screen. */
 const CAMERA_MARGIN = 150;
 
 /**
  * @param {HTMLElement} host an element that is positioned and has a size (the map fills it)
  * @param {WorldMapOptions} options
- * @returns {{ refresh: (view: object, selection?: { cityId?: string | null, hamletId?: string | null }) => void, destroy: () => void }}
+ * @returns {{ refresh: (view: object, selection?: { cityId?: string | null, hamletId?: string | null, hex?: { q: number, r: number } | null }) => void, destroy: () => void }}
  */
 export function mountWorldMap(host, options) {
   const map = new CanvasWorldMap(host, options);
@@ -56,12 +60,14 @@ class CanvasWorldMap {
    * @param {HTMLElement} host
    * @param {WorldMapOptions} options
    */
-  constructor(host, { view, selectedCityId = null, selectedHamletId = null, onCitySelected, onHamletSelected, onReady, onFailed }) {
+  constructor(host, { view, selectedCityId = null, selectedHamletId = null, selectedHex = null, onCitySelected, onHamletSelected, onHexSelected, onReady, onFailed }) {
     this.host = host;
     this.view = view;
     this.selectedCityId = selectedCityId;
     this.selectedHamletId = selectedHamletId;
-    this.callbacks = { onCitySelected, onHamletSelected };
+    /** @type {{ q: number, r: number } | null} a hexagon where no place stands */
+    this.selectedHex = selectedHex;
+    this.callbacks = { onCitySelected, onHamletSelected, onHexSelected };
 
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'world-map-canvas';
@@ -90,7 +96,6 @@ class CanvasWorldMap {
     this.rafId = 0;
     this.destroyed = false;
 
-    this.#measureLand();
     this.#rebuild();
 
     this.abort = new AbortController();
@@ -115,15 +120,19 @@ class CanvasWorldMap {
 
   /**
    * @param {object} view
-   * @param {{ cityId?: string | null, hamletId?: string | null }} [selection]
+   * @param {{ cityId?: string | null, hamletId?: string | null, hex?: { q: number, r: number } | null }} [selection]
    */
   refresh(view, selection = {}) {
     if (this.destroyed) return;
-    this.view = view;
     if (selection.cityId !== undefined) this.selectedCityId = selection.cityId;
     if (selection.hamletId !== undefined) this.selectedHamletId = selection.hamletId;
-    this.#rebuild();
-    if (this.atlases) this.#assertFrames();
+    if (selection.hex !== undefined) this.selectedHex = selection.hex;
+    // Another pick alone changes nothing of the world.
+    if (view !== this.view) {
+      this.view = view;
+      this.#rebuild();
+      if (this.atlases) this.#assertFrames();
+    }
     this.#requestDraw();
   }
 
@@ -137,24 +146,75 @@ class CanvasWorldMap {
 
   // ─── What is on the map ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
-  /** The extent of the land, in world units, to fit the view and to keep the camera over the map. */
-  #measureLand() {
+  /** The extent of the world, in world units, to fit the view and to keep the camera over the map. */
+  #measureWorld() {
+    const centres = this.view.tiles.map((tile) => axialToPixel(tile, WORLD_MAP_HEX_SIZE));
+    const xs = centres.map(({ x }) => x);
+    const ys = centres.map(({ y }) => y);
     const halfWidth = KENNEY_HEX_TILE_WIDTH / 2;
     const halfHeight = KENNEY_HEX_TILE_HEIGHT / 2;
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    for (const tile of WORLD_MAP_LAND_TILES) {
-      const { x, y } = axialToPixel(tile, WORLD_MAP_HEX_SIZE);
-      minX = Math.min(minX, x - halfWidth);
-      maxX = Math.max(maxX, x + halfWidth);
-      minY = Math.min(minY, y - halfHeight);
-      maxY = Math.max(maxY, y + halfHeight);
+    this.world = { minX: Math.min(...xs) - halfWidth, maxX: Math.max(...xs) + halfWidth, minY: Math.min(...ys) - halfHeight, maxY: Math.max(...ys) + halfHeight };
+    // The map is centred on the castle when it opens: what must fit is the larger half on each side of it.
+    this.worldHalfExtent = { width: Math.max(-this.world.minX, this.world.maxX), height: Math.max(-this.world.minY, this.world.maxY) };
+  }
+
+  /** The water, the coasts, the countries and the rivers, as paths: computed once, drawn at each frame. */
+  #shapeWorld() {
+    const { tiles } = this.view;
+    const size = WORLD_MAP_HEX_SIZE;
+    const hexes = (members) => {
+      const path = new Path2D();
+      for (const hex of members) traceHex(path, hex, size);
+      return path;
+    };
+    const sides = (members) => {
+      const path = new Path2D();
+      for (const { from, to } of members) {
+        path.moveTo(from.x, from.y);
+        path.lineTo(to.x, to.y);
+      }
+      return path;
+    };
+
+    const land = new Path2D();
+    for (const loop of outlineLoops(tiles.filter((tile) => !isWater(tile)), size)) traceSmoothLoop(land, loop);
+
+    const depths = seaDepths(tiles);
+    const deepest = THEME.water.sea.length;
+    const bands = THEME.water.sea.map((color, index) => ({
+      color,
+      path: hexes(tiles.filter((tile) => tile.terrain === 'sea' && Math.min(depths.get(hexKey(tile)), deepest) === index + 1)),
+    }));
+
+    const countries = [];
+    for (const holder of new Set(tiles.map((tile) => tile.holder))) {
+      if (holder === null) continue;
+      const color = THEME.countries[holder];
+      if (color === undefined) throw new Error(`[world-map] the country "${holder}" has no colour in worldMapTheme.js`);
+      if (color !== null) countries.push({ color, path: hexes(tiles.filter((tile) => tile.holder === holder)) });
     }
-    this.land = { minX, minY, maxX, maxY };
-    // The map is centred on the origin when it opens: what must fit is the larger half on each side of it.
-    this.landHalfExtent = { width: Math.max(-minX, maxX), height: Math.max(-minY, maxY) };
+
+    const unvisited = new Set(this.view.countries.filter((country) => !country.visited).map((country) => country.id));
+    const borders = borderSides(tiles, size);
+    const isPlayers = ({ holders }) => holders.includes('player');
+    const { spring, mouth } = THEME.water.riverWidth;
+    this.shapes = {
+      land,
+      water: [...bands, { color: THEME.water.lake, path: hexes(tiles.filter((tile) => tile.terrain === 'lake')) }],
+      waterGrid: hexes(tiles.filter(isWater)),
+      countries,
+      fog: hexes(tiles.filter((tile) => unvisited.has(tile.holder))),
+      borders: [
+        { style: THEME.border.country, path: sides(borders.filter((side) => !isPlayers(side))) },
+        { style: THEME.border.player, path: sides(borders.filter(isPlayers)) },
+      ],
+      rivers: WORLD_RIVERS.flatMap((course) => riverCurves(course, size).map(({ from, control, to }, index, all) => {
+        const path = new Path2D();
+        path.moveTo(from.x, from.y);
+        path.quadraticCurveTo(control.x, control.y, to.x, to.y);
+        return { path, width: spring + ((mouth - spring) * (index + 1)) / all.length };
+      })),
+    };
   }
 
   /** @param {string} key @returns {FrameRef} */
@@ -166,16 +226,9 @@ class CanvasWorldMap {
 
   /** The tiles, the hamlets, the cities and their names, from the view and the selection. */
   #rebuild() {
-    const lockedHamletByHex = new Map();
-    for (const hamlet of this.view?.hamlets ?? []) {
-      if (hamlet.access === HAMLET_ACCESS.locked && hamlet.map?.hex) lockedHamletByHex.set(hexKey(hamlet.map.hex), hamlet.id);
-    }
-
-    this.terrain = WORLD_MAP_LAND_TILES.map((tile) => {
-      const key = hexKey(tile);
-      const { x, y } = axialToPixel(tile, WORLD_MAP_HEX_SIZE);
-      return { x, y, frame: this.#frameOf(tile.terrain), lockedHamletId: lockedHamletByHex.get(key) ?? null };
-    });
+    this.#measureWorld();
+    this.#shapeWorld();
+    this.terrain = this.view.tiles.filter((tile) => !isWater(tile)).map((tile) => ({ ...axialToPixel(tile, WORLD_MAP_HEX_SIZE), frame: this.#frameOf(tile.terrain) }));
 
     this.hamlets = (this.view?.hamlets ?? [])
       .filter((hamlet) => hamlet.map?.hex)
@@ -186,11 +239,15 @@ class CanvasWorldMap {
           id: hamlet.id,
           name: hamlet.name,
           access: hamlet.access,
+          isCastle: hamlet.isCastle,
+          hex: hamlet.map.hex,
           x,
           y,
           frame: this.#frameOf(hamlet.map.sprite ?? 'hamlet'),
         };
-      });
+      })
+      // The castle last: drawn over the hamlets that touch it, and picked before them
+      .sort((a, b) => Number(a.isCastle) - Number(b.isCastle));
 
     this.cities = (this.view?.cities ?? [])
       .filter((city) => city.map?.hex)
@@ -200,17 +257,22 @@ class CanvasWorldMap {
           kind: 'city',
           id: city.id,
           name: city.name,
-          category: city.category,
+          visited: city.visited,
+          hex: city.map.hex,
           x,
           y,
           frame: this.#frameOf(city.map.sprite ?? 'village'),
         };
       });
 
+    // The names of the countries: written on the map, and not places to pick
+    this.countries = this.view.countries.map((country) => ({ kind: 'country', id: country.id, name: country.name, ...axialToPixel(country.labelHex, WORLD_MAP_HEX_SIZE) }));
+
     const labels = [];
-    for (const place of [...this.hamlets, ...this.cities]) {
+    for (const place of [...this.hamlets, ...this.cities, ...this.countries]) {
       const element = document.createElement('span');
       element.className = `world-map-label world-map-label--${place.kind}`;
+      if (place.isCastle) element.classList.add('world-map-label--castle');
       if (place.kind === 'hamlet' && place.access === HAMLET_ACCESS.locked) element.classList.add('world-map-label--locked');
       element.textContent = place.name;
       place.labelEl = element;
@@ -261,9 +323,8 @@ class CanvasWorldMap {
 
   #resize() {
     if (this.destroyed) return;
-    const rect = this.host.getBoundingClientRect();
-    const width = Math.round(rect.width);
-    const height = Math.round(rect.height);
+    // The size of its box, not the one on the screen: the map opens with a movement that enlarges it (world-map.css), and nothing says when that ends.
+    const { clientWidth: width, clientHeight: height } = this.host;
     if (width < 1 || height < 1) return;
     this.dpr = window.devicePixelRatio || 1;
     this.viewport = { width, height };
@@ -273,12 +334,12 @@ class CanvasWorldMap {
     this.ctx.imageSmoothingEnabled = true;
     this.ctx.imageSmoothingQuality = 'high';
 
-    // Whole map in view on a small screen, the usual zoom on a large one; the zoom cannot go further out than the whole map.
-    const fit = fitZoom(this.viewport, { width: this.landHalfExtent.width * 2, height: this.landHalfExtent.height * 2 });
+    // The zoom cannot go further out than the whole map.
+    const fit = fitZoom(this.viewport, { width: this.worldHalfExtent.width * 2, height: this.worldHalfExtent.height * 2 });
     this.limits = { min: Math.min(THEME.zoom.min, fit), max: THEME.zoom.max };
     this.camera = this.sized
       ? { ...this.camera, zoom: clampZoom(this.camera.zoom, this.limits) }
-      : { x: 0, y: 0, zoom: clampZoom(Math.min(THEME.zoom.initial, fit), this.limits) };
+      : { x: 0, y: 0, zoom: clampZoom(Math.min(THEME.zoom.initial, Math.max(THEME.zoom.first, fit)), this.limits) };
     this.sized = true;
     this.#requestDraw();
   }
@@ -287,7 +348,7 @@ class CanvasWorldMap {
     const { ctx, camera, viewport, dpr } = this;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.globalAlpha = 1;
-    ctx.fillStyle = THEME.ocean;
+    ctx.fillStyle = THEME.water.sea.at(-1);
     ctx.fillRect(0, 0, viewport.width, viewport.height);
     if (!this.atlases) return;
 
@@ -296,10 +357,19 @@ class CanvasWorldMap {
     ctx.scale(camera.zoom, camera.zoom);
     ctx.translate(-camera.x, -camera.y);
 
+    this.#drawWater();
+    ctx.save();
+    // The land stops at the curve of its coast, which is not that of its hexagons: what the curve adds is beach.
+    ctx.fillStyle = THEME.coast.beach;
+    ctx.fill(this.shapes.land, 'evenodd');
+    ctx.clip(this.shapes.land, 'evenodd');
     this.#drawTerrain();
+    this.#drawCountries();
+    ctx.restore();
+    if (this.selectedHex) this.#outlineHex(this.selectedHex, THEME.picked);
     for (const hamlet of this.hamlets) this.#drawHamlet(hamlet);
     for (const city of this.cities) this.#drawCity(city);
-    this.#drawHover();
+    if (this.hoverHex) this.#outlineHex(this.hoverHex, THEME.hover);
 
     ctx.restore();
     this.#placeLabels();
@@ -310,42 +380,86 @@ class CanvasWorldMap {
     // Only what the view shows: its half size in world units, and a tile's own.
     const reachX = viewport.width / 2 / camera.zoom + KENNEY_HEX_TILE_WIDTH;
     const reachY = viewport.height / 2 / camera.zoom + KENNEY_HEX_TILE_HEIGHT;
-    const locked = THEME.terrain.locked;
     for (const tile of this.terrain) {
       if (Math.abs(tile.x - camera.x) > reachX || Math.abs(tile.y - camera.y) > reachY) continue;
-      if (tile.lockedHamletId) {
-        this.#drawSprite(tile.frame, tile.x, tile.y, 1, {
-          tint: locked.tint,
-          alpha: tile.lockedHamletId === this.selectedHamletId ? locked.selectedAlpha : locked.alpha,
-        });
-      } else {
-        this.#drawSprite(tile.frame, tile.x, tile.y, 1);
-      }
+      this.#drawSprite(tile.frame, tile.x, tile.y, 1);
     }
+  }
+
+  #drawWater() {
+    const { ctx } = this;
+    for (const { color, path } of this.shapes.water) {
+      ctx.fillStyle = color;
+      ctx.fill(path);
+    }
+    this.#strokePath(this.shapes.waterGrid, THEME.water.grid);
+    this.#strokePath(this.shapes.land, { color: THEME.coast.foam, alpha: THEME.coast.foamAlpha, width: THEME.coast.foamWidth });
+  }
+
+  /** What lies over the terrain: the colours of the countries, the rivers, the fog of what nobody has visited, the borders. */
+  #drawCountries() {
+    const { ctx, shapes } = this;
+    ctx.globalAlpha = THEME.countryAlpha;
+    for (const { color, path } of shapes.countries) {
+      ctx.fillStyle = color;
+      ctx.fill(path);
+    }
+    ctx.globalAlpha = 1;
+    for (const { path, width } of shapes.rivers) this.#strokePath(path, { color: THEME.water.river, alpha: 1, width });
+    ctx.globalAlpha = THEME.fog.alpha;
+    ctx.fillStyle = THEME.fog.color;
+    ctx.fill(shapes.fog);
+    ctx.globalAlpha = 1;
+    for (const { path, style } of shapes.borders) this.#strokePath(path, style);
+  }
+
+  /** @param {Path2D} path @param {{ color: string, alpha: number, width: number, dash?: ReadonlyArray<number> }} style */
+  #strokePath(path, { color, alpha, width, dash = [] }) {
+    const { ctx } = this;
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.setLineDash([...dash]);
+    ctx.stroke(path);
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
   }
 
   /** @param {object} hamlet */
   #drawHamlet(hamlet) {
     const markerScale = this.#hamletMarkerScale(hamlet);
     if (hamlet.access === HAMLET_ACCESS.locked) {
-      this.#drawLockBadge(hamlet.x, hamlet.y, markerScale);
+      this.#drawBadge(hamlet, markerScale, () => this.#drawPadlock());
       return;
     }
-    const tint = hamlet.access === HAMLET_ACCESS.active ? THEME.hamlet.tint.active : THEME.hamlet.tint.unlocked;
-    this.#drawSprite(hamlet.frame, hamlet.x, hamlet.y, THEME.hamlet.scale * markerScale, { tint });
+    this.#drawSprite(hamlet.frame, hamlet.x, hamlet.y, this.#hamletScale(hamlet), { tint: this.#hamletTint(hamlet) });
+  }
+
+  /** The size a hamlet that is open is drawn at, and touched at. */
+  #hamletScale(hamlet) {
+    return (hamlet.isCastle ? THEME.castle : THEME.hamlet).scale * this.#hamletMarkerScale(hamlet);
+  }
+
+  #hamletTint(hamlet) {
+    if (hamlet.isCastle) return hamlet.id === this.selectedHamletId ? null : THEME.castle.tint;
+    return hamlet.access === HAMLET_ACCESS.active ? THEME.hamlet.tint.active : THEME.hamlet.tint.unlocked;
+  }
+
+  /** How far under its place a name sits, before the zoom. */
+  #labelOffsetOf(place) {
+    if (place.kind === 'country') return 0;
+    if (place.kind === 'city') return place.visited ? THEME.city.labelOffset : THEME.city.unvisitedLabelOffset;
+    if (place.isCastle) return THEME.castle.labelOffset;
+    return place.access === HAMLET_ACCESS.locked ? THEME.hamlet.labelOffset.locked : THEME.hamlet.labelOffset.open;
   }
 
   /** @param {object} city */
   #drawCity(city) {
-    const selected = this.#isCitySelected(city);
-    this.#drawSprite(city.frame, city.x, city.y, THEME.city.scale * this.#cityMarkerScale(city), { tint: selected ? null : this.#cityTint(city) });
-  }
-
-  /** @returns {string | null} the tint of a city that is not selected */
-  #cityTint(city) {
-    if (city.category === WORLD_CITY_CATEGORIES.enemy) return THEME.city.tint.enemy;
-    if (city.id === 'urbanicompta') return THEME.city.tint.capital;
-    return null;
+    const markerScale = this.#cityMarkerScale(city);
+    if (city.visited) this.#drawSprite(city.frame, city.x, city.y, THEME.city.scale * markerScale);
+    else this.#drawBadge(city, markerScale, () => this.#drawQuestionMark());
   }
 
   /**
@@ -396,77 +510,91 @@ class CanvasWorldMap {
     return canvas;
   }
 
-  /** The padlock on its plate, that stands for a hamlet not yet open. */
-  #drawLockBadge(x, y, markerScale) {
+  /** A sign on its plate, that stands for a place the player cannot enter yet. */
+  #drawBadge({ x, y }, markerScale, drawSign) {
     const { ctx } = this;
-    const lock = THEME.hamlet.lock;
+    const { plate, offsetY, color } = THEME.badge;
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(markerScale, markerScale);
-    ctx.translate(0, lock.offsetY);
+    ctx.translate(0, offsetY);
 
     ctx.beginPath();
-    ctx.arc(0, 0, lock.plate.radius, 0, Math.PI * 2);
-    ctx.fillStyle = lock.plate.fill;
+    ctx.arc(0, 0, plate.radius, 0, Math.PI * 2);
+    ctx.fillStyle = plate.fill;
     ctx.fill();
-    ctx.lineWidth = lock.plate.strokeWidth;
-    ctx.strokeStyle = lock.plate.stroke;
+    ctx.lineWidth = plate.strokeWidth;
+    ctx.strokeStyle = plate.stroke;
     ctx.stroke();
 
-    ctx.strokeStyle = lock.color;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(0, -2, 4, 0, Math.PI * 2);
-    ctx.moveTo(-4, -2);
-    ctx.lineTo(-4, 2);
-    ctx.moveTo(4, -2);
-    ctx.lineTo(4, 2);
-    ctx.moveTo(-4, 2);
-    ctx.lineTo(4, 2);
-    ctx.stroke();
-
-    ctx.fillStyle = lock.color;
-    ctx.beginPath();
-    ctx.roundRect(-5, 2, 10, 8, 2);
-    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    drawSign();
     ctx.restore();
   }
 
-  #drawHover() {
-    if (!this.hoverHex || !isWorldMapLandHex(this.hoverHex)) return;
+  #drawPadlock() {
     const { ctx } = this;
-    const center = axialToPixel(this.hoverHex, WORLD_MAP_HEX_SIZE);
-    const corners = hexCornerPoints(WORLD_MAP_HEX_SIZE * THEME.hover.radius);
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(center.x + corners[0].x, center.y + corners[0].y);
-    for (let index = 1; index < corners.length; index += 1) ctx.lineTo(center.x + corners[index].x, center.y + corners[index].y);
-    ctx.closePath();
-    ctx.globalAlpha = THEME.hover.alpha;
-    ctx.lineWidth = THEME.hover.width;
-    ctx.strokeStyle = THEME.hover.color;
+    ctx.moveTo(-5, 0);
+    ctx.lineTo(-5, -4);
+    ctx.arc(0, -4, 5, Math.PI, 0);
+    ctx.lineTo(5, 0);
     ctx.stroke();
-    ctx.globalAlpha = 1;
+    ctx.beginPath();
+    ctx.roundRect(-8, -1, 16, 11, 2);
+    ctx.fill();
   }
 
-  /** The names, over the canvas: each follows its place, at a size that does not change with the zoom. */
+  #drawQuestionMark() {
+    const { ctx } = this;
+    ctx.font = '600 26px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('?', 0, 1);
+  }
+
+  /** @param {{ q: number, r: number }} hex @param {{ color: string, alpha: number, width: number, radius: number }} style */
+  #outlineHex(hex, style) {
+    const centre = axialToPixel(hex, WORLD_MAP_HEX_SIZE);
+    const path = new Path2D();
+    hexCornerPoints(WORLD_MAP_HEX_SIZE * style.radius).forEach((corner, index) => path[index === 0 ? 'moveTo' : 'lineTo'](centre.x + corner.x, centre.y + corner.y));
+    path.closePath();
+    this.#strokePath(path, style);
+  }
+
+  /**
+   * The names, over the canvas: each follows its place, at a size that does not change with the zoom. Seen from far the places come close and their names would be written over each other:
+   * the one picked is always read, then the castle, the cities, the countries and the hamlets, and a name that has no room waits for the player to come nearer.
+   */
   #placeLabels() {
     const { camera, viewport } = this;
-    for (const place of [...this.hamlets, ...this.cities]) {
+    const rank = (place) => (this.#isSelected(place) ? 0 : place.isCastle ? 1 : LABEL_RANK[place.kind]);
+    const placed = [];
+    for (const place of [...this.hamlets, ...this.cities, ...this.countries].sort((a, b) => rank(a) - rank(b))) {
+      const selected = this.#isSelected(place);
       const markerScale = place.kind === 'hamlet' ? this.#hamletMarkerScale(place) : this.#cityMarkerScale(place);
-      const offset = place.kind === 'city'
-        ? THEME.city.labelOffset
-        : (place.access === HAMLET_ACCESS.locked ? THEME.hamlet.labelOffset.locked : THEME.hamlet.labelOffset.open);
-      const point = worldToScreen(camera, viewport, place.x, place.y + offset * markerScale);
-      const visible = point.x > -120 && point.x < viewport.width + 120 && point.y > -40 && point.y < viewport.height + 40;
-      place.labelEl.style.visibility = visible ? 'visible' : 'hidden';
-      if (!visible) continue;
-      const selected = markerScale !== 1;
+      const point = worldToScreen(camera, viewport, place.x, place.y + this.#labelOffsetOf(place) * markerScale);
+      // (measured once; nothing has a size while the map is hidden)
+      if (!place.labelSize?.width) place.labelSize = { width: place.labelEl.offsetWidth, height: place.labelEl.offsetHeight };
+      const { width, height } = place.labelSize;
+      const box = { left: point.x - width / 2, right: point.x + width / 2, top: point.y, bottom: point.y + height };
+      const onScreen = box.right > 0 && box.left < viewport.width && box.bottom > 0 && box.top < viewport.height;
+      const shown = onScreen && !placed.some((other) => box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top);
+      place.labelEl.style.visibility = shown ? 'visible' : 'hidden';
+      if (!shown) continue;
+      placed.push(box);
       place.labelEl.classList.toggle('world-map-label--selected', selected);
       place.labelEl.style.transform = `translate(${point.x.toFixed(1)}px, ${point.y.toFixed(1)}px) translateX(-50%)`;
     }
   }
 
   // ─── The selection ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+  #isSelected(place) {
+    return place.kind === 'city' ? this.#isCitySelected(place) : place.id === this.selectedHamletId;
+  }
 
   #isCitySelected(city) {
     return city.id === this.selectedCityId && !this.selectedHamletId;
@@ -482,6 +610,7 @@ class CanvasWorldMap {
 
   /** @param {{ kind: 'city' | 'hamlet', id: string }} place */
   #select(place) {
+    this.selectedHex = null;
     if (place.kind === 'city') {
       this.selectedCityId = place.id;
       this.selectedHamletId = null;
@@ -509,10 +638,10 @@ class CanvasWorldMap {
       const hamlet = this.hamlets[index];
       const markerScale = this.#hamletMarkerScale(hamlet);
       if (hamlet.access === HAMLET_ACCESS.locked) {
-        const centre = worldToScreen(this.camera, this.viewport, hamlet.x, hamlet.y + THEME.hamlet.lock.offsetY * markerScale);
-        const radius = Math.max(THEME.hamlet.lock.plate.radius * markerScale * this.camera.zoom, THEME.minTouchTarget / 2);
+        const centre = worldToScreen(this.camera, this.viewport, hamlet.x, hamlet.y + THEME.badge.offsetY * markerScale);
+        const radius = Math.max(THEME.badge.plate.radius * markerScale * this.camera.zoom, THEME.minTouchTarget / 2);
         if (Math.hypot(screenX - centre.x, screenY - centre.y) <= radius) return hamlet;
-      } else if (this.#hitSprite(hamlet, THEME.hamlet.scale * markerScale, screenX, screenY)) {
+      } else if (this.#hitSprite(hamlet, this.#hamletScale(hamlet), screenX, screenY)) {
         return hamlet;
       }
     }
@@ -531,10 +660,10 @@ class CanvasWorldMap {
 
   // ─── The pointer: drag, pinch, wheel, tap ───────────────────────────────────────────────────────────────────────────────────
 
-  /** @returns {{ x: number, y: number }} a pointer event's position in the canvas */
+  /** @returns {{ x: number, y: number }} a pointer event's position in the canvas, in the pixels of its box even while the map is enlarged by its opening */
   #local(event) {
     const rect = this.canvas.getBoundingClientRect();
-    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    return { x: ((event.clientX - rect.left) * this.viewport.width) / rect.width, y: ((event.clientY - rect.top) * this.viewport.height) / rect.height };
   }
 
   #onPointerDown(event) {
@@ -576,7 +705,7 @@ class CanvasWorldMap {
     pointer.lastY = y;
     if (!pointer.moved) return;
 
-    this.camera = keepCenterOver(panBy(this.camera, deltaX, deltaY), this.land, CAMERA_MARGIN);
+    this.camera = keepCenterOver(panBy(this.camera, deltaX, deltaY), this.world, CAMERA_MARGIN);
     this.canvas.style.cursor = 'grabbing';
     this.#requestDraw();
   }
@@ -589,6 +718,28 @@ class CanvasWorldMap {
     if (!wasAlone || pointer.moved) return;
     const place = this.#placeAt(pointer.x, pointer.y);
     if (place) this.#select(place);
+    else this.#selectHex(pointer.x, pointer.y);
+  }
+
+  /** The land or the water under a screen point; the place that stands on it, if there is one. */
+  #selectHex(screenX, screenY) {
+    const { q, r } = this.#hexAt(screenX, screenY);
+    if (!worldTileAt({ q, r })) return;
+    const place = [...this.hamlets, ...this.cities].find((each) => each.hex.q === q && each.hex.r === r);
+    if (place) {
+      this.#select(place);
+      return;
+    }
+    this.selectedCityId = null;
+    this.selectedHamletId = null;
+    this.selectedHex = { q, r };
+    this.callbacks.onHexSelected?.(this.selectedHex);
+    this.#requestDraw();
+  }
+
+  #hexAt(screenX, screenY) {
+    const world = screenToWorld(this.camera, this.viewport, screenX, screenY);
+    return pixelToAxial(world.x, world.y, WORLD_MAP_HEX_SIZE);
   }
 
   #onPointerCancel(event) {
@@ -621,7 +772,7 @@ class CanvasWorldMap {
     let camera = zoomAround(this.camera, this.viewport, zoom, this.pinch.centerX, this.pinch.centerY);
     // The middle of the two fingers also drags the map.
     camera = panBy(camera, next.centerX - this.pinch.centerX, next.centerY - this.pinch.centerY);
-    this.camera = keepCenterOver(camera, this.land, CAMERA_MARGIN);
+    this.camera = keepCenterOver(camera, this.world, CAMERA_MARGIN);
     this.pinch = next;
     this.#requestDraw();
   }
@@ -631,18 +782,17 @@ class CanvasWorldMap {
     const { x, y } = this.#local(event);
     const lines = event.deltaMode === 1 ? 16 : 1;
     const zoom = clampZoom(this.camera.zoom * Math.exp(-event.deltaY * lines * THEME.zoom.wheelSpeed), this.limits);
-    this.camera = keepCenterOver(zoomAround(this.camera, this.viewport, zoom, x, y), this.land, CAMERA_MARGIN);
+    this.camera = keepCenterOver(zoomAround(this.camera, this.viewport, zoom, x, y), this.world, CAMERA_MARGIN);
     this.#requestDraw();
   }
 
   #updateHover(screenX, screenY) {
-    const world = screenToWorld(this.camera, this.viewport, screenX, screenY);
-    const hex = pixelToAxial(world.x, world.y, WORLD_MAP_HEX_SIZE);
-    const onLand = isWorldMapLandHex(hex);
-    const same = this.hoverHex && onLand && this.hoverHex.q === hex.q && this.hoverHex.r === hex.r;
-    this.canvas.style.cursor = this.#placeAt(screenX, screenY) ? 'pointer' : '';
+    const hex = this.#hexAt(screenX, screenY);
+    const inWorld = worldTileAt(hex) !== null;
+    const same = this.hoverHex && inWorld && this.hoverHex.q === hex.q && this.hoverHex.r === hex.r;
+    this.canvas.style.cursor = inWorld ? 'pointer' : '';
     if (same) return;
-    this.hoverHex = onLand ? { q: hex.q, r: hex.r } : null;
+    this.hoverHex = inWorld ? { q: hex.q, r: hex.r } : null;
     this.#requestDraw();
   }
 

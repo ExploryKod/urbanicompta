@@ -11,6 +11,7 @@
  * Deposit lines too: a house's savings at a bank outlive the year they were put there (DepositBalancePolicy.js).
  */
 import { HOUSE_TITLE_TYPE } from './HouseTitlePolicy.js';
+import { CASTLE_DISMANTLED_TYPE, CASTLE_KEPT_TYPE } from '../../../../shared/construction-catalog/CastleCatalog.js';
 import { MONEY_AGREED_TYPE, MONEY_STARTED_TYPE } from './MoneyStagePolicy.js';
 import { MORTGAGE_TYPES } from './MortgagePolicy.js';
 import { DEPOSIT_TYPES } from './DepositBalancePolicy.js';
@@ -49,6 +50,9 @@ export const KEPT_BY_PURGE_TYPES = Object.freeze(new Set([
   // Whether the city lives on gifts or on money, and the stock the companies started with: it is no capital the city paid (MoneyStagePolicy.js).
   MONEY_AGREED_TYPE,
   MONEY_STARTED_TYPE,
+  // What the player made of the abandoned castle, and when (CastleCatalog.js).
+  CASTLE_DISMANTLED_TYPE,
+  CASTLE_KEPT_TYPE,
   'od_stock_given_merchandise',
   'od_stock_given_production',
   'od_stock_given_material',

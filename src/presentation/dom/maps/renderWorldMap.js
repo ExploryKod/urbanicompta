@@ -2,20 +2,25 @@ import { HAMLET_ACCESS } from '../../../core/persistence/hamlet/hamletAccess.js'
 import { html } from '../shell/safeHtml.js';
 import { goodIcon, goodLabel } from '../shell/CatalogVocabulary.js';
 import { formatSatisfaction } from '../../../shared/trade-catalog/satisfaction.js';
-import {
-  WORLD_CITY_CATEGORY_LABELS,
-  getWorldCityById,
-} from '../../../composition/worldCityCatalog.js';
+
+/** Goods by their picture and their name, under a word that says what they are; nothing when there is none. @param {string} title @param {readonly string[]} goods */
+function renderGoods(title, goods) {
+  if (goods.length === 0) return '';
+  return html`
+      <h4 class="world-map-panel-heading">${title}</h4>
+      <ul class="world-map-goods">${goods.map((good) => html`<li><span aria-hidden="true">${goodIcon(good)}</span> ${goodLabel(good)}</li>`)}</ul>`;
+}
 
 const RELATION_STATUS_LABEL = { active: 'Commerce actif', suspended: 'Suspendu', expired: 'Expiré' };
 const RELATION_STATUS_CLASS = { active: 'open', suspended: 'closed', expired: 'closed' };
 
 /**
- * @param {string} cityId
- * @param {object|null} [tradeInfo]
+ * @param {Awaited<ReturnType<import('../../../contexts/geography/application/queries/buildWorldMapView.js').buildWorldMapView>>} view
+ * @param {string | null} cityId
+ * @param {object|null} tradeInfo
  */
-function renderCityPanel(cityId, tradeInfo = null) {
-  const city = getWorldCityById(cityId);
+function renderCityPanel(view, cityId, tradeInfo) {
+  const city = view.cities.find((item) => item.id === cityId);
   if (!city) {
     return html`
       <div class="trade-map-panel-empty">
@@ -23,8 +28,8 @@ function renderCityPanel(cityId, tradeInfo = null) {
       </div>`;
   }
 
-  const categoryLabel = WORLD_CITY_CATEGORY_LABELS[city.category] ?? '';
-  const tradeBlock = tradeInfo ? renderTradeBlock(tradeInfo) : '';
+  const character = city.visited && tradeInfo ? tradeInfo.character : [];
+  const tradeBlock = city.visited && tradeInfo ? renderTradeBlock(tradeInfo) : '';
 
   return html`
     <div class="trade-map-panel-inner" data-city-id="${city.id}">
@@ -32,9 +37,12 @@ function renderCityPanel(cityId, tradeInfo = null) {
         <div class="trade-map-panel-title-group">
           <h3 class="trade-map-panel-city">${city.name}</h3>
         </div>
-        ${categoryLabel ? html`<span class="trade-map-panel-category">${categoryLabel}</span>` : ''}
+        <span class="trade-map-panel-category">${city.country}</span>
       </div>
-      ${city.description ? html`<p class="trade-map-panel-desc">${city.description}</p>` : ''}
+      <p class="trade-map-panel-desc">${city.description}</p>
+      ${character.length > 0 ? html`<p class="trade-map-panel-desc">Caractère : <strong>${character.join(', ')}</strong></p>` : ''}
+      ${renderGoods('Vend', city.sells)}
+      ${renderGoods('Recherche', city.wants)}
       ${tradeBlock}
     </div>`;
 }
@@ -48,9 +56,6 @@ function renderTradeBlock({ relation, entry, sales, satisfaction, satisfactionTi
   const status = relation?.status ?? null;
   const statusLabel = status ? (RELATION_STATUS_LABEL[status] ?? status) : 'Pas de relation';
   const statusClass = status ? (RELATION_STATUS_CLASS[status] ?? 'closed') : 'closed';
-
-  const wantsLine = entry.wants
-    .map((w) => html`<span class="trade-map-good-icon" title="${goodLabel(w.good)}" aria-label="${goodLabel(w.good)}" role="img">${goodIcon(w.good)}</span>`);
 
   // Last-month sales summary — quick glance only; the full log lives in the exchange modal.
   const lastMonthSales = sales.slice(0, entry.wants.length * 2);
@@ -71,7 +76,6 @@ function renderTradeBlock({ relation, entry, sales, satisfaction, satisfactionTi
         </button>
       </div>
       ${status === 'active' ? html`
-        <p class="trade-map-trade-wants">Demande : <strong>${wantsLine}</strong></p>
         <p class="trade-map-trade-satisfaction">Climat des affaires : <strong>${formatSatisfaction(satisfaction)} (${satisfactionTier})</strong></p>
         <div class="trade-map-trade-recent">
           <p class="trade-map-trade-recent-label">Dernières ventes :</p>
@@ -81,25 +85,14 @@ function renderTradeBlock({ relation, entry, sales, satisfaction, satisfactionTi
 ;
 }
 
-/**
- * @param {Awaited<ReturnType<import('../../../contexts/geography/application/queries/buildWorldMapView.js').buildWorldMapView>>} view
- * @param {{ cityId?: string | null, hamletId?: string | null }} selection
- */
-export function renderWorldMapShell(view, selection = {}) {
-  const panelSelection = {
-    cityId: selection.hamletId ? null : (selection.cityId ?? 'urbanicompta'),
-    hamletId: selection.hamletId ?? null,
-  };
-
+export function renderWorldMapShell() {
   return html`
     <div class="world-map-body">
       <div class="world-map-host" id="world-map-host">
         <div id="world-map-view" class="world-map-view" aria-label="Carte hexagonale du monde"></div>
         <p id="world-map-waiting" class="world-map-waiting" role="status" hidden></p>
       </div>
-      <div class="trade-map-panel" id="world-map-panel">
-        ${renderWorldMapPanel(view, panelSelection)}
-      </div>
+      <div class="trade-map-panel" id="world-map-panel" tabindex="-1"></div>
     </div>`;
 }
 
@@ -119,9 +112,12 @@ export function renderWorldHamletPanel(view, hamletId) {
       </div>`;
   }
 
+  const description = hamlet.isCastle
+    ? 'Votre premier hameau, au pied du château abandonné où dormait votre trésor.'
+    : 'Ses terres décident de la nature que vous y trouverez en arrivant.';
   let statusText = 'Verrouillé';
   let statusClass = 'closed';
-  let actionHtml = html`<p class="trade-map-panel-active-note">Ce hameau n’est pas encore accessible.</p>`;
+  let actionHtml = html`<p class="trade-map-panel-active-note">Ce hameau est encore dans les terres sauvages. Une fois ouvert, les terres qui l’entourent seront les vôtres.</p>`;
 
   // The map only shows; changing hamlet happens in the game, with the hamlet carousel (no page load).
   if (hamlet.access === HAMLET_ACCESS.active) {
@@ -143,30 +139,60 @@ export function renderWorldHamletPanel(view, hamletId) {
         <span class="trade-map-panel-route ${statusClass}">${statusText}</span>
       </div>
       <p class="trade-map-panel-desc">
-        ${hamlet.natureSeeded ? 'Nature déjà semée sur ce site.' : 'Site encore vierge — la nature sera générée au premier voyage.'}
+        ${description}
       </p>
+      ${renderGoods('Plus qu’autour du château', hamlet.nature.more)}
+      ${renderGoods('Moins qu’autour du château', hamlet.nature.less)}
       ${actionHtml}
     </div>`;
 }
 
+/** Whose land it is, in a sentence; nothing for water and for a country, whose name is enough. */
+function standingOf({ holder, hamletName }) {
+  if (holder === 'player') return html`<p class="trade-map-panel-desc">Cette terre est à vous. Hameau : <strong>${hamletName}</strong>.</p>`;
+  if (holder !== 'wild') return '';
+  return hamletName === null
+    ? html`<p class="trade-map-panel-desc">Personne ne tient cette terre.</p>`
+    : html`<p class="trade-map-panel-desc">Personne ne tient cette terre. Elle sera à vous quand le hameau <strong>${hamletName}</strong> sera ouvert.</p>`;
+}
+
+/** @param {ReturnType<import('../../../contexts/geography/application/queries/describeWorldHex.js').describeWorldHex>} hex */
+function renderHexPanel(hex) {
+  const land = hex.visited
+    ? { name: hex.name, description: hex.description, country: hex.holder === 'player' ? 'Vos terres' : hex.countryName }
+    : { name: 'Terre inconnue', description: 'Personne de chez vous n’y est encore allé.', country: 'Pays inconnu' };
+  return html`
+    <div class="trade-map-panel-inner">
+      <div class="trade-map-panel-header">
+        <div class="trade-map-panel-title-group">
+          <h3 class="trade-map-panel-city">${land.name}</h3>
+        </div>
+        ${land.country ? html`<span class="trade-map-panel-category">${land.country}</span>` : ''}
+      </div>
+      <p class="trade-map-panel-desc">${land.description}</p>
+      ${hex.visited ? renderHexFacts(hex) : ''}
+    </div>`;
+}
+
+function renderHexFacts(hex) {
+  return html`
+      ${standingOf(hex)}
+      ${hex.river ? html`<p class="trade-map-panel-desc">Une <strong>rivière</strong> y passe.</p>` : ''}
+      ${renderGoods('Dans la nature', hex.nature)}
+      ${renderGoods('Exploité ici', hex.worked)}
+      ${hex.cities.length > 0 ? html`
+      <h4 class="world-map-panel-heading">${hex.holder === null ? 'Villes reliées par la mer' : 'Ville du pays'}</h4>
+      <div class="world-map-panel-cities">${hex.cities.map((city) => html`<button type="button" class="world-map-panel-city" data-action="pick-city" data-city-id="${city.id}">${city.name}</button>`)}</div>` : ''}`;
+}
+
 /**
  * @param {Awaited<ReturnType<import('../../../contexts/geography/application/queries/buildWorldMapView.js').buildWorldMapView>>} view
- * @param {{ cityId?: string | null, hamletId?: string | null }} selection
- * @param {object|null} [tradeInfo]
+ * @param {{ cityId: string | null, hamletId: string | null, hex: object | null }} selection
+ * @param {{ tradeInfo: object | null, hexInfo: object | null }} read what the map read of the city, or of the hexagon, that is picked
  */
-export function renderWorldMapPanel(view, selection = {}, tradeInfo = null) {
-  if (selection.hamletId) {
-    return renderWorldHamletPanel(view, selection.hamletId);
-  }
-
-  const cityId = selection.cityId ?? 'urbanicompta';
-  const cityPanel = renderCityPanel(cityId, tradeInfo);
-
-  if (cityId !== 'urbanicompta') {
-    return cityPanel;
-  }
-
-  return cityPanel;
+export function renderWorldMapPanel(view, selection, { tradeInfo, hexInfo }) {
+  if (hexInfo) return renderHexPanel(hexInfo);
+  return selection.hamletId ? renderWorldHamletPanel(view, selection.hamletId) : renderCityPanel(view, selection.cityId, tradeInfo);
 }
 
 /**
@@ -174,9 +200,4 @@ export function renderWorldMapPanel(view, selection = {}, tradeInfo = null) {
  */
 export function renderWorldMapStats(view) {
   return `${view.kingdom.unlockedHamlets}/${view.kingdom.totalHamlets} hameaux`;
-}
-
-/** @deprecated Use renderWorldMapShell */
-export function renderWorldMapPage(view, selection) {
-  return renderWorldMapShell(view, selection);
 }

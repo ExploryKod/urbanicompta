@@ -26,5 +26,13 @@ export const NATURE_ECONOMY = {
   'Cactus-Pear': { displayName: 'Cactus', deposits: ['pricklyPear'], construction: { price: 0, category: 'nature' } },
   // The water of the map is its ground: it is not cleared like a tree.
   'Water-Piece': { displayName: 'Point d\'eau', deposits: ['fish'], undemolishable: true, construction: { price: 0, category: 'nature' } },
-
+  // The castle of the story (castleRuin.js): nobody draws from it while it stands, and only the player's decision takes it down (CastleCatalog.js).
+  'Castle-Ruin': {
+    displayName: 'Château en ruine',
+    story: 'Plus personne n’y vit depuis longtemps, et nul ne sait qui l’a bâti. Vos fondateurs ont trouvé leur **trésor** dans sa plus haute tour : la ville a commencé ici.',
+    undemolishable: true,
+    construction: { price: 0, category: 'nature' },
+  },
+  // What is left of a piece of it: cut stone and beams, that the builders take before those of the nature (`salvage`).
+  'Castle-Rubble': { displayName: 'Décombres du château', deposits: ['rock', 'wood'], salvage: true, construction: { price: 0, category: 'nature' } },
 };

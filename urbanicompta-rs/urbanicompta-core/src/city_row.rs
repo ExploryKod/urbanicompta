@@ -337,6 +337,8 @@ pub fn building_of(row: &Value) -> (String, Building) {
             on_the_way: map_of(&table["onTheWay"], whole),
             brought: map_of(&table["brought"], whole),
             eaten: map_of(&table["eaten"], whole),
+            // Written only on a day the castle fed them.
+            from_castle: given(table, "fromCastle").map_or(0, whole),
             last_eaten: map_of(&table["lastEaten"], whole),
             missed: map_of(&table["missed"], whole),
             hunger: map_of(&table["hunger"], whole),

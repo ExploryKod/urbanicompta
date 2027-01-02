@@ -113,7 +113,7 @@ function hungerHtml(hunger) {
 /** The last day of meals, wild food included, and what would fill what is missing. */
 function mealsHtml(meals, producerNames, foragerPortions) {
   const count = (value) => `${value.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} repas`;
-  const lines = Object.entries(CITY_MEAL_WORDS).map(([key, { emoji, label }]) => figureHtml(`${emoji} ${label}`, count(meals[key]), key === 'missing' && meals.missing > 0 ? 'warn' : ''));
+  const lines = Object.entries(CITY_MEAL_WORDS).filter(([key]) => key !== 'castle' || meals.castle > 0).map(([key, { emoji, label }]) => figureHtml(`${emoji} ${label}`, count(meals[key]), key === 'missing' && meals.missing > 0 ? 'warn' : ''));
   const foragers = gatherersFor(meals.missing, foragerPortions);
   const { label, emoji } = FREE_ACTIVITIES.forage;
   return blockHtml('meals', 'Repas du dernier jour', lines, meals.missing > 0

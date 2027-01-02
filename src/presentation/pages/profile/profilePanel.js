@@ -8,13 +8,11 @@ import { SERVER_STATES, serverState } from '../../../composition/serverStatus.js
 import { isDesktopApp } from '../../../config/desktopApp.js';
 import { serverIndicator } from '../../dom/shell/serverIndicator.js';
 import { playerNameProblem } from '../../../shared/player-identity/PlayerNamePolicy.js';
+import { forgetLastProfile, keepLastProfile, readLastProfile } from '../../../shared/player-identity/lastProfile.js';
 import { button, confirmButton, element, openDialog } from '../../dom/saves/dialog.js';
 import { openHelpDialog } from '../../dom/saves/serverHelp.js';
 import { accountCrest } from '../site/components/accountCrest.js';
 import { openLogin } from '../../dom/saves/loginDialog.js';
-
-/** The profile last chosen, so that it is chosen again. */
-const LAST_KEY = 'urbanicompta.profile';
 
 /** The server's light, where there is a server to speak of. */
 const lights = (state) => (isDesktopApp() ? [] : [serverIndicator(state)]);
@@ -74,13 +72,14 @@ export function createProfilePanel({ host, onItsPage = false, onChange }) {
 
   function choose(name) {
     selected = name;
-    if (name) localStorage.setItem(LAST_KEY, name);
+    if (name) keepLastProfile(name);
+    else if (names !== null) forgetLastProfile();
     draw();
   }
 
   /** The profile chosen before, if the list still holds it, or else the first one. */
   function chooseAgain() {
-    const last = localStorage.getItem(LAST_KEY);
+    const last = readLastProfile();
     choose(names?.includes(selected) ? selected : names?.includes(last) ? last : (names?.[0] ?? ''));
   }
 

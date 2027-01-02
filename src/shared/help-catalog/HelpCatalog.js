@@ -1,4 +1,5 @@
 import { LEVEL_FACTORS } from '../population/CityLevelCatalog.js';
+import { FEATS } from '../population/FeatCatalog.js';
 import { RESERVE_SAFE_DAYS } from '../population/CityNeedCatalog.js';
 import { RENT_DEPOSIT_MONTHS, RENT_INCOME_MULTIPLE } from '../accounting-catalog/HousingFinanceCatalog.js';
 import { EXPEDITION_MAX_GROUPS, PRESTIGE_LEVELS, UNKNOWN_CITY_NEST_EGG, WEALTHY_HOME_LEVEL } from '../population/ImmigrationCatalog.js';
@@ -13,7 +14,7 @@ import { RESOURCE_CATEGORY_PRESENTATION } from '../resource-catalog/ResourceCate
 import { WILD_FOODS } from '../resource-catalog/WildFoodCatalog.js';
 import { DIFFICULTY_LEVELS } from '../gameplay/difficulty.js';
 import { FIREWOOD_MAKER, FIRST_CHAIN } from '../construction-catalog/ConstructionSiteCatalog.js';
-import { buildingCatalog } from '../building-catalog/buildingCatalog.js';
+import { buildingCatalog, getBuildingDefinition } from '../building-catalog/buildingCatalog.js';
 import { SEASON_EMOJI, SEASON_IDS, SEASONS } from '../time/TimeCalendar.js';
 
 /**
@@ -75,7 +76,7 @@ export const FRAGMENTS = Object.freeze({
 const PROFILE_HELP = Object.freeze({
   about: 'les profils',
   title: 'Qu’est-ce qu’un profil ?',
-  message: 'Un **profil** est le **joueur** qui mène une mission.\n\nUne partie se termine, le profil **continue** : il passe d’une mission à l’autre.',
+  message: 'Un **profil** est le **joueur** qui mène une mission.\n\nUne partie se termine, le profil **continue** : il passe d’une mission à l’autre.\n\nLe premier hameau de chaque partie **porte son nom**.',
 });
 const PROFILE_PAGE_HELP = Object.freeze({
   label: 'La page du profil',
@@ -621,8 +622,10 @@ export const HELP = Object.freeze({
     message: `Plus la ville est **connue**, plus on vient y vivre.\n\nLe prestige suit ce que la ville est **aujourd’hui** : il monte et il peut **baisser**.`,
     items: [
       { label: 'Ville inconnue', text: `Personne ne vient tout seul. Seul un **explorateur** amène des habitants, jusqu’à ${EXPEDITION_MAX_GROUPS} groupes par voyage. Il part à votre ordre, depuis la maison des fondateurs.` },
-      { label: `Niveaux 1 à ${PRESTIGE_LEVELS.length}`, text: 'Chaque niveau fixe un **seuil par facteur**, et il faut les atteindre **tous**. Les groupes viennent alors d’eux-mêmes, de plus en plus souvent.' },
-      { label: 'Ce qui compte', text: `${[...new Set(PRESTIGE_LEVELS.flatMap(({ asks }) => Object.keys(asks)))].map((factor) => LEVEL_FACTORS[factor].label).join(', ')}. Une ville voisine compte si l’on a **vraiment échangé** avec elle depuis un an.` },
+      { label: `Niveaux 1 à ${PRESTIGE_LEVELS.length}`, text: `Il suffit de **${PRESTIGE_LEVELS[0].enough} atouts au choix** parmi ${Object.keys(PRESTIGE_LEVELS[0].asks).length} : une ville pauvre peut briller autrement. Les groupes viennent alors d’eux-mêmes, de plus en plus souvent.` },
+      { label: 'Au minimum', text: `Chaque niveau demande **toujours** assez de monde et de quoi manger. Pour le premier :\n\n${Object.entries(PRESTIGE_LEVELS[0].floors).map(([factor, floor]) => `- ${LEVEL_FACTORS[factor].emoji} ${LEVEL_FACTORS[factor].label} : **${floor}${LEVEL_FACTORS[factor].unit}**`).join('\n')}` },
+      { label: 'Les atouts', text: `${Object.keys(PRESTIGE_LEVELS[0].asks).map((factor) => LEVEL_FACTORS[factor].label).join(', ')}. Une ville voisine compte si l’on a **vraiment échangé** avec elle depuis un an.` },
+      { label: `${LEVEL_FACTORS.feats.emoji} ${LEVEL_FACTORS.feats.label}`, text: `Les bâtiments **remarquables** impressionnent de loin. Chacun compte **une seule fois**, tant qu’il est debout :\n\n${FEATS.map(({ type, points, emoji }) => `- ${emoji} **${getBuildingDefinition(type).displayName}** : ${points}${LEVEL_FACTORS.feats.unit}`).join('\n')}` },
       { label: 'Leur pécule', text: `Chaque arrivant apporte de quoi vivre jusqu’à sa première paie : **${UNKNOWN_CITY_NEST_EGG} €** dans une ville inconnue, jusqu’à **${Math.max(...PRESTIGE_LEVELS.map(({ nestEgg }) => nestEgg))} €** dans la plus prestigieuse.` },
       { label: 'La liste d’attente', text: `Une ville attirante a des demandeurs même quand ses maisons sont pleines : ils occupent une maison neuve **dès qu’elle est construite**.` },
     ],

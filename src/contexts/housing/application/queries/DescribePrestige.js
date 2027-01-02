@@ -1,5 +1,5 @@
 import { SOCIAL_CATEGORY } from '../../../../shared/population/socialCategoryCatalog.js';
-import { prestigeOf, settlersReadingOf } from '../../../../shared/population/PrestigePolicy.js';
+import { settlersReadingOf } from '../../../../shared/population/PrestigePolicy.js';
 import { foundersHouseOf, houseInvalidityRule, houseIsOutsideHealth } from '../../../../shared/population/workforceQueries.js';
 import { bagOf, travellerOf } from '../../../../shared/population/ExpeditionPolicy.js';
 import { travellerFrom } from '../../domain/policies/TravellerPolicy.js';
@@ -8,13 +8,12 @@ import { isOnOffer } from '../../domain/policies/HouseCallPolicy.js';
 import { residentialGroupOfType } from '../../domain/policies/HouseCapacityPolicy.js';
 
 /**
- * The hamlet's prestige, and how its settlers live, read on its houses.
+ * How the hamlet's settlers live, read on its houses.
  * @param {ReadonlyArray<object>} houses
  * @param {Map<string, ReadonlyArray<object>>} citizens by house
- * @param {number} partners the cities it trades with now
  */
-export function prestigeOfHouses(houses, citizens, partners) {
-  const settlers = settlersReadingOf(houses.filter(({ type }) => !houseIsOutsideHealth(type)).map(({ id, type, level, pop, lastConsumption, wealthy }) => ({
+export function settlersOfHouses(houses, citizens) {
+  return settlersReadingOf(houses.filter(({ type }) => !houseIsOutsideHealth(type)).map(({ id, type, level, pop, lastConsumption, wealthy }) => ({
     pop,
     wealthy: wealthy === true,
     level,
@@ -24,22 +23,26 @@ export function prestigeOfHouses(houses, citizens, partners) {
     invalid: (citizens.get(id) ?? []).filter((citizen) => citizen.workplaceId === null && isInvalid(citizen, houseInvalidityRule(type))).length,
     citizens: citizens.get(id) ?? [],
   })));
-  return { ...prestigeOf({ inhabitants: houses.reduce((sum, { pop }) => sum + pop, 0), partners, settlers }), settlers };
 }
 
-/** Query: the hamlet's prestige with the figure of each factor, who is about to come and who waits for a house (docs/gameplay/IMMIGRATION_AND_PRESTIGE.md). */
+/** Query: the hamlet's prestige with the figure of each factor, as the server judged them at the end of the last day, how its settlers live, who is about to come and who waits for a house (docs/gameplay/IMMIGRATION_AND_PRESTIGE.md). */
 export class DescribePrestige {
-  /** @param {{ findResidentialHouses: () => Promise<ReadonlyArray<object>> }} repository @param {() => Promise<Map<string, ReadonlyArray<object>>>} citizensByHouse */
-  constructor(repository, citizensByHouse) {
+  /**
+   * @param {{ findResidentialHouses: () => Promise<ReadonlyArray<object>> }} repository
+   * @param {() => Promise<Map<string, ReadonlyArray<object>>>} citizensByHouse
+   * @param {() => Promise<{ level: number | null, measures: Record<string, number> | null, feats: string[] | null }>} readPrestige all null before the hamlet's first day
+   */
+  constructor(repository, citizensByHouse, readPrestige) {
+    this.readPrestige = readPrestige;
     this.repository = repository;
     this.citizensByHouse = citizensByHouse;
   }
 
   /**
-   * @param {{ turn: number, partners: number, ready: Map<string, number>, isFit: (citizen: object, houseType: string) => boolean, atWork: { has: (trade: string) => boolean } }} params
+   * @param {{ turn: number, ready: Map<string, number>, isFit: (citizen: object, houseType: string) => boolean, atWork: { has: (trade: string) => boolean } }} params
    *   `ready`: the explorers at home, by house; `isFit`, `atWork`: see travellerFrom
    */
-  async execute({ turn, partners, ready, isFit, atWork }) {
+  async execute({ turn, ready, isFit, atWork }) {
     const houses = await this.repository.findResidentialHouses();
     const citizens = await this.citizensByHouse();
     /** Who is on his journey, or would leave; null when nobody can. */
@@ -50,7 +53,8 @@ export class DescribePrestige {
       return traveller ? { firstName: traveller.firstName, trade: traveller.trade } : null;
     };
     return {
-      ...prestigeOfHouses(houses, citizens, partners),
+      ...(await this.readPrestige()),
+      settlers: settlersOfHouses(houses, citizens),
       onOffer: houses.filter((house) => isOnOffer(house, turn)).length,
       bookings: houses.filter(({ booking }) => booking).map(({ id, type, booking }) => ({ id, type, ...booking })),
       explorers: houses.filter(({ expedition }) => expedition).map(({ expedition }) => expedition),

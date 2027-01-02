@@ -100,6 +100,7 @@ import {
   resolveEditorGhostPlacementPreview as computeEditorGhostPlacementPreview,
 } from '../../shared/editor-catalog/editorStackPlacement.js';
 import { applyKenneyVerticalEdgeMountToObject } from '../../shared/editor-catalog/editorVerticalFaceMount.js';
+import { CASTLE_RUBBLE_TYPE, shownAssetOf } from '../../shared/editor-catalog/castleRuin.js';
 import { propRecordSpec } from '../../shared/editor-catalog/naturePropCatalog.js';
 import { getGroundElevation, getGroundSurface } from '../../shared/editor-catalog/kenneyPlacementProfile.js';
 import { applyGroundShear } from './placement/groundShear.js';
@@ -1465,17 +1466,19 @@ export function createScene(_gameStore, assetManager, deps) {
         // A piece of nature stands while its record does: one used up (a tree a lumberjack took whole) leaves the grid with it
         if (!isEditorMode()) {
             const pieceRows = (await listAllBuildingRows()).filter((row) => row.piece);
+            const changesPiece = (row) => row.planted || row.type === CASTLE_RUBBLE_TYPE;
             const rowAtTile = new Map(pieceRows.map((row) => [`${row.x},${row.y}`, row]));
             for (const piece of getEditorStackObjects().filter((obj) => propRecordSpec(obj.assetId) !== null)) {
                 const row = rowAtTile.get(`${piece.x},${piece.y}`);
                 // A tree planted on a plot changes with its record (plant, tree, high tree): the piece standing is the one the record says
-                if (!row || (row.planted && row.piece.assetId !== piece.assetId)) removeEditorStackById(piece.id);
+                // and so does a wall of the castle once it is down (a water piece and a prop may share a tile: only those two kinds are compared)
+                if (!row || (changesPiece(row) && shownAssetOf(row) !== piece.assetId)) removeEditorStackById(piece.id);
             }
-            // ...and a planted record whose piece is not standing (just planted, or just grown) is drawn
+            // ...and a planted record whose piece is not standing (just planted, or just grown), or the heap a wall left, is drawn
             const standing = new Set(getEditorStackObjects().filter((obj) => propRecordSpec(obj.assetId) !== null).map((obj) => `${obj.x},${obj.y}`));
-            for (const row of pieceRows.filter((candidate) => candidate.planted && !standing.has(`${candidate.x},${candidate.y}`))) {
+            for (const row of pieceRows.filter((candidate) => changesPiece(candidate) && !standing.has(`${candidate.x},${candidate.y}`))) {
                 // Said loudly, not thrown: one tree that cannot be drawn must not stop the day of the whole city
-                await standPieceOfRecord(row).catch((error) => console.error(`[Scene] the planted tree "${row.piece.assetId}" at (${row.x}, ${row.y}) could not be drawn:`, error));
+                await standPieceOfRecord({ ...row, piece: { ...row.piece, assetId: shownAssetOf(row) } }).catch((error) => console.error(`[Scene] the piece "${shownAssetOf(row)}" at (${row.x}, ${row.y}) could not be drawn:`, error));
             }
             lap('naturePieces');
             await syncWildlife(city);

@@ -184,7 +184,7 @@ class TutorialPanel {
             {
                 title: 'Un trésor inespéré',
                 content: `
-                    <p>En chemin, vous avez trouvé un <strong>petit trésor</strong>. Peu d'exilés ont cette chance.</p>
+                    <p>Au bout de la route se dresse un <strong>château abandonné</strong>. Dans sa plus haute tour dort un <strong>petit trésor</strong>. Peu d'exilés ont cette chance.</p>
                     <p>Il suffit pour fonder votre <strong>premier hameau</strong>. Mais attention : ici, chacun se débrouille comme il peut, <strong>sans loi ni maître</strong>. À vous de poser les premières routes, les premières maisons, les premières règles.</p>
                 `
             },

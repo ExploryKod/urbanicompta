@@ -10,7 +10,7 @@
  */
 
 import db from '../dexie/db.js';
-import { DEFAULT_HAMLET_SLUG, HAMLET_CATALOG } from '../../../shared/hamlet-catalog/hamletCatalog.js';
+import { DEFAULT_HAMLET_SLUG, HAMLET_CATALOG, startingHamletName } from '../../../shared/hamlet-catalog/hamletCatalog.js';
 import { initGameCalendar } from '../../../config/events.js';
 import { getLandUse } from '../../../shared/land-catalog/LandUseCatalog.js';
 
@@ -111,28 +111,29 @@ export function setActiveHamletId(hamletId) {
 /**
  * Create the hamlet rows that do not exist yet (one UUID each, allocated once), then pick the active
  * hamlet: the requested one when it is known and unlocked, otherwise the starting hamlet.
- * @param {{ requestedId?: string | null }} [options]
+ * @param {{ requestedId?: string | null, profileName?: string | null }} [options] `profileName`: who plays; the starting hamlet takes its name when it is created, and keeps it
  * @returns {Promise<string>} The active hamlet's UUID.
  */
-export async function ensureHamletCatalog({ requestedId = null } = {}) {
+export async function ensureHamletCatalog({ requestedId = null, profileName = null } = {}) {
   // The game exists from here on: its calendar is loaded, or frozen from the pre-game choice on creation.
   await initGameCalendar();
 
   const rows = await db.hamlets.toArray();
 
   for (const proto of HAMLET_CATALOG) {
+    const isStarting = proto.slug === DEFAULT_HAMLET_SLUG;
     const existing = rows.find((row) => row.slug === proto.slug);
     if (!existing) {
       const row = {
         id: crypto.randomUUID(),
         slug: proto.slug,
-        name: proto.name,
+        name: isStarting ? startingHamletName(profileName) : proto.name,
         natureSeeded: false,
-        unlocked: proto.slug === DEFAULT_HAMLET_SLUG,
+        unlocked: isStarting,
       };
       await db.hamlets.put(row);
       rows.push(row);
-    } else if (existing.name !== proto.name) {
+    } else if (!isStarting && existing.name !== proto.name) {
       existing.name = proto.name;
       await db.hamlets.put(existing);
     }

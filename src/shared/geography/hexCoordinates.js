@@ -4,6 +4,9 @@ import { KENNEY_HEX_DEFAULT_RADIUS } from '../../contexts/geography/domain/catal
 
 const SQRT3 = Math.sqrt(3);
 
+/** From a hexagon to the six that touch it. The one at `index` is across the side that goes from corner `index` to the next one (`hexCornerPoints`). */
+export const HEX_DIRECTIONS = Object.freeze([{ q: 1, r: 0 }, { q: 0, r: 1 }, { q: -1, r: 1 }, { q: -1, r: 0 }, { q: 0, r: -1 }, { q: 1, r: -1 }]);
+
 /**
  * Pointy-top axial → world pixels (origin at 0,0 hex centre).
  * @param {HexPosition} hex

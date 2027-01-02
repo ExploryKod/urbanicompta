@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use urbanicompta_core::entry::{Leg, account_key};
 use urbanicompta_core::import::line_from_json;
 use urbanicompta_core::journal::Line;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 pub const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
 
@@ -40,6 +40,18 @@ pub fn recorded_catalogs() -> Value {
     }
     let mut catalogs = catalogs();
     forget(&mut catalogs);
+    // A level of prestige asked for every factor it named, and there was neither a feat nor a minimum.
+    let asked = [
+        json!({ "inhabitants": 24, "food": 50 }),
+        json!({ "inhabitants": 48, "food": 60, "health": 50, "jobs": 30, "realHomes": 20 }),
+        json!({ "inhabitants": 90, "partners": 1, "food": 70, "health": 55, "jobs": 45, "realHomes": 35 }),
+        json!({ "inhabitants": 150, "partners": 2, "food": 75, "health": 60, "jobs": 60, "homes": 25, "realHomes": 50 }),
+        json!({ "inhabitants": 240, "partners": 3, "food": 85, "health": 65, "jobs": 75, "homes": 40, "realHomes": 65 }),
+        json!({ "inhabitants": 360, "partners": 4, "food": 95, "health": 75, "jobs": 85, "homes": 60, "realHomes": 80 }),
+    ];
+    for (level, asks) in catalogs["immigration"]["PRESTIGE_LEVELS"].as_array_mut().expect("the levels of prestige").iter_mut().zip(asked) {
+        (level["enough"], level["floors"], level["asks"]) = (asks.as_object().expect("what it asks").len().into(), json!({}), asks);
+    }
     catalogs
 }
 

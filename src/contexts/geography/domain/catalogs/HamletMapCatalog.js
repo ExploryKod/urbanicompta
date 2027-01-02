@@ -2,7 +2,7 @@ import { HAMLET_CATALOG } from '../../../../shared/hamlet-catalog/hamletCatalog.
 
 /**
  * Internal kingdom map — proto hamlet positions on an axial hex grid.
- * Layout mirrors 3D neighbor deco topology around Urbanicompta (eraanurbs).
+ * Layout mirrors the 3D neighbor deco topology around the castle (the starting hamlet).
  */
 
 /** @type {ReadonlyArray<{ id: string, name: string, q: number, r: number, sprite: string, labelAnchor?: string }>} */
@@ -24,7 +24,7 @@ export function getHamletMapSite(hamletId) {
 }
 
 /**
- * World-map hex for a proto-hamlet — same axial grid as the kingdom map, centred on Urbanicompta.
+ * World-map hex for a proto-hamlet — same axial grid as the kingdom map, centred on the castle.
  * @param {string} hamletId
  */
 export function getHamletWorldHex(hamletId) {

@@ -201,10 +201,13 @@
 }
 
 .game-active-hamlet {
-  display: inline-flex;
-  align-items: center;
+  display: inline-block;
+  max-width: 200px;
   height: var(--hud-chip-height, 40px);
   min-height: var(--hud-chip-height, 40px);
+  line-height: var(--hud-chip-height, 40px);
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding: 0 12px;
   border-radius: var(--border-radius-small);
   box-sizing: border-box;

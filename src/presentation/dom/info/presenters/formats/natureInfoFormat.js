@@ -3,6 +3,7 @@
  */
 
 import { depositKindsOf } from '../../../../../shared/building-catalog/depositQueries.js';
+import { getBuildingDefinition } from '../../../../../shared/building-catalog/buildingCatalog.js';
 import { buildingName, goodIcon, goodLabel, wildFoodCalendar } from '../../../shell/CatalogVocabulary.js';
 import { html } from '../../../shell/safeHtml.js';
 
@@ -47,6 +48,15 @@ export function formatNatureResourceModel(vm) {
 
   return { terrain: terrainLabel, resources };
 }
+
+/** Histoire tab — what a piece that holds nothing tells (`story` in the catalog), null for the others. @param {import('../../buildingInfoTypes.js').BuildingInfoViewModel} vm @returns {string | null} */
+export const formatNatureStory = (vm) => getBuildingDefinition(vm.buildingType).story ?? null;
+
+/** Histoire tab — its text, and what the player decided of it when it is the abandoned castle (castleDesk.js), null otherwise. @param {import('../../buildingInfoTypes.js').BuildingInfoViewModel} vm */
+export const formatNatureStoryModel = (vm) => ({ story: formatNatureStory(vm), castle: vm.castle ?? null });
+
+/** Whether something can be drawn from it. @param {import('../../buildingInfoTypes.js').BuildingInfoViewModel} vm */
+export const holdsDeposits = (vm) => depositKindsOf(vm.buildingType).length > 0;
 
 /**
  * Collecteurs tab — what is needed to read the buildings that draw on this resource.

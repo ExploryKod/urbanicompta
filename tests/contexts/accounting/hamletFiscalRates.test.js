@@ -20,7 +20,7 @@ describe('HamletFiscalRateRepository', () => {
     await testDb.open();
     // The medium level starts with the catalog's own defaults.
     await testDb.gameSettings.put({ name: 'difficulty', level: 'medium' });
-    await testDb.hamlets.put({ id: TEST_HAMLET_ID, slug: 'eraanurbs', name: 'Urbanicompta' });
+    await testDb.hamlets.put({ id: TEST_HAMLET_ID, slug: 'eraanurbs', name: 'Le Château' });
     repo = new HamletFiscalRateRepository(testDb);
   });
 

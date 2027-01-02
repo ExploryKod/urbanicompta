@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
+use crate::castle::CastleDay;
 use crate::people::{Citizens, house_ids};
 use crate::price::{PriceCatalog, PriceError};
 use crate::world::{Deaths, MealTable, Outbreak, World};
@@ -13,7 +14,8 @@ fn error(message: String) -> PriceError {
 }
 
 /// What a house risks on a day, in the order it is drawn (`illnessRisksOf`): its waters, then the cold, by the days it has lasted. The illness and the chance to catch it in a month, in percent.
-fn risks_of<'c>(catalog: &'c PriceCatalog, table: &MealTable) -> Result<Vec<(&'c str, i64)>, PriceError> {
+/// `old_well`: they drink from the castle's, whose illnesses come on their own days.
+fn risks_of<'c>(catalog: &'c PriceCatalog, table: &MealTable, old_well: bool) -> Result<Vec<(&'c str, i64)>, PriceError> {
     let list = |name: &str| catalog.figure("outbreaks", name)?.as_array().ok_or_else(|| error(format!("outbreaks.{name} is no list")));
     let told = |risk: &'c Value| -> Result<(&'c str, i64), PriceError> {
         let illness = risk["illness"].as_str().zip(risk["monthlyChancePercent"].as_i64());
@@ -26,7 +28,7 @@ fn risks_of<'c>(catalog: &'c PriceCatalog, table: &MealTable) -> Result<Vec<(&'c
             Some("boiled") => table.drank.boiled,
             _ => return Err(error(format!("{} is no water that makes ill", risk["drink"]))),
         };
-        if drunk > 0 {
+        if drunk > 0 && !old_well {
             risks.push(told(risk)?);
         }
     }
@@ -46,6 +48,7 @@ pub fn run_outbreaks(
     turn: i64,
     days_per_month: i64,
     deaths_enabled: bool,
+    castle: &CastleDay,
     random: &mut impl FnMut() -> f64,
 ) -> Result<BTreeMap<String, i64>, PriceError> {
     let illnesses = catalog.figure("outbreaks", "OUTBREAKS")?;
@@ -63,6 +66,22 @@ pub fn run_outbreaks(
             outbreak.sick.retain(|sick| present.iter().any(|(_, person)| person == sick));
         }
         house.outbreak = house.outbreak.take().filter(|outbreak| !outbreak.sick.is_empty());
+        // The water of the castle's well, in every house that drank from it: others than the last time, and it takes the place of a lighter illness. Filtered water spares the house.
+        let drank_there = house.meal_table.as_ref().is_some_and(|table| table.drank.raw + table.drank.boiled > 0);
+        if let Some(caught) = castle.sickness.filter(|_| drank_there) {
+            let residents: Vec<&String> = citizens.get(&id).into_iter().flatten().map(|citizen| &citizen.id).collect();
+            let sick: Vec<String> = (0..residents.len())
+                .map(|at| residents[(at + caught.spared) % residents.len()])
+                .filter(|resident| present.iter().any(|(_, person)| person == *resident))
+                .take(caught.people)
+                .cloned()
+                .collect();
+            if !sick.is_empty() {
+                let (work_percent, days) = (figure(caught.illness, "workPercent")?, figure(caught.illness, "days")?);
+                house.outbreak = Some(Outbreak { illness: caught.illness.to_owned(), work_percent, since: turn, until: turn + days, sick });
+            }
+            continue;
+        }
         if let Some(over) = house.outbreak.take_if(|outbreak| outbreak.until <= turn) {
             let chance = figure(&over.illness, "deathChancePercent")?;
             if deaths_enabled && chance > 0 && !founders && random() * 100.0 < chance as f64 {
@@ -79,7 +98,7 @@ pub fn run_outbreaks(
         }
         let Some(table) = house.meal_table.as_ref().filter(|_| house.outbreak.is_none() && !present.is_empty()) else { continue };
         // One draw for each risk, in order, until one is caught.
-        let caught = risks_of(catalog, table)?.into_iter().find(|(_, chance)| random() * 100.0 * (days_per_month as f64) < *chance as f64);
+        let caught = risks_of(catalog, table, castle.grain.is_some())?.into_iter().find(|(_, chance)| random() * 100.0 * (days_per_month as f64) < *chance as f64);
         if let Some((illness, _)) = caught {
             // The order of the house among equals.
             present.sort_by(|a, b| a.0.total_cmp(&b.0));

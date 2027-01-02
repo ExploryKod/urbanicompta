@@ -3,7 +3,7 @@ import { isRoadBuildingType } from './FootprintAvailabilityPolicy.js';
 
 /**
  * What a road may go through, if the player agrees to lose it: a building, a construction site, a piece of nature. What the catalog forbids to demolish (the
- * mayor's house), the water and the relief are no such obstacles: they stop the road.
+ * mayor's house, the abandoned castle), the water and the relief are no such obstacles: they stop the road.
  * Pure — no Dexie / Three / DOM.
  */
 
@@ -24,7 +24,8 @@ import { isRoadBuildingType } from './FootprintAvailabilityPolicy.js';
  */
 export function roadObstacleAt(city, { x, y }) {
   const tile = city.tiles[x]?.[y];
-  if (!tile) return null;
+  // What stays stops the road even while a site works on it: the castle that is being taken down
+  if (!tile || tile.relief?.lasting) return null;
   if (tile.site) return { kind: 'site', key: `site:${tile.site.id}`, id: tile.site.id, type: tile.site.type, x, y };
   if (tile.buildingId) {
     if (isRoadBuildingType(tile.buildingId) || isUndemolishable(tile.buildingId)) return null;

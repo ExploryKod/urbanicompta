@@ -42,7 +42,7 @@ describe('buildHamletsMapView', () => {
     for (const hamlet of view.hamlets) {
       const site = HAMLET_MAP_SITES.find((item) => item.id === hamlet.slug);
       expect(hamlet.map.hex).toEqual({ q: site?.q, r: site?.r });
-      expect(hamlet.map.sprite).toBe('hamlet');
+      expect(hamlet.map.sprite).toBe(site?.sprite);
     }
   });
 

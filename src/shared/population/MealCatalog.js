@@ -100,6 +100,7 @@ export const CITY_MEAL_WORDS = Object.freeze({
   needed: Object.freeze({ emoji: '🍽️', label: 'Repas nécessaires par jour' }),
   wild: Object.freeze({ emoji: SKILL_CATALOG[FORAGING_SKILL].emoji, label: 'Repas de la cueillette et de la chasse' }),
   market: Object.freeze({ emoji: '🛒', label: 'Repas achetés aux marchés' }),
+  castle: Object.freeze({ emoji: '🏰', label: 'Repas du vieux grenier du château' }),
   missing: Object.freeze({ emoji: '❗', label: 'Repas qui manquent' }),
   kept: Object.freeze({ emoji: '🧺', label: 'Repas de cueillette gardés dans les maisons' }),
   stored: Object.freeze({ emoji: '🌾', label: 'Repas de cueillette gardés au grenier' }),

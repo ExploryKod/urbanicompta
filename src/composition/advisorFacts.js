@@ -43,8 +43,8 @@ export async function readAdvisorFacts({ accounting, employment, housing, supply
     .map(({ type, solidity }) => ({ type, status: solidityStatusOf(solidity) }));
 
   return {
-    // Who will take the free places: groups come by themselves only to a city that is known.
-    arrivals: { cityKnown: level > 0, bookings, explorers },
+    // Who will take the free places: groups come by themselves only to a city that is known. Nothing says whether it is before its first day.
+    arrivals: { cityKnown: level === null ? null : level > 0, bookings, explorers },
     budget,
     jobs,
     hunger,

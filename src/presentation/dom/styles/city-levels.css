@@ -282,6 +282,10 @@
   line-height: 1.4;
 }
 
+.level-gauges__goal--more {
+  margin-top: 20px;
+}
+
 .level-gauges__list {
   display: grid;
   gap: 12px 24px;

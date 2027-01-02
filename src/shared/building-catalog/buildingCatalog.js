@@ -284,6 +284,8 @@
  *   each placement takes the first one no standing building holds (`companyId` on its row), and a type that lists companies limits itself to as many (`maxPerHamlet`).
  * @property {boolean} [undemolishable] The player cannot demolish this building (the mayor's house: its owners hold every other building, so it cannot
  *   leave; a "move" will come later). Omitted means it can be demolished.
+ * @property {boolean} [salvage] On a piece of nature: what a demolition left. The construction sites take it first, however far it lies (sites.rs).
+ * @property {string} [story] On a piece of nature that holds nothing to draw from: what its card tells instead (`**…**` is bold).
  * @property {{ founders: number }} [foundingCamp] A new game starts with this building standing and that many people in it
  *   (one building of the catalog declares it).
  * @property {string[]} [requiresPlaced] Building types that must already be placed in the hamlet before this one can be

@@ -5,6 +5,7 @@ import sessionJournalStore from '../contexts/accounting/infrastructure/session/S
 import { sessionLedgerBuffer } from '../contexts/accounting/infrastructure/session/SessionLedgerBuffer.js';
 import { journalCodeOf } from '../shared/accounting-catalog/PcgJournalCatalog.js';
 import { getOrCreateCitizenRegistry } from './citizenRegistry.js';
+import { writeHamletPrestige } from '../core/persistence/hamlet/hamletPrestige.js';
 import { requireActiveHamletId } from '../core/persistence/hamlet/hamletSession.js';
 import { WorldMarketRepository } from '../contexts/geography/infrastructure/dexie/WorldMarketRepository.js';
 import { getOrCreateSupplyContext } from './createSupplyContext.js';
@@ -109,6 +110,8 @@ export async function applyServerDay(day) {
     await writeDeliveries(day, hamletId);
     await writeTrade(day, hamletId);
     await writeDrawn(day, hamletId, day.turn);
+    if (!day.prestige) throw new Error('[server day] the day does not say how well the city is known: the server is older than the page');
+    await writeHamletPrestige(day.prestige);
   });
   // Only after the commit: the memory never holds a line the disk refused.
   for (const { row, id } of written) sessionLedgerBuffer.appendPersisted(row, id);

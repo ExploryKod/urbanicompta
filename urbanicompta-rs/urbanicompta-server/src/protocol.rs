@@ -80,6 +80,7 @@ fn advance(game: &mut Game) -> Value {
             .map(|(site, _)| (site.id.clone(), site.progress())).collect::<serde_json::Map<_, _>>(),
         "deliveries": &game.transactions()[rows..],
         "wages": wages(&game.wage_moves, &game.wage_market),
+        "prestige": game.prestige,
         "neglected": game.neglected,
         "stateUnpaid": game.state_unpaid.iter().map(|(kind, amount)| (kind.clone(), json!(*amount as f64 / 100.0))).collect::<serde_json::Map<_, _>>(),
         "taxUncollectedYear": game.tax_uncollected,

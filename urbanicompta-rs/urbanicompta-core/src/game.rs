@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use crate::city::{citizens_from_export, world_from_export};
 use crate::city_economy::{CityEconomy, CityFiles, Given, Purchased, purchases_of};
+use crate::castle::{CastleDay, is_kept};
 use crate::chance::Chance;
 use crate::choices::Choices;
 use crate::city_trade::{Duties, TradeLine, TradeState, Traded, Trading};
@@ -18,7 +19,7 @@ use crate::health::{Month as HealthMonth, evolve_health};
 use crate::losses::{note_losses, note_unsold};
 use crate::meals::{MealsDay, feed_houses, forager_portions};
 use crate::housing::{Evolution, Pace, evolve_houses, run_daily_departures, run_monthly_departures, watch_wealthy};
-use crate::immigration::{Emigration, ExplorersDay, pay_explorers, populations, send_explorers, settle_emigration, welcome_groups};
+use crate::immigration::{Emigration, ExplorersDay, pay_explorers, populations, prestige_of, send_explorers, settle_emigration, welcome_groups};
 use crate::month_play::write_off_vacant_rents;
 use crate::outbreaks::run_outbreaks;
 use crate::month_closing::StockWorth;
@@ -167,6 +168,8 @@ pub struct Game {
     pub outbreak_deaths: BTreeMap<String, i64>,
     /// The partner city of the day's trade lines, by their place in the journal.
     pub partners: BTreeMap<usize, String>,
+    /// How well the city is known at the end of the last day played (`prestige_of`), for the screens; null before one.
+    pub prestige: Value,
     /// What the last day's month left for the game: the buildings whose upkeep was not paid, what the State left unpaid (centimes),
     /// and the year the housing tax had no collector.
     pub neglected: Vec<String>,
@@ -201,7 +204,7 @@ impl Game {
         let citizens = citizens_from_export(&city)?;
         let sites = Vec::new();
         let wage_moves = Vec::new();
-        Ok(Self { catalogs, city, transactions, month, standing: None, trade: None, prices, chart, hamlet_id, days_per_month, world, citizens, sites, chance: RefCell::new(chance), journal, wage_moves, wage_market: Vec::new(), health_deaths: 0, suicides: 0, outbreak_deaths: BTreeMap::new(), partners: BTreeMap::new(), neglected: Vec::new(), state_unpaid: BTreeMap::new(), tax_uncollected: None, turn })
+        Ok(Self { catalogs, city, transactions, month, standing: None, trade: None, prices, chart, hamlet_id, days_per_month, world, citizens, sites, chance: RefCell::new(chance), journal, wage_moves, wage_market: Vec::new(), health_deaths: 0, suicides: 0, outbreak_deaths: BTreeMap::new(), partners: BTreeMap::new(), prestige: Value::Null, neglected: Vec::new(), state_unpaid: BTreeMap::new(), tax_uncollected: None, turn })
     }
 
     /// Takes what the game recorded of the hamlet at a month's opening (`tests/parity/prefabMonth.test.js`), so that the game can leave
@@ -390,13 +393,15 @@ impl Game {
         let (founder_plan, free_time, climate) = plans.ok_or_else(|| format!("turn {turn}: the hamlet's choices were not recorded: who gathers is not known"))?;
         let raw_water = has_raw_water(&prices.catalog, climate, &date.season).map_err(failed)?;
         let each = forager_portions(&prices.catalog, &month.difficulty).map_err(failed)?;
-        let meal = MealsDay { plan: founder_plan, forager_portions: each, season: &date.season, month_number, turn, days_per_month: self.days_per_month, can_die: month.lose_mode, raw_water };
+        let castle = CastleDay::of(&prices.catalog, &self.journal, turn, self.days_per_month).map_err(failed)?;
+        let castle_kept = is_kept(&prices.catalog, &self.journal, &world).map_err(failed)?;
+        let meal = MealsDay { plan: founder_plan, forager_portions: each, season: &date.season, month_number, turn, days_per_month: self.days_per_month, can_die: month.lose_mode, raw_water, castle_grain: castle.grain };
         let wastes = feed_houses(&prices.catalog, &mut world, &citizens, &meal).map_err(failed)?;
         note_losses(&prices.catalog, &mut world, &[], &wastes, month_number).map_err(failed)?;
         let goods_row = goods_of_day(&prices.catalog, &world, &events, self.days_per_month, date.year, date.month_index).map_err(failed)?;
         // Those the water or the cold makes ill keep to their bed, and one may die of it.
         let outbreak_deaths =
-            run_outbreaks(&prices.catalog, &mut world, &mut citizens, turn, self.days_per_month, month.lose_mode, &mut || chance.borrow_mut().draw()).map_err(failed)?;
+            run_outbreaks(&prices.catalog, &mut world, &mut citizens, turn, self.days_per_month, month.lose_mode, &castle, &mut || chance.borrow_mut().draw()).map_err(failed)?;
         // The free builders work on the sites, before the day's people arrive.
         let mut sites = self.sites.clone();
         // The day's sales are booked by then, and the State has their VAT.
@@ -450,7 +455,7 @@ impl Game {
             Some(trade) => trade.trading_partners(turn, self.days_per_month * MONTHS_PER_YEAR).map_err(failed)?,
             None => 0,
         };
-        let welcomed = welcome_groups(&prices.catalog, &mut world, &mut citizens, turn, month_number, commercial_partners, None, &mut arrive).map_err(failed)?;
+        let welcomed = welcome_groups(&prices.catalog, &mut world, &mut citizens, turn, month_number, commercial_partners, castle_kept, None, &mut arrive).map_err(failed)?;
         let company = property_company(&prices.catalog, &world).map_err(failed)?;
         // What each pays for its house; the city receives it when the house was its own.
         let mut bought = Vec::new();
@@ -594,6 +599,7 @@ impl Game {
             write_off_vacant_rents(journal, &self.catalogs, &closing, rows, &world, &settings)?;
             Ok(Some((outcome, settings)))
         });
+        let prestige = prestige_of(&prices.catalog, &world, &citizens, commercial_partners, castle_kept).map_err(failed)?.to_json();
         self.journal = journal;
         let mut cut_offs = Vec::new();
         if let Some((outcome, settings)) = written? {
@@ -620,6 +626,7 @@ impl Game {
         if let (Some(standing), Some(choices)) = (self.standing.as_mut(), choices) {
             standing.choices = choices;
         }
+        self.prestige = prestige;
         self.partners = partners;
         self.citizens = citizens;
         self.sites = sites;

@@ -177,7 +177,7 @@
   }
 }
 
-/* World map link — horse FAB in bottom construction row */
+/* The button of the world map, in the bottom construction row */
 .legend-btns.world-map-link {
   position: relative;
   z-index: 2;

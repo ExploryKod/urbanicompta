@@ -296,13 +296,14 @@ export function confirmDemolition(entries) {
 }
 
 /**
- * Said when the player tries to demolish a building the catalog forbids to demolish (`undemolishable`: the mayor's house). The words say what it holds for the
+ * Said when the player tries to demolish a building the catalog forbids to demolish (`undemolishable`: the mayor's house, the abandoned castle, whose card tells its `story`). The words say what it holds for the
  * player, from the catalog (the building's name, the owner skill's name), as the refusals of a placement do.
  * @param {string} buildingType The refused building's catalog id.
  */
 export function showDemolitionRefusedNotification(buildingType) {
   const name = getBuildingDisplayName(buildingType);
-  tellPlayer('refusal', `« ${name} » ne se démolit pas.`, `C'est ce qui fait de vous un **${getSkillDisplay(OWNER_SKILL).label.toLowerCase()}** et qui ouvre la construction de toutes les autres maisons.`);
+  const { story } = getBuildingDefinition(buildingType);
+  tellPlayer('refusal', `« ${name} » ne se démolit pas.`, story ?? `C'est ce qui fait de vous un **${getSkillDisplay(OWNER_SKILL).label.toLowerCase()}** et qui ouvre la construction de toutes les autres maisons.`);
 }
 
 /**

@@ -15,6 +15,7 @@ use urbanicompta_core::immigration::{ExplorersDay, Journey, send_explorers, welc
 use urbanicompta_core::journal::Journal;
 use urbanicompta_core::ledger::{Chart, Date, Request, cash_of, record};
 use urbanicompta_core::mortgages::Books;
+use urbanicompta_core::castle::CastleDay;
 use urbanicompta_core::outbreaks::run_outbreaks;
 use urbanicompta_core::people::{Citizen, Citizens};
 use urbanicompta_core::price::{PriceCatalog, PriceError};
@@ -44,7 +45,7 @@ fn a_group_that_moves_in_can_buy_before_its_first_pay() {
     let mut world = World { buildings: [("tent".to_owned(), tent)].into() };
     let mut chance = Seeded::new(1);
     let mut arrive = |house: &str| chance.newcomer(&catalog, house, 9);
-    let welcomed = welcome_groups(&catalog, &mut world, &mut Citizens::new(), 9, 1, 0, None, &mut arrive).expect("a group");
+    let welcomed = welcome_groups(&catalog, &mut world, &mut Citizens::new(), 9, 1, 0, false, None, &mut arrive).expect("a group");
     let each = whole(&exported["immigration"]["UNKNOWN_CITY_NEST_EGG"]) * 100;
     assert_eq!(welcomed.nest_eggs, [("tent".to_owned(), world.buildings["tent"].inhabitants * each)].into());
 
@@ -167,13 +168,13 @@ impl Arrivals {
 #[ignore = "needs the generated scenario and the catalogs"]
 fn every_level_of_prestige_brings_the_same_groups() {
     let scenario = read(&format!("{ROOT}/tests/parity/reference/town.json"));
-    let catalog = PriceCatalog::from_export(&catalogs()).expect("a complete catalog");
+    let catalog = PriceCatalog::from_export(&recorded_catalogs()).expect("a complete catalog");
     for (index, city) in list(&scenario["cities"]).iter().enumerate() {
         let mut world = World { buildings: buildings_of(&city["rows"]) };
         let mut citizens = residents_of(&city["citizens"]);
         let somebody = citizens.values().flatten().next().expect("an inhabitant").clone();
         let mut arrive = |_: &str| Ok(somebody.clone());
-        welcome_groups(&catalog, &mut world, &mut citizens, whole(&city["turn"]), 1, whole(&city["partners"]), None, &mut arrive).unwrap_or_else(|error| panic!("city {index}: {error}"));
+        welcome_groups(&catalog, &mut world, &mut citizens, whole(&city["turn"]), 1, whole(&city["partners"]), false, None, &mut arrive).unwrap_or_else(|error| panic!("city {index}: {error}"));
         for (id, theirs) in &buildings_of(&city["expected"]) {
             let mine = &world.buildings[id];
             assert_eq!(
@@ -189,7 +190,7 @@ fn every_level_of_prestige_brings_the_same_groups() {
 #[ignore = "needs the generated scenario and the catalogs"]
 fn the_town_does_what_the_js_does() {
     let scenario = read(&format!("{ROOT}/tests/parity/reference/town.json"));
-    let catalog = PriceCatalog::from_export(&catalogs()).expect("a complete catalog");
+    let catalog = PriceCatalog::from_export(&recorded_catalogs()).expect("a complete catalog");
     let mut world = World { buildings: buildings_of(&scenario["start"]) };
     let mut citizens = residents_of(&scenario["citizens"]);
     let founder_plan = staffing_plan(&scenario["founderPlan"]).expect("the founders' plan");
@@ -238,7 +239,7 @@ fn the_town_does_what_the_js_does() {
         let run = |result: Result<(), PriceError>| result.unwrap_or_else(|error| panic!("{at}: {error}"));
 
         let mut draws: VecDeque<f64> = list(&step["draws"]).iter().map(exact).collect();
-        let plague = run_outbreaks(&catalog, &mut world, &mut citizens, month_key, 5, true, &mut || draws.pop_front().expect("drawn too"));
+        let plague = run_outbreaks(&catalog, &mut world, &mut citizens, month_key, 5, true, &CastleDay::default(), &mut || draws.pop_front().expect("drawn too"));
         assert_eq!(serde_json::json!(plague.expect("a day of the illnesses")), expected["plague"], "{at}: the dead of the water and of the cold");
         let pace = Pace {
             days_per_month: 5,
@@ -248,7 +249,7 @@ fn the_town_does_what_the_js_does() {
         };
         let impatient = run_daily_departures(&catalog, &mut world, &mut citizens, month_key, &pace, &mut arrive);
         assert_eq!(impatient, Ok(leavers_of(&expected["impatient"])), "{at}: those who lost patience");
-        run(welcome_groups(&catalog, &mut world, &mut citizens, month_key, month_number, whole(&step["partners"]), None, &mut arrive).map(|_| ()));
+        run(welcome_groups(&catalog, &mut world, &mut citizens, month_key, month_number, whole(&step["partners"]), false, None, &mut arrive).map(|_| ()));
         let explorers = ExplorersDay { plan: &founder_plan, turn: month_key, days_per_month: 5, cash: whole(&step["treasury"]) };
         let journeys = send_explorers(&catalog, &mut world, &citizens, &explorers).unwrap_or_else(|error| panic!("{at}: {error}"));
         let by_js: Vec<Journey> =

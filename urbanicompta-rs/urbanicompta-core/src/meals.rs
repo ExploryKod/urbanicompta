@@ -281,6 +281,8 @@ struct Meals<'a> {
     meals_per_basket: i64,
     turn: i64,
     can_die: bool,
+    /// The food left in the castle's granary while it is taken down: it makes up for what neither the gatherers nor the market's baskets bring.
+    castle_grain: Option<&'a str>,
     /// The filtered water it keeps, and whether there is raw water to drink.
     filtered: Filtered,
     raw_water: bool,
@@ -546,6 +548,7 @@ fn meal_day(figures: &HungerFigures, table: Option<&MealTable>, day: &Meals) -> 
     let Gathering { gathered, mut on_the_way, mut brought, .. } = gathering;
 
     let mut opened = Portions::new();
+    let mut from_castle = 0;
     // Someone who has just arrived has missed no meal.
     let days: Vec<i64> = day.people.iter().map(|id| before.hunger.get(id).copied().unwrap_or(0)).collect();
     let missed_before: Vec<i64> = day.people.iter().map(|id| before.missed.get(id).copied().unwrap_or(0)).collect();
@@ -565,6 +568,11 @@ fn meal_day(figures: &HungerFigures, table: Option<&MealTable>, day: &Meals) -> 
             days[at]
         } else {
             while fresh_held(&fresh) + portions_in(&reserve) < on_the_table && open_basket(day.market, &mut opened, &mut reserve, &mut last_eaten, basket, day.turn) {}
+            if let Some(grain) = day.castle_grain {
+                let lacking = (on_the_table - fresh_held(&fresh) - portions_in(&reserve)).max(0);
+                add(&mut reserve, grain, lacking);
+                from_castle += lacking;
+            }
             if fresh_held(&fresh) + portions_in(&reserve) >= on_the_table {
                 eat_meal(&mut fresh, &mut reserve, &mut eaten, meal);
                 ate = true;
@@ -579,6 +587,8 @@ fn meal_day(figures: &HungerFigures, table: Option<&MealTable>, day: &Meals) -> 
         hunger.insert(day.people[at].clone(), next);
         missed.insert(day.people[at].clone(), (missed_before[at] * 2 + i64::from(!ate)) & ((1 << figures.window_days) - 1));
     }
+    // A meal set aside for an explorer's bag is not eaten.
+    let from_castle = day.castle_grain.map_or(0, |grain| from_castle.min(eaten.get(grain).copied().unwrap_or(0)));
     for kind in eaten.keys() {
         last_eaten.insert(kind.clone(), day.turn);
     }
@@ -591,7 +601,7 @@ fn meal_day(figures: &HungerFigures, table: Option<&MealTable>, day: &Meals) -> 
     }
     let (fire, cut) = figures.gather_wood(day, &before.fire, day.work_percent);
     let Drink { drank, thirst, tap, opened: water, fire, logs } = figures.drink(day, &eaten, before.thirst, before.tap, fire);
-    Ok((MealTable { fresh, reserve, on_the_way, brought, eaten, last_eaten, missed, hunger, drank, thirst, tap, fire }, gathered, opened, Used { water, logs, cut, no_room }, common))
+    Ok((MealTable { fresh, reserve, on_the_way, brought, eaten, from_castle, last_eaten, missed, hunger, drank, thirst, tap, fire }, gathered, opened, Used { water, logs, cut, no_room }, common))
 }
 
 /// The cubic metres of filtered water and the logs a house took from its stock in a day, and the logs it cut from the trees around.
@@ -619,6 +629,8 @@ pub struct MealsDay<'a> {
     pub can_die: bool,
     /// Whether there is raw water to drink (`has_raw_water`).
     pub raw_water: bool,
+    /// The food the city finds in the castle it takes down (`castle.rs`); its well never runs dry meanwhile.
+    pub castle_grain: Option<&'a str>,
 }
 
 /// The people of a house who gather food, and those who gather wood: the founders at those posts, the citizens who do it of their free time.
@@ -772,7 +784,8 @@ pub fn feed_houses(catalog: &PriceCatalog, world: &mut World, citizens: &Citizen
             turn: day.turn,
             can_die: founders && day.can_die,
             filtered: Filtered { held: amount_of(&house.stocks, water_good), per_unit: drink_per_unit(water, day.days_per_month)? },
-            raw_water: day.raw_water,
+            castle_grain: day.castle_grain,
+            raw_water: day.raw_water || day.castle_grain.is_some(),
             wood: Wood {
                 held: amount_of(&house.stocks, log),
                 per_log: LOG_SHARES * day.days_per_month,
@@ -942,7 +955,7 @@ mod tests {
         let people = ["a", "b", "c"].map(str::to_owned);
         let keeps = BTreeMap::from([("fish".to_owned(), 2), ("game".to_owned(), 4), ("berries".to_owned(), 2)]);
         let day = |foragers, wild: &'static [Baskets<'static>], market: &'static [Baskets<'static>]| Meals {
-            wild, market, keeps: &keeps, foragers, forager_portions: 150, granary: None, provisions: 0, pantry: Some(i64::MAX), meals_per_basket: 5, turn: 40, can_die: true, filtered: Filtered { held: 0, per_unit: 125 }, raw_water: true, wood: Wood { held: 0, per_log: 500, per_person: 25, heats: true, gatherers: 0, in_reach: 0 }, work_percent: 100, people: &people,
+            wild, market, keeps: &keeps, foragers, forager_portions: 150, granary: None, provisions: 0, pantry: Some(i64::MAX), meals_per_basket: 5, turn: 40, can_die: true, castle_grain: None, filtered: Filtered { held: 0, per_unit: 125 }, raw_water: true, wood: Wood { held: 0, per_log: 500, per_person: 25, heats: true, gatherers: 0, in_reach: 0 }, work_percent: 100, people: &people,
         };
         // Whoever went without for some days missed the meals of the last ones.
         let table = |hunger: [i64; 3]| MealTable {
@@ -966,6 +979,13 @@ mod tests {
         // Their hunger leaves them less than what a gatherer never falls under.
         let (starving, ..) = played(Some(&table([15, 16, 20])), &Meals { work_percent: 60, ..day(1, &[("fish", 9)], &[]) });
         assert_eq!((portions_in(&starving.brought), hunger(&starving)), (112, vec![16, 17, 18]));
+        // The castle's granary feeds whoever has nothing else, after what was gathered and the market's baskets: these go on selling.
+        let (from_market, ..) = played(Some(&table([5, 0, 0])), &Meals { castle_grain: Some("wheat"), ..day(0, &[], &[("carrot", 1)]) });
+        assert_eq!(from_market.from_castle, 0);
+        let (from_stores, ..) = played(Some(&table([5, 0, 0])), &Meals { castle_grain: Some("wheat"), ..day(0, &[], &[]) });
+        assert_eq!((from_stores.from_castle, &from_stores.eaten, hunger(&from_stores)), (300, &food(&[("wheat", 300)]), vec![3, 0, 0]));
+        let (both, ..) = played(None, &Meals { castle_grain: Some("wheat"), ..day(1, &[("fish", 9)], &[]) });
+        assert_eq!((both.from_castle, &both.eaten), (150, &food(&[("fish", 150), ("wheat", 150)])));
         let wheat_first = MealTable { last_eaten: BTreeMap::from([("wheat".to_owned(), 39)]), ..table([3, 0, 0]) };
         let (at_market, _, opened, ..) = played(Some(&wheat_first), &day(0, &[], &[("wheat", 1), ("carrot", 1)]));
         assert_eq!((opened, &at_market.reserve, hunger(&at_market)), (food(&[("carrot", 1)]), &food(&[("carrot", 200)]), vec![1, 0, 0]));

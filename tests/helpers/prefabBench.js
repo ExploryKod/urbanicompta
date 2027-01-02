@@ -48,7 +48,7 @@ export async function startPrefabBench(prefabId, { replay = null, disasters = fa
   };
   const prefab = await loadPrefab(prefabId);
   await db.open();
-  await importPrefab(prefab);
+  await importPrefab(prefab, { profileName: null });
   await initGameCalendar();
   useLoseModeForTests(true);
   await ensureHamletCatalog({ requestedId: prefab.hamletId });

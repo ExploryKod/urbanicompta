@@ -12,6 +12,7 @@
 import { getFoundingCamp } from '../../../../shared/gameplay/foundingCamp.js';
 import { reserveStory } from '../../../../shared/gameplay/reserveStory.js';
 import { getBuildingDefinition } from '../../../../shared/building-catalog/buildingCatalog.js';
+import { CASTLE_CHANGE_WORDS, castleFinds, castleKeeps, castleWorks } from '../../../../shared/construction-catalog/castleStory.js';
 import { FIREWOOD_MAKER, FIRST_CHAIN, FIRST_TANK, TIMBER_CHAIN } from '../../../../shared/construction-catalog/ConstructionSiteCatalog.js';
 import { FOUNDER_TRADES } from '../../../../shared/population/FounderTradeCatalog.js';
 import { gatherersFor } from '../../../../shared/population/GatheringPolicy.js';
@@ -206,10 +207,59 @@ function exchangeLists(cities) {
  * @type {Record<string, (params: any) => object>}
  */
 const MILESTONE_DRAFTS = {
-  // Avant le tour où la ville reçoit son argent de départ : le trésor trouvé en chemin (`amountLabel` : « 500 € ») et le campement des fondateurs, déjà debout, puis les premières
+  // Le début de l'histoire, là où le château abandonné se dresse sur la carte (castleRuin.js) : les fondateurs le trouvent, et le trésor dedans.
+  'castle-found': ({ amountLabel }) => told('guidance', {
+    title: 'Un château abandonné',
+    body: [
+      `Au bout de la route, vos **${getFoundingCamp().founders} fondateurs** découvrent un **château en ruine**. Ses murs s’écroulent, sa porte est ouverte, et plus personne n’y vit.`,
+      `## Dans la plus haute tour\nSous les pierres, un coffre oublié. Et dans le coffre, un **trésor** : **${amountLabel}**.`,
+      'De quoi cesser de fuir, et **bâtir une ville** au pied de ces murs.',
+    ],
+    teaser: 'Des tours au bout de la route…',
+  }),
+  // Juste après : ce que le joueur en fait. Fermée sans réponse, le choix l'attend sur la fiche du château.
+  'castle-choice': () => ({
+    ...told('guidance', {
+      title: 'Que faire du château ?',
+      body: ['Vous avez découvert ce château. Et maintenant, **qu’en faire** ?', ...castleFinds(), castleWorks(), castleKeeps(), CASTLE_CHANGE_WORDS],
+      teaser: 'Un grenier, un puits, des murs…',
+    }),
+    action: { kind: 'dismantleCastle' },
+    choices: [{ label: 'Garder le château', action: { kind: 'keepCastle' } }],
+  }),
+  'castle-kept': () => told('guidance', {
+    title: 'Le château, un atout pour plus tard',
+    body: [
+      castleKeeps(),
+      'Si la faim ou le manque de matériaux vous font changer d’avis, sa fiche permet toujours de le **déconstruire**. Son prestige serait alors **perdu**.',
+    ],
+    teaser: 'De vieilles pierres ont de l’avenir…',
+  }),
+  // L'eau du puits, les jours que dit CastleCatalog.js.
+  'castle-water-illness': ({ illness, people, houses }) => {
+    const { icon, label, days } = outbreakOf(illness);
+    return told('alert', {
+      title: `L’eau du vieux puits : ${people} malade${people > 1 ? 's' : ''}`,
+      body: [
+        `${icon} **${label}**. L’eau du château était bien mauvaise : **${people} habitant${people > 1 ? 's' : ''}**${houses > 1 ? ` dans **${houses} maisons**` : ''} au lit pour **${days} jours**, sans travailler ni cueillir.`,
+        'Vos fondateurs s’en remettront. Ailleurs, les plus faibles peuvent en **mourir**.',
+      ],
+      teaser: 'On se tord de douleur…',
+    });
+  },
+  'castle-stores-low': ({ months }) => told('alert', {
+    title: 'Le vieux grenier se vide',
+    body: [
+      `Encore **${months} mois** de vivres au château. Ensuite, toute la ville devra de nouveau **chercher à manger et à boire**.`,
+      '> work : Remettre des cueilleurs',
+    ],
+    teaser: 'On racle le fond des sacs…',
+  }),
+  // Avant le tour où la ville reçoit son argent de départ : le trésor (`amountLabel` : « 500 € ») et le campement des fondateurs, déjà debout, puis les premières
   // actions. Plusieurs façons de commencer marchent : le texte les donne, sans en imposer une. Le nombre de fondateurs, leurs postes et leurs métiers viennent des catalogues, et `foragerPortions` (ce que
   // rapporte un cueilleur à cette difficulté) dit combien doivent cueillir.
-  'starting-fortune': ({ amountLabel, foragerPortions }) => {
+  // `castleMonths` : combien de mois le château déconstruit nourrit la ville, 0 sinon.
+  'starting-fortune': ({ amountLabel, foragerPortions, castleMonths }) => {
     const { founders } = getFoundingCamp();
     const forager = FOUNDER_POSTS[FORAGER_POST];
     const builder = FOUNDER_POSTS[BUILDER_POST];
@@ -220,8 +270,10 @@ const MILESTONE_DRAFTS = {
     return told('guidance', {
       title: 'Vous décidez de rester',
       body: [
-        `Vos **${founders} fondateurs** ont dressé leur campement. Le trésor trouvé en chemin, **${amountLabel}**, est tout l’argent de la ville. Entre vous, **tout est donné** : seul ce qui vient du dehors se paie.`,
-        `## 1. Partager le travail\nTous cherchent à manger. Gardez au moins **${gatherers} cueilleurs**${everybodyGathers ? ', au prix d’une petite faim' : ''}, et mettez ${founders - gatherers > 1 ? 'les autres' : 'le dernier'} à bâtir.\n- ${forager.emoji} **${forager.plural}**\n- ${builder.emoji} **${builder.plural}**\n> work : Décider qui fait quoi`,
+        `Vos **${founders} fondateurs** ont dressé leur campement. Votre trésor, **${amountLabel}**, est tout l’argent de la ville. Entre vous, **tout est donné** : seul ce qui vient du dehors se paie.`,
+        castleMonths > 0
+          ? `## 1. Partager le travail\nLe château vous nourrit pour **${castleMonths} mois** : tous peuvent **bâtir**. Il vous faudra des cueilleurs avant la fin.\n- ${builder.emoji} **${builder.plural}**\n- ${forager.emoji} **${forager.plural}**\n> work : Décider qui fait quoi`
+          : `## 1. Partager le travail\nTous cherchent à manger. Gardez au moins **${gatherers} cueilleurs**${everybodyGathers ? ', au prix d’une petite faim' : ''}, et mettez ${founders - gatherers > 1 ? 'les autres' : 'le dernier'} à bâtir.\n- ${forager.emoji} **${forager.plural}**\n- ${builder.emoji} **${builder.plural}**\n> work : Décider qui fait quoi`,
         `## 2. À chacun son métier\nChaque fondateur a **un métier**. Lui seul peut tenir, sans salaire, le poste qui le demande :\n${FOUNDER_TRADES.map((trade) => `- ${SKILL_CATALOG[trade].emoji} **${SKILL_CATALOG[trade].label}**`).join('\n')}`,
         `## 3. Choisir votre départ\n- 🏕️ **L’économie d’abord** : « ${nameOf(FIRST_TANK)} », « ${nameOf(FIRST_CHAIN.field)} » et « ${nameOf(FIRST_CHAIN.market)} », tenus par vos fondateurs. Les habitants arrivent plus tard, avec des réserves.\n- ${EXPLORER_WORDS.emoji} **Les habitants d’abord** : une maison libre et un **explorateur**. La ville grandit vite, mais il faut vite nourrir et payer tout ce monde.\n\nUn bâtiment de trop videra le trésor : un jour, il faudra payer ceux qui y travaillent.`,
         '## 4. Garder vos habitants\nLa fiche d’une maison dit ce qu’elle attend :\n- 👁️ **Résumé** : ce qui va, ce qui manque\n- 👥 **Habitants** : ce qui les ferait partir\n- 🌱 **Évolution** : ce qui la fait grandir',
@@ -752,7 +804,8 @@ const MILESTONE_DRAFTS = {
   }),
   // The city has reached a level of prestige it never had (PRESTIGE_LEVELS): told once for each level.
   'prestige-level': ({ level }) => {
-    const { label, asks, everyDays, waitingGroups, nestEgg } = prestigeFacts(level);
+    const { label, enough, asks, floors, everyDays, waitingGroups, nestEgg } = prestigeFacts(level);
+    const listOf = (thresholds) => Object.entries(thresholds).map(([factor, threshold]) => `- ${LEVEL_FACTORS[factor].emoji} ${LEVEL_FACTORS[factor].label} : **${threshold}${LEVEL_FACTORS[factor].unit}**`).join('\n');
     return {
       sourceId: 'city',
       categoryId: 'city_life',
@@ -761,7 +814,8 @@ const MILESTONE_DRAFTS = {
         `La réputation de la ville grandit. Un groupe vient maintenant **de lui-même** ${everyDays === 1 ? '**chaque jour**' : `tous les **${everyDays} jours**`}, tant qu’il reste des maisons libres.`,
         `Les arrivants ont aussi plus de moyens : **${nestEgg} €** chacun, à dépenser chez vous.`,
         ...(waitingGroups > 0 ? [`Quand tout est plein, jusqu’à **${waitingGroups} groupes** attendent qu’une maison se construise, et s’y installent aussitôt.`] : []),
-        `## Rien n’est acquis\nLe prestige **baisse** dès que la ville passe sous l’un de ces seuils :\n${Object.entries(asks).map(([factor, threshold]) => `- ${LEVEL_FACTORS[factor].emoji} **${threshold}${LEVEL_FACTORS[factor].unit}** ${LEVEL_FACTORS[factor].label.toLowerCase()}`).join('\n')}`,
+        `## Rien n’est acquis\nLe prestige peut **baisser**. Il faut garder **${enough} de ces atouts**, au choix :\n${listOf(asks)}`,
+        `Et toujours, au minimum :\n${listOf(floors)}`,
       ].join('\n\n'),
       teaser: 'On parle de vous sur les routes…',
       reliability: 'trusted',

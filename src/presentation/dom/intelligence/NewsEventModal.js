@@ -68,6 +68,22 @@ const NEWS_ACTIONS = Object.freeze({
       deps.answerGift(false);
     },
   },
+  // The abandoned castle: the button takes it down, the choice of the same dépêche keeps it. Once one is chosen, neither is offered any more.
+  dismantleCastle: {
+    asksAnswer: true,
+    relevant: () => getAppService('castleChoice').isOpen(),
+    iconHtml: () => '',
+    label: () => 'Déconstruire',
+    title: () => 'Ouvrir le chantier de déconstruction du château',
+    run: () => void getAppService('castleChoice').dismantle(),
+  },
+  keepCastle: {
+    relevant: () => getAppService('castleChoice').isOpen(),
+    iconHtml: () => '',
+    label: () => 'Garder',
+    title: () => 'Garder le château debout',
+    run: () => void getAppService('castleChoice').keep(),
+  },
   // Pick a building to place: the button wears its picture, a click closes the dépêche and puts the tool in hand. Once the building stands the
   // button has nothing left to offer: the dépêche is only a confirmation, and shows no button.
   buildTool: {
@@ -468,7 +484,8 @@ export function initNewsEventModal(deps) {
         for (const choice of view.choices ?? []) {
           // A choice may do something besides open its page (refuse a gift): only while that is still relevant.
           const act = choice.action && newsActionOf(choice.action).relevant(choice.action, deps) ? choice.action : null;
-          buttons.push({ label: choice.label, page: choice.page, act });
+          // One with no page closes the dépêche: nothing is left of it once it no longer is.
+          if (act || choice.page) buttons.push({ label: choice.label, page: choice.page, act });
         }
         if (view.next) buttons.push({ label: 'Lire la suite', page: view.next });
       }
@@ -480,6 +497,10 @@ export function initNewsEventModal(deps) {
           button.className = 'news-event-choice-btn';
           button.textContent = label;
           button.addEventListener('click', () => {
+            if (!page) {
+              void leaveFor(() => newsActionOf(act).run(act, deps));
+              return;
+            }
             if (act) newsActionOf(act).run(act, deps);
             openPage(page);
           });

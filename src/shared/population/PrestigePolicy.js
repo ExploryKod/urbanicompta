@@ -2,9 +2,8 @@ import { PRESTIGE_LEVELS } from './ImmigrationCatalog.js';
 import { HEALTH_MAX } from './CitizenCatalog.js';
 import { HEALTH_SICK_BELOW } from './HealthFactorCatalog.js';
 import { TENT_LEVEL } from '../building-identity/houseLevel.js';
-import { levelReached } from './LevelPolicy.js';
 
-/** The city's prestige: always read from what the city is now, never stored. Whole numbers, so that the server (`immigration.rs`) finds the same. */
+/** How the settlers live, for the levels of the economy and of the health, and the facts of a level of prestige. The prestige itself is judged by the server (`prestige_of`, immigration.rs). */
 
 const percent = (part, whole) => (whole > 0 ? Math.floor((100 * part) / whole) : 0);
 
@@ -42,15 +41,6 @@ export function settlersReadingOf(homes) {
     homes: total.pop > 0 ? Math.floor(total.comfort / total.pop) : 0,
     realHomes: percent(total.housed, total.pop),
   };
-}
-
-/**
- * @param {{ inhabitants: number, partners: number, settlers: ReturnType<typeof settlersReadingOf> }} city `partners`: the cities it trades with now
- * @returns {{ level: number, measures: Record<string, number> }} level 0 for a city nobody has heard of; `measures`: the figure of each factor a level can ask for
- */
-export function prestigeOf({ inhabitants, partners, settlers: { food, health, jobs, homes, realHomes } }) {
-  const measures = { inhabitants, partners, food, health, jobs, homes, realHomes };
-  return { level: levelReached(PRESTIGE_LEVELS, measures), measures };
 }
 
 /** The facts of a prestige level; null while the city is unknown. @param {number} level */

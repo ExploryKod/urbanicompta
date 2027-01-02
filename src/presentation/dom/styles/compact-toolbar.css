@@ -709,7 +709,8 @@
   color: #fff;
 }
 
-.toolbar-tool-fab .toolbar-toggle-icon img {
+.toolbar-tool-fab .toolbar-toggle-icon img,
+.world-map-link__icon img {
   display: block;
   width: 32px;
   height: 32px;

@@ -79,6 +79,11 @@ fiche d'un dépôt et par celle d'un chantier.
 `DepotStaffingPolicy.js` (les postes), `SiteWorkforcePolicy.js` (qui travaille), `SiteWorkPolicy.js`, `WorkConstructionSites.js`, `SiteMaterials.js`, `RecordSiteCosts.js`, `payrollCrewsOf` ; côté serveur
 `depots.rs`, `sites.rs`, `employment.rs`, `producer.rs`. Le serveur joue la journée, le navigateur livre le bâtiment. Comparés par les scénarios `sites`, `town` et `producer` de `tests/parity`.
 
+## Un chantier qui ne bâtit rien
+
+Déconstruire le château abandonné est un chantier (`dismantling`) : mêmes bras, mêmes priorités, même fiche. Il n'apporte ni ne facture rien, et ne livre aucun bâtiment : ses murs tombent avec le travail (`bringsDown`, `workPerPiece`) et
+laissent des matériaux que les autres chantiers prennent d'abord (`salvage`). Règle et raisons : `FIRST_STAGES.md`.
+
 ## Limites à lever
 
 - Les routes de pierre et de macadam se posent encore d'un coup, sans entreprise.

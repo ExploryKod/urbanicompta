@@ -5,6 +5,18 @@ Chaque hameau commence au premier jour de l'an 1 et n'avance que quand on y joue
 **Pourquoi.** Faire vivre tous les hameaux ensemble coûterait la simulation de chacun, chaque jour. Avec un calendrier par hameau, un seul est calculé à la fois, et les chiffres comparés sont
 vrais : aucun mois n'est vide pendant une absence.
 
+## Les noms
+
+- **Urbanicompta est le nom du jeu**, jamais celui d'un lieu.
+- **Le premier hameau est le château** de la carte du monde. Il porte le nom du profil qui commence la partie : « Hameau <profil> » (`startingHamletName`, `hamletCatalog.js`). Le nom est écrit à la
+  création et ne change plus, même si le joueur choisit ensuite un autre profil. Le tutoriel se joue sans profil : le hameau prend alors celui choisi en dernier sur l'appareil, ou « Le Château » s'il n'y en a aucun.
+- **Ce château existe dans l'histoire** : abandonné, en ruine, trouvé par les fondateurs avec le **trésor** qui devient l'argent de la ville (dépêche `castle-found`). Il se dresse au fond de la carte de ce hameau
+  (`castleRuin.js`, `landmark` dans `hamletCatalog.js`) : 4 cases sur 4, une pièce du Castle Kit de Kenney par case. Il ne contient rien à prélever, ne se démolit pas, et une route n'y passe pas. Il appartient
+  au hameau et non à la mission : une mission qui commencera ailleurs le trouvera là où il est. Une partie jouée sur une carte dessinée n'a ni château ni cette dépêche.
+- **Les autres hameaux entourent le château** sur la carte, dans les terres sauvages : le joueur tient au départ la case du château et les six qui la touchent, et chaque hameau ouvert lui donne les siennes (`TerritoryPolicy.js`).
+- **Les terres d'un hameau décident de sa nature** à sa naissance (`HamletLandPolicy.js`) : Clairière a plus de bois, Les Saules plus de fruits, Bruyères plus de pierre, de fer et d'or. Chaque hameau a ainsi sa raison d'être
+  choisi, et aucun n'affame ses fondateurs. Ce qui **ouvre** un hameau n'est pas encore décidé : seul un code de triche le fait.
+
 ## Les trois règles
 
 1. **Une horloge par hameau**, en une seule copie (`hamletClocks`, `hamletClock.js`). Un hameau sans horloge n'a pas commencé : il n'est jamais lu comme étant au jour 0.

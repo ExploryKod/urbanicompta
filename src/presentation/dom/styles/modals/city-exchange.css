@@ -149,13 +149,6 @@
   background: rgba(251, 129, 34, 0.06);
 }
 
-.trade-map-good-icon {
-  display: inline-block;
-  margin-left: 6px;
-  font-size: 20px;
-  line-height: 1;
-}
-
 .trade-map-trade-header {
   display: flex;
   align-items: center;

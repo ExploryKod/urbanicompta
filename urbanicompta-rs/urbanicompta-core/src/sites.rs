@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
 
+use crate::castle::bring_down;
 use crate::depots::{CrewFacts, SiteDemand};
 use crate::entry::Leg;
 use crate::founders::amateur_builders;
@@ -206,6 +207,18 @@ impl<'a> Figures<'a> {
         })
     }
 
+    /// What a site takes down instead of building comes down as the work advances (`bringsDown`, the abandoned castle), a piece for each share of it done.
+    fn take_down(&self, world: &mut World, site: &Site) -> Result<(), PriceError> {
+        let kind = self.kind_of(site)?;
+        let facts = &self.catalog.figure("constructionSites", "SITE_KINDS")?[kind];
+        let Some(falls) = facts["bringsDown"].as_str() else { return Ok(()) };
+        let leaves = facts["leaves"].as_str().ok_or_else(|| wrong(format!("the kind of site \"{kind}\" does not say what it leaves")))?;
+        let per_piece = facts["workPerPiece"].as_i64().filter(|work| *work > 0).ok_or_else(|| wrong(format!("the kind of site \"{kind}\" gives no work for a piece")))?;
+        let left = (self.needs(site)?.work - site.work_done).max(0);
+        bring_down(world, falls, leaves, ((left + per_piece - 1) / per_piece) as usize);
+        Ok(())
+    }
+
     /// Whether a construction company may work on a site and bill it: where the player called it in, and wherever nobody in the hamlet builds for nothing (`companyMayWork`).
     fn company_may_work(&self, site: &Site, free_builders: i64) -> Result<bool, PriceError> {
         let first = self.first_houses_skill()?;
@@ -329,15 +342,16 @@ impl<M: Market> Materials<'_, '_, M> {
         Ok(found.into_iter().map(|(.., id)| id).collect())
     }
 
-    /// The trees and rocks around a place.
+    /// The trees and rocks around a place. What a demolition left on the ground (`salvage`) goes first, however far it lies: it is cut already, and spares the nature.
     fn plan_on_map(&self, (x, y): (i64, i64), good: &str, wanted: i64) -> Result<Vec<Draw>, PriceError> {
         let catalog = self.figures.catalog;
         let here = Building { x, y, ..Building::default() };
         let mut draws = Vec::new();
         let mut left = wanted;
-        let pieces = self.nearest((x, y), |piece| {
-            Ok(!piece.planted && amount_of(&piece.stocks, good) > 0 && distance(&here, piece) <= self.figures.range && catalog.holds_deposit(&piece.kind, good)?)
-        })?;
+        let salvage = |piece: &Building| Ok::<bool, PriceError>(catalog.definition(&piece.kind)?["salvage"] == true);
+        let holds = |piece: &Building| Ok::<bool, PriceError>(!piece.planted && amount_of(&piece.stocks, good) > 0 && catalog.holds_deposit(&piece.kind, good)?);
+        let mut pieces = self.nearest((x, y), |piece| Ok(holds(piece)? && salvage(piece)?))?;
+        pieces.extend(self.nearest((x, y), |piece| Ok(distance(&here, piece) <= self.figures.range && holds(piece)? && !salvage(piece)?))?);
         for id in pieces {
             if left == 0 {
                 break;
@@ -771,6 +785,9 @@ pub fn work_sites<M: Market>(catalog: &PriceCatalog, world: &mut World, sites: &
             if !supplied {
                 reasons.push("goods");
             }
+        }
+        if site.builders > 0 {
+            figures.take_down(materials.world, site)?;
         }
         site.waiting = if site.builders > 0 { None } else { REASONS.iter().find(|reason| reasons.contains(reason)).map(|reason| (*reason).to_owned()) };
     }

@@ -9,6 +9,7 @@ pub mod bank;
 pub mod housing_tax;
 pub mod city_loans;
 pub mod book;
+pub mod castle;
 pub mod chance;
 pub mod choices;
 pub mod city_trade;

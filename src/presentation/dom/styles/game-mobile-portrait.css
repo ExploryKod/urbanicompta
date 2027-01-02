@@ -101,6 +101,7 @@
     transform: translateX(-50%);
     height: 20px;
     min-height: 20px;
+    line-height: 20px;
     max-width: 44vw;
     padding: 0 10px;
     border-radius: 999px;

@@ -105,7 +105,7 @@
 .world-map-host {
   position: relative;
   min-height: 0;
-  background: #1a3a5c;
+  background: #266d99;
 }
 
 .world-map-view {
@@ -136,6 +136,58 @@
   max-height: none;
   padding: 16px 20px;
   border-top: none;
+}
+
+.world-map-screen .trade-map-panel:focus {
+  outline: none;
+}
+
+.world-map-panel-heading {
+  margin: 16px 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--trade-map-text);
+}
+
+.world-map-goods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.world-map-panel-cities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.world-map-panel-city {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--trade-map-border);
+  border-radius: var(--border-radius-small);
+  background: #fff;
+  color: var(--trade-map-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.world-map-panel-city:hover {
+  border-color: var(--cta);
+  color: var(--cta);
+}
+
+.world-map-panel-city:focus-visible {
+  outline: 3px solid var(--cta);
+  outline-offset: 2px;
 }
 
 .world-map-screen .trade-map-panel-category {
@@ -200,6 +252,21 @@
   color: #e8edf2;
 }
 
+.world-map-label--castle {
+  font-size: 13px;
+  color: #f4f5f6;
+}
+
+/* A country is a land, not a place: wide letters over its colour, as on a printed map */
+.world-map-label--country {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #fff6f0;
+  opacity: 0.9;
+}
+
 .world-map-label--locked {
   font-style: italic;
   color: #c9bba8;
@@ -221,6 +288,10 @@
 
   .world-map-label--hamlet {
     font-size: 12px;
+  }
+
+  .world-map-label--castle {
+    font-size: 14px;
   }
 }
 

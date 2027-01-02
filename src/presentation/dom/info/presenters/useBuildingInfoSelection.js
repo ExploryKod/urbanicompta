@@ -11,6 +11,7 @@
 
 import { getResourceRoles, getResourceStockShape } from '../../../../shared/building-catalog/resourceRoleQueries.js';
 import { isEditorMode } from '../../../../shared/gameplay/gameMode.js';
+import { CASTLE_RUIN_TYPE } from '../../../../shared/editor-catalog/castleRuin.js';
 import { propRecordSpec } from '../../../../shared/editor-catalog/naturePropCatalog.js';
 import { houseEnterprises, houseIsOutsideHealth } from '../../../../shared/population/workforceQueries.js';
 import { getSessionGameTime } from '../../../../composition/sessionRuntime.js';
@@ -86,6 +87,8 @@ async function enrichBuildingInfoViewModel(groupId, vm, housing, construction) {
     if (!vm.stocks && vm.buildingRow?.stocks == null) {
       extra.stocks = await vm.construction.getBuildingField(vm.uniqueId, 'stocks');
     }
+    // The abandoned castle: what the player decided of it, and how far it is.
+    if (vm.buildingType === CASTLE_RUIN_TYPE) extra.castle = await vm.construction.castle.describe({ turn: (await vm.accounting.getTreasurySnapshot()).turn });
   }
 
   // What a workplace makes and how far it is (the Résumé tab); a house says it in its Entreprises tab.

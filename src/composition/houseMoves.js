@@ -100,7 +100,9 @@ export async function followHouseMoves(time) {
   const tradeOpening = opening && { ...opening, staffed: rows.some(({ type, employees }) => type === TRADE_OPENING.building && employees.worker > 0) };
   const [{ gatheringAid: aid }, { funds: treasury }] = await Promise.all([getOrCreateAccountingContext().getSalarySettings(), getOrCreateAccountingContext().getSpendableFunds()]);
   const homes = await construction.housingDesk.describeHomesToBuild();
+  const dismantledOn = await construction.castle.dismantledOn();
   await guideFirstStages({
+    castle: dismantledOn === null ? null : { days: time - dismantledOn, daysPerMonth: TimeManager.DAYS_PER_MONTH },
     founderWorkplaces: getOrCreateEmploymentContext().listFounderWorkplaces(),
     moneyStarted: (await getOrCreateAccountingContext().getMoneyStage()) === 'money',
     houses, rows, time, tutorial: isTutorialMode(), taxesCollected, tradeOpening, gathering: { aid, treasury, homes: { count: homes.count, cost: homes.cost / 100 } }, month: dayInMonth === 1 ? await monthFigures({ year, monthIndex }) : null, announce,

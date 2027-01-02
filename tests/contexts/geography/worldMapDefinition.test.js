@@ -1,52 +1,30 @@
 import { describe, expect, it } from '@jest/globals';
 import { resolveKenneyGameplaySprite } from '../../../src/contexts/geography/domain/catalogs/HexAssetCatalog.js';
-import { HAMLET_MAP_SITES } from '../../../src/contexts/geography/domain/catalogs/HamletMapCatalog.js';
 import { WORLD_CITY_HEX_SITES } from '../../../src/contexts/geography/domain/catalogs/WorldCityHexCatalog.js';
-import {
-  WORLD_MAP_LAND_HEX_KEYS,
-  WORLD_MAP_LAND_TILES,
-  isWorldMapLandHex,
-  isWorldMapShorelineHex,
-} from '../../../src/contexts/geography/domain/world/worldMapDefinition.js';
-import { hexKey } from '../../../src/shared/geography/hexCoordinates.js';
+import { WORLD_MAP_TILES, isWater, isWorldMapLandHex } from '../../../src/contexts/geography/domain/world/worldMapDefinition.js';
+import { HEX_DIRECTIONS, hexKey } from '../../../src/shared/geography/hexCoordinates.js';
+import { TRADE_CATALOG } from '../../../src/shared/trade-catalog/TradeCatalog.js';
 
+// (the places on land and the courses of the rivers are checked by the definition itself, which throws)
 describe('worldMapDefinition', () => {
-  it('covers every trade city hex with a Kenney terrain tile', () => {
-    for (const site of Object.values(WORLD_CITY_HEX_SITES)) {
-      expect(isWorldMapLandHex(site)).toBe(true);
-      expect(WORLD_MAP_LAND_HEX_KEYS.has(hexKey(site))).toBe(true);
+  it('draws every hexagon of land with a picture of the pack', () => {
+    for (const tile of WORLD_MAP_TILES.filter((each) => !isWater(each))) expect(resolveKenneyGameplaySprite(tile.terrain)).not.toBeNull();
+  });
+
+  it('agrees with the trade: a city reached by land stands on the land of the castle, one reached by sea does not', () => {
+    const reached = new Set([hexKey({ q: 0, r: 0 })]);
+    const toVisit = [{ q: 0, r: 0 }];
+    while (toVisit.length > 0) {
+      const hex = toVisit.pop();
+      for (const direction of HEX_DIRECTIONS) {
+        const next = { q: hex.q + direction.q, r: hex.r + direction.r };
+        if (!isWorldMapLandHex(next) || reached.has(hexKey(next))) continue;
+        reached.add(hexKey(next));
+        toVisit.push(next);
+      }
     }
-  });
-
-  it('covers every proto-hamlet hex with a Kenney terrain tile', () => {
-    for (const site of HAMLET_MAP_SITES) {
-      expect(isWorldMapLandHex(site)).toBe(true);
-      expect(WORLD_MAP_LAND_HEX_KEYS.has(hexKey(site))).toBe(true);
+    for (const { cityId, transport } of TRADE_CATALOG) {
+      expect(`${cityId}: ${reached.has(hexKey(WORLD_CITY_HEX_SITES[cityId])) ? 'land' : 'sea'}`).toBe(`${cityId}: ${transport.mode}`);
     }
-  });
-
-  it('only uses terrain keys that resolve to Kenney frames', () => {
-    for (const tile of WORLD_MAP_LAND_TILES) {
-      expect(resolveKenneyGameplaySprite(tile.terrain)).not.toBeNull();
-    }
-  });
-
-  it('has one tile per land hex key', () => {
-    const keys = WORLD_MAP_LAND_TILES.map((tile) => hexKey(tile));
-    expect(new Set(keys).size).toBe(keys.length);
-    expect(keys.length).toBe(WORLD_MAP_LAND_HEX_KEYS.size);
-  });
-
-  it('uses grassland on the ocean shoreline, not sand surrounded by sea', () => {
-    const coastOnShore = WORLD_MAP_LAND_TILES.filter(
-      (tile) => tile.terrain === 'coast' && isWorldMapShorelineHex(tile)
-    );
-    expect(coastOnShore).toHaveLength(0);
-  });
-
-  it('keeps authored coast only at the port of Maris', () => {
-    const coastTiles = WORLD_MAP_LAND_TILES.filter((tile) => tile.terrain === 'coast');
-    expect(coastTiles).toHaveLength(1);
-    expect(coastTiles[0]).toMatchObject({ q: 2, r: 3 });
   });
 });

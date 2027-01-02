@@ -1,4 +1,5 @@
 import { FOUNDER_TRADES } from '../shared/population/FounderTradeCatalog.js';
+import { readHamletPrestige } from '../core/persistence/hamlet/hamletPrestige.js';
 import { DexieHousingBuildingRepository } from '../contexts/housing/infrastructure/dexie/DexieHousingBuildingRepository.js';
 import { WelcomeHouseGroups } from '../contexts/housing/application/commands/growth/WelcomeHouseGroups.js';
 import { SendExplorers } from '../contexts/housing/application/commands/growth/SendExplorers.js';
@@ -52,7 +53,7 @@ export function createHousingContext({ housingBuildingRepository } = {}) {
   // Who falls ill of the raw water, and who dies of it, is drawn here too.
   const runOutbreaks = new RunOutbreaks(housingBuildingRepositoryImpl, citizensByHouse, Math.random);
   const houseHistory = new DexieHouseHistoryRepository();
-  const describePrestige = new DescribePrestige(housingBuildingRepositoryImpl, citizensByHouse);
+  const describePrestige = new DescribePrestige(housingBuildingRepositoryImpl, citizensByHouse, readHamletPrestige);
   /** What the moves need of the other contexts, registered by the composition (`setMovePorts`). */
   let movePorts = null;
   const requireMovePorts = () => {
@@ -205,7 +206,7 @@ export function createHousingContext({ housingBuildingRepository } = {}) {
     /** How known and attractive the hamlet is, who is about to come and who waits for a house (DescribePrestige.js). @param {{ turn: number }} params */
     async describePrestige({ turn }) {
       const ports = requireMovePorts();
-      return describePrestige.execute({ turn, partners: await ports.countPartners(), ready: await ports.explorersByHouse(), isFit: ports.isFit, atWork: await ports.tradesAtWork() });
+      return describePrestige.execute({ turn, ready: await ports.explorersByHouse(), isFit: ports.isFit, atWork: await ports.tradesAtWork() });
     },
 
     /** @param {{ monthKey: number, turn: number, signals: Record<string, Map<string, number>>, paid: ReadonlySet<string> }} params `paid`: the houses money came into that month */

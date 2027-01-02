@@ -1,3 +1,4 @@
+import { readLastProfile } from '../../../shared/player-identity/lastProfile.js';
 import { hasPendingBootMode } from '../../pages/site/bootSession.js';
 
 /**
@@ -11,6 +12,6 @@ export async function redirectBareGameToHamlet() {
   // empties the database before any hamlet exists. Creating a hamlet here would name one that the reset deletes.
   if (hasPendingBootMode()) return false;
   const { ensureHamletCatalog } = await import('../../../core/persistence/hamlet/hamletSession.js');
-  location.replace(`/game/${await ensureHamletCatalog()}`);
+  location.replace(`/game/${await ensureHamletCatalog({ profileName: readLastProfile() })}`);
   return true;
 }

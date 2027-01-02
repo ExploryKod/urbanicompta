@@ -3893,6 +3893,42 @@ button.building-info-metric-card[aria-pressed="true"] {
     background: #cfd8dc;
 }
 
+/* A quiet box in the middle of the sheet: a pale ground, no frame */
+.nature-story {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 62ch;
+    margin: 8px auto;
+    padding: 28px 32px;
+    border-radius: 16px;
+    background: #faf6ee;
+    color: #3e3a33;
+    font-size: 15px;
+    line-height: 1.6;
+    text-align: left;
+}
+
+.nature-story__answers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 24px;
+}
+
+.nature-story__answers .modal-btn {
+    flex: 1 1 180px;
+    min-height: 44px;
+    font-size: 14px;
+}
+
+@media (max-width: 600px) {
+    .nature-story {
+        margin: 0 auto;
+        padding: 20px 16px;
+        border-radius: 12px;
+    }
+}
+
 .nature-collectors {
     width: 100%;
     border-collapse: collapse;

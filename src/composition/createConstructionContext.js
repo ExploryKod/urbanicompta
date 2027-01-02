@@ -19,6 +19,7 @@ import { crewFactsOf } from '../shared/building-catalog/siteCrewQueries.js';
 import { resolveFootprint } from '../shared/asset-footprint/resolveFootprint.js';
 import { FIRST_HOUSES_SKILL } from '../shared/population/socialCategoryCatalog.js';
 import { getFoundingCamp } from '../shared/gameplay/foundingCamp.js';
+import { createCastleDesk } from './castleDesk.js';
 import { createHousingDesk } from './housingDesk.js';
 import { createHousingWorks } from './housingWorks.js';
 import { visibleTasksOf } from './visibleTasks.js';
@@ -27,6 +28,7 @@ import { getSessionGameTime, updateSessionDisplayedFunds } from './sessionRuntim
 import { getOrCreateHousingContext } from './createHousingContext.js';
 import { getOrCreateAccountingContext } from './createAccountingContext.js';
 import { getOrCreateEmploymentContext } from './createEmploymentContext.js';
+import { getOrCreateIntelligenceContext } from './createIntelligenceContext.js';
 import { getOrCreateSupplyContext } from './createSupplyContext.js';
 import { FoundCamp } from '../contexts/construction/application/services/FoundCamp.js';
 import { BulldozeBuildingAtTile } from '../contexts/construction/application/services/BulldozeBuildingAtTile.js';
@@ -113,6 +115,10 @@ export function createConstructionContext({
     shareWorkers: async () => { await getOrCreateEmploymentContext().distributeCityWorkers(); },
     showFunds: async () => updateSessionDisplayedFunds((await getOrCreateAccountingContext().getSpendableFunds()).funds),
   });
+  const castle = createCastleDesk({
+    accounting: getOrCreateAccountingContext, intelligence: getOrCreateIntelligenceContext, sites, orderSite: (params) => orderConstructionSite.execute(params),
+    listRows: () => repository.listAllRows(), daysPerMonth: getDaysPerMonth,
+  });
   const deliverFinishedSites = new DeliverFinishedSites({
     sites,
     buildings: repository,
@@ -198,6 +204,8 @@ export function createConstructionContext({
     housingWorks,
     /** What the player reads and orders about them (housingDesk.js). */
     housingDesk,
+    /** The abandoned castle, and what the player makes of it (castleDesk.js). */
+    castle,
 
     /** The construction sites of the active hamlet (SiteWorkPolicy.js). */
     listSites: () => sites.list(),

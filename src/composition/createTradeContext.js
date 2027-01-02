@@ -489,7 +489,6 @@ export function createTradeContext({ supply, accounting }) {
         opening: entry && !relation ? tradeOpeningOf(entry, await readGrounds()) : null,
         gift: relation ? { ...DIPLOMATIC_GESTURES.gift, readyInMonths: giftReadyAt === null ? null : Math.ceil((giftReadyAt - turn) / getDaysPerMonth()) } : null,
         renewal: relation?.status === 'expired' ? { ...DIPLOMATIC_GESTURES.renewal, readyInMonths: renewalReadyAt === null ? null : Math.ceil((renewalReadyAt - turn) / getDaysPerMonth()) } : null,
-        character: entry ? characterWordsOf(entry) : [],
         relationScore: memory?.score ?? null,
         relationTier: memory?.tier ?? null,
         relationEvents: memory?.events ?? [],
@@ -593,6 +592,7 @@ export function createTradeContext({ supply, accounting }) {
         ceased: relation?.ceased ?? null,
         relation: relation ?? null,
         entry,
+        character: entry ? characterWordsOf(entry) : [],
         sales,
       };
     },

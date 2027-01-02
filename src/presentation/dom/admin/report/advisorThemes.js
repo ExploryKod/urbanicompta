@@ -67,10 +67,11 @@ const hungry = ({ hunger }) => {
 };
 const famished = ({ hunger }) => `${people(hunger.stages.famine)} ${hunger.stages.famine > 1 ? 'n’ont' : 'n’a'} rien mangé depuis ${HUNGER_WINDOW_DAYS} jours : ${hunger.stages.famine > 1 ? 'ils ne travaillent' : 'il ne travaille'} plus.`;
 /** Who will take the free places. */
-function whoComes({ bookings, explorers }) {
+function whoComes({ cityKnown, bookings, explorers }) {
   if (bookings.length > 0) return `${many(bookings.length, 'groupe est attendu', 'groupes sont attendus')}`;
   if (explorers.some((trip) => groupsToFind(trip) > 0)) return 'un explorateur cherche des habitants';
-  return 'des groupes viendront d’eux-mêmes';
+  // Before the first day nothing says yet whether the city is known.
+  return cityKnown === null ? '…' : 'des groupes viendront d’eux-mêmes';
 }
 const shortReserve = ({ food }) => food.find(({ coverMonths, expectedMonths }) => coverMonths < expectedMonths);
 const monthsOf = (months) => `${months.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} mois`;
@@ -189,7 +190,7 @@ export const ADVISOR_THEMES = Object.freeze([
       },
       {
         state: 'watch', mood: 'personne ne la connaît', section: 'work',
-        holds: ({ arrivals }) => !arrivals.cityKnown && arrivals.bookings.length === 0 && arrivals.explorers.every((trip) => groupsToFind(trip) === 0 && trip.found === 0),
+        holds: ({ arrivals }) => arrivals.cityKnown === false && arrivals.bookings.length === 0 && arrivals.explorers.every((trip) => groupsToFind(trip) === 0 && trip.found === 0),
         says: (f) => `${many(f.houses.free, 'place libre', 'places libres')}, mais la ville est inconnue : sans explorateur, personne ne viendra.`,
       },
       { state: 'fine', holds: () => true, says: (f) => `${many(f.houses.free, 'place libre', 'places libres')} : ${whoComes(f.arrivals)}.` },

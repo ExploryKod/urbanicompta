@@ -12,6 +12,7 @@ import { getOrCreateParcelsContext } from '../../src/composition/createParcelsCo
 import { getOrCreateSupplyContext } from '../../src/composition/createSupplyContext.js';
 import { getOrCreateTradeContext } from '../../src/composition/createTradeContext.js';
 import { assembleSessionApi } from '../../src/composition/sessionApi.js';
+import { writeHamletPrestige } from '../../src/core/persistence/hamlet/hamletPrestige.js';
 import { startPrefabBench } from '../helpers/prefabBench.js';
 
 // Regression: these readings are wired in the composition only, which no test went through. One asked for the length of a year without the days of a month and stopped the day;
@@ -28,6 +29,8 @@ test('the city\'s levels and the chief advisor\'s report are read on the starter
     });
 
     expect(await trade.countPartners()).toBeGreaterThan(0);
+    expect((await readCityLevels(sessionApi)).prestige.level).toBeNull();
+    await writeHamletPrestige({ level: 2, measures: { inhabitants: 60 }, feats: [] });
     const { needs, prestige, economy, health } = await readCityLevels(sessionApi);
     expect(prestige.measures.inhabitants).toBeGreaterThan(0);
     for (const { level } of [prestige, economy, health]) expect(Number.isInteger(level)).toBe(true);

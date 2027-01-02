@@ -3,6 +3,7 @@
  */
 
 import { buildingName } from '../../shell/CatalogVocabulary.js';
+import { renderRichText } from '../../shell/richText.js';
 
 const el = (tag, className, text) => {
   const node = document.createElement(tag);
@@ -107,6 +108,13 @@ export function renderNatureResourceView(container, model) {
   }
 
   container.append(section, el('p', 'building-info-footnote', `Terrain : ${model.terrain}`));
+}
+
+/** The Histoire tab. @param {HTMLElement} container @param {string} story */
+export function renderNatureStoryView(container, story) {
+  const text = el('div', 'nature-story');
+  renderRichText(text, story);
+  container.replaceChildren(text);
 }
 
 /**

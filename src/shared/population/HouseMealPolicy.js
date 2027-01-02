@@ -18,6 +18,7 @@ import { WILD_FOODS } from '../resource-catalog/WildFoodCatalog.js';
  * - `tap`: what is left to drink of the cubic metre of filtered water that was opened, in the same measure as `drank`. The whole ones wait in the house's stock;
  * - `fire`: its fire (MealCatalog.js), in hundredths of a person's log a day. `hearth`: what is left to burn of the logs opened and of the wood gathered (the whole logs wait in the house's stock);
  *   `onTheWay`: of the log cut from a tree, what was not brought back yet; `brought`, `asked` and `burnt`: on the last day; `cold`: the days of the cold season without enough fire.
+ * - `fromCastle`: the portions of `eaten` that came from the granary of the abandoned castle; only there on a day some did.
  * @typedef {Record<string, number>} Portions
  * @typedef {{ hearth: number, onTheWay: number, brought: number, asked: number, burnt: number, cold: number }} Fire
  * @typedef {{ fresh: Record<string, number[]>, reserve: Portions, onTheWay: Portions, brought: Portions, eaten: Portions, lastEaten: Record<string, number>, missed: Record<string, number>, hunger: Record<string, number>, drank: { clean: number, boiled: number, raw: number, juice: number }, thirst: number, tap: number, fire: Fire }} MealTable
@@ -92,15 +93,17 @@ export function eatMeal(fresh, reserve, eaten, shelfFactor) {
 
 /**
  * The last day of meals of a house, or of many added up, in meals: what its people needed, what they ate of the wild food and of the market's, what they went without, and the wild food left.
- * @typedef {{ needed: number, wild: number, market: number, missing: number, kept: number }} MealCount
+ * @typedef {{ needed: number, wild: number, market: number, castle: number, missing: number, kept: number }} MealCount
  */
 
 /** @param {MealTable | null | undefined} table none before their first day @returns {MealCount} */
 export function mealsOfLastDay(table) {
-  if (!table) return { needed: 0, wild: 0, market: 0, missing: 0, kept: 0 };
+  if (!table) return { needed: 0, wild: 0, market: 0, castle: 0, missing: 0, kept: 0 };
   const wild = portionsIn(Object.fromEntries(Object.entries(table.eaten).filter(([kind]) => Object.hasOwn(WILD_FOODS, kind)))) / PORTIONS_PER_MEAL;
   const [needed, eaten] = [Object.keys(table.hunger).length, portionsIn(table.eaten) / PORTIONS_PER_MEAL];
-  return { needed, wild, market: eaten - wild, missing: Math.max(0, needed - eaten), kept: portionsIn(freshPortions(table.fresh)) / PORTIONS_PER_MEAL };
+  // The server writes it only on a day the castle fed them.
+  const castle = Object.hasOwn(table, 'fromCastle') ? table.fromCastle / PORTIONS_PER_MEAL : 0;
+  return { needed, wild, market: eaten - wild - castle, castle, missing: Math.max(0, needed - eaten), kept: portionsIn(freshPortions(table.fresh)) / PORTIONS_PER_MEAL };
 }
 
 /** The same for a whole city. @param {ReadonlyArray<{ mealTable?: MealTable | null }>} rows @returns {MealCount} */

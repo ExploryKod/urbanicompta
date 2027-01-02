@@ -5,7 +5,7 @@ import { createCitizen } from '../../../shared/citizens/Citizen.js';
 import { CALENDAR_SETTING_NAME } from '../../../config/events.js';
 import { writeHamletClock } from '../hamlet/hamletClock.js';
 import { DEFAULT_HAMLET_SLUG } from '../hamlet/hamletSession.js';
-import { HAMLET_CATALOG } from '../../../shared/hamlet-catalog/hamletCatalog.js';
+import { startingHamletName } from '../../../shared/hamlet-catalog/hamletCatalog.js';
 
 /**
  * The citizens a city export carries, each one whole, each living in a house of the city (the residents of a house are its citizens: a house carries no count of its own).
@@ -34,9 +34,10 @@ function citizensOfCityExport(city, hamletId) {
  * buildings, the journal, the supply traceability and the trade relations. Nothing is paid: the journal already
  * holds every movement of the saved city. Every row of the prefab must belong to its hamlet, or nothing is written.
  * @param {import('../../../shared/prefabs/prefabCatalog.js').Prefab} prefab
+ * @param {{ profileName: string | null }} player who plays, for the name of the hamlet
  * @returns {Promise<void>}
  */
-export async function importPrefab(prefab) {
+export async function importPrefab(prefab, { profileName }) {
   const { hamletId, city, journal, transactions, relations } = prefab;
   for (const building of city.buildings) {
     if (building.hamletId !== hamletId) {
@@ -50,7 +51,6 @@ export async function importPrefab(prefab) {
   }
   if (!city.staffing) throw new Error('[prefab] the city export carries no staffing plan');
   const citizens = citizensOfCityExport(city, hamletId);
-  const startingHamlet = HAMLET_CATALOG.find((hamlet) => hamlet.slug === DEFAULT_HAMLET_SLUG);
   const buildingRows = city.buildings.map((building) => canonicalizeHouseRecord(building));
 
   await db.transaction(
@@ -61,8 +61,8 @@ export async function importPrefab(prefab) {
       // The saved city's nature is already placed: the hamlet is not seeded again.
       await db.hamlets.put({
         id: hamletId,
-        slug: startingHamlet.slug,
-        name: startingHamlet.name,
+        slug: DEFAULT_HAMLET_SLUG,
+        name: startingHamletName(profileName),
         natureSeeded: true,
         // The player's game begins on the saved city's day.
         natureAtStart: natureAtStartOf(buildingRows),

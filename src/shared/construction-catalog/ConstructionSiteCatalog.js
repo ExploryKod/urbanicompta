@@ -1,4 +1,6 @@
+import { CASTLE_PIECE_COUNT } from '../editor-catalog/castleRuin.js';
 import { FIRST_HOUSES_SKILL } from '../population/socialCategoryCatalog.js';
+import { CASTLE_PIECE_LEAVES, CASTLE_SITE_KIND, CASTLE_SITE_TYPE, CASTLE_WORK_PER_PIECE } from './CastleCatalog.js';
 
 /**
  * The construction sites: who builds what, how long it takes and with which goods. Data only, first values to tune by playing; every delay and amount of a site is
@@ -42,6 +44,7 @@ const SIMPLE_WORKS = Object.freeze({
  * `tent`: put up by the founders and those of the free time only, with what they have: two well-fed founders take two days. It costs nothing.
  * `house`: the real house that takes the place of a tent, by paid builders only: 8 units to bring (800 points) and 5200 to build, sixty builder's days, ten for a crew of six. It is the one
  * kind that takes planks: they are made in the city (TIMBER_CHAIN), from the time its people live in tents.
+ * `dismantling`: the one that builds nothing. It takes the abandoned castle down (`bringsDown`), a piece every `workPerPiece` points, and each becomes what it `leaves`, for the other sites to use.
  */
 export const SITE_KINDS = Object.freeze({
   tent: Object.freeze({
@@ -85,6 +88,18 @@ export const SITE_KINDS = Object.freeze({
     goodsPerTile: Object.freeze({ wood: 1, rock: 3 }),
     monthlyRate: 20,
   }),
+  [CASTLE_SITE_KIND]: Object.freeze({
+    skills: Object.freeze([FIRST_HOUSES_SKILL]),
+    maxBuilders: 6,
+    work: CASTLE_WORK_PER_PIECE * CASTLE_PIECE_COUNT,
+    workPerTile: 0,
+    goods: Object.freeze({}),
+    goodsPerTile: Object.freeze({}),
+    monthlyRate: 0,
+    bringsDown: CASTLE_SITE_TYPE,
+    workPerPiece: CASTLE_WORK_PER_PIECE,
+    leaves: CASTLE_PIECE_LEAVES,
+  }),
 });
 
 /** The kind of site of a building, by the category of its catalog entry. `null`: it is put up at once, with no site (a road, a piece of decoration). */
@@ -126,6 +141,7 @@ export const SITE_KIND_BY_TYPE = Object.freeze({
   Cinema: 'large',
   CentralBank: 'large',
   TradeWarehouse: 'large',
+  [CASTLE_SITE_TYPE]: CASTLE_SITE_KIND,
 });
 
 /**

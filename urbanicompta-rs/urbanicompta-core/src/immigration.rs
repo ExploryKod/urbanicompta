@@ -1,9 +1,9 @@
-//! Who comes to live in the city, who looks for them, and what those who leave take along (docs/gameplay/IMMIGRATION_AND_PRESTIGE.md): the city's prestige (`PrestigePolicy.js`), the
+//! Who comes to live in the city, who looks for them, and what those who leave take along (docs/gameplay/IMMIGRATION_AND_PRESTIGE.md): the city's prestige (`PRESTIGE_LEVELS`, `FeatCatalog.js`), the
 //! groups that move in (`WelcomeHouseGroups.js`), the explorers (`SendExplorers.js`, `PayExplorer.js`) and the money that goes away (`SettleEmigration.js`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::employment::StaffingRule;
 use crate::entry::account_key;
@@ -50,8 +50,23 @@ fn group<'c>(catalog: &'c PriceCatalog, house: &Building) -> Result<&'c str, Pri
     catalog.definition(&house.kind)?["residentialGroup"].as_str().ok_or_else(|| error(format!("\"{}\" is no house", house.kind)))
 }
 
-/// The figure of each factor a level of prestige can ask for: the inhabitants, the cities the hamlet trades with, and how its settlers live, in percent.
-fn measures_of(catalog: &PriceCatalog, world: &World, citizens: &Citizens, houses: &[String], partners: i64) -> Result<BTreeMap<&'static str, i64>, PriceError> {
+/// What people tell of the city far away (`FeatCatalog.js`): each feat once, as long as it stands. `castle_kept`: see `castle::is_kept`.
+fn feats_of<'c>(catalog: &'c PriceCatalog, world: &World, castle_kept: bool) -> Result<Vec<(&'c str, i64)>, PriceError> {
+    let mut feats = Vec::new();
+    for feat in catalog.figure("feats", "FEATS")?.as_array().ok_or_else(|| error("the feats are no list".to_owned()))? {
+        let kind = feat["type"].as_str().ok_or_else(|| error("a feat names no building".to_owned()))?;
+        catalog.definition(kind)?;
+        let points = feat["points"].as_i64().ok_or_else(|| error(format!("the feat \"{kind}\" gives no points")))?;
+        let while_kept = feat["whileKept"].as_bool().ok_or_else(|| error(format!("the feat \"{kind}\" does not say whether it counts only while it is kept")))?;
+        if if while_kept { castle_kept } else { world.buildings.values().any(|building| building.kind == kind) } {
+            feats.push((kind, points));
+        }
+    }
+    Ok(feats)
+}
+
+/// The figure of each factor a level of prestige can ask for: the inhabitants, the cities the hamlet trades with, the points of its feats, and how its settlers live, in percent.
+fn measures_of(catalog: &PriceCatalog, world: &World, citizens: &Citizens, houses: &[String], partners: i64, feats: i64) -> Result<BTreeMap<&'static str, i64>, PriceError> {
     let inhabitants = houses.iter().map(|id| world.buildings[id].inhabitants).sum();
     let (mut pop, mut housed, mut comfort, mut demand, mut taken) = (0, 0, 0, 0, 0);
     let (mut people, mut seekers, mut health, mut working) = (0, 0, 0, 0);
@@ -83,6 +98,7 @@ fn measures_of(catalog: &PriceCatalog, world: &World, citizens: &Citizens, house
     Ok(BTreeMap::from([
         ("inhabitants", inhabitants),
         ("partners", partners),
+        ("feats", feats),
         ("food", percent(taken, demand)),
         ("health", percent(health, people * HEALTH_MAX)),
         ("jobs", percent(working, seekers)),
@@ -91,21 +107,46 @@ fn measures_of(catalog: &PriceCatalog, world: &World, citizens: &Citizens, house
     ]))
 }
 
-/// The facts of the city's prestige level, the last whose thresholds (`asks`) and those of the levels before it are all met; none while nobody has heard of the city.
-fn prestige<'c>(catalog: &'c PriceCatalog, measures: &BTreeMap<&str, i64>) -> Result<Option<&'c Value>, PriceError> {
-    let levels = catalog.figure("immigration", "PRESTIGE_LEVELS")?.as_array().ok_or_else(|| error("the levels of prestige are no list".to_owned()))?;
-    let mut reached = None;
-    for level in levels {
-        let asks = level["asks"].as_object().ok_or_else(|| error("a level of prestige asks for nothing".to_owned()))?;
-        for factor in asks.keys() {
-            let value = measures.get(factor.as_str()).ok_or_else(|| error(format!("a level of prestige asks for \"{factor}\", which is not measured")))?;
-            if *value < fact(&level["asks"], factor)? {
-                return Ok(reached);
-            }
-        }
-        reached = Some(level);
+/// How well the city is known, and why: what its groups decide on, and what the player reads.
+pub struct Prestige<'c> {
+    /// 0 while nobody has heard of the city.
+    pub level: usize,
+    pub measures: BTreeMap<&'static str, i64>,
+    /// The types of its feats.
+    pub feats: Vec<&'c str>,
+    /// What the catalog gives a city of this level; none at 0.
+    facts: Option<&'c Value>,
+}
+
+impl Prestige<'_> {
+    pub fn to_json(&self) -> Value {
+        json!({ "level": self.level, "measures": self.measures, "feats": self.feats })
     }
-    Ok(reached)
+}
+
+/// The city's prestige: the last level it has `enough` of the assets (`asks`) and all the minimums (`floors`) of, as of every level before it. `partners`: the cities the hamlet trades with.
+pub fn prestige_of<'c>(catalog: &'c PriceCatalog, world: &World, citizens: &Citizens, partners: i64, castle_kept: bool) -> Result<Prestige<'c>, PriceError> {
+    let feats = feats_of(catalog, world, castle_kept)?;
+    let measures = measures_of(catalog, world, citizens, &house_ids(catalog, world)?, partners, feats.iter().map(|(_, points)| points).sum())?;
+    let met = |level: &Value, list: &str| -> Result<(i64, i64), PriceError> {
+        let asked = level[list].as_object().ok_or_else(|| error(format!("a level of prestige has no {list}")))?;
+        let mut met = 0;
+        for factor in asked.keys() {
+            let value = measures.get(factor.as_str()).ok_or_else(|| error(format!("a level of prestige asks for \"{factor}\", which is not measured")))?;
+            met += i64::from(*value >= fact(&level[list], factor)?);
+        }
+        Ok((met, asked.len() as i64))
+    };
+    let (mut level, mut facts) = (0, None);
+    for step in catalog.figure("immigration", "PRESTIGE_LEVELS")?.as_array().ok_or_else(|| error("the levels of prestige are no list".to_owned()))? {
+        let (minimums, all) = met(step, "floors")?;
+        if minimums < all || met(step, "asks")?.0 < fact(step, "enough")? {
+            break;
+        }
+        level += 1;
+        facts = Some(step);
+    }
+    Ok(Prestige { level, measures, feats: feats.into_iter().map(|(kind, _)| kind).collect(), facts })
 }
 
 fn fact(level: &Value, name: &str) -> Result<i64, PriceError> {
@@ -216,7 +257,7 @@ pub struct Welcomed {
     pub nest_eggs: BTreeMap<String, i64>,
 }
 
-/// The groups that move in, those who decide to come by themselves and those who wait for a house. `partners`: the cities the hamlet trades with; `held_at`: the inhabitants every house
+/// The groups that move in, those who decide to come by themselves and those who wait for a house. `partners`: the cities the hamlet trades with; `castle_kept`: the abandoned castle is one of its feats; `held_at`: the inhabitants every house
 /// is held at (cheat); `period`: the number of the month.
 pub fn welcome_groups(
     catalog: &PriceCatalog,
@@ -225,6 +266,7 @@ pub fn welcome_groups(
     turn: i64,
     period: i64,
     partners: i64,
+    castle_kept: bool,
     held_at: Option<i64>,
     arrival: &mut impl FnMut(&str) -> Result<Citizen, PriceError>,
 ) -> Result<Welcomed, PriceError> {
@@ -239,7 +281,7 @@ pub fn welcome_groups(
         }
         return Ok(welcomed);
     }
-    let prestige = prestige(catalog, &measures_of(catalog, world, citizens, &houses, partners)?)?;
+    let prestige = prestige_of(catalog, world, citizens, partners, castle_kept)?.facts;
     // The better known the city, the more its newcomers have.
     let nest_egg = 100 * match prestige {
         Some(level) => fact(level, "nestEgg")?,

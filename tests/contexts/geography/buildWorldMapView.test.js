@@ -8,6 +8,7 @@ import {
   setActiveHamletId,
 } from '../../../src/core/persistence/hamlet/hamletSession.js';
 import { buildWorldMapView } from '../../../src/contexts/geography/application/queries/buildWorldMapView.js';
+import { hexDistance } from '../../../src/shared/geography/hexCoordinates.js';
 import { H, setupHamlets } from '../../helpers/hamletIds.js';
 
 describe('buildWorldMapView', () => {
@@ -36,15 +37,25 @@ describe('buildWorldMapView', () => {
     expect(view.kingdom.unlockedHamlets).toBe(3);
 
     const unlocked = view.hamlets.filter((hamlet) => hamlet.access !== HAMLET_ACCESS.locked);
-    expect(unlocked).toHaveLength(2);
-    expect(unlocked.map((hamlet) => hamlet.id).sort()).toEqual([H['clairiere'], H['pont-saules']].sort());
+    expect(unlocked.map((hamlet) => hamlet.id).sort()).toEqual([H.eraanurbs, H['clairiere'], H['pont-saules']].sort());
   });
 
-  test('lists all satellite hamlets on the world map including locked ones', async () => {
+  test('a hamlet that opens takes the wild land around it, and a country nobody has visited keeps its names to itself', async () => {
+    const held = (view) => view.tiles.filter((tile) => tile.holder === 'player').length;
+    const before = await buildWorldMapView({ listHamletsWithAccess, getActiveHamletId });
+    expect(held(before)).toBe(7);
+    await unlockHamlet(H['clairiere']);
+    expect(held(await buildWorldMapView({ listHamletsWithAccess, getActiveHamletId }))).toBeGreaterThan(7);
+
+    expect(before.cities.find((city) => city.id === 'vexlor')).toMatchObject({ visited: false, name: 'Ville inconnue', country: 'Pays inconnu' });
+    expect(JSON.stringify(before.countries)).not.toContain('Vexlor');
+  });
+
+  test('the castle is the starting hamlet, and every other hamlet stands around its land', async () => {
     const view = await buildWorldMapView({ listHamletsWithAccess, getActiveHamletId });
 
-    expect(view.hamlets).toHaveLength(3);
-    expect(view.hamlets.some((hamlet) => hamlet.id === H.eraanurbs)).toBe(false);
-    expect(view.hamlets.filter((hamlet) => hamlet.access === HAMLET_ACCESS.locked)).toHaveLength(3);
+    const castle = view.hamlets.find((hamlet) => hamlet.isCastle);
+    expect(castle.id).toBe(H.eraanurbs);
+    for (const hamlet of view.hamlets.filter((other) => other !== castle)) expect(hexDistance(castle.map.hex, hamlet.map.hex)).toBe(2);
   });
 });

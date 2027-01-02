@@ -6,7 +6,7 @@ import { TENT_LEVEL } from '../../../../../shared/building-identity/houseLevel.j
 import { prestigeFacts } from '../../../../../shared/population/PrestigePolicy.js';
 import { foundersHouseOf } from '../../../../../shared/population/workforceQueries.js';
 import { compareIds } from '../../../../../shared/ordering/compareIds.js';
-import { prestigeOfHouses } from '../../queries/DescribePrestige.js';
+import { retiredPrestigeLevel } from './retiredPrestige.js';
 
 const waitingIn = (applicants) => Object.values(applicants).reduce((sum, groups) => sum + groups, 0);
 
@@ -69,7 +69,7 @@ export class WelcomeHouseGroups {
       return { arrived: 0, houses: 0, wealthy: [] };
     }
 
-    const prestige = prestigeFacts(prestigeOfHouses(houses, await this.citizensByHouse(), partners).level);
+    const prestige = prestigeFacts(retiredPrestigeLevel(houses, await this.citizensByHouse(), partners));
 
     const moved = { arrived: 0, houses: 0, wealthy: [] };
     const arrive = (house) => {

@@ -1,4 +1,5 @@
 import { kenneyNatureGlbUrl } from './editorKenneyCatalog.js';
+import { CASTLE_KIT_HEIGHTS, CASTLE_RUIN_TYPE, castleGlbName, castlePieceStocks } from './castleRuin.js';
 import { KENNEY_NATURE_ASSETS } from './kenneyNatureKitManifest.generated.js';
 
 const PROP_COLOR_BY_CATEGORY = Object.freeze({
@@ -13,6 +14,7 @@ const PROP_COLOR_BY_CATEGORY = Object.freeze({
   editorStumps: 0xa08060,
   editorStructures: 0xd4c4a8,
   editorDetails: 0xc9b896,
+  castleRuin: 0xe8c9a8,
 });
 
 /**
@@ -47,6 +49,10 @@ const PLANTATION_PROPS = Object.freeze({
   [PLANTATION_PROP_IDS.treeHigh]: { kitFile: 'tree-high', category: 'editorTrees' },
 });
 
+/** The pieces of the abandoned castle (castleRuin.js): placed by the game, never by the map editor. */
+const CASTLE_GLB_BASE = '/resources/kenney_castle-kit/Models/GLB format';
+const CASTLE_PROP_CATEGORY = 'castleRuin';
+
 /** @type {Record<string, ReturnType<typeof naturePropEntry>>} */
 export const NATURE_PROP_CATALOG = Object.freeze({
   ...Object.fromEntries(
@@ -61,6 +67,12 @@ export const NATURE_PROP_CATALOG = Object.freeze({
     Object.entries(PLANTATION_PROPS).map(([propId, { kitFile, category }]) => [
       propId,
       { ...naturePropEntry(propId.replace('nature-prop:', ''), category), glb: `${MINI_FOREST_GLB_BASE}/${kitFile}.glb` },
+    ])
+  ),
+  ...Object.fromEntries(
+    Object.keys(CASTLE_KIT_HEIGHTS).map((file) => [
+      `nature-prop:${castleGlbName(file)}`,
+      { ...naturePropEntry(castleGlbName(file), CASTLE_PROP_CATEGORY), glb: `${CASTLE_GLB_BASE}/${file}.glb` },
     ])
   ),
 });
@@ -81,6 +93,7 @@ const BLOCKING_PROP_CATEGORIES = Object.freeze(new Set([
   'editorStumps',
   'editorStructures',
   'editorDetails',
+  CASTLE_PROP_CATEGORY,
 ]));
 const BLOCKING_PROP_GLB_PREFIXES = Object.freeze(['plant_bush']);
 
@@ -118,6 +131,11 @@ const PROP_RECORDS = Object.freeze({
   other: Object.freeze({ type: 'Nature-Piece', stocks: Object.freeze({}) }),
 });
 
+/** What each piece of the castle is, by its name in this catalog: it holds its stone and its wood from the first day, and nobody can draw from it while it stands. */
+const CASTLE_RECORDS = Object.freeze(Object.fromEntries(
+  Object.keys(CASTLE_KIT_HEIGHTS).map((file) => [castleGlbName(file), Object.freeze({ type: CASTLE_RUIN_TYPE, stocks: castlePieceStocks(file) })])
+));
+
 const TREE_COMMON_STOCKS = Object.freeze({ wood: PROP_RECORDS.tree.stocks.wood });
 
 /** The trees that bear fruit and the bushes that bear berries, by the start of their file name in the kit; the pieces of water, by the start of their id. */
@@ -148,6 +166,7 @@ export function propRecordSpec(assetId) {
   if (!entry) {
     throw new Error(`[naturePropCatalog] "${assetId}" is not a nature prop of the catalog`);
   }
+  if (entry.tags.includes(CASTLE_PROP_CATEGORY)) return CASTLE_RECORDS[entry.glbName];
   if (entry.tags.includes('editorTrees')) return startsWithOneOf(entry.glbName, FRUIT_TREE_GLB_PREFIXES) ? PROP_RECORDS.fruitTree : PROP_RECORDS.tree;
   if (startsWithOneOf(entry.glbName, BERRY_BUSH_GLB_PREFIXES)) return PROP_RECORDS.bush;
   if (startsWithOneOf(entry.glbName, CACTUS_GLB_PREFIXES)) return PROP_RECORDS.cactus;
@@ -187,10 +206,19 @@ export function propsHoldingRecord(pieces) {
   return props;
 }
 
-/** The pieces a new hamlet's nature is made of when it is generated at random (glb names of the Kenney kit). */
-const SEEDED_TREE_GLBS = Object.freeze(['tree_default', 'tree_oak', 'tree_pineDefaultA', 'tree_pineTallA', 'tree_simple', 'tree_small']);
-const SEEDED_BUSH_GLBS = Object.freeze(['plant_bush', 'plant_bushDetailed', 'plant_bushLarge']);
-const SEEDED_ROCK_GLBS = Object.freeze(['rock_largeA', 'rock_smallA', 'rock_tallA', 'stone_largeA', 'stone_smallA']);
+/**
+ * The pieces a new hamlet's nature is made of when it is generated at random (glb names of the Kenney kit), by kind: all the pieces of a kind hold the same things. How many of each a hamlet gets
+ * depends on its land on the world map (`WorldTerrainCatalog.js`, `seeds`).
+ */
+const SEEDED_GLBS = Object.freeze({
+  tree: Object.freeze(['tree_default', 'tree_oak', 'tree_pineDefaultA', 'tree_pineTallA']),
+  fruitTree: Object.freeze(['tree_simple', 'tree_small']),
+  bush: Object.freeze(['plant_bush', 'plant_bushDetailed', 'plant_bushLarge']),
+  stone: Object.freeze(['rock_smallA', 'stone_largeA', 'stone_smallA']),
+  ironRock: Object.freeze(['rock_largeA']),
+  goldRock: Object.freeze(['rock_tallA']),
+});
+export const SEEDED_KINDS = Object.freeze(Object.keys(SEEDED_GLBS));
 
 /**
  * @param {readonly string[]} glbNames
@@ -206,20 +234,14 @@ function seededPropIds(glbNames) {
   });
 }
 
-/** @returns {string[]} the trees a generated hamlet is planted with */
-export function seededTreePropIds() {
-  return seededPropIds(SEEDED_TREE_GLBS);
+/** @param {string} kind one of `SEEDED_KINDS` @returns {string[]} the props a generated hamlet gets for that kind */
+export function seededPropIdsOf(kind) {
+  if (!SEEDED_GLBS[kind]) throw new Error(`[naturePropCatalog] "${kind}" is not a kind of piece a hamlet is generated with`);
+  return seededPropIds(SEEDED_GLBS[kind]);
 }
 
-/** @returns {string[]} the berry bushes a generated hamlet is planted with */
-export function seededBushPropIds() {
-  return seededPropIds(SEEDED_BUSH_GLBS);
-}
-
-/** @returns {string[]} the rocks a generated hamlet is strewn with */
-export function seededRockPropIds() {
-  return seededPropIds(SEEDED_ROCK_GLBS);
-}
+/** @param {string} kind one of `SEEDED_KINDS` @returns {Readonly<Record<string, number>>} what one piece of that kind holds at most */
+export const seededStocksOf = (kind) => propRecordSpec(seededPropIdsOf(kind)[0]).stocks;
 
 /**
  * @param {string} propId

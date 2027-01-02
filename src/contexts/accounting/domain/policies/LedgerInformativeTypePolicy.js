@@ -8,6 +8,8 @@
  * - `description`: prefixed with `[Informatif]`
  */
 
+import { CASTLE_DISMANTLED_TYPE, CASTLE_KEPT_TYPE } from '../../../../shared/construction-catalog/CastleCatalog.js';
+
 /** Prefix for pseudo-movement journal types (no treasury). */
 export const INFO_JOURNAL_TYPE_PREFIX = 'info_';
 
@@ -80,6 +82,8 @@ export const INFO_JOURNAL_TYPE_LABELS = {
   // The city's loans to the households for their house, and who owns it (MortgageBook.js).
   info_money_agreed: 'Accord pour passer à la monnaie (informatif)',
   info_money_started: 'Début de la monnaie (informatif)',
+  [CASTLE_DISMANTLED_TYPE]: 'Décision de déconstruire le château (informatif)',
+  [CASTLE_KEPT_TYPE]: 'Décision de garder le château (informatif)',
   info_house_title: 'Titre de propriété d’une maison (informatif)',
   info_mortgage_signed: 'Prêt immobilier signé (informatif)',
   info_mortgage_started: 'Première mensualité fixée (informatif)',

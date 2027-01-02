@@ -12,6 +12,7 @@ Les bâtiments, routes, arbres, rochers et champs cultivés proviennent des pack
 - [City Kit (Suburban)](https://kenney.nl/assets/city-kit-suburban) — habitations
 - [City Kit (Roads)](https://kenney.nl/assets/city-kit-roads) — routes
 - [Nature Kit](https://kenney.nl/assets/nature-kit) — arbres, rochers, cultures (blé, carottes, feuilles) et sols de champs
+- [Castle Kit](https://kenney.nl/assets/castle-kit) — le château en ruine du premier hameau
 - [Mini Characters](https://kenney.nl/assets/mini-characters) — les personnages qui parcourent les routes (modèles animés)
 
 Soutien Kenney : [kenney.nl/donate](https://kenney.nl/donate)
@@ -31,7 +32,7 @@ Les premières versions d'Urbanicompta ont été construites avec les modèles c
 
 ### Icones issues de <a href="https://lucide.dev">lucide.dev</a> :
 - Les icones marquées comme "lucide" dans le html (DOM) : navigation, HUD, rail population, panneaux d'admin (finance-board, commerce-board, etc.)
-  - Exemples HUD : `users` (population), `chess-knight` (voyager vers un hameau), `door-open`, `map`, `warehouse`, `wheat`
+  - Exemples HUD : `users` (population), `door-open`, `map`, `warehouse`, `wheat`
   - Icônes du finance-board (ship pour les importations, trending-down pour le solde, etc.)
   - Icônes des panneaux d'administration (settings, play, circle-x, etc.)
 

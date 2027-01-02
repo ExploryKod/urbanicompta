@@ -48,20 +48,37 @@ régler en jouant.
 
 ## Le prestige
 
-C'est un niveau de 0 à 6, **toujours déduit** de ce que la ville est aujourd'hui (`PrestigePolicy.js`), jamais enregistré. **Tout peut baisser.**
+C'est un niveau de 0 à 6, **toujours déduit** de ce que la ville est aujourd'hui, par le serveur seul (`prestige_of`, `immigration.rs`). Chaque journée jouée donne aux écrans le niveau, les chiffres et les exploits
+(`hamletPrestige.js`) : le JS ne recalcule rien. **Tout peut baisser.**
 
-Un niveau est un **palier** : un seuil chiffré par facteur (`asks`), et il faut les atteindre **tous**, ceux des paliers précédents compris.
+Un niveau demande **3 atouts au choix** sur 8 (`asks`, `enough`), et toujours deux **minimums** (`floors`). Il faut aussi tenir les niveaux précédents.
 
-| Niveau | Nom | Habitants | Villes | Alimentation | Santé | Emploi | Confort | Vraies maisons | Un groupe tous les | Groupes en attente |
-|---|---|---|---|---|---|---|---|---|---|---|
-| 0 | Inconnue | – | – | – | – | – | – | – | jamais | 0 |
-| 1 | On en parle | 24 | – | 50 % | – | – | – | – | 10 jours | 0 |
-| 2 | Connue | 48 | – | 60 % | 50 % | 30 % | – | 20 % | 6 jours | 0 |
-| 3 | Réputée | 90 | 1 | 70 % | 55 % | 45 % | – | 35 % | 4 jours | 0 |
-| 4 | Attirante | 150 | 2 | 75 % | 60 % | 60 % | 25 % | 50 % | 3 jours | 3 |
-| 5 | Recherchée | 240 | 3 | 85 % | 65 % | 75 % | 40 % | 65 % | 2 jours | 6 |
-| 6 | Convoitée | 360 | 4 | 95 % | 75 % | 85 % | 60 % | 80 % | 1 jour | 10 |
+| Niveau | Nom | Minimum : habitants | Minimum : alimentation | Un groupe tous les | Groupes en attente |
+|---|---|---|---|---|---|
+| 0 | Inconnue | – | – | jamais | 0 |
+| 1 | On en parle | 18 | 40 % | 10 jours | 0 |
+| 2 | Connue | 30 | 40 % | 6 jours | 0 |
+| 3 | Réputée | 54 | 50 % | 4 jours | 0 |
+| 4 | Attirante | 90 | 50 % | 3 jours | 3 |
+| 5 | Recherchée | 144 | 60 % | 2 jours | 6 |
+| 6 | Convoitée | 210 | 60 % | 1 jour | 10 |
 
+| Atout, par niveau | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| Habitants | 24 | 48 | 90 | 150 | 240 | 360 |
+| Exploits (points) | 20 | 30 | 40 | 60 | 80 | 100 |
+| Villes | 1 | 2 | 3 | 4 | 5 | 6 |
+| Alimentation | 60 % | 70 % | 80 % | 85 % | 90 % | 95 % |
+| Santé | 55 % | 60 % | 65 % | 70 % | 75 % | 80 % |
+| Emploi | 40 % | 50 % | 60 % | 70 % | 80 % | 90 % |
+| Confort | 15 % | 20 % | 30 % | 40 % | 50 % | 65 % |
+| Vraies maisons | 20 % | 30 % | 45 % | 60 % | 75 % | 90 % |
+
+- **Pourquoi 3 atouts au choix** : une ville est connue pour ce qu'elle réussit. Une ville pauvre peut l'être pour ses monuments et son commerce, une ville sans monument parce qu'on y vit bien. Avant, tout était demandé à la fois et
+  toutes les villes se ressemblaient. Les seuils de chaque atout sont plus hauts qu'avant, puisqu'il en faut moins.
+- **Pourquoi des minimums** : sans eux, un hameau de dix personnes ou une ville affamée deviendrait célèbre avec trois monuments.
+- **Exploits** : les bâtiments remarquables (`FeatCatalog.js`), chacun compté **une fois** tant qu'il est debout : château gardé 40, centrale nucléaire 20, théâtre 15, hôpital 15, banque centrale 10, bibliothèque 10, cinéma 10. Sans le
+  château on arrive à 80, donc le niveau 6 se gagne alors par d'autres atouts. La liste est dans le « ? » du panneau ; tout autre exploit vraiment remarquable s'y ajoutera.
 - **Pourquoi des paliers et non une somme** : une première version additionnait les habitants et 12 par ville partenaire. Le prestige se lisait comme un nombre d'habitants, et le nombre rattrapait tout le reste.
 - Les six fondateurs seuls restent au niveau 0 : les premiers groupes viennent de l'explorateur.
 - **Villes** : celles avec qui l'on a **vraiment échangé** depuis moins d'un an (`lastTradedTurn` de la relation, `isTradingWith`). Une relation ouverte ne compte pas : le jeu les ouvre toutes le premier jour.

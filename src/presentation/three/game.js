@@ -20,6 +20,9 @@ import {
 } from '../../shared/gameplay/customMapLayout.js';
 import { loadEditorMapLayout } from '../../contexts/world-layout/application/queries/LoadEditorMapLayout.js';
 import { generateNaturePieces, markDepositTiles } from './managers/ResourceManager.js';
+import { natureSharesOf } from '../../composition/geographyCatalog.js';
+import { landmarkOf } from '../../shared/hamlet-catalog/hamletCatalog.js';
+import { shownAssetOf } from '../../shared/editor-catalog/castleRuin.js';
 import { natureAtStartOf } from '../../shared/building-catalog/depositQueries.js';
 import { getGroundSurface } from '../../shared/editor-catalog/kenneyPlacementProfile.js';
 import { propRecordSpec, propsHoldingRecord } from '../../shared/editor-catalog/naturePropCatalog.js';
@@ -48,6 +51,7 @@ import { hydrateCityTilesFromRows } from '../../contexts/construction/applicatio
 import {
   ensureHamletCatalog,
   getActiveHamletId,
+  hamletSlugOf,
   listHamlets,
   parseGameHamletPath,
   getHamlet,
@@ -648,9 +652,14 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
 
   /** The buildings whose site is finished, one after the other: the map, the jobs, the links and the HUD follow as after a placement. */
   let deliveries = Promise.resolve();
-  async function onSiteDelivered({ instanceId, buildingType, x, y, replaced }) {
+  async function onSiteDelivered({ instanceId, buildingType, x, y, replaced, dismantled }) {
     await scene.update(city, time, { meshAt: { x, y } });
     await showSites();
+    if (dismantled) {
+      tellCityEvent('siteDelivered', `Chantier terminé : ${buildingName(buildingType)}, déconstruit. Ses pierres et ses poutres attendent vos autres chantiers.`);
+      await refreshPlacementPresentation();
+      return;
+    }
     if (replaced) {
       tellCityEvent('siteDelivered', `Une tente est devenue une maison : ${buildingName(buildingType)}.`, [{ instanceId, type: buildingType }]);
       if (constructionPause) return;
@@ -866,7 +875,7 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
       }
       return {
         id: `nature-${row.instanceId ?? row.id}`,
-        assetId: row.piece.assetId,
+        assetId: shownAssetOf(row),
         x: row.x,
         y: row.y,
         rotationY: row.piece.rotationY,
@@ -925,7 +934,7 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
         naturePieces = rows.filter(isNatureRecord).map(pieceOfRecord);
       } else if (rows.length === 0) {
         generatesNature = true;
-        natureToSeed = generateNaturePieces(city);
+        natureToSeed = generateNaturePieces(city, natureSharesOf(hamletSlugOf(getActiveHamletId())), landmarkOf(hamletSlugOf(getActiveHamletId())));
         naturePieces = natureToSeed.map(({ piece }) => piece);
       } else {
         naturePieces = [];
@@ -2172,7 +2181,15 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
   async function demolishTiles(targets) {
     const siteIds = new Set(targets.map(({ x, y }) => city.tiles[x][y].site?.id).filter(Boolean));
     if (siteIds.size > 0) await cancelSites([...siteIds]);
-    await clearNatureAt(targets);
+    // (a piece that stays, the abandoned castle, is refused by its name; the rest of the selection goes)
+    const isLasting = ({ x, y }) => city.tiles[x][y].relief?.lasting === true;
+    const lasting = targets.find(isLasting);
+    if (lasting && !isEditorMode()) {
+      const record = await constructionApi.findBuildingAtTile({ x: lasting.x, y: lasting.y });
+      if (!record) throw new Error(`[game] the piece at (${lasting.x}, ${lasting.y}) that is never cleared has no record in the hamlet`);
+      showDemolitionRefusedNotification(record.type);
+    }
+    await clearNatureAt(targets.filter((target) => !isLasting(target)));
 
     // The buildings the targets stand for, each once (a large one covers several tiles); the ones the catalog forbids to demolish are refused here, before anything is touched.
     const buildings = [];
@@ -3066,6 +3083,11 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
         await refreshPlacementPresentation();
         if (!isEditorMode()) await showSites();
       }
+    },
+
+    /** The player has the abandoned castle taken down: a site like the others, on its own ground. */
+    async dismantleCastle() {
+      await followOrderedSites([await constructionApi.castle.dismantle({ city, turn: time })]);
     },
 
     /** Resolves when the hamlet's scene is loaded and the loader is gone: what a new game's opening waits for. */

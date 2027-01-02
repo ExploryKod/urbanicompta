@@ -15,6 +15,8 @@ export class WorldMapController {
     this.view = null;
     this.selectedCityId = null;
     this.selectedHamletId = hamletId;
+    /** @type {{ q: number, r: number } | null} a hexagon where no place stands */
+    this.selectedHex = null;
     /** @type {ReturnType<typeof mountWorldMap> | null} */
     this.mapHandle = null;
     /** @type {HTMLElement | null} */
@@ -35,16 +37,23 @@ export class WorldMapController {
     else this.mountMap();
   }
 
+  /** What is picked: a city, a hamlet or a hexagon, and the two others null. */
   getSelection() {
-    return {
-      cityId: this.selectedHamletId ? null : this.selectedCityId,
-      hamletId: this.selectedHamletId,
-    };
+    return { cityId: this.selectedCityId, hamletId: this.selectedHamletId, hex: this.selectedHex };
+  }
+
+  /** @param {{ cityId?: string, hamletId?: string, hex?: { q: number, r: number } }} picked one of the three */
+  async #pick({ cityId = null, hamletId = null, hex = null }) {
+    this.selectedCityId = cityId;
+    this.selectedHamletId = hamletId;
+    this.selectedHex = hex;
+    this.mapHandle?.refresh(this.view, this.getSelection());
+    await this.updatePanel();
   }
 
   mountLayout() {
     if (!this.view) return;
-    this.root.innerHTML = html`${renderWorldMapShell(this.view, this.getSelection())}`;
+    this.root.innerHTML = html`${renderWorldMapShell()}`;
     this.mapHost = this.root.querySelector('#world-map-view');
     this.waitingEl = this.root.querySelector('#world-map-waiting');
   }
@@ -58,8 +67,10 @@ export class WorldMapController {
       view: this.view,
       selectedCityId: this.selectedCityId,
       selectedHamletId: this.selectedHamletId,
-      onCitySelected: (cityId) => this.handleCitySelected(cityId),
-      onHamletSelected: (hamletId) => this.handleHamletSelected(hamletId),
+      selectedHex: this.selectedHex,
+      onCitySelected: (cityId) => void this.#pick({ cityId }),
+      onHamletSelected: (hamletId) => void this.#pick({ hamletId }),
+      onHexSelected: (hex) => void this.#pick({ hex }),
       onReady: () => { this.waitingEl.hidden = true; },
       // Its pictures did not come: the next opening asks for them again.
       onFailed: () => {
@@ -68,26 +79,6 @@ export class WorldMapController {
         this.waitingEl.textContent = 'Les images de la carte n’ont pas pu être chargées. Rouvrez la carte pour réessayer.';
       },
     });
-  }
-
-  /**
-   * @param {string} cityId
-   */
-  async handleCitySelected(cityId) {
-    this.selectedCityId = cityId;
-    this.selectedHamletId = null;
-    await this.updatePanel();
-    this.mapHandle?.refresh(this.view, this.getSelection());
-  }
-
-  /**
-   * @param {string} hamletId
-   */
-  handleHamletSelected(hamletId) {
-    this.selectedHamletId = hamletId;
-    this.selectedCityId = null;
-    this.updatePanel();
-    this.mapHandle?.refresh(this.view, this.getSelection());
   }
 
   updateStats() {
@@ -105,16 +96,27 @@ export class WorldMapController {
 
     const selection = this.getSelection();
     let tradeInfo = null;
-    if (selection.cityId && selection.cityId !== 'urbanicompta') {
+    if (selection.cityId) {
       tradeInfo = await this.mapApi.getCityTradeInfo(selection.cityId);
+      // Something else was picked while this was read: its own reading draws the panel.
+      if (this.selectedCityId !== selection.cityId) return;
     }
     this.currentTradeInfo = tradeInfo;
-    panel.innerHTML = html`${renderWorldMapPanel(this.view, selection, tradeInfo)}`;
+    const hexInfo = selection.hex ? this.mapApi.describeWorldHex(this.view, selection.hex) : null;
+    panel.innerHTML = html`${renderWorldMapPanel(this.view, selection, { tradeInfo, hexInfo })}`;
+    panel.scrollTop = 0;
     this.#bindPanelEvents(panel);
   }
 
-  /** Bind the "Échanges" button inside the city panel after each render. */
+  /** Bind the buttons of the panel after each render: the cities a hexagon names, and the "Échanges" of a city. */
   #bindPanelEvents(panel) {
+    for (const button of panel.querySelectorAll('[data-action="pick-city"]')) {
+      button.addEventListener('click', async () => {
+        await this.#pick({ cityId: button.dataset.cityId });
+        // The button is gone with what the panel said.
+        panel.focus();
+      });
+    }
     const exchangesBtn = panel.querySelector('[data-action="open-city-exchange"]');
     if (!exchangesBtn) return;
     exchangesBtn.addEventListener('click', () => {

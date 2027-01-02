@@ -17,7 +17,7 @@ import { keepsWildFood } from '../../src/shared/population/WildReservePolicy.js'
 import { bagOf } from '../../src/shared/population/ExpeditionPolicy.js';
 import { EXPEDITION_MAX_GROUPS, EXPEDITION_PAY, PRESTIGE_LEVELS, WEALTHY_HOME_LEVEL } from '../../src/shared/population/ImmigrationCatalog.js';
 import { SOCIAL_CATEGORY } from '../../src/shared/population/socialCategoryCatalog.js';
-import { prestigeOfHouses } from '../../src/contexts/housing/application/queries/DescribePrestige.js';
+import { retiredPrestigeLevel } from '../../src/contexts/housing/application/commands/growth/retiredPrestige.js';
 import { EvolveHouseBuilding } from '../../src/contexts/housing/application/commands/evolution/EvolveHouseBuilding.js';
 import { EvolveAllHouseBuildings } from '../../src/contexts/housing/application/commands/evolution/EvolveAllHouseBuildings.js';
 import { EvolveHealthOfHouses } from '../../src/contexts/housing/application/commands/health/EvolveHealthOfHouses.js';
@@ -184,7 +184,7 @@ async function drawnCities() {
     const residents = new Map(Object.entries(citizens).map(([id, people]) => [id, people.map((one) => ({ ...one, health: Number(one.health), mentalHealth: Number(one.mentalHealth) }))]));
     const partners = draw.chance(0.1) ? 0 : asks.partners ?? 0;
     const turn = draw.chance(0.8) ? (draw.chance(0.5) ? 60 : 84) : 61;
-    seen.levels.add(prestigeOfHouses([...houses.values()], residents, partners).level);
+    seen.levels.add(retiredPrestigeLevel([...houses.values()], residents, partners));
     const groups = new WelcomeHouseGroups(repository, async () => residents);
     groups.setActivityAccessCheck(async (house) => !(await supplied.execute(house)).some((gap) => gap.status === 'no-hub'));
     await groups.execute({ turn, partners, periodKey: 1 });

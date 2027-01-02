@@ -4,7 +4,7 @@ import { RunDepartures } from '../../../src/contexts/housing/application/command
 import { OrderExplorer } from '../../../src/contexts/housing/application/commands/growth/OrderExplorer.js';
 import { SendExplorers } from '../../../src/contexts/housing/application/commands/growth/SendExplorers.js';
 import { EXPEDITION_MEALS_PER_GROUP, EXPEDITION_REACH_DAYS, PRESTIGE_LEVELS } from '../../../src/shared/population/ImmigrationCatalog.js';
-import { prestigeOfHouses } from '../../../src/contexts/housing/application/queries/DescribePrestige.js';
+import { settlersOfHouses } from '../../../src/contexts/housing/application/queries/DescribePrestige.js';
 import { WatchWealthyHouses } from '../../../src/contexts/housing/application/commands/departure/WatchWealthyHouses.js';
 import { promisesNobleHome } from '../../../src/contexts/housing/domain/policies/WealthyHomePolicy.js';
 import { hireableResidents, wouldWorkAs } from '../../../src/shared/population/workforceQueries.js';
@@ -266,7 +266,7 @@ describe('the groups that move out', () => {
 
   test('an invalid takes nothing off the share of the settlers who have a job', () => {
     const person = { health: 100, mentalHealth: 100, workplaceId: null, severeMonths: 0, invalid: false };
-    const jobsOf = (people) => prestigeOfHouses([{ id: 'h1', type: 'House-Red', level: 1, pop: people.length }], new Map([['h1', people]]), 0).measures.jobs;
+    const jobsOf = (people) => settlersOfHouses([{ id: 'h1', type: 'House-Red', level: 1, pop: people.length }], new Map([['h1', people]])).jobs;
     const worker = { ...person, workplaceId: 'farm' };
     expect([jobsOf([worker, person]), jobsOf([worker, { ...person, severeMonths: INVALIDITY_MONTHS }])]).toEqual([50, 100]);
   });
