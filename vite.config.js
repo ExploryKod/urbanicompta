@@ -5,6 +5,7 @@ import { createMapsApiPlugin, createMapsIndexPlugin, resolveMapsDirectory } from
 import { createDevLogPlugin } from './scripts/dev/devLogPlugin.mjs'
 import { createDownloadsPlugin } from './scripts/dev/downloadsPlugin.mjs'
 import { pageOf } from './desktop/siteRoutes.mjs'
+import { loadingScreenHtml } from './src/presentation/dom/loading/waitingRoomMarkup.js'
 
 const mapsDir = resolveMapsDirectory(__dirname)
 
@@ -67,6 +68,14 @@ export default defineConfig(({ mode }) => {
           if (typeof version !== 'string' || version === '') throw new Error('package.json has no "version": the pages cannot show the game version')
           return html.replaceAll('{{APP_VERSION}}', version)
         },
+      },
+    },
+    {
+      // The loading screen is the same on the pages that lead to the game and on the game's, and is there before any script: written in the page itself.
+      name: 'inject-loading-screen',
+      transformIndexHtml: {
+        order: 'pre',
+        handler: (html) => html.replace(/<!-- loading-screen: (shown|hidden) -->/, (_, state) => loadingScreenHtml({ shown: state === 'shown' })),
       },
     },
     {

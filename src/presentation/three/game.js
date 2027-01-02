@@ -839,7 +839,7 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
 
   /** @param {{ foundsCamp?: boolean }} [options] `foundsCamp`: the first scene of a new game, which starts with the founders' camp */
   async function loadActiveHamletScene({ foundsCamp = false } = {}) {
-    loaderManager.setStep('Chargement du hameau…');
+    await loaderManager.step('hamlet');
     if (!getActiveHamletId()) {
       await ensureHamletCatalog({ requestedId: parseGameHamletPath(window.location.pathname) });
     }
@@ -856,7 +856,7 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
       link.href = `/world?hamlet=${getActiveHamletId()}`;
     }
     const rows = await constructionApi.listAllBuildingRows();
-    loaderManager.setStep('Lecture des bâtiments…');
+    await loaderManager.step('rows');
     const mapLayoutId = getMissionMapLayoutId();
     const hamlet = await getHamlet(getActiveHamletId());
     // Nothing on the grid is decor: every tree, rock or flower is a piece of the map (a prop with its coordinates) AND a record of the hamlet that says what it
@@ -945,7 +945,8 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
       }
     }
     // The records of the pieces: what each is and what it holds (the kind the lumberjacks or the quarries look for); the picture is the piece itself
-    for (const { piece, type, stocks } of natureToSeed) {
+    for (const [at, { piece, type, stocks }] of natureToSeed.entries()) {
+      await loaderManager.step('nature', { done: at, total: natureToSeed.length });
       const placed = await constructionApi.placeBuildingRecord({
         name: `${piece.assetId}-${piece.x}-${piece.y}`,
         type,
@@ -973,17 +974,22 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
     console.info(`[seed] hamlet ${getActiveHamletId()}: seeded=${Boolean(hamlet?.natureSeeded)} generated=${generatesNature} toSeed=${natureToSeed.length} natureRecords=${recordsAfter.length} rows=${rows.length}`);
 
     // (the starter city already has its administrators)
-    if (foundsCamp && !rows.some((row) => row.type === getFoundingCamp().buildingType)) await foundTheCamp();
+    if (foundsCamp && !rows.some((row) => row.type === getFoundingCamp().buildingType)) {
+      await loaderManager.step('camp');
+      await foundTheCamp();
+    }
 
-    loaderManager.setStep('Construction de la scène 3D…');
-    await scene.initialize(city, { hydrateEditorLayout });
+    await loaderManager.step('scene');
+    await scene.initialize(city, { hydrateEditorLayout, onPiece: (done, total) => loaderManager.step('pieces', { done, total }) });
     if (import.meta.env.DEV) Object.assign(window, { __scene: scene, __city: city });
     if (generatesNature || (mapLayoutId && !hamlet?.natureSeeded)) {
       await markHamletNatureSeeded(getActiveHamletId(), natureAtStartOf(recordsAfter));
     }
+    await loaderManager.step('buildings');
     await scene.update(city, time);
     // The editor draws a map, it holds no land for sale
     if (!isEditorMode()) {
+      await loaderManager.step('plots');
       await loadPlots();
       await showSites();
     }
@@ -1006,7 +1012,7 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
     try {
       // What was built in construction mode belongs to the hamlet being left: it is digested before leaving.
       await settlePendingChanges();
-      loaderManager.show('Voyage vers l’autre hameau…');
+      loaderManager.leaveForGame('page');
       game.pause();
       await game.settle();
       window.location.assign(`/game/${hamletId}`);
@@ -1014,7 +1020,7 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
     } catch (error) {
       console.error('[Game] travelToHamlet failed:', error);
       tellPlayer('error', 'Le voyage vers l’autre hameau a échoué. Merci de réessayer.');
-      loaderManager.hide(280);
+      loaderManager.hide();
       isTraveling = false;
       if (!wasPaused) game.play();
       return false;
@@ -1299,9 +1305,10 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
   });
 
   hamletSceneGate = loadActiveHamletScene({ foundsCamp: foundsHamlet && !isEditorMode() }).then(async () => {
+    await loaderManager.step('people');
     await refreshPlacementPresentation();
     await refreshEmploymentPresentationForCity();
-    loaderManager.hide(500);
+    loaderManager.hide();
     scene.onEnterSelectMode?.();
   }).catch((error) => {
     // Sans ce filet, une erreur ici (asset manquant, réseau mobile instable,
@@ -1310,7 +1317,7 @@ export function createGame(gameStore, assetManager, citySize, foundsHamlet) {
     // Tagged `[game]` so that it reaches the dev log (`pnpm console:tag game`): a tag with a dot is not relayed.
     console.error('[game] the hamlet scene could not be loaded:', error);
     sceneLoadError = error;
-    loaderManager.hide(0);
+    loaderManager.hide();
     tellPlayer('error', 'Le chargement de la ville a rencontré un problème. Merci de recharger la page.');
   });
 

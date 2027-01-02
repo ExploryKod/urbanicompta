@@ -13,6 +13,7 @@
     <!-- The font of the game's name (title-fonts.css), asked for at once so that the name does not change shape once the page shows -->
     <link rel="preload" href="/fonts/personal_and_commercial_use_free/quango-font/Quango-xlVR.otf" as="font" type="font/otf" crossorigin>
     <link rel="stylesheet" href="/src/presentation/pages/site/site.css">
+    <link rel="stylesheet" href="/src/presentation/dom/styles/loading-screen.css">
 </head>
 <body class="site-home" data-app-version="{{APP_VERSION}}">
     <!-- The page's header: who plays on the left, logging in or out on the right. Filled by account.js, bare while the server is off. -->
@@ -127,6 +128,7 @@
         </div>
     </dialog>
 
+    <!-- loading-screen: hidden -->
     <script type="module" src="/src/presentation/pages/landing/main.js"></script>
 </body>
 </html>

@@ -1,0 +1,298 @@
+/*
+ * The loading screen (waitingRoomMarkup.js), on the menu's pages and on the game's: it must look the same on both, so it takes nothing from either page's own sheet but `--z-index-loader`.
+ * Two parts that must not be taken for one another:
+ * - the waiting room: a photo over the whole window and a dark card with a story to read, in a book's letters;
+ * - the loading bar: the white strip at the bottom, in the interface's letters, which says what the game is doing.
+ * Above every menu and panel, under the game's messages only, so that an error still reaches the player.
+ */
+.game-loader,
+.game-loader * {
+  box-sizing: border-box;
+}
+
+.game-loader {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-index-loader);
+  display: flex;
+  flex-direction: column;
+  background: #141a24;
+  color: #fff;
+  text-align: left;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.6s ease, visibility 0.6s ease;
+}
+
+.game-loader.hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* ---- The waiting room ---- */
+.waiting-room {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 16px max(16px, env(safe-area-inset-left, 0px));
+}
+
+/* Leaving a game is a matter of a moment: nothing to read */
+.game-loader--plain .waiting-room {
+  visibility: hidden;
+}
+
+.waiting-room__photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+}
+
+/* Only while it is shown: a hidden screen animates nothing. The delay is always negative, so each one is already at its place in the round. */
+.game-loader:not(.hidden) :is(.waiting-room__photo, .waiting-room__story) {
+  animation: waiting-room-photo var(--cycle-seconds) ease-in-out calc(var(--turn) * var(--turn-seconds) - var(--elapsed, 0s) - var(--cycle-seconds)) infinite;
+}
+
+.game-loader:not(.hidden) .waiting-room__story {
+  animation-name: waiting-room-story;
+}
+
+/* The stories are on one another: the card is as tall as the longest and never moves. Nearly opaque, so the words are read over any photo. */
+.waiting-room__card {
+  position: relative;
+  display: grid;
+  width: 100%;
+  max-width: 560px;
+  padding: 18px 20px 14px;
+  border-radius: 14px;
+  background: rgba(16, 21, 30, 0.84);
+}
+
+.waiting-room__story {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  opacity: 0;
+}
+
+.waiting-room__place,
+.waiting-room__title,
+.waiting-room__text,
+.waiting-room__credit {
+  margin: 0;
+  color: inherit;
+}
+
+.waiting-room__place,
+.waiting-room__credit {
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.waiting-room__place {
+  color: #ffc75f;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.waiting-room__title {
+  margin-top: 4px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.waiting-room__text {
+  margin-top: 10px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+
+.waiting-room__credit {
+  margin-top: auto;
+  padding-top: 12px;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 0.75rem;
+}
+
+/* ---- The loading bar ---- */
+.loading-bar {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px max(16px, env(safe-area-inset-right, 0px)) max(10px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  background: #f7f6f4;
+  color: #1d2228;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+
+.loading-bar__track {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  overflow: hidden;
+  background: #f3d9c4;
+}
+
+.loading-bar__fill,
+.loading-bar__sheen {
+  position: absolute;
+  inset: 0;
+}
+
+.loading-bar__fill {
+  background: #fb8122;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.3s ease-out;
+}
+
+/* Goes on moving while a long piece of work holds the page: nothing is stuck */
+.loading-bar__sheen {
+  width: 30%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+}
+
+.loading-bar__spinner {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 2px solid rgba(251, 129, 34, 0.25);
+  border-top-color: #fb8122;
+  border-radius: 50%;
+}
+
+.game-loader:not(.hidden) .loading-bar__sheen {
+  animation: loading-bar-sheen 1.8s ease-in-out infinite;
+}
+
+.game-loader:not(.hidden) .loading-bar__spinner {
+  animation: loading-bar-spin 0.8s linear infinite;
+}
+
+@keyframes loading-bar-sheen {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(434%); }
+}
+
+@keyframes loading-bar-spin {
+  to { transform: rotate(360deg); }
+}
+
+.loading-bar__step,
+.loading-bar__count {
+  margin: 0;
+  color: inherit;
+}
+
+.loading-bar__step {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.loading-bar__count {
+  flex: none;
+  color: #5c6570;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The saves' window is a modal dialog, which the browser draws above everything: it steps aside while the page leaves for the game */
+body:has(.game-loader--leaving:not(.hidden)) dialog[open] {
+  visibility: hidden;
+}
+
+body:has(.game-loader--leaving:not(.hidden)) dialog[open]::backdrop {
+  display: none;
+}
+
+@media (min-width: 900px) and (min-height: 501px) {
+  .waiting-room {
+    padding: 40px 48px;
+  }
+
+  .waiting-room__card {
+    padding: 24px 28px 18px;
+  }
+
+  .waiting-room__title {
+    font-size: 1.75rem;
+  }
+
+  .loading-bar {
+    padding-left: 48px;
+    padding-right: 48px;
+  }
+}
+
+/* A narrow phone: the count goes under the sentence */
+@media (max-width: 480px) {
+  .loading-bar {
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    min-height: 68px;
+  }
+
+  .loading-bar__count {
+    flex-basis: 100%;
+    min-height: 1.35em;
+    padding-left: 32px;
+    font-size: 0.8125rem;
+  }
+
+  .loading-bar__step {
+    flex-basis: calc(100% - 32px);
+  }
+}
+
+/* A phone held in landscape: little height, all the width */
+@media (orientation: landscape) and (max-height: 500px) {
+  .waiting-room__card {
+    max-width: none;
+    padding: 12px 16px 10px;
+  }
+
+  .waiting-room__title {
+    font-size: 1.125rem;
+  }
+
+  .waiting-room__text {
+    margin-top: 6px;
+    font-size: 0.9375rem;
+    line-height: 1.45;
+  }
+
+  .waiting-room__credit {
+    padding-top: 6px;
+  }
+
+  .loading-bar {
+    min-height: 48px;
+  }
+}
+
+/* The fades stay (nothing moves), the photos and the words keep still */
+@media (prefers-reduced-motion: reduce) {
+  .game-loader:not(.hidden) :is(.waiting-room__photo, .waiting-room__story) {
+    transform: none !important;
+  }
+
+  .game-loader:not(.hidden) .loading-bar__sheen {
+    animation: none;
+    opacity: 0;
+  }
+}

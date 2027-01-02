@@ -257,10 +257,10 @@ function initializeLegendButtons() {
         const isHidden = loaderModal.classList.contains('hidden');
         if (isHidden && !legendContainer.classList.contains('visible') && isMobileLegendViewport()) {
           // Loader is now hidden, show buttons after the fade-out transition completes
-          // The loader has a 0.5s opacity transition, wait for it to complete
+          // (0.6s: loading-screen.css)
           setTimeout(() => {
             showLegendButtons(DEFAULT_ANIMATION);
-          }, 550); // Wait for transition (500ms) + small buffer
+          }, 650);
         }
       }
     });

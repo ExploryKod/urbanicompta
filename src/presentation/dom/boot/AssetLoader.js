@@ -2,15 +2,18 @@ import { updateSpeedDisplay } from './SpeedControls.js';
 import { getKenneyCityKitMeshAdapter } from '../../three/adapters/kenney-city-kit/KenneyCityKitMeshAdapter.js';
 import { getKenneyNatureTerrainAdapter } from '../../three/adapters/kenney-nature-terrain/KenneyNatureTerrainAdapter.js';
 import { getKenneyNaturePropAdapter } from '../../three/adapters/kenney-nature-props/KenneyNaturePropAdapter.js';
+import loaderManager from '../shell/LoaderManager.js';
 import { applyTerrainDisplayCssVariables } from '../../../shared/terrain-catalog/applyTerrainDisplayCssVariables.js';
 
 export async function loadGameAssets(assetManager) {
   applyTerrainDisplayCssVariables();
   await assetManager.initializeTerrains();
 
-  await getKenneyNatureTerrainAdapter().initialize();
-  await getKenneyNaturePropAdapter().initialize();
-  await getKenneyCityKitMeshAdapter().initialize();
+  // Asked for together: each waits for the network, not for the other
+  const ground = getKenneyNatureTerrainAdapter().initialize((done, total) => void loaderManager.step('ground', { done, total }));
+  const catalog = Promise.all([getKenneyNaturePropAdapter().initialize(), getKenneyCityKitMeshAdapter().initialize()]);
+  await Promise.all([ground.then(() => loaderManager.step('catalog')), catalog]);
+  await loaderManager.step('controls');
 
   const initUI = () => updateSpeedDisplay();
   if (typeof requestIdleCallback !== 'undefined') {

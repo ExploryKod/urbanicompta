@@ -170,9 +170,6 @@ export async function bootstrapGameSession(assetManager) {
     return false;
   }
 
-  // Shown until the game is ready: the database reset, the hamlets and the scene all happen under it.
-  loaderManager.show('Préparation de la partie…');
-
   // Map mode: session is runtime SoT. Write only on explicit menu entry (consumeBootMode).
   const bootMode = consumeBootMode();
   // Any menu choice but a reload of a saved game starts from an empty database.
@@ -180,11 +177,12 @@ export async function bootstrapGameSession(assetManager) {
   // A menu choice of a new game (new, tutorial, mission, editor, prefab) starts from a database of its own: whatever stands is deleted (a game left by the door left
   // none, a tab closed on a game left its own), and a new one is created here, under the loader, which says so. A reload opens the game's database as it is.
   if (startsFromScratch) {
-    loaderManager.setStep('Suppression des données de la partie précédente…');
+    await loaderManager.step('clear');
     await deleteGameDatabase();
-    loaderManager.setStep('Création de la base de données de la partie…');
+    await loaderManager.step('database');
     await createEmptyGameDatabase();
   } else {
+    await loaderManager.step('database');
     await waitForDatabaseReady();
   }
   if (bootMode !== null) {
@@ -196,7 +194,7 @@ export async function bootstrapGameSession(assetManager) {
     // is a constant of the build, so the block under it, with the import of the prefab and its data, is dropped from the production code.
     if (import.meta.env.DEV) {
       const { loadPrefab, START_PREFAB_ID } = await import('../../../shared/prefabs/prefabCatalog.js');
-      loaderManager.setStep('Chargement de la sauvegarde…');
+      await loaderManager.step('prefab');
       const prefab = await loadPrefab(START_PREFAB_ID);
       await importPrefab(prefab);
       prefabCitySize = prefab.citySize;
@@ -206,7 +204,7 @@ export async function bootstrapGameSession(assetManager) {
   }
 
   // Before any context is built: the game's calendar is loaded here (frozen from the pre-game choice on a new game).
-  loaderManager.setStep('Chargement du calendrier…');
+  await loaderManager.step('calendar');
   await initGameCalendar();
   await initGameLoseMode();
   // The road of the quick button is the game's: the first one until the player takes another
@@ -214,7 +212,7 @@ export async function bootstrapGameSession(assetManager) {
   // The hamlets exist before any reader runs (the treasury and the panels file their rows under the active hamlet).
   // A new game starts at the starting hamlet; a reload keeps the hamlet its URL names.
   const isNewGame = isFreshGameIntent();
-  loaderManager.setStep('Création des hameaux…');
+  await loaderManager.step('hamlets');
   const activeHamletId = await ensureHamletCatalog({
     requestedId: isNewGame ? null : parseGameHamletPath(window.location.pathname),
   });
@@ -267,7 +265,7 @@ export async function bootstrapGameSession(assetManager) {
   const multiplayerEnabled = selectionResult.multiplayer || false;
   const playerPseudo = selectionResult.pseudo || null;
 
-  loaderManager.setStep('Mise en place de la ville…');
+  await loaderManager.step('city');
   const gameSession = getOrCreateGameSessionContext();
   // A hamlet the player goes to for the first time begins as a new game does: its first day, its treasure, its founders, its first dépêches.
   const foundsHamlet = isNewGame || !(await isHamletFounded(activeHamletId));

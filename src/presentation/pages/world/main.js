@@ -1,4 +1,6 @@
 import { bootSiteChrome } from '../site/bootSiteChrome.js';
+import { followsLinkHere } from '../site/followsLinkHere.js';
+import loaderManager from '../../dom/shell/LoaderManager.js';
 import { redirectToLandingUnlessWorldEntryAllowed } from '../site/bootSession.js';
 import { bootMapContexts } from '../../../composition/bootMapContexts.js';
 import { WorldMapController } from '../../dom/maps/WorldMapController.js';
@@ -20,6 +22,7 @@ async function main() {
   const { mapApi } = await bootMapContexts({ hamletId: fromHamlet });
   const exitLink = document.querySelector('.map-page-exit-btn');
   if (exitLink && fromHamlet) exitLink.href = `/game/${fromHamlet}`;
+  exitLink?.addEventListener('click', (event) => { if (followsLinkHere(event)) loaderManager.leaveForGame(); });
   initCheatCodePrompt();
   const controller = new WorldMapController(root, { mapApi });
   await controller.init();

@@ -30,7 +30,7 @@ export function initLeaveGame({ pauseGame, playGame }) {
     leaving = true;
     logPlay('the player leaves the game');
     // The loader covers the game while the data goes: the player sees what is happening and cannot act on a game that is being deleted.
-    loaderManager.show('Fermeture de la partie…');
+    loaderManager.show('Fermeture de la partie…', { plain: true });
     pauseGame();
     try {
       // Paused is not still: the day begun goes on, and would find its database gone.

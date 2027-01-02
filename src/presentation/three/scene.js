@@ -310,7 +310,7 @@ export function createScene(_gameStore, assetManager, deps) {
         // Le loader peut encore être visible au moment de la perte de contexte
         // (pendant scene.initialize) : on le masque pour éviter qu'il reste bloqué
         // indéfiniment, l'utilisateur reçoit le message à la place.
-        loaderManager.hide(0);
+        loaderManager.hide();
 
         tellPlayer('advice', GRAPHICS_LOST);
     });
@@ -338,7 +338,7 @@ export function createScene(_gameStore, assetManager, deps) {
         if (webglContextLost) return;
         webglContextLost = true;
         console.error('[WebGPU] Device lost — ressources GPU insuffisantes.', info);
-        loaderManager.hide(0);
+        loaderManager.hide();
         if (renderer.backend?.isWebGPUBackend) {
             // A lost WebGPU device does not come back, and the scene cannot change backend while it runs: the player's choice is switched off, and they are told
             // what to do. Left on, every reload would lose the device again.
@@ -700,7 +700,7 @@ export function createScene(_gameStore, assetManager, deps) {
         
         await whenTexturesLoaded();
 
-        await syncEditorStackFromLayout();
+        await syncEditorStackFromLayout(options.onPiece);
         
         // Set camera bounds based on city size (with small margins)
         if (camera.setBounds && city && typeof city.size === 'number') {
@@ -2221,11 +2221,14 @@ export function createScene(_gameStore, assetManager, deps) {
 
     /**
      * Hydrate editor stack meshes from the in-memory layout (after initialize).
+     * @param {(done: number, total: number) => Promise<void>} [onPiece] told before each piece of the map is put on the scene (the loading screen)
      */
-    async function syncEditorStackFromLayout() {
+    async function syncEditorStackFromLayout(onPiece) {
         if (!editorStackHydrationEnabled) return;
-        for (const obj of getEditorStackObjects()) {
+        const pieces = getEditorStackObjects();
+        for (const [at, obj] of pieces.entries()) {
             if (editorStackMeshes.has(obj.id)) continue;
+            await onPiece?.(at, pieces.length);
             const mesh = await createEditorStackMesh(obj);
             if (!mesh) continue;
             editorStackMeshes.set(obj.id, mesh);

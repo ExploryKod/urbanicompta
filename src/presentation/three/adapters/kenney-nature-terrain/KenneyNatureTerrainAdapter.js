@@ -25,23 +25,27 @@ export class KenneyNatureTerrainAdapter {
     return this.ready;
   }
 
-  async initialize() {
+  /** @param {(done: number, total: number) => void} [onModel] told at the start, then as each model arrives */
+  async initialize(onModel) {
     if (this.ready) return;
     if (!this._initPromise) {
-      this._initPromise = this._load();
+      this._initPromise = this._load(onModel);
     }
     await this._initPromise;
   }
 
-  async _load() {
+  async _load(onModel) {
     const { TERRAIN_PRELOAD_IDS, getTerrainCatalogEntry } = await import(
       '../../../../shared/terrain-catalog/terrainCatalog.js'
     );
-    for (const terrainId of TERRAIN_PRELOAD_IDS) {
-      const entry = getTerrainCatalogEntry(terrainId);
-      if (!entry?.glb) continue;
-      await loadKenneyNatureTerrainTemplate(terrainId, entry.glb, 'flat');
-    }
+    const models = TERRAIN_PRELOAD_IDS.map((terrainId) => ({ terrainId, glb: getTerrainCatalogEntry(terrainId)?.glb })).filter(({ glb }) => glb);
+    let done = 0;
+    onModel?.(done, models.length);
+    await Promise.all(models.map(async ({ terrainId, glb }) => {
+      await loadKenneyNatureTerrainTemplate(terrainId, glb, 'flat');
+      done += 1;
+      onModel?.(done, models.length);
+    }));
     this.ready = true;
   }
 

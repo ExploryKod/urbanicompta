@@ -8,6 +8,7 @@ import { serverIndicator } from '../../dom/shell/serverIndicator.js';
 import { button, element } from '../../dom/saves/dialog.js';
 import { openLogin } from '../../dom/saves/loginDialog.js';
 import { openSaves } from '../../dom/saves/savesDialog.js';
+import loaderManager from '../../dom/shell/LoaderManager.js';
 import { accountCrest } from '../site/components/accountCrest.js';
 import { clearBootMode } from '../site/bootSession.js';
 
@@ -22,19 +23,32 @@ async function currentPseudo() {
   }
 }
 
-/** Loads a saved game: the game's database is replaced by it, then the game opens as after a reload. */
+/** Loads a saved game, under the loading screen; one that cannot be read leaves the player on the list, which says why. */
 async function load(save) {
+  loaderManager.leaveForGame('save');
+  try {
+    await openSavedGame(save);
+  } catch (error) {
+    loaderManager.hide();
+    throw error;
+  }
+}
+
+/** The game's database is replaced by the saved one, then the game opens as after a reload. */
+async function openSavedGame(save) {
   const snapshot = await readSave(save.id);
   // Imported only now: opening the database on the home page would create one.
   const database = await import('../../../core/persistence/dexie/db.js');
   const { assertLoadable, restoreSnapshot } = await import('../../../core/persistence/saves/gameSnapshot.js');
   await database.waitForDatabaseReady();
   assertLoadable(snapshot, database.default);
+  await loaderManager.step('restore');
   await database.deleteGameDatabase();
   await database.createEmptyGameDatabase();
   clearBootMode();
   await restoreSnapshot({ snapshot, db: database.default, tab: sessionStorage });
   logPlay(`loads the saved game "${save.name}" (day ${save.turn})`);
+  void loaderManager.step('page');
   window.location.assign(`/game/${encodeURIComponent(snapshot.hamletId)}`);
 }
 

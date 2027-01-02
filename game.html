@@ -28,7 +28,7 @@
     <link rel="stylesheet" href="/src/presentation/dom/styles/toolbar-panel.css">
     <link rel="stylesheet" href="/src/presentation/dom/styles/editor-mode.css">
     <link rel="stylesheet" href="/src/presentation/dom/styles/modals/global.css">
-    <link rel="stylesheet" href="/src/presentation/dom/styles/modals/loader-modal.css">
+    <link rel="stylesheet" href="/src/presentation/dom/styles/loading-screen.css">
     <link rel="stylesheet" href="/src/presentation/dom/styles/mobile-controls.css">
     <link rel="stylesheet" href="/src/presentation/dom/styles/compact-toolbar.css">
     <link rel="stylesheet" href="/src/presentation/dom/styles/hamlet-switcher.css">
@@ -95,13 +95,7 @@
 </div>
 <div id="root-window" class="root-window">
     <div id="game-window" class="game-window">
-        <div id="game-loader" class="game-loader" role="status" aria-live="polite" aria-busy="true">
-            <div class="game-loader__track">
-                <span class="game-loader__spinner" aria-hidden="true"></span>
-            </div>
-            <p class="game-loader__step" id="game-loader-step"></p>
-            <span class="sr-only">Chargement</span>
-        </div>
+        <!-- loading-screen: shown -->
 
         <div
             id="placement-rotation-hud"

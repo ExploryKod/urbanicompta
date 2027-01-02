@@ -43,6 +43,7 @@ Chaque document est décrit en une ligne. Un document ajouté, renommé ou suppr
 | [Constellation de hameaux](gameplay/multiple_hamlet.md) | Le système à plusieurs hameaux |
 | [Un calendrier par hameau](gameplay/HAMLET_CLOCKS.md) | Chaque hameau vit ses propres jours : ce qui est à lui, ce qui est commun, le hameau capital, la comparaison |
 | [Proposition sur les maisons](gameplay/proposal.md) | Une proposition : trois types de maisons sans hiérarchie |
+| [L’écran de chargement](features/LOADING_SCREEN.md) | La salle d’attente (photos, anecdotes) et la barre des étapes (en anglais) |
 | [Les employés](features/EMPLOYEES_FEATURE.md) | Les données d'emploi d'un bâtiment (en anglais) |
 | [Le moulin à vent](features/WINDMILL_FEATURE.md) | La collecte des restes de récolte en décembre (en anglais) |
 

@@ -1,5 +1,6 @@
 import { setBootMode } from '../site/bootSession.js';
 import { bootSiteChrome } from '../site/bootSiteChrome.js';
+import loaderManager from '../../dom/shell/LoaderManager.js';
 import { setPendingEditorMap, takePendingEditorMap } from '../../../shared/gameplay/customMapLayout.js';
 import { editorMapDocumentOf, readEditorMapDocument } from '../../../contexts/world-layout/application/queries/EditorMapDocument.js';
 import { listEditorMapSummaries } from '../../../contexts/world-layout/application/queries/ListEditorMapSummaries.js';
@@ -26,6 +27,7 @@ function openEditor(mapDocument) {
   if (mapDocument) setPendingEditorMap(mapDocument);
   else takePendingEditorMap(); // blank: drop any map left waiting by an earlier choice
   setBootMode('editor');
+  loaderManager.leaveForGame();
   window.location.href = '/game';
 }
 

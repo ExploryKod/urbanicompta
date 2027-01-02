@@ -19,6 +19,7 @@ import {
   clearMissionMapLayout,
 } from '../../../shared/gameplay/customMapLayout.js';
 import { bootSiteChrome } from '../site/bootSiteChrome.js';
+import loaderManager from '../../dom/shell/LoaderManager.js';
 import {
   deleteEditorMapById,
   loadAvailableEditorMaps,
@@ -233,6 +234,7 @@ async function startMission() {
   } else {
     clearMissionMapLayout();
   }
+  loaderManager.leaveForGame();
   window.location.href = '/game';
 }
 
